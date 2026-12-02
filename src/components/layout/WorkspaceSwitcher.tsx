@@ -8,8 +8,10 @@ import { Input } from '@/components/ui/Input'
 /* `dense`: Kompakt kenar çubuğunun 44px'lik üst şeridi için. Orada tetikleyici
    logonun hemen yanında durduğu için çerçevesiz hali uygulama başlığı gibi
    okunuyor, tıklanabilir olduğu anlaşılmıyor — bu yüzden kenarlık, hafif zemin
-   ve daha belirgin bir ok veriyoruz. Rafine varyantı olduğu gibi kalır. */
-export function WorkspaceSwitcher({ dense = false }: { dense?: boolean }) {
+   ve daha belirgin bir ok veriyoruz. Rafine varyantı olduğu gibi kalır.
+   `brand`: Sade kenar çubuğunun başlığı — logo karesi, iri alan adı ve
+   yukarı/aşağı oku; tetikleyici aynı zamanda uygulamanın başlığıdır. */
+export function WorkspaceSwitcher({ dense = false, brand = false }: { dense?: boolean; brand?: boolean }) {
   const workspaces = useWorkspaceStore(s => s.workspaces)
   const activeId    = useWorkspaceStore(s => s.activeId)
   const ready        = useWorkspaceStore(s => s.ready)
@@ -90,17 +92,29 @@ export function WorkspaceSwitcher({ dense = false }: { dense?: boolean }) {
         aria-label="Çalışma alanını değiştir"
         aria-haspopup="menu"
         aria-expanded={open}
-        className={[
+        className={brand
+          ? 'w-full flex items-center gap-2.5 text-left px-1.5 py-1 rounded-lg hover:bg-secondary transition-colors disabled:opacity-60'
+          : [
           'w-full flex items-center gap-1.5 text-left transition-colors disabled:opacity-60',
           dense
             ? 'h-7 px-2 rounded-md border border-border bg-secondary/50 hover:bg-secondary'
             : 'px-2.5 py-2 rounded-lg hover:bg-muted',
         ].join(' ')}
       >
-        <span className="flex-1 min-w-0 truncate text-xs font-semibold text-foreground">
+        {brand && (
+          <span className="w-6 h-6 rounded-[7px] bg-primary text-primary-foreground flex items-center justify-center text-[13px] font-bold select-none flex-shrink-0" aria-hidden>
+            F
+          </span>
+        )}
+        <span className={`${brand ? 'min-w-0 text-[15px]' : 'flex-1 min-w-0 text-xs'} truncate font-semibold text-foreground`}>
           {switching ? 'Geçiş yapılıyor…' : (active?.name ?? 'Çalışma Alanı')}
         </span>
         {activeId && sharing.readOnly.includes(activeId) && !switching && <ReadOnlyBadge />}
+        {brand ? (
+          <svg fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" width={15} height={15} className="flex-shrink-0 text-muted-foreground mr-auto" aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="m7 15 5 5 5-5M7 9l5-5 5 5" />
+          </svg>
+        ) : (
         <svg
           fill="none" stroke="currentColor" strokeWidth={2}
           viewBox="0 0 24 24" width={13} height={13}
@@ -110,6 +124,7 @@ export function WorkspaceSwitcher({ dense = false }: { dense?: boolean }) {
         >
           <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
         </svg>
+        )}
       </button>
 
       {open && (
