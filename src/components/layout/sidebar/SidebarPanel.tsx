@@ -6,11 +6,16 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { PrivacyToggle } from '@/components/layout/PrivacyToggle'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
-import { openCommandPalette } from '@/components/layout/command-palette/useCommandPalette'
-import { SearchTrigger } from '@/components/layout/command-palette/SearchTrigger'
+import { useSyncExternalStore } from 'react'
+import { openCommandPalette, shortcutLabel } from '@/components/layout/command-palette/useCommandPalette'
 import { resolveBudgetCategories } from '@/lib/utils/calculations'
 import { formatCompact, formatWhole } from '@/lib/utils/currency'
-import { Icon, Chevron, IC } from './icons'
+import {
+  House, WalletCards, ArrowLeftRight, Upload, Tag, Hash, TrendingUp, ChartColumn, ChartPie,
+  ChartSpline, PiggyBank, Target, HandCoins, CalendarCheck, CalendarDays, Repeat, Layers,
+  Users, UserRound, Settings, LogOut, Search, PanelLeft, ChevronRight, Star, Circle,
+  type LucideIcon,
+} from 'lucide-react'
 import { NAV_GROUPS, activeNavHref, type NavItem } from './nav'
 import { useSidebarData } from './useSidebarData'
 import type { Account } from '@/types'
@@ -28,6 +33,34 @@ const rowState = (active: boolean) =>
   active ? 'bg-secondary text-foreground' : 'text-foreground/85 hover:text-foreground hover:bg-secondary/60'
 
 const sectionTitle = 'px-2.5 pt-5 pb-1.5 text-[13px] font-medium text-muted-foreground'
+
+/* Sade görünümün ikon seti: Lucide, 1.5 çizgi kalınlığı. Diğer varyantlar
+   Heroicons (icons.tsx) kullanmaya devam eder. */
+const NAV_ICONS: Record<string, LucideIcon> = {
+  '/dashboard': House,
+  '/accounts': WalletCards,
+  '/transactions': ArrowLeftRight,
+  '/ekstre-yukle': Upload,
+  '/categories': Tag,
+  '/tags': Hash,
+  '/investments': TrendingUp,
+  '/reports': ChartColumn,
+  '/statistics': ChartPie,
+  '/forecast': ChartSpline,
+  '/budgets': PiggyBank,
+  '/goals': Target,
+  '/debts': HandCoins,
+  '/payments': CalendarCheck,
+  '/kart-takvimi': CalendarDays,
+  '/recurring': Repeat,
+  '/subscriptions': Layers,
+  '/aile-uyeleri': Users,
+  '/alicilar': UserRound,
+}
+
+function Ico({ as: C, className = '' }: { as: LucideIcon; className?: string }) {
+  return <C size={18} strokeWidth={1.5} className={`flex-shrink-0 text-muted-foreground ${className}`} aria-hidden />
+}
 
 type FavRow = {
   key: FavoriteKey
@@ -51,7 +84,7 @@ function Badge({ n, tone, title }: { n: number; tone: 'warn' | 'danger'; title?:
   )
 }
 
-function StarButton({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
+function StarButton({ on, onToggle, label, hoverOnly = false }: { on: boolean; onToggle: () => void; label: string; hoverOnly?: boolean }) {
   return (
     <button
       type="button"
@@ -62,17 +95,19 @@ function StarButton({ on, onToggle, label }: { on: boolean; onToggle: () => void
       className={[
         'absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md flex items-center justify-center transition-opacity',
         'hover:bg-background focus-visible:opacity-100',
-        on ? 'opacity-100 text-amber-500 hover:text-amber-600' : 'opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground',
+        on ? `${hoverOnly ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'} text-amber-500 hover:text-amber-600` : 'opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground',
       ].join(' ')}
     >
-      <svg viewBox="0 0 24 24" width={14} height={14} fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.6} aria-hidden>
-        <path strokeLinejoin="round" d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
-      </svg>
+      <Star size={14} strokeWidth={1.6} fill={on ? 'currentColor' : 'none'} aria-hidden />
     </button>
   )
 }
 
+const noopSubscribe = () => () => {}
+
 export function SidebarPanel() {
+  // Kısayol ipucu platforma bağlı (Mac'te ⌘K); sunucuda ve ilk karede "Ctrl K".
+  const shortcut = useSyncExternalStore(noopSubscribe, shortcutLabel, () => 'Ctrl K')
   const {
     pathname, accounts, budgets, allCategories, dueCount, paymentAlertCount, draftCount,
     totalWealth, animTotalWealth,
@@ -126,7 +161,7 @@ export function SidebarPanel() {
         aria-current={active ? 'page' : undefined}
         className={`${row} ${rowPad(mini)} ${rowState(active)} relative`}
       >
-        <Icon d={item.icon} size={18} className="text-muted-foreground" />
+        <Ico as={NAV_ICONS[item.href] ?? Circle} />
         {!mini && <span className="flex-1 min-w-0 truncate">{item.label}</span>}
         {!mini && badgeFor(item)}
         {mini && hasBadge(item) && (
@@ -140,9 +175,9 @@ export function SidebarPanel() {
     if (mini) return navLink(item, active)
     return (
       <button type="button" onClick={onToggle} aria-expanded={open} className={`${row} ${rowPad(false)} ${rowState(active)}`}>
-        <Icon d={item.icon} size={18} className="text-muted-foreground" />
+        <Ico as={NAV_ICONS[item.href] ?? Circle} />
         <span className="flex-1 text-left">{item.label}</span>
-        <Chevron open={open} />
+        <ChevronRight size={15} strokeWidth={1.5} className={`text-muted-foreground transition-transform duration-200 ${open ? 'rotate-90' : ''}`} aria-hidden />
       </button>
     )
   }
@@ -184,28 +219,24 @@ export function SidebarPanel() {
           aria-label={mini ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'}
           className="w-8 h-8 rounded-[8px] flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors flex-shrink-0"
         >
-          <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden>
-            <rect x="3" y="4.5" width="18" height="15" rx="3" />
-            <path d="M8.5 4.5v15" />
-          </svg>
+          <PanelLeft size={18} strokeWidth={1.5} aria-hidden />
         </button>
       </div>
 
       {/* ── Arama ── */}
       <div className={`flex-shrink-0 pb-2 ${mini ? 'px-2' : 'px-3'}`}>
-        {mini ? (
-          <button
-            type="button"
-            onClick={openCommandPalette}
-            title="Ara (Ctrl K)"
-            aria-label="Ara"
-            className={`${row} ${rowPad(true)} ${rowState(false)}`}
-          >
-            <Icon d={IC.search} size={18} className="text-muted-foreground" />
-          </button>
-        ) : (
-          <SearchTrigger />
-        )}
+        <button
+          type="button"
+          onClick={openCommandPalette}
+          title={mini ? `Ara (${shortcut})` : undefined}
+          aria-label="Ara"
+          aria-keyshortcuts="Control+K Meta+K"
+          className={`${row} ${rowPad(mini)} ${rowState(false)} !text-muted-foreground`}
+        >
+          <Ico as={Search} />
+          {!mini && <span className="flex-1 text-left">Ara</span>}
+          {!mini && <kbd className="font-sans text-[11px] text-muted-foreground/80">{shortcut}</kbd>}
+        </button>
       </div>
 
       {/* ── Menü ── */}
@@ -214,7 +245,7 @@ export function SidebarPanel() {
           <div key={group.title} className="flex flex-col gap-px">
             {gi > 0 && (mini ? <div className="h-px bg-border mx-2 my-3" /> : <div className={sectionTitle}>{group.title}</div>)}
 
-            {group.items.map(item => {
+            {group.items.map((item, ii) => {
               if (item.expand === 'accounts') {
                 return (
                   <div key={item.href} className="flex flex-col gap-px">
@@ -275,6 +306,10 @@ export function SidebarPanel() {
 
               if (item.sub) {
                 if (mini) return null
+                // Alt sayfalar yalnızca üst bölümdeyken (ya da bekleyen iş varken) görünür.
+                const parent = group.items.slice(0, ii).reverse().find(x => !x.sub)
+                const inSection = !!parent && !!activeHref && (activeHref === parent.href || activeHref.startsWith(parent.href + '/'))
+                if (!inSection && !hasBadge(item)) return null
                 const active = activeHref === item.href
                 return (
                   <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} className={`${subLink(active)} !pr-2.5`}>
@@ -307,11 +342,11 @@ export function SidebarPanel() {
                             ? <AccountAvatar account={f.account} size="xs" />
                             : f.cat
                               ? <CategoryIcon icon={f.cat.icon} color={f.cat.color} size={10} />
-                              : <Icon d={IC.budgets} size={16} className="text-muted-foreground" />}
+                              : <Ico as={PiggyBank} />}
                         </span>
                         {!mini && <span className="flex-1 min-w-0 truncate">{f.label}</span>}
                       </Link>
-                      {!mini && <StarButton on onToggle={() => toggleFav(f.key)} label={f.label} />}
+                      {!mini && <StarButton on hoverOnly onToggle={() => toggleFav(f.key)} label={f.label} />}
                     </div>
                   )
                 })}
@@ -338,7 +373,7 @@ export function SidebarPanel() {
             aria-label={mini ? 'Ayarlar' : undefined}
             className={`${row} ${rowPad(mini)} ${rowState(pathname === '/settings')} ${mini ? '' : 'flex-1'}`}
           >
-            <Icon d={IC.settings} size={18} className="text-muted-foreground" />
+            <Ico as={Settings} />
             {!mini && <span>Ayarlar</span>}
           </Link>
           <ThemeToggle />
@@ -351,7 +386,7 @@ export function SidebarPanel() {
           aria-label={mini ? 'Çıkış Yap' : undefined}
           className={`${row} ${rowPad(mini)} text-muted-foreground hover:text-destructive hover:bg-destructive/5 !text-[13px]`}
         >
-          <Icon d={IC.logout} size={18} />
+          <LogOut size={18} strokeWidth={1.5} className="flex-shrink-0" aria-hidden />
           {!mini && <span>Çıkış Yap</span>}
         </button>
       </div>

@@ -40,7 +40,7 @@ export function getBankDomain(name: string): string | null {
 }
 
 const SIZES = {
-  xs: { box: 'w-5 h-5',    text: 'text-[8px]',  pad: 'p-[3px]' },
+  xs: { box: 'w-5 h-5',    text: 'text-[8px]',  pad: 'p-[2px]' },
   sm: { box: 'w-8 h-8',    text: 'text-[10px]', pad: 'p-1.5' },
   md: { box: 'w-10 h-10',  text: 'text-xs',     pad: 'p-1.5' },
   lg: { box: 'w-14 h-14',  text: 'text-base',   pad: 'p-2.5' },
@@ -84,7 +84,15 @@ export function AccountAvatar({ account, size = 'md', className = '' }: Props) {
             className="max-w-full max-h-full object-contain"
             onLoad={e => {
               const overlay = e.currentTarget.parentElement
-              if (overlay) overlay.style.opacity = '1'
+              if (overlay) {
+                overlay.style.opacity = '1'
+                // Renkli baş harf katmanı yuvarlak köşelerde ve kenarlarda
+                // logonun altından sızıp kesik çizgi gibi görünüyordu.
+                const base = overlay.previousElementSibling as HTMLElement | null
+                if (base) base.style.visibility = 'hidden'
+                const ring = overlay.nextElementSibling as HTMLElement | null
+                if (ring) ring.style.opacity = '1'
+              }
             }}
             onError={e => {
               const overlay = e.currentTarget.parentElement
@@ -92,6 +100,10 @@ export function AccountAvatar({ account, size = 'md', className = '' }: Props) {
             }}
           />
         </div>
+      )}
+      {/* Logo yüklenince görünen ince çerçeve: beyaz logolar zeminde kaybolmasın */}
+      {iconSrc && (
+        <span className="absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-foreground/10 pointer-events-none opacity-0" aria-hidden />
       )}
     </div>
   )
