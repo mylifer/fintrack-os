@@ -6,7 +6,7 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { PrivacyToggle } from '@/components/layout/PrivacyToggle'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { openCommandPalette, shortcutLabel } from '@/components/layout/command-palette/useCommandPalette'
 import { resolveBudgetCategories } from '@/lib/utils/calculations'
 import { formatCompact, formatWhole } from '@/lib/utils/currency'
@@ -27,7 +27,8 @@ import { useCollapsed, useFavorites, type FavoriteKey } from './useSidebarPrefs'
    ardından "Favoriler" ve diğer gruplar sade gri başlıklarla gelir.
    Panel simgesi kenar çubuğunu yalnızca ikonlara daraltır.
    Alt menüsü olan satırlar (Hesaplar, Bütçeler, alt sayfası olanlar) aşağı
-   doğru açılmaz: kenar çubuğunun sağında ikinci bir panel kayarak açılır. */
+   doğru açılmaz: kenar çubuğunun yanında ikinci bir sütun açılır (Ayarlar
+   sütunu gibi içeriği iter). */
 
 const row = 'flex items-center gap-3 w-full rounded-[9px] text-[14px] font-medium transition-colors duration-100'
 const rowPad = (mini: boolean) => (mini ? 'justify-center h-9 w-9 mx-auto' : 'px-2.5 h-9')
@@ -107,6 +108,18 @@ function StarButton({ on, onToggle, label, hoverOnly = false }: { on: boolean; o
 
 const noopSubscribe = () => () => {}
 
+/** Nav şemasında bir öğenin hemen ardından gelen `sub` öğelerin href'leri. */
+function childrenOfHref(href: string): string[] {
+  for (const g of NAV_GROUPS) {
+    const i = g.items.findIndex(x => x.href === href)
+    if (i < 0) continue
+    const out: string[] = []
+    for (const it of g.items.slice(i + 1)) { if (!it.sub) break; out.push(it.href) }
+    return out
+  }
+  return []
+}
+
 export function SidebarPanel() {
   // Kısayol ipucu platforma bağlı (Mac'te ⌘K); sunucuda ve ilk karede "Ctrl K".
   const shortcut = useSyncExternalStore(noopSubscribe, shortcutLabel, () => 'Ctrl K')
@@ -123,27 +136,26 @@ export function SidebarPanel() {
   const [flyout, setFlyout] = useState<string | null>(null)
   const [shown, setShown] = useState<string | null>(null)
   if (flyout && flyout !== shown) setShown(flyout)
-  const asideRef = useRef<HTMLElement>(null)
 
-  // Sayfa değişince panel kapanır (render sırasında; effect bir kare geç kalır).
+  // Panelin ait olduğu bölüm: o bölümün sayfalarında gezinirken panel açık
+  // kalır, bölüm dışına çıkınca kapanır (render sırasında; effect bir kare geç kalır).
+  const inFlyoutSection = (href: string, path: string) => {
+    const item = NAV_GROUPS.flatMap(g => g.items).find(i => i.href === href)
+    if (!item) return false
+    const hrefs = [item.href, ...(childrenOfHref(item.href))]
+    return hrefs.some(h => path === h || path.startsWith(h + '/'))
+  }
   const [prevPath, setPrevPath] = useState(pathname)
   if (prevPath !== pathname) {
     setPrevPath(pathname)
-    setFlyout(null)
+    if (flyout && !inFlyoutSection(flyout, pathname)) setFlyout(null)
   }
 
   useEffect(() => {
     if (!flyout) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFlyout(null) }
-    const onDown = (e: PointerEvent) => {
-      if (asideRef.current && !asideRef.current.contains(e.target as Node)) setFlyout(null)
-    }
     document.addEventListener('keydown', onKey)
-    document.addEventListener('pointerdown', onDown)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.removeEventListener('pointerdown', onDown)
-    }
+    return () => document.removeEventListener('keydown', onKey)
   }, [flyout])
   const { collapsed: mini, setCollapsed } = useCollapsed()
   const { favorites: savedFavs, setFavorites } = useFavorites()
@@ -249,9 +261,10 @@ export function SidebarPanel() {
   }
 
   const close = () => setFlyout(null)
+  // Ayarlar sütunuyla aynı satır dili: seçili satır aksanlı hap.
   const flyLink = (active: boolean) =>
-    `flex items-center gap-2.5 w-full h-9 px-2.5 rounded-[9px] text-[14px] font-medium transition-colors duration-100 ${
-      active ? 'bg-secondary text-foreground' : 'text-foreground/85 hover:text-foreground hover:bg-secondary/60'
+    `flex items-center gap-2.5 w-full h-9 px-2.5 rounded-lg text-[13px] transition-colors duration-100 ${
+      active ? 'bg-primary/10 text-foreground font-semibold' : 'text-muted-foreground font-medium hover:text-foreground hover:bg-secondary/60'
     }`
 
   function flyoutBody(href: string) {
@@ -261,7 +274,7 @@ export function SidebarPanel() {
     if (item.expand === 'accounts') {
       return (
         <>
-          <Link href="/accounts" onClick={close} className={flyLink(pathname === '/accounts')}>
+          <Link href="/accounts" className={flyLink(pathname === '/accounts')}>
             <Ico as={WalletCards} />
             <span className="flex-1">Tüm Hesaplar</span>
           </Link>
@@ -270,7 +283,7 @@ export function SidebarPanel() {
             const key = `account:${account.id}` as const
             return (
               <div key={account.id} className="group relative">
-                <Link href={`/accounts/${account.id}`} onClick={close} className={`${flyLink(pathname === `/accounts/${account.id}`)} pr-8`}>
+                <Link href={`/accounts/${account.id}`} className={`${flyLink(pathname === `/accounts/${account.id}`)} pr-8`}>
                   <AccountAvatar account={account} size="xs" />
                   <span className="flex-1 min-w-0 truncate">{account.name}</span>
                   <span className={`flex-shrink-0 tabular-nums text-[12px] font-medium group-hover:opacity-0 transition-opacity ${account.balance < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
@@ -288,7 +301,7 @@ export function SidebarPanel() {
     if (item.expand === 'budgets') {
       return (
         <>
-          <Link href="/budgets" onClick={close} className={flyLink(pathname === '/budgets')}>
+          <Link href="/budgets" className={flyLink(pathname === '/budgets')}>
             <Ico as={PiggyBank} />
             <span className="flex-1">Tüm Bütçeler</span>
           </Link>
@@ -298,7 +311,7 @@ export function SidebarPanel() {
             const key = `budget:${budget.id}` as const
             return (
               <div key={budget.id} className="group relative">
-                <Link href={`/budgets/${budget.id}`} onClick={close} className={`${flyLink(pathname === `/budgets/${budget.id}`)} pr-8`}>
+                <Link href={`/budgets/${budget.id}`} className={`${flyLink(pathname === `/budgets/${budget.id}`)} pr-8`}>
                   {cats.length > 0 && (
                     <span className="flex items-center gap-0.5 flex-shrink-0">
                       {cats.slice(0, 3).map(c => <CategoryIcon key={c.id} icon={c.icon} color={c.color} size={12} />)}
@@ -316,12 +329,12 @@ export function SidebarPanel() {
 
     return (
       <>
-        <Link href={item.href} onClick={close} className={flyLink(activeHref === item.href)}>
+        <Link href={item.href} className={flyLink(activeHref === item.href)}>
           <Ico as={NAV_ICONS[item.href] ?? Circle} />
           <span className="flex-1">{item.label}</span>
         </Link>
         {(childrenOf[item.href] ?? []).map(child => (
-          <Link key={child.href} href={child.href} onClick={close} className={flyLink(activeHref === child.href)}>
+          <Link key={child.href} href={child.href} className={flyLink(activeHref === child.href)}>
             <span className="w-[18px] flex-shrink-0" aria-hidden />
             <span className="flex-1 min-w-0 truncate">{child.label}</span>
             {badgeFor(child)}
@@ -334,10 +347,10 @@ export function SidebarPanel() {
   const shownItem = shown ? NAV_GROUPS.flatMap(g => g.items).find(i => i.href === shown) : null
 
   return (
+    <>
     <aside
-      ref={asideRef}
       className={[
-        'hidden lg:flex print:hidden flex-col h-screen sticky top-0 z-40 shrink-0 bg-sidebar border-r border-border',
+        'hidden lg:flex print:hidden flex-col h-screen sticky top-0 shrink-0 bg-sidebar border-r border-border',
         'transition-[width] duration-200 motion-reduce:transition-none',
         mini ? 'w-[68px]' : 'w-64',
       ].join(' ')}
@@ -466,45 +479,54 @@ export function SidebarPanel() {
           {!mini && <span>Çıkış Yap</span>}
         </button>
       </div>
+    </aside>
 
-      {/* ── Yan panel ──
-         Kenar çubuğunun sağına yapışık durur, içeriği itmez (yeniden yerleşim
-         olmadığı için takılma da olmaz). Yalnızca transform + opacity canlanır. */}
+    {/* ── Yan sütun ──
+       Kenar çubuğunun yanına yerleşen gerçek bir sütun (Ayarlar sütunu gibi):
+       içeriği yana iter, kendi zemini ve kenar çizgisi var. Genişlik açılıp
+       kapanırken yumuşakça değişir; içerik sabit genişlikte kayarak belirir. */}
+    <div
+      id="sidebar-flyout"
+      role="region"
+      aria-label={shownItem?.label}
+      aria-hidden={!flyout}
+      inert={!flyout}
+      className={[
+        'hidden lg:block print:hidden h-screen sticky top-0 shrink-0 overflow-hidden',
+        'transition-[width] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+        flyout ? 'w-60' : 'w-0',
+      ].join(' ')}
+    >
       <div
-        id="sidebar-flyout"
-        role="region"
-        aria-label={shownItem?.label}
-        aria-hidden={!flyout}
-        inert={!flyout}
         className={[
-          'absolute top-0 left-full h-full w-[260px] bg-sidebar border-r border-border flex flex-col',
-          'shadow-[12px_0_32px_-16px_rgba(0,0,0,0.18)] dark:shadow-[12px_0_32px_-16px_rgba(0,0,0,0.6)]',
-          'transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform',
-          'motion-reduce:transition-none',
-          flyout ? 'translate-x-0 opacity-100' : '-translate-x-3 opacity-0 pointer-events-none',
+          'w-60 h-full flex flex-col bg-muted/30 border-r border-border',
+          'transition-[transform,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+          flyout ? 'translate-x-0 opacity-100' : '-translate-x-4 opacity-0',
         ].join(' ')}
       >
         {shownItem && (
           // Bölümler arası geçişte içerik yumuşakça yer değiştirir.
-          <div key={shownItem.href} className="flex flex-col min-h-0 h-full animate-in fade-in-0 slide-in-from-left-1 duration-200 motion-reduce:animate-none">
-            <div className="flex items-center gap-2 px-4 pt-6 pb-3 flex-shrink-0">
-              <span className="flex-1 min-w-0 truncate text-[15px] font-semibold text-foreground">{shownItem.label}</span>
+          <div key={shownItem.href} className="flex flex-col min-h-0 h-full animate-in fade-in-0 duration-200 motion-reduce:animate-none">
+            <div className="px-4 pt-5 pb-3 flex items-center gap-2 flex-shrink-0">
+              {(() => { const C = NAV_ICONS[shownItem.href] ?? Circle; return <C size={17} strokeWidth={1.75} className="text-primary flex-shrink-0" aria-hidden /> })()}
+              <span className="flex-1 min-w-0 truncate text-[15px] font-bold tracking-tight text-foreground">{shownItem.label}</span>
               <button
                 type="button"
                 onClick={close}
                 aria-label="Paneli kapat"
                 title="Kapat (Esc)"
-                className="w-7 h-7 rounded-[8px] flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                className="w-7 h-7 -mr-1 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
               >
                 <X size={16} strokeWidth={1.5} aria-hidden />
               </button>
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-4 flex flex-col gap-px">
+            <nav className="flex-1 min-h-0 overflow-y-auto px-2 pb-4 flex flex-col gap-0.5">
               {flyoutBody(shownItem.href)}
-            </div>
+            </nav>
           </div>
         )}
       </div>
-    </aside>
+    </div>
+    </>
   )
 }

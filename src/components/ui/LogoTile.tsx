@@ -11,7 +11,10 @@ import { useEffect, useRef, useState } from 'react'
      kesik/tırtıklı kenar oluşmaz,
    - logo yüklenene kadar görünen yedek (baş harf) katmanı, logo gelince
      tamamen gizlenir; kenarlardan sızmaz.
-   Logo yüklenemezse yalnızca yedek görünür. */
+   Logo yüklenemezse yalnızca yedek görünür.
+   Netlik: kaynak görsel kutunun ekrandaki piksel boyundan küçükse (çoğu
+   favicon 16–32 px gelir) büyütülmez; beyaz zeminde ortalanır. Yeterince
+   büyükse kutuyu doldurur. Böylece logolar hiçbir yerde bulanıklaşmaz. */
 
 interface Props {
   src: string | null
@@ -29,20 +32,34 @@ interface Props {
 export function LogoTile({ src, alt, box, fallback, fallbackBg, className = '', onError }: Props) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  // null: kutuyu doldur; sayı: düşük çözünürlüklü logonun çizileceği CSS px
+  const [smallPx, setSmallPx] = useState<number | null>(null)
   const imgRef = useRef<HTMLImageElement>(null)
   const loaded = !!src && loadedSrc === src
   const showImg = !!src && failedSrc !== src
 
+  function onReady(img: HTMLImageElement) {
+    // Kutunun cihaz pikseli boyu; kaynak bundan küçükse doldurmak bulanıklaştırır.
+    const box = img.parentElement?.clientWidth ?? img.clientWidth
+    const need = box * (window.devicePixelRatio || 1)
+    // Küçük kaynak CSS pikselinde en çok 1,25 kat büyütülür (gözle görülür
+    // bulanıklık sınırı) ve kutunun %80'ini geçmez.
+    setSmallPx(img.naturalWidth >= need * 0.9 ? null : Math.min(box * 0.8, img.naturalWidth * 1.25))
+    setLoadedSrc(src)
+  }
+
   // Önbellekteki görsel, React olayları bağlanmadan yüklenmiş olabilir.
   useEffect(() => {
     const img = imgRef.current
-    if (src && img?.complete && img.naturalWidth > 0) setLoadedSrc(src)
+    if (src && img?.complete && img.naturalWidth > 0) onReady(img)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca kaynak değişince
   }, [src])
 
   return (
     <span
       className={`${box} relative inline-flex flex-shrink-0 overflow-hidden select-none ${className}`}
-      style={{ borderRadius: '24%' }}
+      // Küçük logo ortalandığında kutunun zemini de beyaz kalsın.
+      style={{ borderRadius: '24%', background: loaded && smallPx !== null ? '#fff' : undefined }}
     >
       {!loaded && (
         <span className="absolute inset-0 flex items-center justify-center" style={{ background: fallbackBg }}>
@@ -55,8 +72,13 @@ export function LogoTile({ src, alt, box, fallback, fallbackBg, className = '', 
           ref={imgRef}
           src={src}
           alt={alt}
-          className={`absolute inset-0 w-full h-full object-cover bg-white ${loaded ? 'opacity-100' : 'opacity-0'}`}
-          onLoad={() => setLoadedSrc(src)}
+          className={[
+            'absolute bg-white',
+            smallPx === null ? 'inset-0 w-full h-full object-cover' : 'inset-0 m-auto object-contain',
+            loaded ? 'opacity-100' : 'opacity-0',
+          ].join(' ')}
+          style={smallPx === null ? undefined : { width: smallPx, height: smallPx }}
+          onLoad={e => onReady(e.currentTarget)}
           onError={() => { setFailedSrc(src); onError?.() }}
         />
       )}

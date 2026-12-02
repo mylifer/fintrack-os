@@ -248,7 +248,7 @@ export const TxIcon = memo(function TxIcon({
 function Favicon({ domain, alt, onError }: { domain: string; alt: string; onError: () => void }) {
   return (
     <LogoTile
-      src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`}
+      src={`https://www.google.com/s2/favicons?domain=${domain}&sz=128`}
       alt={alt}
       box="w-5 h-5"
       fallback={null}
