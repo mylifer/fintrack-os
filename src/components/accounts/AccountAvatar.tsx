@@ -63,7 +63,7 @@ export function AccountAvatar({ account, size = 'md', className = '' }: Props) {
   const ownIcon = account.icon && (onlineLogos || account.icon.startsWith('data:')) ? account.icon : null
   const bankDomain = onlineLogos ? getBankDomain(account.name) : null
   const iconSrc = ownIcon
-    ?? (bankDomain ? `https://www.google.com/s2/favicons?domain=${bankDomain}&sz=64` : null)
+    ?? (bankDomain ? `https://www.google.com/s2/favicons?domain=${bankDomain}&sz=128` : null)
 
   return (
     <LogoTile
