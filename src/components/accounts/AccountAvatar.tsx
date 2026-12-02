@@ -1,6 +1,7 @@
 'use client'
 
 import { usePrivacyStore } from '@/store/privacy.store'
+import { LogoTile } from '@/components/ui/LogoTile'
 
 /* Banka markaları: alan adı favicon için, renk çevrimdışı rozet için (çevrimiçi
    logolar gizlilik ayarıyla kapalıyken de banka tanınır kalsın). */
@@ -40,7 +41,7 @@ export function getBankDomain(name: string): string | null {
 }
 
 const SIZES = {
-  xs: { box: 'w-5 h-5',    text: 'text-[8px]',  pad: 'p-[3px]' },
+  xs: { box: 'w-5 h-5',    text: 'text-[8px]',  pad: 'p-[2px]' },
   sm: { box: 'w-8 h-8',    text: 'text-[10px]', pad: 'p-1.5' },
   md: { box: 'w-10 h-10',  text: 'text-xs',     pad: 'p-1.5' },
   lg: { box: 'w-14 h-14',  text: 'text-base',   pad: 'p-2.5' },
@@ -65,34 +66,13 @@ export function AccountAvatar({ account, size = 'md', className = '' }: Props) {
     ?? (bankDomain ? `https://www.google.com/s2/favicons?domain=${bankDomain}&sz=64` : null)
 
   return (
-    <div className={`${s.box} flex-shrink-0 relative overflow-hidden rounded-md ${className}`}>
-      {/* Base: colored initial — always visible, serves as fallback */}
-      <div
-        className={`absolute inset-0 flex items-center justify-center ${s.text} font-bold text-white`}
-        style={{ background: account.color }}
-      >
-        {initial}
-      </div>
-
-      {/* Overlay: transparent until image loads, so initial shows immediately */}
-      {iconSrc && (
-        <div className={`absolute inset-0 bg-card flex items-center justify-center ${s.pad} opacity-0`}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- dış/kullanıcı kaynaklı küçük ikon (data: URL ya da favicon); next/image optimizasyonu bu kaynaklara uygulanamaz */}
-          <img
-            src={iconSrc}
-            alt={account.name}
-            className="max-w-full max-h-full object-contain"
-            onLoad={e => {
-              const overlay = e.currentTarget.parentElement
-              if (overlay) overlay.style.opacity = '1'
-            }}
-            onError={e => {
-              const overlay = e.currentTarget.parentElement
-              if (overlay) overlay.style.display = 'none'
-            }}
-          />
-        </div>
-      )}
-    </div>
+    <LogoTile
+      src={iconSrc}
+      alt={account.name}
+      box={s.box}
+      className={className}
+      fallbackBg={account.color}
+      fallback={<span className={`${s.text} font-bold text-white`}>{initial}</span>}
+    />
   )
 }
