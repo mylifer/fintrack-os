@@ -376,12 +376,12 @@ export function SidebarPanel() {
           type="button"
           onClick={openCommandPalette}
           title={mini ? `Ara (${shortcut})` : undefined}
-          aria-label="Ara"
+          aria-label={mini ? 'Ara…' : undefined}
           aria-keyshortcuts="Control+K Meta+K"
           className={`${row} ${rowPad(mini)} ${rowState(false)} !text-muted-foreground`}
         >
           <Ico as={Search} />
-          {!mini && <span className="flex-1 text-left">Ara</span>}
+          {!mini && <span className="flex-1 text-left">Ara…</span>}
           {!mini && <kbd className="font-sans text-[11px] text-muted-foreground/80">{shortcut}</kbd>}
         </button>
       </div>
