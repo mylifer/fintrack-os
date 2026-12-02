@@ -11,6 +11,29 @@ function Preview({ variant }: { variant: SidebarVariant }) {
     <span className={`h-1 rounded-full ${muted ? 'bg-muted-foreground/30' : 'bg-foreground/60'}`} style={{ width: w }} />
   )
 
+  if (variant === 'panel') {
+    const dot = (cls = 'bg-muted-foreground/35') => <span className={`w-1.5 h-1.5 rounded-[2px] flex-shrink-0 ${cls}`} />
+    return (
+      <div className="w-[86px] flex-shrink-0 rounded-lg border border-border bg-background overflow-hidden" aria-hidden>
+        <div className="px-1.5 pt-2 pb-1.5 flex items-center gap-1">
+          <span className="w-2.5 h-2.5 rounded-[3px] bg-primary" />
+          {bar('22px', false)}
+          <span className="ml-auto w-2 h-1.5 rounded-[2px] border border-muted-foreground/40" />
+        </div>
+        <div className="px-1 pb-1.5 flex flex-col gap-0.5">
+          <div className="h-3 flex items-center gap-1 px-1 rounded bg-secondary">{dot()}{bar('26px', false)}</div>
+          {[0, 1, 2].map(i => (
+            <div key={i} className="h-3 flex items-center gap-1 px-1">{dot()}{bar(i === 1 ? '30px' : '22px')}</div>
+          ))}
+          <div className="px-1 pt-1">{bar('14px')}</div>
+          {['bg-violet-500', 'bg-lime-400', 'bg-blue-400'].map((c, i) => (
+            <div key={c} className="h-3 flex items-center gap-1 px-1">{dot(c)}{bar(i === 0 ? '24px' : '28px')}</div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
   if (variant === 'compact') {
     return (
       <div className="w-[86px] flex-shrink-0 rounded-lg border border-border bg-background overflow-hidden" aria-hidden>
