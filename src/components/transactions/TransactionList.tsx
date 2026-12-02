@@ -22,6 +22,7 @@ import { SplitCountBadge } from '@/components/transactions/SplitCountBadge'
 import { focusedSplitShare, focusedCategoryId } from '@/lib/utils/categorySplits'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { BrandLogo } from '@/components/subscriptions/BrandLogo'
+import { LogoTile } from '@/components/ui/LogoTile'
 import { detectBrand } from '@/lib/subscriptions/brands'
 import { getBrandDomain } from '@/lib/people/brands'
 import { usePrivacyStore } from '@/store/privacy.store'
@@ -246,15 +247,14 @@ export const TxIcon = memo(function TxIcon({
 // açıklamadan alıcıya düşen satırlarda hiza/ölçü değişmesin.
 function Favicon({ domain, alt, onError }: { domain: string; alt: string; onError: () => void }) {
   return (
-    <span className="w-5 h-5 flex-shrink-0 inline-flex items-center justify-center rounded-md overflow-hidden bg-card border border-border p-[3px]">
-      {/* eslint-disable-next-line @next/next/no-img-element -- dış/kullanıcı kaynaklı küçük ikon (data: URL ya da favicon); next/image optimizasyonu bu kaynaklara uygulanamaz */}
-      <img
-        src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`}
-        alt={alt}
-        className="max-w-full max-h-full object-contain"
-        onError={onError}
-      />
-    </span>
+    <LogoTile
+      src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`}
+      alt={alt}
+      box="w-5 h-5"
+      fallback={null}
+      fallbackBg="var(--muted)"
+      onError={onError}
+    />
   )
 }
 
