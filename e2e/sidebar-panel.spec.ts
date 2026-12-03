@@ -57,7 +57,8 @@ test('net varlık şeridi geçen aya göre değişimi gösterir', async ({ page 
   await form.getByRole('button', { name: /^Kaydet/ }).last().click()
   await expect(form).toBeHidden()
 
+  // Hem oran hem tutar görünür: "ne kadar eridi" sorusu ikisi birlikteyken yanıtlanır
   const netWorth = page.locator('a[title^="Toplam net varlık"]')
-  await expect(netWorth).toContainText('▼')
-  await expect(netWorth).toHaveAttribute('title', /geçen aya göre −/)
+  await expect(netWorth).toContainText('geçen aya göre')
+  await expect(netWorth).toContainText('▼ %20,0 · −₺5.000')
 })

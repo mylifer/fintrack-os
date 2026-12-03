@@ -7,10 +7,11 @@ import { PrivacyToggle } from '@/components/layout/PrivacyToggle'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { resolveBudgetCategories } from '@/lib/utils/calculations'
-import { formatCompact, formatCurrency, formatWhole } from '@/lib/utils/currency'
+import { formatCompact, formatWhole } from '@/lib/utils/currency'
 import { Icon, Chevron, IC } from './icons'
 import { NAV_GROUPS } from './nav'
 import { useSidebarData } from './useSidebarData'
+import { NetWorthTrend } from './NetWorthTrend'
 import { SearchTrigger } from '@/components/layout/command-palette/SearchTrigger'
 
 /* ── Varyant: RAFİNE ──────────────────────────────────────────────────────
@@ -44,7 +45,7 @@ function subItemCls(active: boolean, withIcon = false) {
 export function SidebarRefined() {
   const {
     pathname, accounts, budgets, allCategories, dueCount, paymentAlertCount, draftCount,
-    totalWealth, animTotalWealth, trendAmount,
+    totalWealth, animTotalWealth, trendAmount, trendPct,
     isOnAccounts, accountsOpen, setAccountsOpen,
     isOnBudgets, budgetsOpen, setBudgetsOpen,
     handleSignOut,
@@ -223,11 +224,7 @@ export function SidebarRefined() {
           {formatCompact(animTotalWealth)}
         </div>
         <div className="flex items-center gap-1.5 mt-1">
-          {trendAmount !== 0 && (
-            <span className={`text-xs font-semibold tabular-nums ${trendAmount >= 0 ? 'text-green-500' : 'text-destructive'}`}>
-              {trendAmount >= 0 ? '▲' : '▼'} {formatCurrency(Math.abs(trendAmount))}
-            </span>
-          )}
+          <NetWorthTrend amount={trendAmount} pct={trendPct} className="text-xs" />
           <span className="text-xs text-muted-foreground">geçen aya göre</span>
         </div>
       </div>

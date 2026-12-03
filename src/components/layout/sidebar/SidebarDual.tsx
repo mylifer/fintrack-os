@@ -11,6 +11,7 @@ import { Icon, IC } from './icons'
 import { NAV_GROUPS, activeNavHref } from './nav'
 import { NavTree, defaultBadge, rolledUpBadge, type NavTreeStyles } from './NavTree'
 import { useSidebarData } from './useSidebarData'
+import { NetWorthTrend } from './NetWorthTrend'
 
 /* ── Varyant: ÇİFT PANEL (varsayılan) ──────────────────────────────────────────────────
    Solda dört bölümlük dar bir ray (Genel · Analiz · Planlama · Kişiler),
@@ -126,11 +127,7 @@ export function SidebarDual() {
             <span className={`text-lg font-semibold tabular-nums ${totalWealth >= 0 ? 'text-foreground' : 'text-destructive'}`}>
               {formatCompact(animTotalWealth)}
             </span>
-            {trendAmount !== 0 && trendPct !== null && (
-              <span className={`text-[10.5px] font-bold tabular-nums ${trendAmount >= 0 ? 'text-green-500' : 'text-destructive'}`} title="Geçen aya göre">
-                {trendAmount >= 0 ? '▲' : '▼'} %{Math.abs(trendPct).toFixed(1).replace('.', ',')}
-              </span>
-            )}
+            <NetWorthTrend amount={trendAmount} pct={trendPct} />
           </div>
         </div>
       </div>
