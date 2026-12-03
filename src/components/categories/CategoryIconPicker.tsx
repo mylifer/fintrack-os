@@ -98,7 +98,7 @@ export function CategoryIconPicker({ icon, color, onChange }: Props) {
               autoFocus
               className="w-full text-xs px-3 h-8 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:border-primary"
             />
-            <div className="text-[10px] text-muted-foreground mt-1 px-1">
+            <div className="text-xs text-muted-foreground mt-1 px-1">
               {visibleIcons.length.toLocaleString()} ikon
             </div>
           </div>
@@ -106,10 +106,10 @@ export function CategoryIconPicker({ icon, color, onChange }: Props) {
           {/* Color palette */}
           <div className="px-3 pt-2.5 pb-2.5 border-b border-border flex-shrink-0">
             <div className="flex items-center justify-between mb-1.5">
-              <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">Renk</div>
+              <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Renk</div>
               {/* Paletin dışındaki her renk için tarayıcının renk seçicisi */}
               <label
-                className="relative flex items-center gap-1.5 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
+                className="relative flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                 title="Paletin dışında bir renk seç"
               >
                 <span

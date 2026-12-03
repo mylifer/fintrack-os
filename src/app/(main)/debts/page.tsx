@@ -677,7 +677,7 @@ export default function DebtsPage() {
               onClick={() => setShowSettled(v => !v)}
               className="flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
             >
-              <span className={`text-[10px] transition-transform ${showSettled ? 'rotate-90' : ''}`}>▶</span>
+              <span className={`text-xs transition-transform ${showSettled ? 'rotate-90' : ''}`}>▶</span>
               Kapatılanlar ({settledDebts.length})
             </button>
             {showSettled && (

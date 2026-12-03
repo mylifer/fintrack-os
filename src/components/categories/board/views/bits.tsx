@@ -36,7 +36,7 @@ export function CategoryLabel({
       <CategoryIcon icon={category.icon} color={category.color} size={compact ? 12 : 16} />
       <span className="min-w-0 truncate">
         {path && (
-          <span className={`text-muted-foreground/70 ${compact ? 'text-[11px]' : 'text-xs'}`}>
+          <span className={`text-muted-foreground/70 ${compact ? 'text-xs' : 'text-xs'}`}>
             {path} ›{' '}
           </span>
         )}
@@ -47,13 +47,13 @@ export function CategoryLabel({
       {childCount > 0 && (
         <span
           title={`${childCount} alt kategori — tutar ve işlem sayısı alt kategorileri de kapsar`}
-          className="text-[10px] tabular-nums text-muted-foreground/60 whitespace-nowrap"
+          className="text-xs tabular-nums text-muted-foreground/60 whitespace-nowrap"
         >
           {childCount} alt
         </span>
       )}
       {category.isSystem && (
-        <span title="Sistem kategorisi — arşivlenemez" className="text-[9px] text-muted-foreground/40 whitespace-nowrap">
+        <span title="Sistem kategorisi — arşivlenemez" className="text-xs text-muted-foreground/40 whitespace-nowrap">
           sistem
         </span>
       )}

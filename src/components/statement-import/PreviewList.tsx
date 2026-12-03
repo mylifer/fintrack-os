@@ -97,12 +97,12 @@ function Amount({ row, quiet, recorded }: { row: PlanRow; quiet?: boolean; recor
         {credit ? '+' : ''}{formatCurrency(Math.abs(row.amount))}
       </div>
       {row.installment && row.installment.count > 1 && row.installment.total > 0 && (
-        <div className="text-[11px] text-muted-foreground tabular-nums" title={`Alımın toplam tutarı (${row.installment.count} taksit)`}>
+        <div className="text-xs text-muted-foreground tabular-nums" title={`Alımın toplam tutarı (${row.installment.count} taksit)`}>
           toplam {credit ? '+' : ''}{formatCurrency(row.installment.total)}
         </div>
       )}
-      {recorded !== undefined && <div className="text-[11px] font-medium text-primary tabular-nums" title="Kayda bu tutarla girer">kayıt {credit ? '+' : ''}{formatCurrency(recorded)}</div>}
-      {row.foreign && <div className="text-[11px] text-muted-foreground tabular-nums">{row.foreign.amount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} {row.foreign.currency}</div>}
+      {recorded !== undefined && <div className="text-xs font-medium text-primary tabular-nums" title="Kayda bu tutarla girer">kayıt {credit ? '+' : ''}{formatCurrency(recorded)}</div>}
+      {row.foreign && <div className="text-xs text-muted-foreground tabular-nums">{row.foreign.amount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} {row.foreign.currency}</div>}
     </div>
   )
 }
@@ -236,7 +236,7 @@ export function PreviewList(props: ListProps) {
       <div className="flex items-center gap-1.5 min-w-0 text-xs">
         <span className="truncate font-medium" title={r.options[sel].label}>{r.options[sel].label}</span>
         {props.autoKeys.has(r.key) && (
-          <span className="flex-shrink-0 rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary" title="Önerilen karar otomatik uygulandı">otomatik</span>
+          <span className="flex-shrink-0 rounded-full bg-primary/10 px-1.5 py-px text-xs font-semibold text-primary" title="Önerilen karar otomatik uygulandı">otomatik</span>
         )}
         {r.options.length > 1 && (
           <button type="button" aria-expanded={open} aria-label={`${r.title} kararını değiştir`}
@@ -265,7 +265,7 @@ export function PreviewList(props: ListProps) {
               className={cn('rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 on ? 'border-primary bg-primary text-primary-foreground'
                   : r.recommended === i ? 'border-dashed border-primary/60 bg-background hover:bg-muted' : 'border-border bg-background hover:bg-muted')}>
-              {o.label}{r.recommended === i && !on && <span className="ml-1 text-[10px] font-semibold text-primary">önerilen</span>}
+              {o.label}{r.recommended === i && !on && <span className="ml-1 text-xs font-semibold text-primary">önerilen</span>}
             </button>
           )
         })}
@@ -277,7 +277,7 @@ export function PreviewList(props: ListProps) {
      Tarih | Açıklama | Alıcı | Kategori | Karar | Tutar | ⋯ */
   const COLS = 'md:grid-cols-[52px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)_260px_110px_32px]'
   const headerRow = (
-    <div className={cn('hidden md:grid gap-x-3 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground border-b border-border/60', COLS)}>
+    <div className={cn('hidden md:grid gap-x-3 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground border-b border-border/60', COLS)}>
       <span>Tarih</span><span>Açıklama</span><span>Alıcı</span><span>Kategori</span><span>Karar</span><span className="text-right">Tutar</span><span />
     </div>
   )
@@ -313,7 +313,7 @@ export function PreviewList(props: ListProps) {
           <div className="mt-0.5 flex md:hidden items-center gap-1.5 text-xs text-muted-foreground min-w-0 overflow-hidden whitespace-nowrap">
             {[recipientCell(r), categoryCell(r)].filter(Boolean).flatMap((b, i) => (i ? [<Dot key={`m${i}`} />, <span key={`c${i}`} className="contents">{b}</span>] : [<span key={`c${i}`} className="contents">{b}</span>]))}
           </div>
-          {extra && <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground min-w-0 overflow-hidden whitespace-nowrap">{extra}</div>}
+          {extra && <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground min-w-0 overflow-hidden whitespace-nowrap">{extra}</div>}
         </div>
         <div className="hidden md:flex text-xs text-muted-foreground min-w-0">{recipientCell(r)}</div>
         <div className="hidden md:flex text-xs text-muted-foreground min-w-0">{categoryCell(r)}</div>
@@ -404,7 +404,7 @@ export function PreviewList(props: ListProps) {
             const sum = sumMinor(part)
             return (
               <div key={label}>
-                <div className="flex justify-between px-4 py-1.5 bg-muted/50 text-[11px] font-semibold text-muted-foreground tabular-nums">
+                <div className="flex justify-between px-4 py-1.5 bg-muted/50 text-xs font-semibold text-muted-foreground tabular-nums">
                   <span>{label} <span className="font-normal">{part.length}</span></span>
                   <span>{sum < 0 ? '+' : ''}{formatCurrency(Math.abs(sum))}</span>
                 </div>
@@ -429,7 +429,7 @@ export function PreviewList(props: ListProps) {
               </h2>
               <span className="text-xs text-muted-foreground/80 hidden md:inline truncate">{meta(s).hint}</span>
               {(() => { const n = list.filter(r => problemByKey.has(r.key)).length; return n > 0 && (
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive whitespace-nowrap">{n} eksik</span>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive whitespace-nowrap">{n} eksik</span>
               ) })()}
               <span className="flex-1" />
               {s === 'review' && autoCount > 0

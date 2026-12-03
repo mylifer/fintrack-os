@@ -61,8 +61,8 @@ function Card({ c, selected, onPick, wide }: { c: RefundCandidate; selected: boo
       <span className={cn('block', wide ? 'text-right flex-none' : 'mt-1')}>
         <span className="block text-sm font-semibold tabular-nums">{formatCurrency(c.amount)}</span>
         {c.exact
-          ? <span className="inline-block rounded-full bg-green-600/10 px-1.5 text-[11px] font-semibold text-green-700 dark:text-green-400">Tutar tutuyor</span>
-          : <span className="block text-[11px] text-muted-foreground">kısmi iade</span>}
+          ? <span className="inline-block rounded-full bg-green-600/10 px-1.5 text-xs font-semibold text-green-700 dark:text-green-400">Tutar tutuyor</span>
+          : <span className="block text-xs text-muted-foreground">kısmi iade</span>}
       </span>
     </button>
   )

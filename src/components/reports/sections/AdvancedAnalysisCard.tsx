@@ -57,7 +57,7 @@ export function AdvancedAnalysisCard({
 
             {/* Period comparison table */}
             <div className="p-5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
                 Dönem Karşılaştırması
               </div>
               {comparisonData.length === 0 ? (
@@ -105,7 +105,7 @@ export function AdvancedAnalysisCard({
                       className="w-2 h-2 rounded-sm flex-shrink-0"
                       style={{ background: activeTrendCat.color }}
                     />
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       Son 6 Ay — {activeTrendCat.name}
                     </span>
                   </div>
@@ -127,11 +127,11 @@ export function AdvancedAnalysisCard({
 
 function PctBadge({ pct }: { pct: number }) {
   if (!isFinite(pct) || Math.abs(pct) < 0.5) {
-    return <span className="text-[11px] text-muted-foreground tabular-nums w-12 text-right">—</span>
+    return <span className="text-xs text-muted-foreground tabular-nums w-12 text-right">—</span>
   }
   const up = pct > 0
   return (
-    <span className={['text-[11px] font-semibold tabular-nums w-12 text-right', up ? 'text-destructive' : 'text-green-600'].join(' ')}>
+    <span className={['text-xs font-semibold tabular-nums w-12 text-right', up ? 'text-destructive' : 'text-green-600'].join(' ')}>
       {up ? '+' : ''}{pct.toFixed(0)}%
     </span>
   )

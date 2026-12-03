@@ -92,7 +92,7 @@ function PayForm({ row, accounts, onClose }: { row: PaymentRow; accounts: Accoun
         <TargetMark target={target} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium truncate">{target.name}</div>
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             {monthTitle(row.month)} · vade {formatDate(row.dueDate, 'd MMMM')} · {fmtAmount(row)}
           </div>
         </div>
@@ -112,7 +112,7 @@ function PayForm({ row, accounts, onClose }: { row: PaymentRow; accounts: Accoun
         autoFocus
       />
       {converted !== null && from && (
-        <p className="text-[11px] text-muted-foreground -mt-1">
+        <p className="text-xs text-muted-foreground -mt-1">
           ≈ {formatCurrency(converted, from.currency)} olarak {from.name} hesabından çıkar (güncel kurla).
         </p>
       )}
@@ -139,7 +139,7 @@ function PayForm({ row, accounts, onClose }: { row: PaymentRow; accounts: Accoun
         <Checkbox checked={createTx} onChange={() => setCreateTx(v => !v)} aria-label="Hesaptan işlem olarak kaydet" className="mt-0.5" />
         <button type="button" onClick={() => setCreateTx(v => !v)} className="text-left min-w-0">
           <span className="block text-sm font-medium">Hesaptan işlem olarak kaydet</span>
-          <span className="block text-[11px] text-muted-foreground">
+          <span className="block text-xs text-muted-foreground">
             {createTx
               ? txExplain
               : 'Yalnızca bu ay ödendi olarak işaretlenir; hiçbir bakiye değişmez. Ödemeyi zaten işlem olarak girdiysen bunu seç.'}
@@ -148,7 +148,7 @@ function PayForm({ row, accounts, onClose }: { row: PaymentRow; accounts: Accoun
       </div>
 
       {createTx && date > today() && (
-        <p className="text-[11px] text-sky-600">İleri tarihli işlem, tarihi gelince bildirim merkezinde onay bekler.</p>
+        <p className="text-xs text-sky-600">İleri tarihli işlem, tarihi gelince bildirim merkezinde onay bekler.</p>
       )}
 
       {error && <p className="text-[12px] text-destructive">{error}</p>}

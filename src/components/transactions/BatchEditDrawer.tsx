@@ -237,7 +237,7 @@ export function BatchEditDrawer({
                 placeholder="ör. iş, tatil (virgülle ayır)"
                 className="w-full h-9 rounded-xl border border-input bg-transparent px-3 text-xs text-foreground outline-none focus:border-ring placeholder:text-muted-foreground/60"
               />
-              <p className="mt-1.5 text-[11px] text-muted-foreground/70">Mevcut etiketlerin üstüne eklenir, silmez.</p>
+              <p className="mt-1.5 text-xs text-muted-foreground/70">Mevcut etiketlerin üstüne eklenir, silmez.</p>
             </div>
           )}
         </div>
@@ -263,7 +263,7 @@ export function BatchEditDrawer({
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
             Miktar / Tür
           </div>
-          <p className="mt-1.5 text-[11px] text-muted-foreground/70 leading-relaxed">
+          <p className="mt-1.5 text-xs text-muted-foreground/70 leading-relaxed">
             Borç ve taksit mutabakatını bozmamak için toplu düzenlemede değiştirilemez. Tek tek düzenleyerek değiştir.
           </p>
         </div>

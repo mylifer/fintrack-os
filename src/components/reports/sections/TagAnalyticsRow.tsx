@@ -68,7 +68,7 @@ export function TagAnalyticsRow({
                     href={`/tags/${encodeURIComponent(t.name)}`}
                     className="group flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-accent transition-colors"
                   >
-                    <span className="text-[11px] tabular-nums text-muted-foreground w-4 text-right flex-shrink-0">{i + 1}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground w-4 text-right flex-shrink-0">{i + 1}</span>
                     <span className="w-2.5 h-2.5 rounded-sm flex-shrink-0" style={{ background: t.color }} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">

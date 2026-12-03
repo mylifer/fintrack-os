@@ -353,7 +353,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
                 </div>
               )
             })}
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Tutar için ya &quot;Tutar&quot; sütununu ya da &quot;Borç/Alacak&quot; sütunlarını seçin.
               Borç/Alacak seçiliyse Tutar yok sayılır.
             </div>
@@ -386,7 +386,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
           {/* Preview row */}
           {parsed.rows[0] && (
             <div className="rounded-xl bg-muted/40 p-3 flex flex-col gap-1">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">İlk Satır</div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">İlk Satır</div>
               {ALL_FIELDS.filter(f => mapping[f]).map(f => (
                 <div key={f} className="flex gap-2 text-xs">
                   <span className="text-muted-foreground w-32 flex-shrink-0">{APP_FIELD_LABELS[f].replace(' (opsiyonel)', '')}:</span>
@@ -473,7 +473,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
                       <td className="px-2 py-1.5 whitespace-nowrap tabular-nums">{formatDate(t.date, 'd MMM yy')}</td>
                       <td className="px-2 py-1.5 max-w-56">
                         <div className="truncate" title={t.description}>{t.description}</div>
-                        {dupes.has(i) && <div className="text-[10px] text-amber-600">Hesapta zaten var</div>}
+                        {dupes.has(i) && <div className="text-xs text-amber-600">Hesapta zaten var</div>}
                       </td>
                       <td className="px-2 py-1.5 text-muted-foreground truncate max-w-32">
                         {t.categoryId ? catName.get(t.categoryId) ?? '—' : '—'}

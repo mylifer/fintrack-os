@@ -813,7 +813,7 @@ export function StatementImport() {
                 </li>
               ))}
             </ul>
-            <span className="text-[11px] text-muted-foreground pl-6">
+            <span className="text-xs text-muted-foreground pl-6">
               Kayıtlarla birlikte yazılır ve birlikte geri alınır. <Link href="/kart-takvimi" className="underline">Kart Takvimi</Link>
             </span>
           </div>
@@ -904,7 +904,7 @@ export function StatementImport() {
               )}
               {showTodo && remaining.length > 0 && (
                 <div className="absolute bottom-full left-0 mb-2 w-[min(22rem,calc(100vw-2rem))] max-h-72 overflow-y-auto rounded-xl border border-border bg-popover shadow-lg p-1.5">
-                  <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground">Kalanlar</div>
+                  <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">Kalanlar</div>
                   {remaining.map(t => (
                     <button
                       key={t.row.key}

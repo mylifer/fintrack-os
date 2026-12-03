@@ -187,7 +187,7 @@ export function CategoryBoard() {
                   }`}
                 >
                   {SCOPE_LABELS[s]}
-                  <span className="text-[10px] tabular-nums text-muted-foreground">{rootCount(s)}</span>
+                  <span className="text-xs tabular-nums text-muted-foreground">{rootCount(s)}</span>
                 </button>
               ))}
             </div>
@@ -315,7 +315,7 @@ export function CategoryBoard() {
                 onClick={() => setShowArchived(v => !v)}
                 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
               >
-                <span className={`text-[10px] transition-transform ${showArchived ? 'rotate-90' : ''}`}>▶</span>
+                <span className={`text-xs transition-transform ${showArchived ? 'rotate-90' : ''}`}>▶</span>
                 Arşivlenenler ({archived.length})
               </button>
 

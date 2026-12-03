@@ -65,7 +65,7 @@ export function ClosedPositions({
         <span className={`text-xs tabular-nums font-medium ${pnlColor(realizedTotal)}`}>
           {fmtSigned(realizedTotal)}
         </span>
-        <span className="ml-auto text-[11px] text-muted-foreground hidden sm:block">
+        <span className="ml-auto text-xs text-muted-foreground hidden sm:block">
           Tamamı satılan varlıklar · geçmiş grafiği için satıra tıklayın
         </span>
       </div>
@@ -76,7 +76,7 @@ export function ClosedPositions({
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[720px]">
             <thead>
-              <tr className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              <tr className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 <th className="px-5 py-2 text-left font-medium">Varlık</th>
                 <th className="px-3 py-2 text-left font-medium">Dönem</th>
                 <th className="px-3 py-2 text-right font-medium">Alış</th>
@@ -105,11 +105,11 @@ export function ClosedPositions({
                           className="flex items-center gap-2 text-left"
                           onClick={e => { e.stopPropagation(); setOpen(isOpen ? null : c.asset) }}
                         >
-                          <span className="text-[10px] text-muted-foreground w-3">{isOpen ? '▾' : '▸'}</span>
+                          <span className="text-xs text-muted-foreground w-3">{isOpen ? '▾' : '▸'}</span>
                           <ClassDot cls={assetClass(c.asset)} />
                           <span className="font-medium text-foreground">{meta.label}</span>
                           {meta.subLabel && (
-                            <span className="text-[11px] text-muted-foreground truncate max-w-[220px]" title={meta.subLabel}>
+                            <span className="text-xs text-muted-foreground truncate max-w-[220px]" title={meta.subLabel}>
                               {meta.subLabel}
                             </span>
                           )}
@@ -117,13 +117,13 @@ export function ClosedPositions({
                       </td>
                       <td className="px-3 py-2.5 text-[12px] text-muted-foreground tabular-nums whitespace-nowrap">
                         {formatDate(c.firstBuy)} – {formatDate(c.lastSell)}
-                        <span className="ml-1.5 text-[11px]">({fmtDuration(c.daysHeld)})</span>
+                        <span className="ml-1.5 text-xs">({fmtDuration(c.daysHeld)})</span>
                       </td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-foreground/90">{formatCurrency(c.bought)}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-foreground/90">{formatCurrency(c.sold)}</td>
                       <td className={`px-3 py-2.5 text-right tabular-nums font-medium ${pnlColor(c.realized)}`}>
                         {fmtSigned(c.realized)}
-                        {c.realizedPct !== null && <span className="ml-1.5 text-[11px] font-normal">{fmtPct(c.realizedPct)}</span>}
+                        {c.realizedPct !== null && <span className="ml-1.5 text-xs font-normal">{fmtPct(c.realizedPct)}</span>}
                       </td>
                       <td className={`px-3 py-2.5 text-right tabular-nums ${c.xirr === null ? 'text-muted-foreground' : pnlColor(c.xirr)}`}>
                         {c.xirr === null ? '—' : fmtPct(c.xirr * 100)}
@@ -203,7 +203,7 @@ function ClosedDetail({
       <div className="rounded-xl border border-border/60 bg-card overflow-hidden">
         <div className="px-5 h-10 flex items-center border-b border-border/60">
           <span className="text-sm font-semibold text-foreground/90">{label} işlemleri</span>
-          <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{assetTxs.length} işlem</span>
+          <span className="ml-auto text-xs tabular-nums text-muted-foreground">{assetTxs.length} işlem</span>
         </div>
         <TransactionTable
           transactions={assetTxs}

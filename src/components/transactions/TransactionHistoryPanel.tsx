@@ -193,18 +193,18 @@ export function TransactionHistoryPanel({ txId, currency }: {
                       </span>
                       <span className="text-xs font-semibold">{ACTION_LABEL[row.action] ?? row.action}</span>
                       {row.source && (
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           · {SOURCE_LABEL[row.source] ?? row.source}
                         </span>
                       )}
                       {row.device && (
-                        <span className="text-[11px] text-muted-foreground">· {row.device}</span>
+                        <span className="text-xs text-muted-foreground">· {row.device}</span>
                       )}
                     </div>
                     {changes.length > 0 && (
                       <div className="flex flex-col gap-0.5">
                         {changes.map(([field, [before, after]]) => (
-                          <div key={field} className="text-[11px] text-muted-foreground">
+                          <div key={field} className="text-xs text-muted-foreground">
                             <span className="font-medium text-foreground/80">
                               {FIELD_LABEL[field] ?? field}:
                             </span>{' '}

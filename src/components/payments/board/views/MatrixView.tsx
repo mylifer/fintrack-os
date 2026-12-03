@@ -57,7 +57,7 @@ export function MatrixView({
         <table className="text-sm border-separate border-spacing-0 w-full">
           <thead>
             <tr>
-              <th className="sticky left-0 z-10 bg-card text-left pl-4 pr-3 py-2 text-[10px] uppercase tracking-wide text-muted-foreground font-semibold border-b border-border/60 min-w-[200px]">
+              <th className="sticky left-0 z-10 bg-card text-left pl-4 pr-3 py-2 text-xs uppercase tracking-wide text-muted-foreground font-semibold border-b border-border/60 min-w-[200px]">
                 Kart / Borç
               </th>
               {months.map(m => (
@@ -69,7 +69,7 @@ export function MatrixView({
                     title={`${monthTitle(m)} — özet ve diğer görünümler bu aya geçer`}
                     className="w-full flex flex-col items-center leading-tight rounded-md py-0.5 hover:bg-secondary transition-colors"
                   >
-                    <span className={`text-[11px] font-semibold ${m === currentMonth ? 'text-foreground' : 'text-muted-foreground'}`}>
+                    <span className={`text-xs font-semibold ${m === currentMonth ? 'text-foreground' : 'text-muted-foreground'}`}>
                       {monthShort(m)}
                       {m === currentMonth && <span className="inline-block size-1 rounded-full bg-primary align-middle ml-1" />}
                     </span>
@@ -77,7 +77,7 @@ export function MatrixView({
                   </button>
                 </th>
               ))}
-              <th className="px-3 py-2 text-right text-[10px] uppercase tracking-wide text-muted-foreground font-semibold border-b border-border/60 whitespace-nowrap">
+              <th className="px-3 py-2 text-right text-xs uppercase tracking-wide text-muted-foreground font-semibold border-b border-border/60 whitespace-nowrap">
                 Toplam
               </th>
             </tr>
@@ -102,11 +102,11 @@ export function MatrixView({
                       <span className="min-w-0">
                         <span className="block font-medium truncate group-hover:underline underline-offset-2">{t.name}</span>
                         {t.dayOfMonth !== null ? (
-                          <span className="block text-[11px] text-muted-foreground truncate">
+                          <span className="block text-xs text-muted-foreground truncate">
                             Ayın {t.dayOfMonth}. günü · {from ?? 'hesap seçilmedi'}
                           </span>
                         ) : (
-                          <span className="block text-[11px] text-amber-600 truncate">Ödeme günü girilmedi</span>
+                          <span className="block text-xs text-amber-600 truncate">Ödeme günü girilmedi</span>
                         )}
                       </span>
                     </button>
@@ -150,7 +150,7 @@ export function MatrixView({
           <tfoot>
             <tr>
               <td className="sticky left-0 z-10 bg-card pl-4 pr-3 py-2 leading-tight">
-                <span className="block text-[11px] font-semibold">Aylık toplam</span>
+                <span className="block text-xs font-semibold">Aylık toplam</span>
                 <span className="block text-[10.5px] text-muted-foreground">kalan</span>
               </td>
               {monthTotals.map((s, i) => (
@@ -236,7 +236,7 @@ function Legend() {
     ['bg-muted-foreground/30', 'Atlandı / boş'],
   ]
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground">
       {items.map(([cls, label]) => (
         <span key={label} className="inline-flex items-center gap-1.5">
           <span className={`w-3 h-[3px] rounded-full ${cls}`} />

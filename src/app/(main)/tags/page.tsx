@@ -140,7 +140,7 @@ export default function TagsPage() {
                         <div className="text-sm font-semibold tabular-nums text-foreground">
                           {formatCurrency(t.volume)}
                         </div>
-                        <div className="text-[11px] text-muted-foreground tabular-nums">
+                        <div className="text-xs text-muted-foreground tabular-nums">
                           {t.expense > 0 && <span className="text-destructive">−{formatCurrency(t.expense)}</span>}
                           {t.expense > 0 && t.income > 0 && <span className="opacity-40"> · </span>}
                           {t.income > 0 && <span className="text-green-600">+{formatCurrency(t.income)}</span>}

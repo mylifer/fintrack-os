@@ -28,7 +28,7 @@ export function TagBadges({ tags, className }: Props) {
             href={`/tags/${encodeURIComponent(tag)}`}
             onClick={e => e.stopPropagation()}
             title={`#${tag}`}
-            className="inline-flex max-w-[9rem] items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium leading-none transition-opacity hover:opacity-80"
+            className="inline-flex max-w-[9rem] items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-medium leading-none transition-opacity hover:opacity-80"
             style={{ background: `${color}1A`, color }}
           >
             <span className="opacity-60">#</span>

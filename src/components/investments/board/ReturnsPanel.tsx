@@ -79,7 +79,7 @@ export function ReturnsPanel({ rows, transactions, fundPrices }: {
     <div className="rounded-xl border border-border/60 bg-card overflow-hidden">
       <div className="px-5 h-11 flex items-center border-b border-border/60">
         <span className="text-sm font-semibold text-foreground/90">Getiri</span>
-        <span className="ml-auto text-[11px] text-muted-foreground hidden sm:block">
+        <span className="ml-auto text-xs text-muted-foreground hidden sm:block">
           Gerçekleşen K/Z brüt (stopaj hariç) · yıllık getiri = XIRR
         </span>
       </div>
@@ -101,7 +101,7 @@ export function ReturnsPanel({ rows, transactions, fundPrices }: {
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[560px]">
           <thead>
-            <tr className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            <tr className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               <th className="px-5 py-2 text-left font-medium">Varlık</th>
               <th className="px-3 py-2 text-right font-medium">Gerçekleşen</th>
               <th className="px-3 py-2 text-right font-medium">Gerçekleşmemiş</th>
@@ -116,8 +116,8 @@ export function ReturnsPanel({ rows, transactions, fundPrices }: {
                 <tr key={l.asset} className="border-t border-border/40">
                   <td className="px-5 py-2.5">
                     <span className="font-medium text-foreground">{l.label}</span>
-                    {l.subLabel && <span className="ml-2 text-[11px] text-muted-foreground">{l.subLabel}</span>}
-                    {!l.held && <span className="ml-2 text-[10px] rounded bg-muted px-1.5 py-0.5 text-muted-foreground">satıldı</span>}
+                    {l.subLabel && <span className="ml-2 text-xs text-muted-foreground">{l.subLabel}</span>}
+                    {!l.held && <span className="ml-2 text-xs rounded bg-muted px-1.5 py-0.5 text-muted-foreground">satıldı</span>}
                   </td>
                   <td className={`px-3 py-2.5 text-right tabular-nums ${l.realized ? pnlColor(l.realized) : 'text-muted-foreground'}`}>
                     {l.realized ? fmtSigned(l.realized) : '—'}
@@ -142,9 +142,9 @@ export function ReturnsPanel({ rows, transactions, fundPrices }: {
 function Stat({ label, value, tone, note }: { label: string; value: string; tone?: string; note?: string }) {
   return (
     <div title={note}>
-      <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground block">{label}</span>
+      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground block">{label}</span>
       <span className={`tabular-nums text-sm font-medium ${tone || 'text-foreground'}`}>{value}</span>
-      {note && <span className="block text-[9px] text-muted-foreground">{note}</span>}
+      {note && <span className="block text-xs text-muted-foreground">{note}</span>}
     </div>
   )
 }

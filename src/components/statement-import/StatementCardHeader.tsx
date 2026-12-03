@@ -57,7 +57,7 @@ export function StatementCardHeader({ draft, account, lines }: { draft: Statemen
         {lines}
       </div>
       <div className="flex-shrink-0 text-right tabular-nums">
-        <div className="text-[11px] text-muted-foreground leading-none">{start !== end ? `${formatDate(start, 'd MMM')} –` : 'Tarih'}</div>
+        <div className="text-xs text-muted-foreground leading-none">{start !== end ? `${formatDate(start, 'd MMM')} –` : 'Tarih'}</div>
         <div className="mt-1 whitespace-nowrap leading-none" title={`${formatDate(start, 'd MMM yyyy')} – ${formatDate(end, 'd MMM yyyy')}`}>
           <span className="text-xl font-semibold tracking-tight">{formatDate(end, 'd MMM')}</span>
           <span className="text-xs text-muted-foreground ml-1">{end.slice(0, 4)}</span>

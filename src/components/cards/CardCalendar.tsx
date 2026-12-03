@@ -75,7 +75,7 @@ export function CardCalendar() {
         <div className="rounded-xl border border-border/60 bg-card overflow-x-auto">
           <table className="text-sm border-collapse min-w-full">
             <thead>
-              <tr className="text-[11px] uppercase tracking-wide text-muted-foreground">
+              <tr className="text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="sticky left-0 z-10 bg-card text-left font-medium px-3 sm:px-4 py-3 min-w-[150px] sm:min-w-[240px] border-b border-border/60">Kart · varsayılan günler</th>
                 {months.map(m => (
                   <th key={m} className={`text-left font-medium px-3 py-3 min-w-[140px] sm:min-w-[168px] border-b border-border/60 capitalize ${m === current ? 'text-foreground' : ''}`}>
@@ -179,7 +179,7 @@ function CardRow({ card, months }: { card: Account; months: MonthKey[] }) {
             onCommit={v => updateAcc(card.id, { minPayPct: v ?? undefined })} />
         </div>
         <label className="mt-2 flex flex-col gap-0.5">
-          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Tatil / hafta sonu</span>
+          <span className="text-xs uppercase tracking-wide text-muted-foreground">Tatil / hafta sonu</span>
           <select
             value={days.holidayRule ?? 'due'}
             onChange={e => updateAcc(card.id, { holidayRule: e.target.value as 'due' | 'both' })}
@@ -189,11 +189,11 @@ function CardRow({ card, months }: { card: Account; months: MonthKey[] }) {
             <option value="both">Kesim de kayar (fark sabit)</option>
           </select>
         </label>
-        <p className="mt-1 text-[10px] text-muted-foreground" title={rule.note}>
+        <p className="mt-1 text-xs text-muted-foreground" title={rule.note}>
           {rule.label} kuralı: {rule.note}
         </p>
         {inconsistent && (
-          <div className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+          <div className="mt-1.5 text-xs text-amber-700 dark:text-amber-400">
             Son ödeme kesimden {inconsistent.gap} gün sonra görünüyor — yasal en az 10 gün, bankanızda 10.
             <div className="mt-1 flex flex-wrap gap-1">
               <button type="button" onClick={() => setStatementDay(card.statementDay ?? null).then(() => undefined)}
@@ -204,7 +204,7 @@ function CardRow({ card, months }: { card: Account; months: MonthKey[] }) {
           </div>
         )}
         {card.statementDay === 1 && !plan?.dayOfMonth && (
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Kesim günü 1 görünüyor; hiç girilmemiş olabilir.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Kesim günü 1 görünüyor; hiç girilmemiş olabilir.</p>
         )}
       </td>
       {months.map(m => {
@@ -228,8 +228,8 @@ function CardRow({ card, months }: { card: Account; months: MonthKey[] }) {
                 disabled={!editable} onChange={setClosing} />
               <DateField label="Son ödeme" value={c.dueDate ?? ''} custom={c.dueCustom} shifted={c.dueShifted} invalid={c.invalid}
                 disabled={!editable} onChange={setDue} />
-              {c.invalid && <span className="text-[10px] text-destructive">Kesim, son ödemeden önce olmalı</span>}
-              <div className="text-[11px] tabular-nums min-h-4">
+              {c.invalid && <span className="text-xs text-destructive">Kesim, son ödemeden önce olmalı</span>}
+              <div className="text-xs tabular-nums min-h-4">
                 {st && 'open' in st ? (
                   <span className="text-muted-foreground">Dönem sürüyor · {money(st.total)}</span>
                 ) : st ? (
@@ -256,7 +256,7 @@ function DateField({ label, value, custom, shifted, invalid, disabled, onChange 
 }) {
   return (
     <label className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1.5">
-      <span className="text-[10px] uppercase tracking-wide text-muted-foreground sm:w-[62px] flex-shrink-0">{label}</span>
+      <span className="text-xs uppercase tracking-wide text-muted-foreground sm:w-[62px] flex-shrink-0">{label}</span>
       <input
         type="date"
         value={value}
@@ -269,7 +269,7 @@ function DateField({ label, value, custom, shifted, invalid, disabled, onChange 
         ].join(' ')}
       />
       {shifted && !custom && (
-        <span className="text-[10px] text-muted-foreground whitespace-nowrap" title="Hafta sonu / resmi tatil: ilk iş gününe kaydı" aria-label="Tatil nedeniyle kaydı">↷ tatil</span>
+        <span className="text-xs text-muted-foreground whitespace-nowrap" title="Hafta sonu / resmi tatil: ilk iş gününe kaydı" aria-label="Tatil nedeniyle kaydı">↷ tatil</span>
       )}
       {custom && !disabled && (
         <button type="button" onClick={() => onChange('')} title="Varsayılana döndür" aria-label={`${label}: varsayılana döndür`}
@@ -298,7 +298,7 @@ function DayInput({ label, value, min, max, decimal, hint, onCommit }: {
 
   return (
     <label className="flex flex-col gap-0.5">
-      <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}{hint && <span className="normal-case ml-1 opacity-70">· {hint}</span>}</span>
+      <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}{hint && <span className="normal-case ml-1 opacity-70">· {hint}</span>}</span>
       <input
         aria-label={label}
         inputMode={decimal ? 'decimal' : 'numeric'}

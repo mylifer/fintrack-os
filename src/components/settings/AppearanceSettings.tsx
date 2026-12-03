@@ -140,7 +140,7 @@ export function AppearanceSettings() {
                 <div className="flex items-center gap-2 mt-3">
                   <span className="text-sm font-semibold">{option.label}</span>
                   {option.key === DEFAULT_SIDEBAR_VARIANT && (
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                       Varsayılan
                     </span>
                   )}

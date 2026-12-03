@@ -157,7 +157,7 @@ export function SyncStatusBanner() {
           yeniden denenip duruyorsa dead-letter (kırmızı) olmadan da nedenini
           görebilmek gerek — teşhis için konsola girmeye gerek kalmaz. */}
       {lastError && (
-        <div className="mt-1.5 font-mono text-[10px] leading-snug break-words opacity-80" title={lastError}>
+        <div className="mt-1.5 font-mono text-xs leading-snug break-words opacity-80" title={lastError}>
           {lastError.length > 200 ? `${lastError.slice(0, 200)}…` : lastError}
         </div>
       )}

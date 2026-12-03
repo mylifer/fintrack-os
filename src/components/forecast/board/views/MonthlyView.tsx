@@ -40,7 +40,7 @@ export function MonthlyView({ points, events, todayStr, horizonEnd }: ForecastVi
 
       {/* Ay sonu bakiyelerinin seyri — çubukların anlatmadığı birikimli yön */}
       <div className="px-5 pt-4">
-        <div className="text-[10px] font-medium tracking-wide uppercase text-muted-foreground mb-1">
+        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-1">
           Ay sonu bakiye seyri
         </div>
         <Sparkline buckets={buckets} start={points[0]?.balance ?? 0} />
@@ -48,7 +48,7 @@ export function MonthlyView({ points, events, todayStr, horizonEnd }: ForecastVi
 
       <CardContent className="p-5 pt-3 flex flex-col">
         {/* Kolon başlıkları — çubuk alanı gider | gelir olarak ikiye bölünür */}
-        <div className="flex items-center gap-3 px-2 pb-2 text-[10px] font-semibold tracking-wide uppercase text-muted-foreground">
+        <div className="flex items-center gap-3 px-2 pb-2 text-xs font-semibold tracking-wide uppercase text-muted-foreground">
           <span className="w-24 flex-shrink-0">Ay</span>
           <span className="flex-1 flex items-center justify-between">
             <span>← Gider</span>
@@ -74,7 +74,7 @@ export function MonthlyView({ points, events, todayStr, horizonEnd }: ForecastVi
                   <span className="block text-[13px] font-medium text-foreground/85 capitalize truncate">
                     {b.label.split(' ')[0]}
                   </span>
-                  <span className="block text-[10px] text-muted-foreground tabular-nums">{b.key.slice(0, 4)}</span>
+                  <span className="block text-xs text-muted-foreground tabular-nums">{b.key.slice(0, 4)}</span>
                 </span>
 
                 {/* Iraksak çubuk: ortada sıfır ekseni */}
@@ -100,7 +100,7 @@ export function MonthlyView({ points, events, todayStr, horizonEnd }: ForecastVi
 
               {isOpen && (
                 <div className="pl-2 pr-2 pb-3 flex flex-col">
-                  <div className="flex items-baseline gap-3 px-2 pb-1 text-[11px] text-muted-foreground tabular-nums">
+                  <div className="flex items-baseline gap-3 px-2 pb-1 text-xs text-muted-foreground tabular-nums">
                     <span className="text-green-600">+{formatCurrency(b.income)}</span>
                     <span className="text-destructive">−{formatCurrency(b.expense)}</span>
                     {b.minBalance < 0 && (
@@ -112,7 +112,7 @@ export function MonthlyView({ points, events, todayStr, horizonEnd }: ForecastVi
                   ) : (
                     b.events.map((e, i) => (
                       <div key={i} className="flex items-center gap-3 px-2 py-1 rounded-lg hover:bg-accent/60 transition-colors">
-                        <span className="w-24 flex-shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                        <span className="w-24 flex-shrink-0 text-xs tabular-nums text-muted-foreground">
                           {formatDate(e.date, 'd MMM')}
                         </span>
                         <span className="flex-1 min-w-0 truncate text-[12px] text-foreground/80">{e.name}</span>

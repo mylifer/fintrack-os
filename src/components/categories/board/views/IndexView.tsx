@@ -46,8 +46,8 @@ export function IndexView({ rows, query, onEdit, onArchive }: CategoryViewProps)
         {letters.map(letter => (
           <section key={letter} id={groupId(letter)} className="scroll-mt-4">
             <div className="sticky top-0 z-10 flex items-center gap-2 px-4 py-1 bg-secondary/80 backdrop-blur-sm border-y border-border/60 first:border-t-0">
-              <span className="text-[11px] font-bold text-foreground">{letter}</span>
-              <span className="text-[10px] tabular-nums text-muted-foreground">
+              <span className="text-xs font-bold text-foreground">{letter}</span>
+              <span className="text-xs tabular-nums text-muted-foreground">
                 {groups.get(letter)!.length}
               </span>
             </div>
@@ -68,13 +68,13 @@ export function IndexView({ rows, query, onEdit, onArchive }: CategoryViewProps)
                     </Link>
                     <PendingBadge count={pendingCount} />
                   </div>
-                  <span className="text-right text-[11px] tabular-nums text-muted-foreground">
+                  <span className="text-right text-xs tabular-nums text-muted-foreground">
                     {flowCount || '—'}
                   </span>
                   <span className={`text-right text-[13px] font-medium tabular-nums ${amountTone(net)}`}>
                     {magnitude > 0 ? formatCurrency(magnitude) : '—'}
                   </span>
-                  <span className="text-right text-[11px] tabular-nums text-muted-foreground whitespace-nowrap">
+                  <span className="text-right text-xs tabular-nums text-muted-foreground whitespace-nowrap">
                     {shortDate(lastDate)}
                   </span>
                   <RowActions
@@ -100,7 +100,7 @@ export function IndexView({ rows, query, onEdit, onArchive }: CategoryViewProps)
             <a
               key={letter}
               href={`#${groupId(letter)}`}
-              className="w-5 h-4 flex items-center justify-center rounded text-[10px] font-semibold text-muted-foreground hover:text-primary-foreground hover:bg-primary transition-colors"
+              className="w-5 h-4 flex items-center justify-center rounded text-xs font-semibold text-muted-foreground hover:text-primary-foreground hover:bg-primary transition-colors"
             >
               {letter}
             </a>

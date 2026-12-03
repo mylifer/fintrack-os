@@ -187,7 +187,7 @@ export function PaymentBoard() {
                   value={summary.next ? summary.next.target.name : '—'}
                   note={summary.next ? `${dayMonth(summary.next.dueDate)} · ${fmtAmount(summary.next)}` : undefined}
                 />
-                <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+                <span className="ml-auto text-xs tabular-nums text-muted-foreground">
                   {cardCount} kart · {debtCount} borç takipte
                 </span>
               </div>
@@ -215,7 +215,7 @@ export function PaymentBoard() {
               </button>
             </div>
 
-            <p className="text-[11px] text-muted-foreground -mt-2 px-1">{activeView.hint}</p>
+            <p className="text-xs text-muted-foreground -mt-2 px-1">{activeView.hint}</p>
 
             {/* ── Kurulum bekleyen kartlar (Liste) ────────────────────── */}
             {view === 'list' && setupTargets.length > 0 && (

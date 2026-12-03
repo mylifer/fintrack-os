@@ -68,7 +68,7 @@ function optionType(o: RowOption): TxType | null {
   return creates.length && creates[0].type === 'create' ? creates[0].draft.type : null
 }
 
-const sectionLabel = 'text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
+const sectionLabel = 'text-xs font-semibold uppercase tracking-wide text-muted-foreground'
 
 /** Tutarın elle düzeltilmesi: yazarken serbest metin, odaktan çıkınca okunur */
 function AmountEdit({ value, onChange }: { value: number; onChange: (v: number) => void }) {
@@ -223,7 +223,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
         <DialogHeader className="px-6 pt-6 pb-4 border-b">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <span className={cn('size-2 rounded-full', meta.dot)} />{meta.label}{row.issue ? ` · ${row.issue}` : ''}
               </div>
               <DialogTitle className="mt-1 truncate">{row.status === 'exists' ? 'Sistemdeki Kayıt' : 'İşlem Ekle'}</DialogTitle>
@@ -262,7 +262,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
                 ? <AmountEdit key={`${row.key}:${selOpt?.key}`} value={absAmount} onChange={v => onEdit({ amount: v })} />
                 : <span className="text-5xl font-bold tabular-nums leading-none">{fmt(absAmount)}</span>}
             </div>
-            <span className="absolute bottom-1.5 text-[10px] text-muted-foreground">
+            <span className="absolute bottom-1.5 text-xs text-muted-foreground">
               {Math.round(absAmount * 100) === Math.round(bankAbs * 100)
                 ? (amountEditable ? 'Bankanın tutarı · düzeltmek için tıklayın' : 'Tutar bankanın satırından gelir')
                 : <>Bankada {fmt(bankAbs)} ₺{edit?.amount !== undefined && <> · <button type="button" className="text-primary hover:underline" onClick={() => onEdit({ amount: undefined })}>geri al</button></>}</>}
@@ -324,7 +324,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
                 {dateLocked
                   ? <AppSelect value={date} onChange={() => {}} disabled options={[{ value: date, label: formatDate(date, 'd MMMM yyyy') }]} />
                   : <DateStepperInput value={date} onValueChange={d => onEdit({ date: d })} />}
-                {date !== row.date && <span className="text-[11px] text-muted-foreground">Bankadaki tarih: {formatDate(row.date, 'd MMMM yyyy')}</span>}
+                {date !== row.date && <span className="text-xs text-muted-foreground">Bankadaki tarih: {formatDate(row.date, 'd MMMM yyyy')}</span>}
               </Field>
 
               {/* Ödeme türü */}
@@ -342,11 +342,11 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
                     ))}
                   </div>
                   {payType === 'subscription' && (
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {subBrand ? `${subBrand.name} olarak tanındı — ` : ''}Abonelikler sayfasında görünür; bu işyerinin sonraki satırları da abonelik olarak gelir.
                     </span>
                   )}
-                  {payType === 'installment' && <span className="text-[11px] text-muted-foreground">Taksit bilgisi bankanın satırından gelir.</span>}
+                  {payType === 'installment' && <span className="text-xs text-muted-foreground">Taksit bilgisi bankanın satırından gelir.</span>}
                 </div>
               )}
 
@@ -424,7 +424,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
                         sel === i ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/40')}>
                         <input type="radio" name={`opt-${row.key}`} checked={sel === i} onChange={() => onChoose(i)} className="accent-primary" />
                         <span className="flex-1">{o.label}</span>
-                        {row.recommended === i && <span className="text-[10px] font-semibold text-primary">önerilen</span>}
+                        {row.recommended === i && <span className="text-xs font-semibold text-primary">önerilen</span>}
                       </label>
                     )
                   })}
@@ -458,7 +458,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
               <div>
                 <div className="text-xs font-medium text-muted-foreground mb-1">Bankadaki satır{lines.length > 1 ? 'lar' : ''}</div>
                 {lines.map(l => (
-                  <div key={l.index} className="font-mono text-[11px] text-muted-foreground flex justify-between gap-3">
+                  <div key={l.index} className="font-mono text-xs text-muted-foreground flex justify-between gap-3">
                     <span className="min-w-0 break-words">
                       {l.date ? formatDate(l.date, 'd MMM yyyy') : 'tarihsiz'} · {l.description}
                       {l.bankCategory && ` · ${l.bankCategory}`}

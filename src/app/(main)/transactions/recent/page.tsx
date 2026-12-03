@@ -123,7 +123,7 @@ export default function RecentTransactionsPage() {
               <>
                 {groups.map(g => (
                   <section key={g.label}>
-                    <div className="sticky top-0 z-10 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground bg-card/95 backdrop-blur border-b border-border/60">
+                    <div className="sticky top-0 z-10 px-5 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-card/95 backdrop-blur border-b border-border/60">
                       {g.label} <span className="opacity-60">· {g.rows.length}</span>
                     </div>
                     <div className="flex flex-col divide-y divide-border/60">

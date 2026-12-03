@@ -85,12 +85,12 @@ export function WorkspaceManager() {
                   <div className="flex-1 min-w-0 flex items-center gap-2">
                     <span className="text-sm font-medium truncate">{ws.name}</span>
                     {ws.id === activeId && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary flex-shrink-0">
+                      <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary flex-shrink-0">
                         Aktif
                       </span>
                     )}
                     {(sharing.owned.includes(ws.id) || sharing.member.includes(ws.id)) && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-accent text-muted-foreground flex-shrink-0">
+                      <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-accent text-muted-foreground flex-shrink-0">
                         {sharing.member.includes(ws.id) ? 'Sizinle paylaşılan' : 'Paylaşılıyor'}
                       </span>
                     )}

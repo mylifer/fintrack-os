@@ -145,7 +145,7 @@ export function CategorySplitField({
           return (
             <div
               key={`${s.categoryId || 'empty'}-${i}`}
-              className="relative grid min-w-0 place-items-center overflow-hidden text-[11px] font-semibold text-white"
+              className="relative grid min-w-0 place-items-center overflow-hidden text-xs font-semibold text-white"
               style={{ flex: `0 0 ${share}%`, background: c?.color ?? 'var(--muted-foreground)' }}
             >
               {share > 11 && (
@@ -189,7 +189,7 @@ export function CategorySplitField({
               // (ve tersi) seçilebilir kalır.
               disabledIds={usedIds}
             />
-            <span className="text-right text-[11px] tabular-nums text-muted-foreground">
+            <span className="text-right text-xs tabular-nums text-muted-foreground">
               {Math.round(pct(s.amount))}%
             </span>
             <input

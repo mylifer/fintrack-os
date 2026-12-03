@@ -72,7 +72,7 @@ export function ListView({ rows, carryRows, accounts, onEdit, onPay }: Props) {
       <div className="hidden sm:block relative rounded-xl border border-border/60 bg-card overflow-x-auto">
         <table className="w-full min-w-[800px] text-sm">
           <thead>
-            <tr className="text-[10px] uppercase tracking-wide text-muted-foreground border-b border-border/60">
+            <tr className="text-xs uppercase tracking-wide text-muted-foreground border-b border-border/60">
               <th className="text-left font-semibold py-2 pl-4">Ödeme</th>
               <th className="text-left font-semibold py-2">Vade</th>
               <th className="text-left font-semibold py-2">Ödeme hesabı</th>
@@ -120,7 +120,7 @@ export function ListView({ rows, carryRows, accounts, onEdit, onPay }: Props) {
 function SectionHeader({ section }: { section: Section }) {
   const sum = summarizeRows(section.rows)
   return (
-    <div className="flex items-center gap-2 text-[11px] font-semibold">
+    <div className="flex items-center gap-2 text-xs font-semibold">
       <span className={section.danger ? 'text-destructive' : 'text-foreground'}>{section.title}</span>
       <span className="text-muted-foreground tabular-nums">{section.rows.length}</span>
       <span className="ml-auto tabular-nums text-muted-foreground font-medium">
@@ -147,7 +147,7 @@ function TableRow({ row, account, showMonth, onEdit, onPay }: RowProps) {
           <TargetMark target={row.target} size="sm" />
           <div className="min-w-0">
             <div className={`font-medium truncate ${muted ? 'text-muted-foreground' : ''}`}>{row.target.name}</div>
-            <div className="text-[11px] text-muted-foreground truncate">
+            <div className="text-xs text-muted-foreground truncate">
               {kindLabel(row.target)}{showMonth ? ` · ${monthTitle(row.month)}` : ''}
             </div>
           </div>
@@ -158,7 +158,7 @@ function TableRow({ row, account, showMonth, onEdit, onPay }: RowProps) {
           {formatDate(row.dueDate, 'd MMM EEE')}
           {row.custom.dueDate && <CustomDot title="Bu aya özel tarih" />}
         </div>
-        <div className={`text-[11px] ${tone.text}`}>{dueLabel(row)}</div>
+        <div className={`text-xs ${tone.text}`}>{dueLabel(row)}</div>
       </td>
       <td className="py-2.5 pr-3">
         {account ? (
@@ -175,7 +175,7 @@ function TableRow({ row, account, showMonth, onEdit, onPay }: RowProps) {
         <div className={`tabular-nums ${row.amount === null ? 'text-muted-foreground' : 'font-semibold'} ${muted ? 'text-muted-foreground' : ''}`}>
           {fmtAmount(row)}
         </div>
-        {note && <div className="text-[11px] text-muted-foreground">{note}</div>}
+        {note && <div className="text-xs text-muted-foreground">{note}</div>}
       </td>
       <td className="py-2.5 pl-6 pr-3"><StatusPill row={row} /></td>
       <td className="py-2.5 pr-4">
@@ -209,7 +209,7 @@ function StackRow({ row, account, showMonth, onEdit, onPay }: RowProps) {
             {fmtAmount(row)}
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2 text-[11px]">
+        <div className="flex items-center justify-between gap-2 text-xs">
           <span className={`truncate ${tone.text}`}>
             {formatDate(row.dueDate, 'd MMM')} · {dueLabel(row)}{showMonth ? ` · ${monthTitle(row.month)}` : ''}
           </span>
@@ -217,7 +217,7 @@ function StackRow({ row, account, showMonth, onEdit, onPay }: RowProps) {
             {account?.name ?? 'Hesap seçilmedi'}
           </span>
         </div>
-        {note && <div className="text-[11px] text-muted-foreground truncate">{note}</div>}
+        {note && <div className="text-xs text-muted-foreground truncate">{note}</div>}
       </div>
       {isActionable(row) ? <PayButton onClick={() => onPay(row)} /> : <StatusPill row={row} />}
     </li>

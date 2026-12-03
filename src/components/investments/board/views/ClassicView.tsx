@@ -305,7 +305,7 @@ function HoldingRow({ r }: { r: AssetRow }) {
           <span>
             {r.meta.label}
             {r.meta.subLabel && (
-              <span className="block text-[10px] font-normal text-muted-foreground max-w-[180px] truncate" title={r.meta.subLabel}>
+              <span className="block text-xs font-normal text-muted-foreground max-w-[180px] truncate" title={r.meta.subLabel}>
                 {r.meta.subLabel}
               </span>
             )}

@@ -78,7 +78,7 @@ export function GroupedView({
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-border/60 text-[10px] text-muted-foreground">
+              <tr className="border-b border-border/60 text-xs text-muted-foreground">
                 <SortTh id="name"   sort={sort} onSort={onSort} className="pl-4 pr-3 text-left">Varlık</SortTh>
                 <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Miktar</th>
                 <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Ort. Mal.</th>
@@ -99,9 +99,9 @@ export function GroupedView({
                   <td colSpan={10} className="px-0 py-0">
                     <div className="flex items-center gap-2 pl-4 pr-4 h-8 border-y border-border/50">
                       <span className="w-1 h-3.5 rounded-full" style={{ background: CLASS_META[g.cls].color }} aria-hidden />
-                      <span className="text-[11px] font-semibold text-foreground">{CLASS_META[g.cls].label}</span>
-                      <span className="text-[10px] text-muted-foreground tabular-nums">{g.rows.length} varlık</span>
-                      <span className="ml-auto text-[10px] text-muted-foreground tabular-nums">
+                      <span className="text-xs font-semibold text-foreground">{CLASS_META[g.cls].label}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">{g.rows.length} varlık</span>
+                      <span className="ml-auto text-xs text-muted-foreground tabular-nums">
                         portföy payı {pctLabel(g.weight)}
                       </span>
                     </div>
@@ -116,7 +116,7 @@ export function GroupedView({
                           <Highlight text={r.meta.label} query={query} />
                         </span>
                         {r.meta.subLabel && (
-                          <span className="text-[10px] text-muted-foreground max-w-[150px] truncate" title={r.meta.subLabel}>
+                          <span className="text-xs text-muted-foreground max-w-[150px] truncate" title={r.meta.subLabel}>
                             {r.meta.subLabel}
                           </span>
                         )}
@@ -144,7 +144,7 @@ export function GroupedView({
 
                 {/* Ara toplam — kolonlar satırlarla AYNI hizada kalır */}
                 <tr className="border-b-2 border-border/60 h-9 bg-card">
-                  <td className="pl-4 pr-3 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">
+                  <td className="pl-4 pr-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">
                     {CLASS_META[g.cls].label} toplamı
                   </td>
                   <td className="px-3" />

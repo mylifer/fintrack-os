@@ -27,7 +27,7 @@ export function TableView({ rows, config, query, sort, onSort, onEdit, onArchive
       <div className="overflow-x-auto">
       <table className="w-full min-w-[640px]">
         <thead className="sticky top-0 z-10 bg-card">
-          <tr className="border-b border-border text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <tr className="border-b border-border text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <SortTh id="name"  sort={sort} onSort={onSort} className="text-left pl-4">{config.labels.nameColumn}</SortTh>
             <SortTh id="count" sort={sort} onSort={onSort} className="text-right w-20">İşlem</SortTh>
             {isMember ? (

@@ -52,7 +52,7 @@ export function SidebarCompact() {
 
       {/* ── Üst şerit: logo + çalışma alanı tek satırda ── */}
       <div className="h-11 flex-shrink-0 flex items-center gap-2 px-3 border-b border-border">
-        <div className="w-5 h-5 rounded-md bg-primary flex items-center justify-center text-primary-foreground font-black text-[11px] select-none flex-shrink-0">
+        <div className="w-5 h-5 rounded-md bg-primary flex items-center justify-center text-primary-foreground font-black text-xs select-none flex-shrink-0">
           F
         </div>
         <div className="flex-1 min-w-0">
@@ -101,7 +101,7 @@ export function SidebarCompact() {
                             <span className="flex-1 min-w-0 truncate">{account.name}</span>
                             <span
                               className={[
-                                'flex-shrink-0 tabular-nums text-[11px] font-semibold',
+                                'flex-shrink-0 tabular-nums text-xs font-semibold',
                                 account.balance < 0
                                   ? 'text-destructive'
                                   : account.balance > 0
@@ -165,7 +165,7 @@ export function SidebarCompact() {
                   <Link key={item.href} href={item.href} className={subCls(pathname === item.href)}>
                     <span className="flex-1 truncate">{item.label}</span>
                     {item.badge === 'drafts' && draftCount > 0 && (
-                        <span title="Onaylanmamış ekstre" className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-500/20 text-orange-500 leading-none flex-shrink-0">{draftCount}</span>
+                        <span title="Onaylanmamış ekstre" className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-orange-500/20 text-orange-500 leading-none flex-shrink-0">{draftCount}</span>
                       )}
                   </Link>
                 )
@@ -177,14 +177,14 @@ export function SidebarCompact() {
                   <Icon d={item.icon} size={15} className={active ? 'text-primary' : ''} />
                   <span className="flex-1 truncate">{item.label}</span>
                   {item.badge === 'due' && dueCount > 0 && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-500/20 text-orange-500 leading-none flex-shrink-0">
+                    <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-orange-500/20 text-orange-500 leading-none flex-shrink-0">
                       {dueCount}
                     </span>
                   )}
                   {item.badge === 'payments' && paymentAlertCount > 0 && (
                     <span
                       title="Gecikmiş ya da son günü bugün olan ödeme"
-                      className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-destructive/15 text-destructive leading-none flex-shrink-0"
+                      className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-destructive/15 text-destructive leading-none flex-shrink-0"
                     >
                       {paymentAlertCount}
                     </span>
@@ -198,7 +198,7 @@ export function SidebarCompact() {
 
       {/* ── Net varlık — tek satırlık şerit ── */}
       <div className="flex-shrink-0 border-t border-border px-3 py-2">
-        <div className="text-[9px] font-bold tracking-[0.12em] uppercase text-muted-foreground">
+        <div className="text-xs font-bold tracking-[0.12em] uppercase text-muted-foreground">
           Net Varlık
         </div>
         <div className="flex items-baseline gap-2">

@@ -151,13 +151,13 @@ export function CockpitView({ points, events, drivers, shortfallDate, todayStr, 
             {weeks.map((w, i) => {
               const newMonth = i === 0 || weeks[i - 1].start.slice(0, 7) !== w.start.slice(0, 7)
               return (
-                <div key={w.start} className="flex-1 min-w-[6px] text-[9px] text-muted-foreground whitespace-nowrap overflow-visible">
+                <div key={w.start} className="flex-1 min-w-[6px] text-xs text-muted-foreground whitespace-nowrap overflow-visible">
                   {newMonth ? formatDate(w.start, 'MMM') : ''}
                 </div>
               )
             })}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-3">
+          <p className="text-xs text-muted-foreground mt-3">
             Kutunun altındaki kırmızı çizgi, o hafta içinde bakiyenin eksiye düştüğü anlamına gelir.
           </p>
         </CardContent>
@@ -226,7 +226,7 @@ export function CockpitView({ points, events, drivers, shortfallDate, todayStr, 
               )
             })}
             {drivers.length > topDrivers.length && (
-              <p className="text-[11px] text-muted-foreground mt-2">+{drivers.length - topDrivers.length} kalem daha</p>
+              <p className="text-xs text-muted-foreground mt-2">+{drivers.length - topDrivers.length} kalem daha</p>
             )}
           </CardContent>
         </Card>
@@ -249,7 +249,7 @@ function Metric({
       <CardContent className="px-5 py-4">
         <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-2">{label}</div>
         <div className={`text-xl font-semibold tabular-nums ${cls}`}>{value}</div>
-        <div className="text-[11px] text-muted-foreground mt-1 truncate">{hint}</div>
+        <div className="text-xs text-muted-foreground mt-1 truncate">{hint}</div>
       </CardContent>
     </Card>
   )

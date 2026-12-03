@@ -316,7 +316,7 @@ const DateColumnRow = memo(function DateColumnRow({
             }`}>
               {formatDate(tx.date, 'd MMM')}
             </span>
-            <span className="mt-0.5 text-[9px] text-muted-foreground/60">
+            <span className="mt-0.5 text-xs text-muted-foreground/60">
               {isToday ? 'Bugün' : formatDate(tx.date, 'EEE')}
             </span>
           </>
@@ -332,7 +332,7 @@ const DateColumnRow = memo(function DateColumnRow({
         <span className="truncate text-xs font-medium leading-none text-foreground">
           {tx.description}
         </span>
-        {tx.receipt && <span className="text-[11px] opacity-70" title="Fiş ekli" aria-label="Fiş ekli">📎</span>}
+        {tx.receipt && <span className="text-xs opacity-70" title="Fiş ekli" aria-label="Fiş ekli">📎</span>}
         {tx.isInstallment && (
           <Badge tone="orange" title={purchaseTotal !== undefined ? `Alımın toplam tutarı ${formatCurrency(purchaseTotal, tx.currency)} (${tx.installTotal} taksit)` : undefined}>
             {installmentLabel(tx)}
@@ -392,7 +392,7 @@ const DateColumnRow = memo(function DateColumnRow({
 
       {/* Güncel bakiye */}
       <div className="flex items-center justify-end px-2">
-        <span className={`text-[11px] tabular-nums ${
+        <span className={`text-xs tabular-nums ${
           balanceAfter === undefined ? 'text-muted-foreground/25'
             : balanceAfter < 0 ? 'text-destructive' : 'text-muted-foreground/60'
         }`}>
@@ -428,7 +428,7 @@ const DateColumnRow = memo(function DateColumnRow({
 /* ── Küçük yardımcılar ─────────────────────────────────────────────────────── */
 function Cell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 items-center overflow-hidden px-2 text-[11px] text-muted-foreground">
+    <div className="flex min-w-0 items-center overflow-hidden px-2 text-xs text-muted-foreground">
       {children}
     </div>
   )

@@ -66,7 +66,7 @@ function BudgetCard({
               </span>
             ))}
             {archived && (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+              <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
                 arşiv
               </span>
             )}
@@ -113,7 +113,7 @@ function BudgetCard({
           / <AnimatedNumber value={b.limit} format={formatCurrency} />
         </span>
         {b.carryover > 0 && (
-          <span className="text-[11px] text-green-600" title="Geçen aydan devreden artan">
+          <span className="text-xs text-green-600" title="Geçen aydan devreden artan">
             (+{formatCurrency(b.carryover)} devir)
           </span>
         )}

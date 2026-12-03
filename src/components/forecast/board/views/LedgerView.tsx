@@ -31,7 +31,7 @@ export function LedgerView({ points, events, todayStr, horizonEnd, shortfallDate
       <div className="overflow-x-auto">
         <table className="w-full min-w-[680px] text-sm border-collapse">
           <thead className="sticky top-0 z-10 bg-card">
-            <tr className="text-[10px] text-muted-foreground border-b border-border/60">
+            <tr className="text-xs text-muted-foreground border-b border-border/60">
               <th className="py-2 pl-5 pr-3 text-left font-semibold uppercase tracking-wide w-28">Tarih</th>
               <th className="py-2 pr-3 text-left font-semibold uppercase tracking-wide">İşlem</th>
               <th className="py-2 pr-3 text-right font-semibold uppercase tracking-wide w-32">Tutar</th>
@@ -65,7 +65,7 @@ export function LedgerView({ points, events, todayStr, horizonEnd, shortfallDate
                     >
                       <td className="py-1.5 pl-5 pr-3 text-[12px] tabular-nums text-muted-foreground whitespace-nowrap">
                         {formatDate(e.date, 'd MMM')}
-                        <span className="ml-1.5 text-[10px] opacity-70">{formatDate(e.date, 'EEE')}</span>
+                        <span className="ml-1.5 text-xs opacity-70">{formatDate(e.date, 'EEE')}</span>
                       </td>
                       <td className="py-1.5 pr-3 text-[13px] text-foreground/85 truncate max-w-0">{e.name}</td>
                       <td className={`py-1.5 pr-3 text-right text-[13px] tabular-nums font-medium ${income ? 'text-green-600' : 'text-destructive'}`}>
@@ -85,7 +85,7 @@ export function LedgerView({ points, events, todayStr, horizonEnd, shortfallDate
           </tbody>
         </table>
       </div>
-      <p className="px-5 py-3 text-[11px] text-muted-foreground border-t border-border/50">
+      <p className="px-5 py-3 text-xs text-muted-foreground border-t border-border/50">
         {events.length} işlem · bakiye kolonu, o işlemden sonraki tahmini bakiyeyi gösterir.
       </p>
     </Card>
@@ -106,18 +106,18 @@ function FragmentMonth({
   return (
     <>
       <tr className="bg-secondary/50">
-        <td colSpan={2} className="py-1.5 pl-5 pr-3 text-[11px] font-semibold tracking-wide uppercase text-foreground/70">
+        <td colSpan={2} className="py-1.5 pl-5 pr-3 text-xs font-semibold tracking-wide uppercase text-foreground/70">
           {label}
         </td>
-        <td className="py-1.5 pr-3 text-right text-[11px] tabular-nums whitespace-nowrap">
+        <td className="py-1.5 pr-3 text-right text-xs tabular-nums whitespace-nowrap">
           <span className="text-green-600">+{formatCompact(income)}</span>
           <span className="text-muted-foreground/50 mx-1">/</span>
           <span className="text-destructive">−{formatCompact(expense)}</span>
         </td>
-        <td className={`py-1.5 pr-5 text-right text-[11px] tabular-nums font-semibold ${endBalance < 0 ? 'text-destructive' : 'text-foreground/70'}`}>
+        <td className={`py-1.5 pr-5 text-right text-xs tabular-nums font-semibold ${endBalance < 0 ? 'text-destructive' : 'text-foreground/70'}`}>
           {formatCompact(endBalance)}
         </td>
-        <td className="py-1.5 pr-5 text-[11px] tabular-nums hidden lg:table-cell">
+        <td className="py-1.5 pr-5 text-xs tabular-nums hidden lg:table-cell">
           <span className={net >= 0 ? 'text-green-600' : 'text-destructive'}>
             net {net >= 0 ? '+' : '−'}{formatCompact(Math.abs(net))}
           </span>

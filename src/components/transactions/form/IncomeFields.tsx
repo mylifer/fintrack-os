@@ -23,7 +23,7 @@ export function IncomeModeToggle({
   receivables: Debt[]
 } & Pick<TransactionFormState, 'setSplits' | 'setAutoCategory' | 'setErrors'>) {
   return (
-    <div className="flex rounded border border-input overflow-hidden text-[11px]">
+    <div className="flex rounded border border-input overflow-hidden text-xs">
       <button
         type="button"
         onClick={() => patch({ isDebtPayment: false, debtId: undefined })}
@@ -116,7 +116,7 @@ export function InterestTaxSection({
     <div className="-mt-1 flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
         <span className={cn("text-sm font-medium", errors.interestRate && "text-destructive")}>Stopaj</span>
-        <div className="flex rounded border border-input overflow-hidden text-[11px]" title="Girdiğin tutar bankanın yatırdığı net tutar mı, brüt faiz mi?">
+        <div className="flex rounded border border-input overflow-hidden text-xs" title="Girdiğin tutar bankanın yatırdığı net tutar mı, brüt faiz mi?">
           {(['net', 'gross'] as const).map((m, i) => (
             <button
               key={m}
@@ -135,12 +135,12 @@ export function InterestTaxSection({
       </div>
       <div className="grid grid-cols-3 rounded-lg border border-input overflow-hidden text-xs">
         <div className="flex flex-col gap-0.5 px-3 py-2 min-w-0">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Brüt faiz</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Brüt faiz</span>
           <span className="text-sm font-semibold tabular-nums text-green-600 truncate">{formatCurrency(interestSplit.gross, interestAccount?.currency ?? 'TRY')}</span>
           <span className="text-muted-foreground">Gelir · Faiz</span>
         </div>
         <div className="flex flex-col gap-0.5 px-3 py-2 min-w-0 border-l border-input">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Stopaj</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Stopaj</span>
           <span className="text-sm font-semibold tabular-nums text-destructive truncate">−{formatCurrency(interestSplit.tax, interestAccount?.currency ?? 'TRY')}</span>
           <label className="flex items-center gap-1 text-muted-foreground">
             %
@@ -162,7 +162,7 @@ export function InterestTaxSection({
           </label>
         </div>
         <div className="flex flex-col gap-0.5 px-3 py-2 min-w-0 border-l border-input">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Hesaba geçen</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hesaba geçen</span>
           <span className="text-sm font-semibold tabular-nums truncate">{formatCurrency(interestSplit.net, interestAccount?.currency ?? 'TRY')}</span>
           <span className="text-muted-foreground">Net</span>
         </div>

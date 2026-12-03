@@ -169,7 +169,7 @@ function OwnedWorkspace({ ws, shared, onChanged }: { ws: Workspace; shared: bool
     <div className="rounded-xl border border-border p-3 flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <span className="text-sm font-semibold flex-1 min-w-0 truncate">{ws.name}</span>
-        {shared && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">Paylaşılıyor</span>}
+        {shared && <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">Paylaşılıyor</span>}
         <select
           aria-label="Davet edilen kişinin yetkisi"
           value={inviteRole}
@@ -194,7 +194,7 @@ function OwnedWorkspace({ ws, shared, onChanged }: { ws: Workspace; shared: bool
               Bağlantıyı iptal et
             </Button>
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Tek kullanımlık, 7 gün geçerli; yeni bağlantı oluşturunca öncekiler geçersiz olur. Bağlantıyı yalnız eşinize gönderin — açan kişi bu alanın tüm verisini görür
             ({inviteRole === 'viewer' ? 'salt okuma: değiştiremez' : 'düzenleyebilir'}).
             Eşiniz önce kendi FinTrack hesabını açmalı.

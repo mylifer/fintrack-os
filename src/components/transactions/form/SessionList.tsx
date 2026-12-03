@@ -50,7 +50,7 @@ export function SessionList({
                 {row.type === 'income' ? '+' : row.type === 'expense' ? '−' : ''}
                 {formatCurrency(Math.abs(row.amount), row.currency)}
               </span>
-              <span className="w-20 shrink-0 truncate text-right text-[11px] text-muted-foreground">
+              <span className="w-20 shrink-0 truncate text-right text-xs text-muted-foreground">
                 {row.accountName}
               </span>
               <div className="flex shrink-0 items-center gap-0.5">

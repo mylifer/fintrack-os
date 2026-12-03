@@ -43,7 +43,7 @@ const MODES: { key: TransferMode; label: string }[] = [
 
 function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { key: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div className="flex rounded border border-input overflow-hidden text-[11px]" role="tablist" aria-label={label}>
+    <div className="flex rounded border border-input overflow-hidden text-xs" role="tablist" aria-label={label}>
       {options.map((o, i) => (
         <button key={o.key} type="button" role="tab" aria-selected={value === o.key} onClick={() => onChange(o.key)}
           className={cn('px-2 py-0.5 transition-colors', i > 0 && 'border-l border-input',

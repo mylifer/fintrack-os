@@ -561,7 +561,7 @@ export function BackupManager() {
               <div className="px-4 py-3 bg-background flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-foreground truncate">{fileName}</div>
-                  <div className="text-[10px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Yedek tarihi: {new Date(preview.exportedAt).toLocaleString('tr-TR', {
                       day: '2-digit', month: 'long', year: 'numeric',
                       hour: '2-digit', minute: '2-digit',
@@ -582,7 +582,7 @@ export function BackupManager() {
                   return (
                     <span
                       key={key}
-                      className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-muted/50 text-foreground"
+                      className="text-xs font-semibold px-2.5 py-1 rounded-full bg-muted/50 text-foreground"
                     >
                       {count} {TABLE_LABELS[key]}
                     </span>
@@ -596,11 +596,11 @@ export function BackupManager() {
                 if (hosts.length === 0) return null
                 return (
                   <div className="px-4 py-3 border-t border-border flex flex-col gap-2">
-                    <p className="text-[11px] text-foreground">
+                    <p className="text-xs text-foreground">
                       Bu yedekteki hesap ikonları dış adreslerden yükleniyor: <span className="font-semibold">{hosts.join(', ')}</span>.
                       Güvenlik için bu ikonlar geri yüklemede kaldırılacak.
                     </p>
-                    <label className="flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer select-none">
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={keepExternalIcons}
@@ -615,7 +615,7 @@ export function BackupManager() {
 
               {/* Warning + confirm */}
               <div className="px-4 py-3 border-t border-border bg-destructive/[0.06] flex flex-col gap-2">
-                <p className="text-[10px] text-destructive font-medium">
+                <p className="text-xs text-destructive font-medium">
                   Bu işlem geri alınamaz. Mevcut tüm verileriniz silinecek ve yedeğinizdeki veriler yüklenecek.
                 </p>
                 <div className="flex gap-2">
@@ -686,7 +686,7 @@ export function BackupManager() {
                     <div className="text-xs font-semibold text-foreground truncate">
                       {cloudDate(b.created_at)}
                     </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                    <div className="text-xs text-muted-foreground mt-0.5">
                       {BACKUP_KIND_LABELS[b.kind]} · {totalRecords(b.counts)} kayıt
                     </div>
                   </div>
@@ -694,14 +694,14 @@ export function BackupManager() {
                     <button
                       onClick={() => handleCloudDownload(b)}
                       disabled={cloudBusy !== ''}
-                      className="px-3 h-8 rounded-lg border border-border text-[11px] font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40 transition-colors"
+                      className="px-3 h-8 rounded-lg border border-border text-xs font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40 transition-colors"
                     >
                       İndir
                     </button>
                     <button
                       onClick={() => handleCloudRestore(b)}
                       disabled={cloudBusy !== '' || importing}
-                      className="px-3 h-8 rounded-lg border border-border text-[11px] font-semibold text-foreground hover:bg-accent disabled:opacity-40 transition-colors"
+                      className="px-3 h-8 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-40 transition-colors"
                     >
                       {cloudBusy === b.id ? '...' : 'Geri Yükle'}
                     </button>
