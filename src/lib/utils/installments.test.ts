@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { collapseInstallments, rebalanceInstallmentsBelow, findInstallmentRoundingFixes, findInstallmentSplitFixes } from './installments'
+import { collapseInstallments, rebalanceInstallmentsBelow, findInstallmentRoundingFixes, findInstallmentSplitFixes, purchaseTotalsByGroup } from './installments'
 import { rescaleSplits, splitsForInstallments } from './categorySplits'
 import { splitInstallments } from './money'
 import { calcPeriodFlow, excludeFuture, sumExpenseByKey } from './calculations'
@@ -295,5 +295,38 @@ describe('findInstallmentSplitFixes', () => {
       amount, categorySplits: exact[i], isInstallment: true, installTotal: 6, installIndex: i + 1, installGroupId: 'g-q',
     }))
     expect(findInstallmentSplitFixes(rows).fixes).toEqual([])
+  })
+})
+
+describe('purchaseTotalsByGroup', () => {
+  it('grubun tamamı defterdeyse alımın toplamını verir (kuruş kaybı yok)', () => {
+    // Banka bölüşümü: kalan kuruş ilk taksitte (17.735,51 = 5.911,85 + 2×5.911,83)
+    const rows = group('g-amazon', [5911.85, 5911.83, 5911.83])
+    expect(purchaseTotalsByGroup(rows).get('g-amazon')).toBe(17735.51)
+  })
+
+  it('eksik grupta toplam vermez (yarım toplam yanıltır)', () => {
+    const rows = group('g-1', [4000, 4000, 4000]).slice(0, 2)
+    expect(purchaseTotalsByGroup(rows).has('g-1')).toBe(false)
+  })
+
+  it('silinmiş taksit sayılmaz; grup eksik kalırsa toplam da verilmez', () => {
+    const rows = group('g-1', [4000, 4000, 4000])
+    rows[2] = { ...rows[2], deleted_at: '2026-04-01T00:00:00.000Z' }
+    expect(purchaseTotalsByGroup(rows).has('g-1')).toBe(false)
+  })
+
+  it('taksitsiz satırlar ve farklı gruplar birbirine karışmaz', () => {
+    const rows = [...group('g-1', [1000, 1000]), ...group('g-2', [250, 250, 250, 250]), tx({ amount: 99 })]
+    const totals = purchaseTotalsByGroup(rows)
+    expect(totals.get('g-1')).toBe(2000)
+    expect(totals.get('g-2')).toBe(1000)
+    expect(totals.size).toBe(2)
+  })
+
+  it('para birimi karışık gruplarda toplam verilmez', () => {
+    const rows = group('g-1', [100, 100])
+    rows[1] = { ...rows[1], currency: 'USD' }
+    expect(purchaseTotalsByGroup(rows).has('g-1')).toBe(false)
   })
 })

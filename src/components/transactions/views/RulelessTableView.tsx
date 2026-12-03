@@ -17,6 +17,7 @@ import {
 } from '@/components/transactions/TransactionList'
 import { useCrossWorkspacePeers, type CrossWsPeer } from '@/components/transactions/useCrossWorkspacePeers'
 import { CrossWsLink } from '@/components/transactions/CrossWsLink'
+import { useInstallmentPurchaseTotals } from '@/lib/hooks/useInstallmentPurchaseTotals'
 import { useFocusTxRow, FOCUS_ROW_CLASS } from '@/lib/hooks/useFocusTxRow'
 import { dayTotals, sortDates, sortWithinDay, splitFuture, type TxViewProps } from './shared'
 import type { Account, Category, CurrencyCode, ModalPayload, ModalType, Person, Transaction } from '@/types'
@@ -79,6 +80,9 @@ export function RulelessTableView({
   // Tarih bazlı sıralamada gün bantları vardır; tutar sıralamasında gün kavramı
   // kalmaz → bant basılmaz, satırlar kesintisiz akar.
   const dateGrouped = sort === 'date-desc' || sort === 'date-asc'
+
+  // Taksitli satırın rozetinde alımın toplam tutarı (bkz. installmentLabel)
+  const purchaseTotals = useInstallmentPurchaseTotals()
 
   const rows = useMemo<Row[]>(() => {
     const { future, past } = splitFuture(transactions, today())
@@ -211,6 +215,7 @@ export function RulelessTableView({
                 ) : (
                   <RulelessRow
                     tx={row.tx}
+                    purchaseTotal={row.tx.installGroupId ? purchaseTotals.get(row.tx.installGroupId) : undefined}
                     future={row.future}
                     cols={cols}
                     account={account}
@@ -296,9 +301,11 @@ function DayBand({
 /* ── İşlem satırı — 32px, hiçbir ayraç yok; hiza tek başına iş görür ───────── */
 const RulelessRow = memo(function RulelessRow({
   tx, future, cols, account, cat, toAccount, crossWs, recipient, family, balanceAfter,
-  projected, openModal, removeTx, selectable, selected, onToggleSelect, focused,
+  projected, openModal, removeTx, selectable, selected, onToggleSelect, focused, purchaseTotal,
 }: {
   tx: Transaction
+  /** Taksitli satırda alımın toplam tutarı (bkz. installmentLabel) */
+  purchaseTotal?: number
   future: boolean
   cols: string
   account: Account
@@ -353,7 +360,9 @@ const RulelessRow = memo(function RulelessRow({
         </span>
         {tx.receipt && <span className="text-[11px] opacity-70" title="Fiş ekli" aria-label="Fiş ekli">📎</span>}
         {tx.isInstallment && (
-          <Badge tone="orange">{installmentLabel(tx)}</Badge>
+          <Badge tone="orange" title={purchaseTotal !== undefined ? `Alımın toplam tutarı ${formatCurrency(purchaseTotal, tx.currency)} (${tx.installTotal} taksit)` : undefined}>
+            {installmentLabel(tx)}
+          </Badge>
         )}
         {isRefund  && <Badge tone="green">İade</Badge>}
         {projected && <Badge tone="sky">Planlandı</Badge>}
@@ -461,9 +470,9 @@ const TONES = {
   sky:    'border-sky-500/40 text-sky-500',
 }
 
-function Badge({ tone, children }: { tone: keyof typeof TONES; children: React.ReactNode }) {
+function Badge({ tone, children, title }: { tone: keyof typeof TONES; children: React.ReactNode; title?: string }) {
   return (
-    <span className={`flex-shrink-0 rounded-sm border px-1 text-[8.5px] font-bold uppercase tracking-wide leading-[1.5] ${TONES[tone]}`}>
+    <span title={title} className={`flex-shrink-0 rounded-sm border px-1 text-[8.5px] font-bold uppercase tracking-wide leading-[1.5] ${TONES[tone]}`}>
       {children}
     </span>
   )

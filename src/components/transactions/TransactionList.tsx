@@ -29,6 +29,9 @@ import { usePrivacyStore } from '@/store/privacy.store'
 import { useCrossWorkspacePeers, type CrossWsPeer } from '@/components/transactions/useCrossWorkspacePeers'
 import { CrossWsLink, crossWsLabel } from '@/components/transactions/CrossWsLink'
 import { useFocusTxRow, FOCUS_ROW_CLASS } from '@/lib/hooks/useFocusTxRow'
+import { useIsMobile } from '@/lib/hooks/useIsMobile'
+import { useInstallmentPurchaseTotals } from '@/lib/hooks/useInstallmentPurchaseTotals'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
 type OpenModal = (type: NonNullable<ModalType>, payload?: ModalPayload) => void
 
@@ -51,9 +54,16 @@ export const RefundIcon = ({ size = 13 }: { size?: number }) => (
 // Taksit rozeti. Normal defter satırı tek bir taksittir → "3/12". Raporlarda
 // gösterilen indirgenmiş satır (collapseInstallments) ise satın almanın TAMAMINI
 // temsil eder ve installIndex taşımaz → "12 taksit".
-export function installmentLabel(tx: Pick<Transaction, 'installIndex' | 'installTotal'>): string {
-  if (tx.installIndex == null) return `${tx.installTotal ?? '?'} taksit`
-  return `${tx.installIndex}/${tx.installTotal}`
+export function installmentLabel(
+  tx: Pick<Transaction, 'installIndex' | 'installTotal' | 'currency'>,
+  /** Alımın (grubun tamamının) toplam tutarı — bkz. purchaseTotalsByGroup.
+   *  Defterde satırın tutarı yalnız O TAKSİTtir; düzenleme penceresi ise alımı
+   *  bütün olarak açtığı için orada toplam yazar. İkisi arasındaki fark
+   *  okunabilsin diye toplam rozete de yazılır. */
+  purchaseTotal?: number,
+): string {
+  const base = tx.installIndex == null ? `${tx.installTotal ?? '?'} taksit` : `${tx.installIndex}/${tx.installTotal}`
+  return purchaseTotal === undefined ? base : `${base} · ${formatCurrency(purchaseTotal, tx.currency)}`
 }
 
 // Silinmek istenen defter işlemi bir yatırım satışının bacağı mı? İki bacak var:
@@ -341,7 +351,7 @@ function SectionBanner({ id, count, topClass }: { id: 'future' | 'past'; count: 
 // ── TABLE row ─────────────────────────────────────────────────────────────
 const TableTxRow = memo(function TableTxRow({
   tx, cat, account, toAccount, crossWs, recipient, family, balanceAfter, balanceCurrency, projected, future, openModal, removeTx,
-  selectable, selected, onToggleSelect, grouped, isFirst, isLast, compact, focusCategoryIds, focused,
+  selectable, selected, onToggleSelect, grouped, isFirst, isLast, compact, focusCategoryIds, focused, purchaseTotal,
 }: {
   tx: Transaction
   cat?: Category
@@ -373,6 +383,8 @@ const TableTxRow = memo(function TableTxRow({
   focusCategoryIds?: ReadonlySet<string>
   /** Başka yerden bu satıra gidildi: kısa süre vurgulanır (bkz. useFocusTxRow) */
   focused?: boolean
+  /** Taksitli satırda alımın toplam tutarı (bkz. installmentLabel) */
+  purchaseTotal?: number
 }) {
   const isIncome    = tx.type === 'income'
   const isXfer      = tx.type === 'transfer'
@@ -459,6 +471,14 @@ const TableTxRow = memo(function TableTxRow({
               </span>
             )}
           </div>
+          {purchaseTotal !== undefined && (
+            <div
+              className="text-[10px] tabular-nums text-muted-foreground/70 leading-tight truncate"
+              title={`Alımın toplam tutarı (${tx.installTotal} taksit); bu satır yalnız ${installmentLabel(tx)}. taksittir`}
+            >
+              {installmentLabel(tx)} · Alım {formatCurrency(purchaseTotal, tx.currency)}
+            </div>
+          )}
           <TagBadges tags={tx.tags} className="mt-1" />
         </div>
       </div>
@@ -544,8 +564,11 @@ const TableTxRow = memo(function TableTxRow({
           {formatCurrency(Math.abs(focusShare ?? tx.amount), tx.currency)}
         </span>
         {focusShare !== undefined && (
-          <span className="text-[10px] tabular-nums text-muted-foreground/70 leading-tight whitespace-nowrap" title="İşlemin toplam tutarı">
-            Toplam {isIncome || isRefund ? '+' : '−'}{formatCurrency(Math.abs(tx.amount), tx.currency)}
+          <span
+            className="text-[10px] tabular-nums text-muted-foreground/70 leading-tight whitespace-nowrap"
+            title={tx.isInstallment ? 'Bu taksidin tamamı (üstte kategorinin payı)' : 'İşlemin tamamı (üstte kategorinin payı)'}
+          >
+            {tx.isInstallment ? 'Bu taksit' : 'İşlem'} {isIncome || isRefund ? '+' : '−'}{formatCurrency(Math.abs(tx.amount), tx.currency)}
           </span>
         )}
       </div>
@@ -611,9 +634,67 @@ const TableTxRow = memo(function TableTxRow({
   )
 })
 
+/* ── Mobil satır işlemleri ───────────────────────────────────────────────────
+   Masaüstünde satır işlemleri yalnız fare satırın üstündeyken görünür
+   (`group-hover`). Dokunmatikte hover diye bir şey yok: telefonda iade, kural
+   ve silme listeden HİÇ açılamıyordu. Mobilde onların yerine satırın sağında
+   duran bu "⋯" düğmesi alttan bir sayfa açar. Düzenleme ayrıca satıra
+   dokununca da açılır. */
+const sheetItem = 'flex w-full items-center gap-3 rounded-xl px-3 min-h-12 text-sm font-medium text-foreground hover:bg-accent active:bg-accent transition-colors'
+
+function MobileRowActions({ tx, projected, openModal, removeTx }: {
+  tx: Transaction
+  projected?: boolean
+  openModal: OpenModal
+  removeTx: (id: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+  const go = (fn: () => void) => { close(); fn() }
+  return (
+    <>
+      <button
+        onClick={e => { e.stopPropagation(); setOpen(true) }}
+        className="lg:hidden flex-shrink-0 size-9 -mr-1 flex items-center justify-center rounded-lg text-muted-foreground active:bg-accent transition-colors"
+        aria-label={`${tx.description} işlemleri`}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="top-auto bottom-0 left-0 translate-x-0 translate-y-0 w-full max-w-none sm:max-w-none rounded-b-none rounded-t-2xl p-4 pb-[calc(1rem+var(--safe-bottom))] gap-2">
+          <DialogTitle className="px-3 pr-10 text-sm font-semibold truncate">{tx.description}</DialogTitle>
+          <div className="flex flex-col">
+            <button className={sheetItem} onClick={() => go(() => openModal('edit-transaction', projected ? { id: tx.id, plannedTx: tx } : { id: tx.id }))}>
+              <PencilIcon size={16} />{projected ? 'Tarihi düzenle' : 'Düzenle'}
+            </button>
+            {!projected && tx.type === 'expense' && tx.amount > 0 && (
+              <button className={sheetItem} onClick={() => go(() => openModal('refund-transaction', { id: tx.id }))}>
+                <RefundIcon size={16} />İade işle
+              </button>
+            )}
+            {!projected && tx.type !== 'transfer' && tx.description && (
+              <Link href={`/categories/rules?yeni=${encodeURIComponent(suggestPatternFrom(tx.description))}`} onClick={close} className={sheetItem}>
+                <Wand2 size={16} />Bu açıklamadan kural oluştur
+              </Link>
+            )}
+            {!projected && (
+              <DeleteConfirmDialog
+                tx={tx}
+                onDelete={() => removeTx(tx.id)}
+                onSettled={close}
+                trigger={<button className={`${sheetItem} text-destructive`}><TrashIcon size={16} />Sil</button>}
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
 // ── CARDS row (compact minimal) ───────────────────────────────────────────
 const CardTxRow = memo(function CardTxRow({
-  tx, cat, account, crossWs, recipient, family, showAccount, projected, future, openModal, removeTx, focusCategoryIds, focused,
+  tx, cat, account, crossWs, recipient, family, showAccount, projected, future, openModal, removeTx, focusCategoryIds, focused, mobile, purchaseTotal,
 }: {
   tx: Transaction
   cat?: Category
@@ -631,6 +712,11 @@ const CardTxRow = memo(function CardTxRow({
   focusCategoryIds?: ReadonlySet<string>
   /** Bkz. TableTxRow.focused */
   focused?: boolean
+  /** Telefon genişliği: satırın tamamı dokunulabilir (düzenlemeyi açar) ve
+   *  işlemler hover yerine "⋯" sayfasından gelir. */
+  mobile?: boolean
+  /** Taksitli satırda alımın toplam tutarı (bkz. installmentLabel) */
+  purchaseTotal?: number
 }) {
   const isIncome  = tx.type === 'income'
   const isXfer    = tx.type === 'transfer'
@@ -640,8 +726,11 @@ const CardTxRow = memo(function CardTxRow({
   const focusShare = focusCategoryIds ? focusedSplitShare(tx, focusCategoryIds) : undefined
   const sign = isIncome || isRefund ? '+' : isXfer ? '' : '−'
 
-  // Build meta items — each can have an href for navigation
+  // Build meta items — each can have an href for navigation.
+  // Taksit en başta: alt satır dar ekranda kırpıldığında ilk kaybolan şey
+  // alımın toplamı olmasın (kullanıcı tam da onu arıyor).
   const metaItems: MetaItem[] = []
+  if (tx.isInstallment) metaItems.push({ text: installmentLabel(tx, purchaseTotal) })
   if (showAccount && account) metaItems.push({ text: account.name, href: `/accounts/${tx.accountId}` })
   if (crossWs) metaItems.push({ text: crossWsLabel(crossWs), crossWs })
   // Bölünmüş satırda kategori adı "Market +2" olarak okunur (bkz. SplitCountBadge).
@@ -649,15 +738,26 @@ const CardTxRow = memo(function CardTxRow({
     text: (tx.categorySplits?.length ?? 0) > 1 ? `${cat.name} +${tx.categorySplits!.length - 1}` : cat.name,
     href: `/categories/${cat.id}`,
   })
-  if (tx.isInstallment) metaItems.push({ text: installmentLabel(tx) })
+
   if (recipient) metaItems.push({ text: recipient.name, href: `/alicilar/${tx.recipientId}` })
   if (family)    metaItems.push({ text: family.name,    href: `/aile-uyeleri/${tx.familyMemberId}` })
 
   const hasSubline = metaItems.length > 0
 
+  // Mobilde satırın kendisi düzenlemeyi açar; içteki bağlantılar (kategori,
+  // hesap) kendi tıklamalarını zaten durduruyor.
+  const openEdit = () => openModal('edit-transaction', projected ? { id: tx.id, plannedTx: tx } : { id: tx.id })
   return (
-    <div className={[
-      'group flex items-center gap-2.5 px-2 py-[5px] rounded-lg hover:bg-accent/40 transition-colors',
+    <div
+      {...(mobile ? {
+        role: 'button' as const,
+        tabIndex: 0,
+        onClick: openEdit,
+        onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit() } },
+      } : {})}
+      className={[
+      'group flex items-center gap-2.5 rounded-lg hover:bg-accent/40 transition-colors',
+      mobile ? 'px-2 py-2 min-h-14 active:bg-accent/60' : 'px-2 py-[5px]',
       future ? 'bg-sky-500/[0.04]' : '',
       projected ? 'opacity-60' : '',
       focused ? FOCUS_ROW_CLASS : '',
@@ -716,14 +816,18 @@ const CardTxRow = memo(function CardTxRow({
           {sign}{formatCurrency(Math.abs(focusShare ?? tx.amount), tx.currency)}
         </span>
         {focusShare !== undefined && (
-          <span className="text-[10.5px] tabular-nums text-muted-foreground/70 leading-tight" title="İşlemin toplam tutarı">
-            Toplam {sign}{formatCurrency(Math.abs(tx.amount), tx.currency)}
+          <span
+            className="text-[10.5px] tabular-nums text-muted-foreground/70 leading-tight"
+            title={tx.isInstallment ? 'Bu taksidin tamamı (üstte kategorinin payı)' : 'İşlemin tamamı (üstte kategorinin payı)'}
+          >
+            {tx.isInstallment ? 'Bu taksit' : 'İşlem'} {sign}{formatCurrency(Math.abs(tx.amount), tx.currency)}
           </span>
         )}
       </div>
 
-      {/* Actions — visible only on row hover; planlanan satırlar yalnızca düzenlenebilir */}
-      <div className="row-actions flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+      {/* Actions — mobilde "⋯" sayfası, masaüstünde satır üstünde hover düğmeleri */}
+      {mobile && <MobileRowActions tx={tx} projected={projected} openModal={openModal} removeTx={removeTx} />}
+      <div className={`row-actions items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity ${mobile ? 'hidden' : 'flex'}`}>
         {projected ? (
           <button
             onClick={() => openModal('edit-transaction', { id: tx.id, plannedTx: tx })}
@@ -822,9 +926,17 @@ export function TransactionList({
   onToggleSelect,
   onSelectMany,
   summary,
-  heightClass = 'h-[calc(100vh-220px)]',
+  heightClass = 'h-[calc(100dvh-220px)]',
   focusCategoryIds,
 }: Props) {
+  // Tablo düzeni 9 sütunlu ve en az ~900px geniştir; telefonda tutar sütunu
+  // ekranın dışında kalıyordu. Mobilde her zaman kart düzeni gösterilir —
+  // çağıran sayfa "table" dese bile (bkz. useIsMobile).
+  const isMobile = useIsMobile()
+  const view: 'cards' | 'table' = isMobile ? 'cards' : layout
+  // Taksitli satırın rozetinde alımın toplamı (defterin tamamından; dönem
+  // filtresi toplamı değiştirmemeli)
+  const purchaseTotals = useInstallmentPurchaseTotals()
   const categories = useCategoryStore(s => s.categories)
   const accounts   = useAccountStore(s => s.accounts)
   const people     = usePeopleStore(s => s.people)
@@ -910,7 +1022,7 @@ export function TransactionList({
 
     if (futureTxs.length > 0) {
       out.push({ kind: 'section', id: 'future', count: futureTxs.length, first: true })
-      if (layout === 'table') pushFutureCompact(futureTxs)
+      if (view === 'table') pushFutureCompact(futureTxs)
       else pushSection(futureTxs, true)
       if (currentTxs.length > 0) {
         out.push({ kind: 'section', id: 'past', count: currentTxs.length, first: false })
@@ -918,13 +1030,13 @@ export function TransactionList({
     }
     pushSection(currentTxs, false)
     return out
-  }, [transactions, sort, layout])
+  }, [transactions, sort, view])
 
   // Güncel bakiye (yalnızca table layout) — hesaplama computeRunningBalanceEntries'te,
   // gün kartı görünümüyle ORTAK (aynı satır aynı bakiyeyi göstersin diye tek
   // doğruluk kaynağı).
   const runningBalances = useMemo(() => {
-    if (layout !== 'table') return new Map<string, RunningBalanceEntry>()
+    if (view !== 'table') return new Map<string, RunningBalanceEntry>()
 
     const neededIds = primaryAccountId
       ? [primaryAccountId]
@@ -934,7 +1046,7 @@ export function TransactionList({
     // dönük (projeksiyon) bakiye üretirler.
     const ledger = plannedTxs?.length ? [...allTxs, ...plannedTxs] : allTxs
     return computeRunningBalanceEntries(ledger, neededIds, accById)
-  }, [layout, primaryAccountId, transactions, allTxs, plannedTxs, accById])
+  }, [view, primaryAccountId, transactions, allTxs, plannedTxs, accById])
 
   // Toplu seçim için uygun satırlar: planlanan (projected) işlemler düzenlenemez,
   // bu yüzden "tümünü seç" kapsamı dışında tutulur.
@@ -957,7 +1069,7 @@ export function TransactionList({
       if (r.kind === 'section') return 44
       if (r.kind === 'header')  return 52
       if (r.compact)            return 34
-      return layout === 'table' ? 64 : 60
+      return view === 'table' ? 64 : isMobile ? 64 : 60
     },
     overscan: 12,
     getItemKey: i => {
@@ -982,7 +1094,7 @@ export function TransactionList({
   const virtualItems = virtualizer.getVirtualItems()
 
   // ── TABLE layout ─────────────────────────────────────────────────────────
-  if (layout === 'table') {
+  if (view === 'table') {
     // Tarih/bölüm ayraçlarını açıklama kolonunun içeriğiyle hizala: seçim kutusu
     // kolonu (varsa) + açıklama hücresinin sol padding'i (px-3 = 12px).
     const contentInsetLeft = (selectable ? SELECT_COL_W : 0) + 12
@@ -1054,6 +1166,7 @@ export function TransactionList({
                     ) : (
                       <TableTxRow
                         tx={row.tx}
+                        purchaseTotal={row.tx.installGroupId ? purchaseTotals.get(row.tx.installGroupId) : undefined}
                         future={row.future}
                         compact={row.compact}
                         focusCategoryIds={focusCategoryIds}
@@ -1090,7 +1203,13 @@ export function TransactionList({
   // ── CARDS layout (compact minimal) ────────────────────────────────────────
   return (
     <div ref={parentRef} className={`${heightClass} overflow-y-auto`}>
-      <div className="px-4 py-2">
+      {/* Özet şeridi (gelir/gider/transfer) tablo düzeninde sütun başlığının
+          üstünde duruyor; kart düzeninde listenin başında kalır — mobilde de
+          dönemin toplamları görünsün diye. */}
+      {summary && <div className="mx-4 mt-2 rounded-xl border border-border bg-card">{summary}</div>}
+      {/* Mobilde alt menü (56px + güvenli alan) ve hızlı ekleme düğmesi listenin
+          üstünde durur; son satırlar onların altında kalmasın. */}
+      <div className="px-4 py-2 pb-28 lg:pb-2">
         <div style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
           {virtualItems.map(vi => {
             const row = rows[vi.index]
@@ -1108,6 +1227,7 @@ export function TransactionList({
                 ) : (
                   <CardTxRow
                     tx={row.tx}
+                    purchaseTotal={row.tx.installGroupId ? purchaseTotals.get(row.tx.installGroupId) : undefined}
                     future={row.future}
                     cat={catFor(row.tx)}
                     account={accById.get(row.tx.accountId)}
@@ -1120,6 +1240,7 @@ export function TransactionList({
                     openModal={openModal}
                     removeTx={removeTx}
                     focusCategoryIds={focusCategoryIds}
+                    mobile={isMobile}
                   />
                 )}
               </div>
