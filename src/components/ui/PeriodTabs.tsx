@@ -30,9 +30,21 @@ interface CustomRange {
   onChange: (patch: { from?: string; to?: string }) => void
 }
 
-export function PeriodTabs({ rightSlot, nav, custom }: { rightSlot?: ReactNode; nav?: Nav; custom?: CustomRange }) {
-  const periodType    = useUIStore(s => s.periodType)
-  const setPeriodType = useUIStore(s => s.setPeriodType)
+/* Dönem normalde GLOBAL'dir (useUIStore): bir sayfada "Aylık" seçmek diğer
+   sayfalarda da geçerli olur. `value`/`onChange` verilirse sekmeler o sayfanın
+   kendi durumunu sürer ve global dönem hiç değişmez — ör. Hesaplar listesi her
+   açılışta "Tüm Zamanlar" başlar ama bu İşlemler'in dönemini bozmaz. */
+export function PeriodTabs({ rightSlot, nav, custom, value, onChange }: {
+  rightSlot?: ReactNode
+  nav?: Nav
+  custom?: CustomRange
+  value?: PeriodType
+  onChange?: (period: PeriodType) => void
+}) {
+  const storePeriod    = useUIStore(s => s.periodType)
+  const setStorePeriod = useUIStore(s => s.setPeriodType)
+  const periodType     = value ?? storePeriod
+  const setPeriodType  = onChange ?? setStorePeriod
 
   // Dokunma hedefleri mobilde ≥44px (w-11/h-11), lg'de eski yoğun ölçüler.
   const navBtnCls = 'w-11 h-11 lg:w-6 lg:h-6 flex-shrink-0 flex items-center justify-center rounded-lg text-sm leading-none text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors'

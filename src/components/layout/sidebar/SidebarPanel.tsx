@@ -14,6 +14,7 @@ import {
   House, WalletCards, ArrowLeftRight, Upload, Tag, Hash, TrendingUp, ChartColumn, ChartPie,
   ChartSpline, PiggyBank, Target, HandCoins, CalendarCheck, CalendarDays, Repeat, Layers,
   Users, UserRound, Settings, LogOut, Search, PanelLeft, ChevronRight, Star, Circle, X,
+  List, Plus,
   type LucideIcon,
 } from 'lucide-react'
 import { NAV_GROUPS, activeNavHref, type NavItem } from './nav'
@@ -125,7 +126,7 @@ export function SidebarPanel() {
   const shortcut = useSyncExternalStore(noopSubscribe, shortcutLabel, () => 'Ctrl K')
   const {
     pathname, accounts, budgets, allCategories, dueCount, paymentAlertCount, draftCount,
-    totalWealth, animTotalWealth,
+    totalWealth, animTotalWealth, trendAmount, trendPct,
     isOnAccounts, isOnBudgets,
     handleSignOut,
   } = useSidebarData()
@@ -261,6 +262,22 @@ export function SidebarPanel() {
   }
 
   const close = () => setFlyout(null)
+
+  /* Panelin ilk satırı bölümün kendi sayfasına gider. Başlıkta bölümün adı ve
+     ikonu zaten duruyor; burada ikisini tekrar etmek satırı "menü öğesinin bir
+     kopyası" gibi gösteriyordu (ör. Ekstre Yükle > Ekstre Yükle). Bunun yerine
+     sayfanın ne olduğunu söyleyen etiket (nav.ts: panelLabel) ve anlamına göre
+     ikon: liste sayfası → liste, eylem sayfası → artı. Alt sayfalardan ince bir
+     ayraçla ayrılır. */
+  function selfRow(item: NavItem) {
+    const label = item.panelLabel ?? item.label
+    return (
+      <Link href={item.href} className={`${flyLink(activeHref === item.href)} mb-1 border-b border-border/60 rounded-b-none`}>
+        <Ico as={item.panelAction ? Plus : List} />
+        <span className="flex-1">{label}</span>
+      </Link>
+    )
+  }
   // Ayarlar sütunuyla aynı satır dili: seçili satır aksanlı hap.
   const flyLink = (active: boolean) =>
     `flex items-center gap-2.5 w-full h-9 px-2.5 rounded-lg text-[13px] transition-colors duration-100 ${
@@ -274,10 +291,7 @@ export function SidebarPanel() {
     if (item.expand === 'accounts') {
       return (
         <>
-          <Link href="/accounts" className={flyLink(pathname === '/accounts')}>
-            <Ico as={WalletCards} />
-            <span className="flex-1">Tüm Hesaplar</span>
-          </Link>
+          {selfRow(item)}
           {accounts.length > 0 && <div className={sectionTitle}>Hesaplarım</div>}
           {accounts.map(account => {
             const key = `account:${account.id}` as const
@@ -301,10 +315,7 @@ export function SidebarPanel() {
     if (item.expand === 'budgets') {
       return (
         <>
-          <Link href="/budgets" className={flyLink(pathname === '/budgets')}>
-            <Ico as={PiggyBank} />
-            <span className="flex-1">Tüm Bütçeler</span>
-          </Link>
+          {selfRow(item)}
           {budgets.length > 0 && <div className={sectionTitle}>Aylık bütçeler</div>}
           {budgets.map(budget => {
             const { cats, label } = resolveBudgetCategories(budget, allCategories)
@@ -329,10 +340,7 @@ export function SidebarPanel() {
 
     return (
       <>
-        <Link href={item.href} className={flyLink(activeHref === item.href)}>
-          <Ico as={NAV_ICONS[item.href] ?? Circle} />
-          <span className="flex-1">{item.label}</span>
-        </Link>
+        {selfRow(item)}
         {(childrenOf[item.href] ?? []).map(child => (
           <Link key={child.href} href={child.href} className={flyLink(activeHref === child.href)}>
             <span className="w-[18px] flex-shrink-0" aria-hidden />
@@ -448,10 +456,22 @@ export function SidebarPanel() {
       {/* ── Alt şerit: net varlık, ayarlar, tema, gizlilik, çıkış ── */}
       <div className={`flex-shrink-0 border-t border-border pt-3 pb-4 flex flex-col gap-1 ${mini ? 'px-2 items-center' : 'px-3'}`}>
         {!mini && (
-          <Link href="/dashboard" className="px-2.5 pb-1 flex items-baseline justify-between gap-2 rounded-[8px]" title="Toplam net varlık">
+          <Link
+            href="/dashboard"
+            className="px-2.5 pb-1 flex items-baseline justify-between gap-2 rounded-[8px]"
+            title={trendAmount !== 0 ? `Toplam net varlık — geçen aya göre ${trendAmount >= 0 ? '+' : '−'}${formatWhole(Math.abs(trendAmount))}` : 'Toplam net varlık'}
+          >
             <span className="text-[12px] text-muted-foreground">Net varlık</span>
-            <span className={`text-[14px] font-semibold tabular-nums ${totalWealth >= 0 ? 'text-foreground' : 'text-destructive'}`}>
-              {formatCompact(animTotalWealth)}
+            <span className="flex items-baseline gap-1.5">
+              <span className={`text-[14px] font-semibold tabular-nums ${totalWealth >= 0 ? 'text-foreground' : 'text-destructive'}`}>
+                {formatCompact(animTotalWealth)}
+              </span>
+              {/* Geçen aya göre değişim — diğer kenar çubuğu varyantlarıyla aynı dil */}
+              {trendAmount !== 0 && trendPct !== null && (
+                <span className={`text-[10.5px] font-bold tabular-nums ${trendAmount >= 0 ? 'text-green-500' : 'text-destructive'}`}>
+                  {trendAmount >= 0 ? '▲' : '▼'} %{Math.abs(trendPct).toFixed(1).replace('.', ',')}
+                </span>
+              )}
             </span>
           </Link>
         )}
