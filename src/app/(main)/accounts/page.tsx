@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react'
 import { Header }        from '@/components/layout/Header'
 import { PeriodTabs }    from '@/components/ui/PeriodTabs'
-import { useAccountStore, useUIStore, useTransactionStore, useInvestmentStore, useDebtStore } from '@/store'
+import { useAccountStore, useTransactionStore, useInvestmentStore, useDebtStore } from '@/store'
 import { useShallow }    from 'zustand/react/shallow'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { calcNetWorth, calcDebtBurden } from '@/lib/utils/calculations'
@@ -15,7 +15,7 @@ import { useCountUp }    from '@/lib/hooks/useCountUp'
 import { enrichAccounts } from '@/components/accounts/views/shared'
 import { GridView }     from '@/components/accounts/views/GridView'
 import { OverviewView } from '@/components/accounts/views/OverviewView'
-import type { Account }  from '@/types'
+import type { Account, PeriodType }  from '@/types'
 
 // ─── Alternatif görünümler (kullanıcı seçecek) ──────────────────────────────
 const VIEWS = [
@@ -28,11 +28,15 @@ type ViewId = typeof VIEWS[number]['id']
 export default function AccountsPage() {
   const accounts      = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
   const transactions  = useTransactionStore(s => s.transactions)
-  const periodType    = useUIStore(s => s.periodType)
   const investValue   = useInvestmentStore(s => s.getPortfolioValue())
   const prices        = useInvestmentStore(s => s.prices)
   const debts         = useDebtStore(useShallow(s => s.debts))
 
+  /* Dönem bu sayfaya ÖZEL ve her açılışta "Tüm Zamanlar": listedeki gelir/gider
+     sütunları hesabın tamamını özetlesin, "bu ay hareket yok" diye boş
+     görünmesin. Sayfaya özel olduğu için seçim global dönemi (İşlemler,
+     Raporlar) değiştirmez; sayfadan çıkıp dönünce yine Tüm Zamanlar açılır. */
+  const [periodType, setPeriodType] = useState<PeriodType>('all')
   const { from, to } = useMemo(() => getPeriodRange(periodType), [periodType])
 
   // "toplam net varlık" başlığı borçtan arındırılmıştır (dashboard'daki Net
@@ -60,7 +64,7 @@ export default function AccountsPage() {
     <>
       <Header title="Hesaplar" action={{ label: 'Yeni Hesap', onClick: () => setShowForm(true) }} />
 
-      <PeriodTabs />
+      <PeriodTabs value={periodType} onChange={setPeriodType} />
 
       {/* Net worth summary */}
       <div className="px-6 lg:px-8 py-5 border-b border-border bg-card flex items-baseline gap-3 flex-shrink-0">
