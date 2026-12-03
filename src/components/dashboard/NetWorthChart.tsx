@@ -6,14 +6,14 @@ import { useTransactionStore, useAccountStore, useInvestmentStore, useDebtStore 
 import { useShallow } from 'zustand/react/shallow'
 import { calcNetWorth, calcNetRaw, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
 import { getAssetPrice, computeHoldings, GOLD_GRAMS, assetLabel } from '@/store/investment.store'
-import { isTefasAsset, tefasCode } from '@/lib/tefas'
-import { isMarketAsset } from '@/lib/market'
 import { summarizeMarketMoves, type AssetMove } from '@/lib/utils/market-moves'
 import { baseAmount } from '@/lib/utils/fx'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import type { Transaction, InvestmentAsset, InvestmentTransaction } from '@/types'
-import type { PricePoint } from '@/app/api/prices/history/route'
+import {
+  makePriceAt, readHistCache, seriesKeyOf, HIST_CACHE_KEY, type PricePoint,
+} from '@/lib/utils/price-history'
 import type { NWDataPoint, NWTxItem } from './_NetWorthChart'
 
 const Chart = dynamic(() => import('./_NetWorthChart'), {
@@ -55,10 +55,6 @@ function parseLocalDate(s: string): Date {
 
 interface DayPoint { date: string; netWorth: number; delta: number; items: NWTxItem[] }
 
-// Tooltip'te gün başına en fazla bu kadar işlem kalemi; kalanlar "+n işlem
-// daha" toplamına katlanır (piyasa/kur satırı bu sınırın dışında, hep görünür)
-const MAX_TOOLTIP_ITEMS = 4
-
 function fmtQty(q: number): string {
   return q.toLocaleString('tr-TR', { maximumFractionDigits: 4 })
 }
@@ -67,27 +63,6 @@ function fmtQty(q: number): string {
 // şekliyle açılsın; taze veri arka planda çekilip önbelleğin üzerine yazılır.
 // (Tarihi fiyatlar değişmez — bayatlama riski yalnızca son 1-2 gün, onu da
 // ileri doldurma + canlı fiyat oran-ankrajı kapatır.)
-const HIST_CACHE_KEY = 'networth-price-history-v1'
-
-interface HistCacheEntry { from: string; points: PricePoint[] }
-
-function readHistCache(): Record<string, HistCacheEntry> {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(HIST_CACHE_KEY) ?? '{}')
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch { return {} }
-}
-
-// Bir yatırım varlığının geçmiş fiyat serisi anahtarı: TEFAS fonları kod
-// bazında ayrı seri, tüm altın türleri tek GOLD (gram) serisinden çarpanla,
-// dövizler kendi serisinden okunur.
-function seriesKeyOf(asset: InvestmentAsset): string {
-  if (isTefasAsset(asset)) return `TEFAS:${tefasCode(asset)}`
-  if (isMarketAsset(asset)) return `MARKET:${asset}`   // MARKET:BIST:THYAO
-  if (asset.startsWith('GOLD')) return 'GOLD'
-  return asset // USD | EUR | GBP
-}
-
 export function NetWorthChart() {
   const [range, setRange] = useState<Range>('all')
 
@@ -241,39 +216,16 @@ export function NetWorthChart() {
       cur.setDate(cur.getDate() + 1)
     }
 
-    // Seri → gün indeksli fiyat dizisi. Boş günler (hafta sonu, eksik CDN verisi)
-    // son bilinen fiyatla ileri doldurulur; seri başından önceki günler ilk
-    // bilinen fiyatla geri doldurulur (sıfır-değer uçurumu olmasın).
-    const priceRows = new Map<string, number[]>()
-    for (const [key, pts] of Object.entries(histories ?? {})) {
-      const sorted = [...pts].sort((a, b) => (a.date < b.date ? -1 : 1))
-      const row = new Array<number>(days.length)
-      let j = 0, last = sorted[0].price
-      for (let i = 0; i < days.length; i++) {
-        while (j < sorted.length && sorted[j].date <= days[i]) { last = sorted[j].price; j++ }
-        row[i] = last
-      }
-      priceRows.set(key, row)
-    }
-
-    // Varlık başına fiyat çözümü. Oran ankrajı: geçmiş seri (spot türevi) ile
-    // canlı kaynak (Kapalıçarşı, ziynet premium'u) farklı fiyat evrenleri —
-    // seri, bugünkü canlı fiyata oturacak şekilde ölçeklenir ki son gün
-    // header'daki net varlıkla birebir kapansın.
-    const assetSeries = [...new Set(investTxs.map(tx => tx.asset))].map(asset => {
-      const live = prices ? getAssetPrice(asset, prices, fundPrices) : 0
-      const mult = asset.startsWith('GOLD') ? (GOLD_GRAMS[asset] ?? 1) : 1
-      const row  = priceRows.get(seriesKeyOf(asset))
-      const histToday = row ? row[row.length - 1] * mult : 0
-      const scale = live > 0 && histToday > 0 ? live / histToday : 1
-      return { asset, row, mult, scale, live }
+    // Varlık başına fiyat çözümü (ileri/geri doldurma, gram çarpanı, canlı
+    // fiyata oran ankrajı) ortak modülde: kenar çubuğundaki "geçen aya göre"
+    // karşılaştırması da aynı kuralı kullanıyor (bkz. lib/utils/price-history).
+    const assets = [...new Set(investTxs.map(tx => tx.asset))]
+    const priceAt = makePriceAt({
+      goldGrams: GOLD_GRAMS,
+      liveOf: asset => (prices ? getAssetPrice(asset, prices, fundPrices) : 0),
+      histories: histories ?? {},
     })
-    const seriesByAsset = new Map(assetSeries.map(s => [s.asset, s]))
-    const priceOf = (asset: InvestmentAsset, i: number): number => {
-      const s = seriesByAsset.get(asset)
-      if (!s) return 0
-      return s.row ? s.row[i] * s.mult * s.scale : s.live
-    }
+    const priceOf = (asset: InvestmentAsset, i: number): number => priceAt(asset, days[i])
 
     // Günlük yatırım değeri: ileri yönde kümülatif miktar × günün fiyatı.
     // Aynı turda varlık başına FİYAT HAREKETİ de toplanır: o gün elde TUTULAN
@@ -286,20 +238,20 @@ export function NetWorthChart() {
       const qty = new Map<InvestmentAsset, number>()
       for (let i = 0; i < days.length; i++) {
         if (i > 0) {
-          for (const s of assetSeries) {
-            const held = qty.get(s.asset)
+          for (const asset of assets) {
+            const held = qty.get(asset)
             if (!held) continue
-            const move = held * (priceOf(s.asset, i) - priceOf(s.asset, i - 1))
-            if (move !== 0) priceMoves[i].push({ asset: s.asset, amount: move })
+            const move = held * (priceOf(asset, i) - priceOf(asset, i - 1))
+            if (move !== 0) priceMoves[i].push({ asset, amount: move })
           }
         }
         const deltas = qtyDeltaByDay.get(days[i])
         // computeHoldings ile aynı kural: aşırı satış miktarı negatife düşürmez
         if (deltas) for (const [a, dq] of deltas) qty.set(a, Math.max(0, (qty.get(a) ?? 0) + dq))
         let v = 0
-        for (const s of assetSeries) {
-          const q = qty.get(s.asset)
-          if (q) v += q * priceOf(s.asset, i)
+        for (const asset of assets) {
+          const q = qty.get(asset)
+          if (q) v += q * priceOf(asset, i)
         }
         investVal[i] = v
       }
@@ -325,7 +277,7 @@ export function NetWorthChart() {
       for (const t of txByDay.get(key) ?? []) {
         if (t.type === 'transfer') continue
         const amount = t.type === 'income' ? baseAmount(t) : -baseAmount(t)
-        if (amount !== 0) items.push({ label: t.description || (t.type === 'income' ? 'Gelir' : 'Gider'), amount })
+        if (amount !== 0) items.push({ label: t.description || (t.type === 'income' ? 'Gelir' : 'Gider'), amount, group: 'tx' })
       }
       if (prices) {
         for (const itx of investTxByDay.get(key) ?? []) {
@@ -339,6 +291,7 @@ export function NetWorthChart() {
               ? `Portföye giriş: ${fmtQty(itx.quantity)} ${assetLabel(itx.asset)} (piyasa değeri)`
               : `Portföyden çıkış: ${fmtQty(itx.quantity)} ${assetLabel(itx.asset)} (piyasa değeri)`,
             amount: itx.type === 'buy' ? value : -value,
+            group: 'invest',
           })
         }
       }
@@ -354,27 +307,23 @@ export function NetWorthChart() {
       points[i].delta = Math.round((points[i].netWorth - points[i - 1].netWorth) * 100) / 100
     }
 
-    // Kalem listesini tooltip boyutuna indir ve açıklanamayan kalanı (mevcut
-    // pozisyonların günlük fiyat/kur oynaması) tek satır olarak ekle
+    // Kalemler kırpılmaz: günün tamamı listelenir (tooltip bloklara ayrılıyor,
+    // "+n işlem daha" satırı neyin gizlendiğini söylemiyordu). Her blok kendi
+    // içinde büyükten küçüğe sıralanır.
     for (let i = 0; i < points.length; i++) {
       const p = points[i]
       p.items.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))
-      if (p.items.length > MAX_TOOLTIP_ITEMS) {
-        const rest = p.items.splice(MAX_TOOLTIP_ITEMS)
-        const restSum = Math.round(rest.reduce((s, it) => s + it.amount, 0) * 100) / 100
-        p.items.push({ label: `+${rest.length} işlem daha`, amount: restSum })
-      }
       if (i > 0) {
         // Açıklanamayan kalanın NEREDEN geldiği: altın, fon, dolar… Satırlar
         // varlık bazında hesaplanıp türüne göre gruplanır; artan (hesaplanan
         // hareketlerle kapanmayan) kuruşlar tek satırda kalır.
-        const moveItems = summarizeMarketMoves(priceMoves[i], assetLabel)
+        const moveItems = summarizeMarketMoves(priceMoves[i], assetLabel).map(m => ({ ...m, group: 'market' as const }))
         p.items.push(...moveItems)
         const explained = p.items.reduce((s, it) => s + it.amount, 0)
         const residual  = Math.round((p.delta - explained) * 100) / 100
         // 5 kuruş eşiği: gün-sonu yuvarlama gürültüsü sahte satır üretmesin
         if (Math.abs(residual) >= 0.05) {
-          p.items.push({ label: moveItems.length ? 'Diğer piyasa/kur hareketi' : 'Piyasa/kur hareketi', amount: residual })
+          p.items.push({ label: moveItems.length ? 'Diğer piyasa/kur hareketi' : 'Piyasa/kur hareketi', amount: residual, group: 'market' })
         }
       }
     }
