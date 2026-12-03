@@ -7,10 +7,12 @@ import {
 } from 'recharts'
 import { formatCompact, formatCurrency, formatAxisCompact } from '@/lib/utils/currency'
 
-// Günün deltasını oluşturan kalem: işlem (TRY-normalize net etki), portföy
-// giriş/çıkışı ya da kalan piyasa/kur hareketi. Liste üretici tarafta en fazla
-// ~6 satıra indirgenmiş gelir ("+n işlem daha" toplamı dahil).
-export interface NWTxItem { label: string; amount: number }
+/* Günün deltasını oluşturan kalem. `group` tooltip'teki başlığı belirler:
+   defter işlemleri, yatırım alım/satımları ve tutulan pozisyonların fiyat
+   hareketi ayrı bloklarda okunur — hepsi tek listede karışınca hangi satırın
+   ne olduğu ayırt edilemiyordu. Kalemler kırpılmaz: o günün tamamı listelenir. */
+export type NWItemGroup = 'tx' | 'invest' | 'market'
+export interface NWTxItem { label: string; amount: number; group: NWItemGroup }
 
 export interface NWDataPoint {
   date: string       // 'yyyy-MM-dd' — X ekseni dataKey'i. BENZERSİZ olmak zorunda:
@@ -30,6 +32,12 @@ interface TooltipProps {
   payload?: { payload: NWDataPoint }[]
 }
 
+const GROUPS: { key: NWItemGroup; title: string }[] = [
+  { key: 'tx',     title: 'İşlemler' },
+  { key: 'invest', title: 'Yatırım işlemleri' },
+  { key: 'market', title: 'Piyasa hareketleri' },
+]
+
 function CustomTooltip({ active, payload }: TooltipProps) {
   if (!active || !payload?.length) return null
   const { fullLabel, netWorth, delta, items } = payload[0].payload
@@ -47,15 +55,24 @@ function CustomTooltip({ active, payload }: TooltipProps) {
         </p>
       )}
       {items.length > 0 && (
-        <div className="mt-1.5 pt-1.5 border-t border-border/60 space-y-0.5">
-          {items.map((it, i) => (
-            <div key={i} className="flex items-baseline justify-between gap-3">
-              <span className="text-muted-foreground min-w-0 break-words">{it.label}</span>
-              <span className={`tabular-nums shrink-0 ${it.amount > 0 ? 'text-green-500' : it.amount < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                {it.amount > 0 ? '+' : ''}{formatCompact(it.amount)}
-              </span>
-            </div>
-          ))}
+        <div className="mt-1.5 pt-1.5 border-t border-border/60 flex flex-col gap-1.5">
+          {GROUPS.map(({ key, title }) => {
+            const rows = items.filter(it => it.group === key)
+            if (rows.length === 0) return null
+            return (
+              <div key={key} className="space-y-0.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">{title}</p>
+                {rows.map((it, i) => (
+                  <div key={i} className="flex items-baseline justify-between gap-3">
+                    <span className="text-muted-foreground min-w-0 break-words">{it.label}</span>
+                    <span className={`tabular-nums shrink-0 ${it.amount > 0 ? 'text-green-500' : it.amount < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                      {it.amount > 0 ? '+' : ''}{formatCompact(it.amount)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )
+          })}
         </div>
       )}
     </div>

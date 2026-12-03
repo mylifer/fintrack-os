@@ -11,7 +11,8 @@ import {
   useTransactionStore, useBudgetStore, useCategoryStore, useDebtStore,
 } from '@/store'
 import { calcNetWorth, calcDebtBurden, calcDebtBurdenAsOf, calcPendingInstallments, computeTransactionEffect, isPosted, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
-import { computeHoldings } from '@/store/investment.store'
+import { computeHoldings, getAssetPrice, GOLD_GRAMS } from '@/store/investment.store'
+import { historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
 import { currentMonthYear, prevMonth, monthRange } from '@/lib/utils/date'
 import { useCountUp } from '@/lib/hooks/useCountUp'
 import { useNavBadges } from './useNavBadges'
@@ -51,8 +52,24 @@ export function useSidebarData() {
     const prevInvestTxs = investTxs.filter(t => t.date <= cutoff)
     // investValue ile AYNI kapı: fiyatlar yokken bugünkü değer 0 sayılıyor;
     // geçen ay fundPrices'la fiyatlanırsa trend sahte bir düşüş gösterirdi.
+    /* Geçen ayın portföyü GEÇEN AY SONUNDAKİ fiyatla değerlenir. Eskiden
+       bugünkü fiyatla değerleniyordu: portföyün fiyat hareketi karşılaştırmadan
+       tamamen düşüyordu — yalnız alım/satım yapıldığında fark oluşuyordu. Bu
+       yüzden ağırlığı yatırımda olan ve bu ay işlem görmemiş bir çalışma
+       alanında değişim tam olarak sıfır çıkıyordu.
+
+       Geçmiş fiyatlar net varlık grafiğinin çektiği ve localStorage'da
+       sakladığı serilerden okunur (aynı çözüm: ileri/geri doldurma + canlı
+       fiyata oran ankrajı). Seri yoksa canlı fiyata düşülür — o durumda eski
+       davranış sürer, uydurma bir değer üretilmez. */
+    const priceAtCutoff = makePriceAt({
+      goldGrams: GOLD_GRAMS,
+      liveOf: asset => (prices ? getAssetPrice(asset, prices, fundPrices) : 0),
+      histories: historiesFromCache(),
+    })
     const prevInvestValue = prices
-      ? computeHoldings(prevInvestTxs, prices, fundPrices).reduce((s, h) => s + h.currentValue, 0)
+      ? computeHoldings(prevInvestTxs, prices, fundPrices)
+          .reduce((s, h) => s + h.quantity * priceAtCutoff(h.asset, cutoff), 0)
       : 0
     // Geçen ayın yükümlülüğü de o tarihe göre (bkz. calcDebtBurdenAsOf).
     const prevBurden = calcDebtBurdenAsOf(debts, prevTxs, cutoff)
