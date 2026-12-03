@@ -29,6 +29,7 @@ import { useCrossWorkspacePeers, type CrossWsPeer } from '@/components/transacti
 import { CrossWsLink, crossWsLabel } from '@/components/transactions/CrossWsLink'
 import { useFocusTxRow, FOCUS_ROW_CLASS } from '@/lib/hooks/useFocusTxRow'
 import { useIsMobile } from '@/lib/hooks/useIsMobile'
+import { useInstallmentPurchaseTotals } from '@/lib/hooks/useInstallmentPurchaseTotals'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
 type OpenModal = (type: NonNullable<ModalType>, payload?: ModalPayload) => void
@@ -52,9 +53,16 @@ export const RefundIcon = ({ size = 13 }: { size?: number }) => (
 // Taksit rozeti. Normal defter satırı tek bir taksittir → "3/12". Raporlarda
 // gösterilen indirgenmiş satır (collapseInstallments) ise satın almanın TAMAMINI
 // temsil eder ve installIndex taşımaz → "12 taksit".
-export function installmentLabel(tx: Pick<Transaction, 'installIndex' | 'installTotal'>): string {
-  if (tx.installIndex == null) return `${tx.installTotal ?? '?'} taksit`
-  return `${tx.installIndex}/${tx.installTotal}`
+export function installmentLabel(
+  tx: Pick<Transaction, 'installIndex' | 'installTotal' | 'currency'>,
+  /** Alımın (grubun tamamının) toplam tutarı — bkz. purchaseTotalsByGroup.
+   *  Defterde satırın tutarı yalnız O TAKSİTtir; düzenleme penceresi ise alımı
+   *  bütün olarak açtığı için orada toplam yazar. İkisi arasındaki fark
+   *  okunabilsin diye toplam rozete de yazılır. */
+  purchaseTotal?: number,
+): string {
+  const base = tx.installIndex == null ? `${tx.installTotal ?? '?'} taksit` : `${tx.installIndex}/${tx.installTotal}`
+  return purchaseTotal === undefined ? base : `${base} · ${formatCurrency(purchaseTotal, tx.currency)}`
 }
 
 // Silinmek istenen defter işlemi bir yatırım satışının bacağı mı? İki bacak var:
@@ -343,7 +351,7 @@ function SectionBanner({ id, count, topClass }: { id: 'future' | 'past'; count: 
 // ── TABLE row ─────────────────────────────────────────────────────────────
 const TableTxRow = memo(function TableTxRow({
   tx, cat, account, toAccount, crossWs, recipient, family, balanceAfter, balanceCurrency, projected, future, openModal, removeTx,
-  selectable, selected, onToggleSelect, grouped, isFirst, isLast, compact, focusCategoryIds, focused,
+  selectable, selected, onToggleSelect, grouped, isFirst, isLast, compact, focusCategoryIds, focused, purchaseTotal,
 }: {
   tx: Transaction
   cat?: Category
@@ -375,6 +383,8 @@ const TableTxRow = memo(function TableTxRow({
   focusCategoryIds?: ReadonlySet<string>
   /** Başka yerden bu satıra gidildi: kısa süre vurgulanır (bkz. useFocusTxRow) */
   focused?: boolean
+  /** Taksitli satırda alımın toplam tutarı (bkz. installmentLabel) */
+  purchaseTotal?: number
 }) {
   const isIncome    = tx.type === 'income'
   const isXfer      = tx.type === 'transfer'
@@ -461,6 +471,14 @@ const TableTxRow = memo(function TableTxRow({
               </span>
             )}
           </div>
+          {purchaseTotal !== undefined && (
+            <div
+              className="text-[10px] tabular-nums text-muted-foreground/70 leading-tight truncate"
+              title={`Alımın toplam tutarı (${tx.installTotal} taksit); bu satır yalnız ${installmentLabel(tx)}. taksittir`}
+            >
+              {installmentLabel(tx)} · Alım {formatCurrency(purchaseTotal, tx.currency)}
+            </div>
+          )}
           <TagBadges tags={tx.tags} className="mt-1" />
         </div>
       </div>
@@ -546,8 +564,11 @@ const TableTxRow = memo(function TableTxRow({
           {formatCurrency(Math.abs(focusShare ?? tx.amount), tx.currency)}
         </span>
         {focusShare !== undefined && (
-          <span className="text-[10px] tabular-nums text-muted-foreground/70 leading-tight whitespace-nowrap" title="İşlemin toplam tutarı">
-            Toplam {isIncome || isRefund ? '+' : '−'}{formatCurrency(Math.abs(tx.amount), tx.currency)}
+          <span
+            className="text-[10px] tabular-nums text-muted-foreground/70 leading-tight whitespace-nowrap"
+            title={tx.isInstallment ? 'Bu taksidin tamamı (üstte kategorinin payı)' : 'İşlemin tamamı (üstte kategorinin payı)'}
+          >
+            {tx.isInstallment ? 'Bu taksit' : 'İşlem'} {isIncome || isRefund ? '+' : '−'}{formatCurrency(Math.abs(tx.amount), tx.currency)}
           </span>
         )}
       </div>
@@ -673,7 +694,7 @@ function MobileRowActions({ tx, projected, openModal, removeTx }: {
 
 // ── CARDS row (compact minimal) ───────────────────────────────────────────
 const CardTxRow = memo(function CardTxRow({
-  tx, cat, account, crossWs, recipient, family, showAccount, projected, future, openModal, removeTx, focusCategoryIds, focused, mobile,
+  tx, cat, account, crossWs, recipient, family, showAccount, projected, future, openModal, removeTx, focusCategoryIds, focused, mobile, purchaseTotal,
 }: {
   tx: Transaction
   cat?: Category
@@ -694,6 +715,8 @@ const CardTxRow = memo(function CardTxRow({
   /** Telefon genişliği: satırın tamamı dokunulabilir (düzenlemeyi açar) ve
    *  işlemler hover yerine "⋯" sayfasından gelir. */
   mobile?: boolean
+  /** Taksitli satırda alımın toplam tutarı (bkz. installmentLabel) */
+  purchaseTotal?: number
 }) {
   const isIncome  = tx.type === 'income'
   const isXfer    = tx.type === 'transfer'
@@ -703,8 +726,11 @@ const CardTxRow = memo(function CardTxRow({
   const focusShare = focusCategoryIds ? focusedSplitShare(tx, focusCategoryIds) : undefined
   const sign = isIncome || isRefund ? '+' : isXfer ? '' : '−'
 
-  // Build meta items — each can have an href for navigation
+  // Build meta items — each can have an href for navigation.
+  // Taksit en başta: alt satır dar ekranda kırpıldığında ilk kaybolan şey
+  // alımın toplamı olmasın (kullanıcı tam da onu arıyor).
   const metaItems: MetaItem[] = []
+  if (tx.isInstallment) metaItems.push({ text: installmentLabel(tx, purchaseTotal) })
   if (showAccount && account) metaItems.push({ text: account.name, href: `/accounts/${tx.accountId}` })
   if (crossWs) metaItems.push({ text: crossWsLabel(crossWs), crossWs })
   // Bölünmüş satırda kategori adı "Market +2" olarak okunur (bkz. SplitCountBadge).
@@ -712,7 +738,7 @@ const CardTxRow = memo(function CardTxRow({
     text: (tx.categorySplits?.length ?? 0) > 1 ? `${cat.name} +${tx.categorySplits!.length - 1}` : cat.name,
     href: `/categories/${cat.id}`,
   })
-  if (tx.isInstallment) metaItems.push({ text: installmentLabel(tx) })
+
   if (recipient) metaItems.push({ text: recipient.name, href: `/alicilar/${tx.recipientId}` })
   if (family)    metaItems.push({ text: family.name,    href: `/aile-uyeleri/${tx.familyMemberId}` })
 
@@ -790,8 +816,11 @@ const CardTxRow = memo(function CardTxRow({
           {sign}{formatCurrency(Math.abs(focusShare ?? tx.amount), tx.currency)}
         </span>
         {focusShare !== undefined && (
-          <span className="text-[10.5px] tabular-nums text-muted-foreground/70 leading-tight" title="İşlemin toplam tutarı">
-            Toplam {sign}{formatCurrency(Math.abs(tx.amount), tx.currency)}
+          <span
+            className="text-[10.5px] tabular-nums text-muted-foreground/70 leading-tight"
+            title={tx.isInstallment ? 'Bu taksidin tamamı (üstte kategorinin payı)' : 'İşlemin tamamı (üstte kategorinin payı)'}
+          >
+            {tx.isInstallment ? 'Bu taksit' : 'İşlem'} {sign}{formatCurrency(Math.abs(tx.amount), tx.currency)}
           </span>
         )}
       </div>
@@ -905,6 +934,9 @@ export function TransactionList({
   // çağıran sayfa "table" dese bile (bkz. useIsMobile).
   const isMobile = useIsMobile()
   const view: 'cards' | 'table' = isMobile ? 'cards' : layout
+  // Taksitli satırın rozetinde alımın toplamı (defterin tamamından; dönem
+  // filtresi toplamı değiştirmemeli)
+  const purchaseTotals = useInstallmentPurchaseTotals()
   const categories = useCategoryStore(s => s.categories)
   const accounts   = useAccountStore(s => s.accounts)
   const people     = usePeopleStore(s => s.people)
@@ -1134,6 +1166,7 @@ export function TransactionList({
                     ) : (
                       <TableTxRow
                         tx={row.tx}
+                        purchaseTotal={row.tx.installGroupId ? purchaseTotals.get(row.tx.installGroupId) : undefined}
                         future={row.future}
                         compact={row.compact}
                         focusCategoryIds={focusCategoryIds}
@@ -1194,6 +1227,7 @@ export function TransactionList({
                 ) : (
                   <CardTxRow
                     tx={row.tx}
+                    purchaseTotal={row.tx.installGroupId ? purchaseTotals.get(row.tx.installGroupId) : undefined}
                     future={row.future}
                     cat={catFor(row.tx)}
                     account={accById.get(row.tx.accountId)}

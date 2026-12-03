@@ -336,3 +336,38 @@ export function findInstallmentSplitFixes(transactions: readonly Transaction[]):
   }
   return { fixes, unresolved }
 }
+
+/* ────────────────────────────────────────────────────────────────────────
+   Taksit grubu başına ALIMIN toplam tutarı (satır rozetinde gösterilir)
+
+   Defterde her taksit ayrı bir satırdır ve satırın tutarı yalnız O TAKSİTtir;
+   alımın toplamı hiçbir satırda yazmaz. Düzenleme penceresi ise taksitli alımı
+   bir bütün olarak açar ve toplamı gösterir — listede 5.911,85, düzenlemede
+   17.735,51 görünce aradaki fark okunamıyordu. Rozet artık "1/3 · ₺17.735,51"
+   yazar (ekstre önizlemesindeki kuralın aynısı).
+
+   Toplam yalnız grubun TAMAMI defterdeyse verilir (satır sayısı = taksit
+   sayısı): eksik grupta yarım toplam göstermek, olmayandan daha yanıltıcıdır.
+   Silinmiş satırlar sayılmaz.
+──────────────────────────────────────────────────────────────────────── */
+export function purchaseTotalsByGroup(transactions: readonly Transaction[]): Map<string, number> {
+  const groups = new Map<string, Transaction[]>()
+  for (const t of transactions) {
+    if (!t.installGroupId || t.deleted_at) continue
+    const rows = groups.get(t.installGroupId)
+    if (rows) rows.push(t)
+    else groups.set(t.installGroupId, [t])
+  }
+
+  const totals = new Map<string, number>()
+  for (const [groupId, rows] of groups) {
+    const count = rows[0].installTotal
+    if (!count || rows.length !== count) continue          // eksik grup: toplam verilmez
+    if (rows.some(r => r.installTotal !== count)) continue  // tutarsız grup
+    if (rows.some(r => r.currency !== rows[0].currency)) continue
+    let minor = 0
+    for (const r of rows) minor += toMinor(r.amount)
+    totals.set(groupId, toMajor(minor))
+  }
+  return totals
+}
