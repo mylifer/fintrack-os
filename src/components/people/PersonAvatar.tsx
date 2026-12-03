@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
 import { getBrandDomain } from '@/lib/people/brands'
 import { usePrivacyStore } from '@/store/privacy.store'
+import { LogoTile } from '@/components/ui/LogoTile'
 
 const FAMILY_COLORS = [
   '#6366F1', '#8B5CF6', '#EC4899', '#14B8A6', '#F59E0B',
@@ -84,7 +84,6 @@ function RecipientAvatar({
   className: string
   initials: string
 }) {
-  const [failed, setFailed] = useState(false)
   // Favicon isteği alan adını Google'a gönderir — gizlilik tercihi kapalıysa hiç istenmez
   const onlineLogos = usePrivacyStore(s => s.onlineLogos)
 
@@ -94,28 +93,14 @@ function RecipientAvatar({
   //   3. (below) initials fallback
   const domain = recipientIconDomain({ name, url })
 
-  if (onlineLogos && domain && !failed) {
-    return (
-      <div
-        className={`${s.box} flex-shrink-0 rounded-md overflow-hidden bg-card border border-border flex items-center justify-center ${s.pad} ${className}`}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element -- dış/kullanıcı kaynaklı küçük ikon (data: URL ya da favicon); next/image optimizasyonu bu kaynaklara uygulanamaz */}
-        <img
-          src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`}
-          alt={name}
-          className="max-w-full max-h-full object-contain"
-          onError={() => setFailed(true)}
-        />
-      </div>
-    )
-  }
-
   return (
-    <div
-      className={`${s.box} flex-shrink-0 rounded-md flex items-center justify-center ${s.text} font-bold text-white select-none ${className}`}
-      style={{ background: '#00E5FF' }}
-    >
-      {initials}
-    </div>
+    <LogoTile
+      src={onlineLogos && domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128` : null}
+      alt={name}
+      box={s.box}
+      className={className}
+      fallbackBg="#00E5FF"
+      fallback={<span className={`${s.text} font-bold text-white`}>{initials}</span>}
+    />
   )
 }

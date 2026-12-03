@@ -1,0 +1,532 @@
+'use client'
+
+import Link from 'next/link'
+import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
+import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import { PrivacyToggle } from '@/components/layout/PrivacyToggle'
+import { AccountAvatar } from '@/components/accounts/AccountAvatar'
+import { CategoryIcon } from '@/components/categories/CategoryIcon'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { openCommandPalette, shortcutLabel } from '@/components/layout/command-palette/useCommandPalette'
+import { resolveBudgetCategories } from '@/lib/utils/calculations'
+import { formatCompact, formatWhole } from '@/lib/utils/currency'
+import {
+  House, WalletCards, ArrowLeftRight, Upload, Tag, Hash, TrendingUp, ChartColumn, ChartPie,
+  ChartSpline, PiggyBank, Target, HandCoins, CalendarCheck, CalendarDays, Repeat, Layers,
+  Users, UserRound, Settings, LogOut, Search, PanelLeft, ChevronRight, Star, Circle, X,
+  type LucideIcon,
+} from 'lucide-react'
+import { NAV_GROUPS, activeNavHref, type NavItem } from './nav'
+import { useSidebarData } from './useSidebarData'
+import type { Account } from '@/types'
+import { useCollapsed, useFavorites, type FavoriteKey } from './useSidebarPrefs'
+
+/* ── Varyant: SADE ────────────────────────────────────────────────────────
+   Beyaz zemin, ince çizgili gri ikonlar, koyu metin. Seçili satır yalnızca
+   açık gri bir zeminle ayrılır (aksan rengi yok). İlk grup başlıksız durur,
+   ardından "Favoriler" ve diğer gruplar sade gri başlıklarla gelir.
+   Panel simgesi kenar çubuğunu yalnızca ikonlara daraltır.
+   Alt menüsü olan satırlar (Hesaplar, Bütçeler, alt sayfası olanlar) aşağı
+   doğru açılmaz: kenar çubuğunun yanında ikinci bir sütun açılır (Ayarlar
+   sütunu gibi içeriği iter). */
+
+const row = 'flex items-center gap-3 w-full rounded-[9px] text-[14px] font-medium transition-colors duration-100'
+const rowPad = (mini: boolean) => (mini ? 'justify-center h-9 w-9 mx-auto' : 'px-2.5 h-9')
+const rowState = (active: boolean) =>
+  active ? 'bg-secondary text-foreground' : 'text-foreground/85 hover:text-foreground hover:bg-secondary/60'
+
+const sectionTitle = 'px-2.5 pt-5 pb-1.5 text-[13px] font-medium text-muted-foreground'
+
+/* Sade görünümün ikon seti: Lucide, 1.5 çizgi kalınlığı. Diğer varyantlar
+   Heroicons (icons.tsx) kullanmaya devam eder. */
+const NAV_ICONS: Record<string, LucideIcon> = {
+  '/dashboard': House,
+  '/accounts': WalletCards,
+  '/transactions': ArrowLeftRight,
+  '/ekstre-yukle': Upload,
+  '/categories': Tag,
+  '/tags': Hash,
+  '/investments': TrendingUp,
+  '/reports': ChartColumn,
+  '/statistics': ChartPie,
+  '/forecast': ChartSpline,
+  '/budgets': PiggyBank,
+  '/goals': Target,
+  '/debts': HandCoins,
+  '/payments': CalendarCheck,
+  '/kart-takvimi': CalendarDays,
+  '/recurring': Repeat,
+  '/subscriptions': Layers,
+  '/aile-uyeleri': Users,
+  '/alicilar': UserRound,
+}
+
+function Ico({ as: C, className = '' }: { as: LucideIcon; className?: string }) {
+  return <C size={18} strokeWidth={1.5} className={`flex-shrink-0 text-muted-foreground ${className}`} aria-hidden />
+}
+
+type FavRow = {
+  key: FavoriteKey
+  href: string
+  label: string
+  account?: Account
+  cat?: { icon: string; color: string }
+}
+
+function Badge({ n, tone, title }: { n: number; tone: 'warn' | 'danger'; title?: string }) {
+  return (
+    <span
+      title={title}
+      className={[
+        'min-w-[18px] h-[18px] px-1.5 rounded-full text-[11px] font-semibold tabular-nums leading-none flex items-center justify-center flex-shrink-0',
+        tone === 'danger' ? 'bg-destructive/15 text-destructive' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+      ].join(' ')}
+    >
+      {n}
+    </span>
+  )
+}
+
+function StarButton({ on, onToggle, label, hoverOnly = false }: { on: boolean; onToggle: () => void; label: string; hoverOnly?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={on ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+      aria-label={`${label}: ${on ? 'Favorilerden çıkar' : 'Favorilere ekle'}`}
+      aria-pressed={on}
+      className={[
+        'absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md flex items-center justify-center transition-opacity',
+        'hover:bg-background focus-visible:opacity-100',
+        on ? `${hoverOnly ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'} text-amber-500 hover:text-amber-600` : 'opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground',
+      ].join(' ')}
+    >
+      <Star size={14} strokeWidth={1.6} fill={on ? 'currentColor' : 'none'} aria-hidden />
+    </button>
+  )
+}
+
+const noopSubscribe = () => () => {}
+
+/** Nav şemasında bir öğenin hemen ardından gelen `sub` öğelerin href'leri. */
+function childrenOfHref(href: string): string[] {
+  for (const g of NAV_GROUPS) {
+    const i = g.items.findIndex(x => x.href === href)
+    if (i < 0) continue
+    const out: string[] = []
+    for (const it of g.items.slice(i + 1)) { if (!it.sub) break; out.push(it.href) }
+    return out
+  }
+  return []
+}
+
+export function SidebarPanel() {
+  // Kısayol ipucu platforma bağlı (Mac'te ⌘K); sunucuda ve ilk karede "Ctrl K".
+  const shortcut = useSyncExternalStore(noopSubscribe, shortcutLabel, () => 'Ctrl K')
+  const {
+    pathname, accounts, budgets, allCategories, dueCount, paymentAlertCount, draftCount,
+    totalWealth, animTotalWealth,
+    isOnAccounts, isOnBudgets,
+    handleSignOut,
+  } = useSidebarData()
+
+  /* ── Yan panel ──
+     `flyout`: açık bölümün href'i. `shown`: panelde çizilen bölüm; kapanırken
+     içerik boşalmasın diye animasyon bitene kadar son bölüm tutulur. */
+  const [flyout, setFlyout] = useState<string | null>(null)
+  const [shown, setShown] = useState<string | null>(null)
+  if (flyout && flyout !== shown) setShown(flyout)
+
+  // Panelin ait olduğu bölüm: o bölümün sayfalarında gezinirken panel açık
+  // kalır, bölüm dışına çıkınca kapanır (render sırasında; effect bir kare geç kalır).
+  const inFlyoutSection = (href: string, path: string) => {
+    const item = NAV_GROUPS.flatMap(g => g.items).find(i => i.href === href)
+    if (!item) return false
+    const hrefs = [item.href, ...(childrenOfHref(item.href))]
+    return hrefs.some(h => path === h || path.startsWith(h + '/'))
+  }
+  const [prevPath, setPrevPath] = useState(pathname)
+  if (prevPath !== pathname) {
+    setPrevPath(pathname)
+    if (flyout && !inFlyoutSection(flyout, pathname)) setFlyout(null)
+  }
+
+  useEffect(() => {
+    if (!flyout) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFlyout(null) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [flyout])
+  const { collapsed: mini, setCollapsed } = useCollapsed()
+  const { favorites: savedFavs, setFavorites } = useFavorites()
+
+  const activeHref = activeNavHref(pathname)
+
+  // Hiç favori seçilmemişse ilk üç hesap gösterilir; yıldızla değiştirilebilir.
+  const favKeys: FavoriteKey[] = savedFavs ?? accounts.slice(0, 3).map(a => `account:${a.id}` as const)
+  const isFav = (k: FavoriteKey) => favKeys.includes(k)
+  const toggleFav = (k: FavoriteKey) =>
+    setFavorites(isFav(k) ? favKeys.filter(x => x !== k) : [...favKeys, k])
+
+  const favRows = favKeys.flatMap((k): FavRow[] => {
+    const [type, id] = k.split(':') as ['account' | 'budget', string]
+    if (type === 'account') {
+      const account = accounts.find(a => a.id === id)
+      return account ? [{ key: k, href: `/accounts/${id}`, label: account.name, account }] : []
+    }
+    const budget = budgets.find(b => b.id === id)
+    if (!budget) return []
+    const { cats, label } = resolveBudgetCategories(budget, allCategories)
+    return [{ key: k, href: `/budgets/${id}`, label, cat: cats[0] }]
+  })
+
+  function badgeFor(item: NavItem) {
+    if (item.badge === 'due' && dueCount > 0) return <Badge n={dueCount} tone="warn" title="Vadesi gelen tekrarlayan işlem" />
+    if (item.badge === 'payments' && paymentAlertCount > 0) return <Badge n={paymentAlertCount} tone="danger" title="Gecikmiş ya da son günü bugün olan ödeme" />
+    if (item.badge === 'drafts' && draftCount > 0) return <Badge n={draftCount} tone="warn" title="Onaylanmamış ekstre" />
+    return null
+  }
+
+  function hasBadge(item: NavItem) {
+    return (item.badge === 'due' && dueCount > 0)
+      || (item.badge === 'payments' && paymentAlertCount > 0)
+      || (item.badge === 'drafts' && draftCount > 0)
+  }
+
+  function navLink(item: NavItem, active: boolean) {
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        title={mini ? item.label : undefined}
+        aria-label={mini ? item.label : undefined}
+        aria-current={active ? 'page' : undefined}
+        className={`${row} ${rowPad(mini)} ${rowState(active)} relative`}
+      >
+        <Ico as={NAV_ICONS[item.href] ?? Circle} />
+        {!mini && <span className="flex-1 min-w-0 truncate">{item.label}</span>}
+        {!mini && badgeFor(item)}
+        {mini && hasBadge(item) && (
+          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-orange-500" aria-hidden />
+        )}
+      </Link>
+    )
+  }
+
+  // Bir öğenin alt sayfaları: nav şemasında hemen ardından gelen `sub` öğeler.
+  const childrenOf: Record<string, NavItem[]> = {}
+  for (const g of NAV_GROUPS) {
+    let parent: NavItem | null = null
+    for (const it of g.items) {
+      if (it.sub) { if (parent) (childrenOf[parent.href] ??= []).push(it) }
+      else parent = it
+    }
+  }
+  const opensPanel = (item: NavItem) => !!item.expand || !!childrenOf[item.href]
+  const inSection = (href: string) => !!activeHref && (activeHref === href || activeHref.startsWith(href + '/'))
+  const sectionActive = (item: NavItem) =>
+    item.expand === 'accounts' ? isOnAccounts : item.expand === 'budgets' ? isOnBudgets : inSection(item.href)
+
+  function panelRow(item: NavItem) {
+    const open = flyout === item.href
+    const active = open || (!flyout && sectionActive(item))
+    const childBadge = (childrenOf[item.href] ?? []).find(hasBadge)
+    return (
+      <button
+        key={item.href}
+        type="button"
+        onClick={() => setFlyout(open ? null : item.href)}
+        aria-expanded={open}
+        aria-controls="sidebar-flyout"
+        title={mini ? item.label : undefined}
+        aria-label={mini ? item.label : undefined}
+        className={`${row} ${rowPad(mini)} ${rowState(active)} relative`}
+      >
+        <Ico as={NAV_ICONS[item.href] ?? Circle} />
+        {!mini && <span className="flex-1 min-w-0 truncate text-left">{item.label}</span>}
+        {!mini && childBadge && badgeFor(childBadge)}
+        {!mini && (
+          <ChevronRight
+            size={15}
+            strokeWidth={1.5}
+            className={`text-muted-foreground transition-transform duration-200 ease-out ${open ? 'translate-x-0.5' : ''}`}
+            aria-hidden
+          />
+        )}
+        {mini && childBadge && (
+          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-orange-500" aria-hidden />
+        )}
+      </button>
+    )
+  }
+
+  const close = () => setFlyout(null)
+  // Ayarlar sütunuyla aynı satır dili: seçili satır aksanlı hap.
+  const flyLink = (active: boolean) =>
+    `flex items-center gap-2.5 w-full h-9 px-2.5 rounded-lg text-[13px] transition-colors duration-100 ${
+      active ? 'bg-primary/10 text-foreground font-semibold' : 'text-muted-foreground font-medium hover:text-foreground hover:bg-secondary/60'
+    }`
+
+  function flyoutBody(href: string) {
+    const item = NAV_GROUPS.flatMap(g => g.items).find(i => i.href === href)
+    if (!item) return null
+
+    if (item.expand === 'accounts') {
+      return (
+        <>
+          <Link href="/accounts" className={flyLink(pathname === '/accounts')}>
+            <Ico as={WalletCards} />
+            <span className="flex-1">Tüm Hesaplar</span>
+          </Link>
+          {accounts.length > 0 && <div className={sectionTitle}>Hesaplarım</div>}
+          {accounts.map(account => {
+            const key = `account:${account.id}` as const
+            return (
+              <div key={account.id} className="group relative">
+                <Link href={`/accounts/${account.id}`} className={`${flyLink(pathname === `/accounts/${account.id}`)} pr-8`}>
+                  <AccountAvatar account={account} size="xs" />
+                  <span className="flex-1 min-w-0 truncate">{account.name}</span>
+                  <span className={`flex-shrink-0 tabular-nums text-[12px] font-medium group-hover:opacity-0 transition-opacity ${account.balance < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                    {formatWhole(account.balance, account.currency)}
+                  </span>
+                </Link>
+                <StarButton on={isFav(key)} onToggle={() => toggleFav(key)} label={account.name} />
+              </div>
+            )
+          })}
+        </>
+      )
+    }
+
+    if (item.expand === 'budgets') {
+      return (
+        <>
+          <Link href="/budgets" className={flyLink(pathname === '/budgets')}>
+            <Ico as={PiggyBank} />
+            <span className="flex-1">Tüm Bütçeler</span>
+          </Link>
+          {budgets.length > 0 && <div className={sectionTitle}>Aylık bütçeler</div>}
+          {budgets.map(budget => {
+            const { cats, label } = resolveBudgetCategories(budget, allCategories)
+            const key = `budget:${budget.id}` as const
+            return (
+              <div key={budget.id} className="group relative">
+                <Link href={`/budgets/${budget.id}`} className={`${flyLink(pathname === `/budgets/${budget.id}`)} pr-8`}>
+                  {cats.length > 0 && (
+                    <span className="flex items-center gap-0.5 flex-shrink-0">
+                      {cats.slice(0, 3).map(c => <CategoryIcon key={c.id} icon={c.icon} color={c.color} size={12} />)}
+                    </span>
+                  )}
+                  <span className="flex-1 min-w-0 truncate">{label}</span>
+                </Link>
+                <StarButton on={isFav(key)} onToggle={() => toggleFav(key)} label={label} />
+              </div>
+            )
+          })}
+        </>
+      )
+    }
+
+    return (
+      <>
+        <Link href={item.href} className={flyLink(activeHref === item.href)}>
+          <Ico as={NAV_ICONS[item.href] ?? Circle} />
+          <span className="flex-1">{item.label}</span>
+        </Link>
+        {(childrenOf[item.href] ?? []).map(child => (
+          <Link key={child.href} href={child.href} className={flyLink(activeHref === child.href)}>
+            <span className="w-[18px] flex-shrink-0" aria-hidden />
+            <span className="flex-1 min-w-0 truncate">{child.label}</span>
+            {badgeFor(child)}
+          </Link>
+        ))}
+      </>
+    )
+  }
+
+  const shownItem = shown ? NAV_GROUPS.flatMap(g => g.items).find(i => i.href === shown) : null
+
+  return (
+    <>
+    <aside
+      className={[
+        'hidden lg:flex print:hidden flex-col h-screen sticky top-0 shrink-0 bg-sidebar border-r border-border',
+        'transition-[width] duration-200 motion-reduce:transition-none',
+        mini ? 'w-[68px]' : 'w-64',
+      ].join(' ')}
+    >
+      {/* ── Başlık: çalışma alanı + daraltma ── */}
+      <div className={`flex-shrink-0 pt-5 pb-3 ${mini ? 'px-2 flex flex-col items-center gap-2' : 'px-3 flex items-center gap-1'}`}>
+        {mini ? (
+          <button
+            type="button"
+            onClick={() => setCollapsed(false)}
+            title="Kenar çubuğunu genişlet"
+            aria-label="Kenar çubuğunu genişlet"
+            className="w-8 h-8 rounded-[8px] bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold"
+          >
+            F
+          </button>
+        ) : (
+          <div className="flex-1 min-w-0">
+            <WorkspaceSwitcher brand />
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setCollapsed(!mini)}
+          title={mini ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'}
+          aria-label={mini ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'}
+          className="w-8 h-8 rounded-[8px] flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors flex-shrink-0"
+        >
+          <PanelLeft size={18} strokeWidth={1.5} aria-hidden />
+        </button>
+      </div>
+
+      {/* ── Arama ── */}
+      <div className={`flex-shrink-0 pb-2 ${mini ? 'px-2' : 'px-3'}`}>
+        <button
+          type="button"
+          onClick={openCommandPalette}
+          title={mini ? `Ara (${shortcut})` : undefined}
+          aria-label={mini ? 'Ara…' : undefined}
+          aria-keyshortcuts="Control+K Meta+K"
+          className={`${row} ${rowPad(mini)} ${rowState(false)} !text-muted-foreground`}
+        >
+          <Ico as={Search} />
+          {!mini && <span className="flex-1 text-left">Ara…</span>}
+          {!mini && <kbd className="font-sans text-[11px] text-muted-foreground/80">{shortcut}</kbd>}
+        </button>
+      </div>
+
+      {/* ── Menü ── */}
+      <nav className={`flex-1 min-h-0 overflow-y-auto pb-3 flex flex-col ${mini ? 'px-2' : 'px-3'}`}>
+        {NAV_GROUPS.map((group, gi) => (
+          <div key={group.title} className="flex flex-col gap-px">
+            {gi > 0 && (mini ? <div className="h-px bg-border mx-2 my-3" /> : <div className={sectionTitle}>{group.title}</div>)}
+
+            {group.items.map(item => {
+              if (item.sub) return null
+              if (opensPanel(item)) return panelRow(item)
+              return navLink(item, activeHref === item.href)
+            })}
+
+            {/* Favoriler ilk grubun hemen ardından */}
+            {gi === 0 && favRows.length > 0 && (
+              <div className="flex flex-col gap-px">
+                {mini ? <div className="h-px bg-border mx-2 my-3" /> : <div className={sectionTitle}>Favoriler</div>}
+                {favRows.map(f => {
+                  const active = pathname === f.href
+                  return (
+                    <div key={f.key} className="group relative">
+                      <Link
+                        href={f.href}
+                        title={mini ? f.label : undefined}
+                        aria-label={mini ? f.label : undefined}
+                        aria-current={active ? 'page' : undefined}
+                        className={`${row} ${rowPad(mini)} ${rowState(active)} ${mini ? '' : 'pr-8'}`}
+                      >
+                        <span className="w-[18px] h-[18px] flex items-center justify-center flex-shrink-0">
+                          {f.account
+                            ? <AccountAvatar account={f.account} size="xs" />
+                            : f.cat
+                              ? <CategoryIcon icon={f.cat.icon} color={f.cat.color} size={10} />
+                              : <Ico as={PiggyBank} />}
+                        </span>
+                        {!mini && <span className="flex-1 min-w-0 truncate">{f.label}</span>}
+                      </Link>
+                      {!mini && <StarButton on hoverOnly onToggle={() => toggleFav(f.key)} label={f.label} />}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        ))}
+      </nav>
+
+      {/* ── Alt şerit: net varlık, ayarlar, tema, gizlilik, çıkış ── */}
+      <div className={`flex-shrink-0 border-t border-border pt-3 pb-4 flex flex-col gap-1 ${mini ? 'px-2 items-center' : 'px-3'}`}>
+        {!mini && (
+          <Link href="/dashboard" className="px-2.5 pb-1 flex items-baseline justify-between gap-2 rounded-[8px]" title="Toplam net varlık">
+            <span className="text-[12px] text-muted-foreground">Net varlık</span>
+            <span className={`text-[14px] font-semibold tabular-nums ${totalWealth >= 0 ? 'text-foreground' : 'text-destructive'}`}>
+              {formatCompact(animTotalWealth)}
+            </span>
+          </Link>
+        )}
+        <div className={mini ? 'flex flex-col items-center gap-1' : 'flex items-center gap-1'}>
+          <Link
+            href="/settings"
+            title={mini ? 'Ayarlar' : undefined}
+            aria-label={mini ? 'Ayarlar' : undefined}
+            className={`${row} ${rowPad(mini)} ${rowState(pathname === '/settings')} ${mini ? '' : 'flex-1'}`}
+          >
+            <Ico as={Settings} />
+            {!mini && <span>Ayarlar</span>}
+          </Link>
+          <ThemeToggle />
+          <PrivacyToggle />
+        </div>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          title={mini ? 'Çıkış Yap' : undefined}
+          aria-label={mini ? 'Çıkış Yap' : undefined}
+          className={`${row} ${rowPad(mini)} text-muted-foreground hover:text-destructive hover:bg-destructive/5 !text-[13px]`}
+        >
+          <LogOut size={18} strokeWidth={1.5} className="flex-shrink-0" aria-hidden />
+          {!mini && <span>Çıkış Yap</span>}
+        </button>
+      </div>
+    </aside>
+
+    {/* ── Yan sütun ──
+       Kenar çubuğunun yanına yerleşen gerçek bir sütun (Ayarlar sütunu gibi):
+       içeriği yana iter, kendi zemini ve kenar çizgisi var. Genişlik açılıp
+       kapanırken yumuşakça değişir; içerik sabit genişlikte kayarak belirir. */}
+    <div
+      id="sidebar-flyout"
+      role="region"
+      aria-label={shownItem?.label}
+      aria-hidden={!flyout}
+      inert={!flyout}
+      className={[
+        'hidden lg:block print:hidden h-screen sticky top-0 shrink-0 overflow-hidden',
+        'transition-[width] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+        flyout ? 'w-60' : 'w-0',
+      ].join(' ')}
+    >
+      <div
+        className={[
+          'w-60 h-full flex flex-col bg-muted/30 border-r border-border',
+          'transition-[transform,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+          flyout ? 'translate-x-0 opacity-100' : '-translate-x-4 opacity-0',
+        ].join(' ')}
+      >
+        {shownItem && (
+          // Bölümler arası geçişte içerik yumuşakça yer değiştirir.
+          <div key={shownItem.href} className="flex flex-col min-h-0 h-full animate-in fade-in-0 duration-200 motion-reduce:animate-none">
+            <div className="px-4 pt-5 pb-3 flex items-center gap-2 flex-shrink-0">
+              {(() => { const C = NAV_ICONS[shownItem.href] ?? Circle; return <C size={17} strokeWidth={1.75} className="text-primary flex-shrink-0" aria-hidden /> })()}
+              <span className="flex-1 min-w-0 truncate text-[15px] font-bold tracking-tight text-foreground">{shownItem.label}</span>
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Paneli kapat"
+                title="Kapat (Esc)"
+                className="w-7 h-7 -mr-1 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+              >
+                <X size={16} strokeWidth={1.5} aria-hidden />
+              </button>
+            </div>
+            <nav className="flex-1 min-h-0 overflow-y-auto px-2 pb-4 flex flex-col gap-0.5">
+              {flyoutBody(shownItem.href)}
+            </nav>
+          </div>
+        )}
+      </div>
+    </div>
+    </>
+  )
+}
