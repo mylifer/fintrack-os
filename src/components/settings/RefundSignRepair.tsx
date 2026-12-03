@@ -1,0 +1,116 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { useTransactionStore, useAccountStore } from '@/store'
+import { findRefundSignFixes, type RefundSignScan } from '@/lib/utils/refund-installments'
+import { formatCurrency } from '@/lib/utils/currency'
+
+/* Taksit grubunda işareti bozulmuş iadeleri onarır: borca dönmüş taksitler ilk
+   taksit tutarına (iadeye) çekilir. Önce TARA → ne değişecek, kart borcu ne
+   kadar düzelecek → ONAR ile yazılır (bildirimdeki "Geri al" ile geri alınır).
+   Hesap ve kapsam: findRefundSignFixes. */
+export function RefundSignRepair() {
+  const transactions = useTransactionStore(s => s.transactions)
+  const fixSigns = useTransactionStore(s => s.fixRefundSignGroups)
+  const accounts = useAccountStore(s => s.accounts)
+  const accName = useMemo(() => new Map(accounts.map(a => [a.id, a.name])), [accounts])
+
+  const [scan, setScan] = useState<RefundSignScan | null>(null)
+  const [fixing, setFixing] = useState(false)
+  const [done, setDone] = useState<number | null>(null)
+
+  function handleScan() {
+    setDone(null)
+    setScan(findRefundSignFixes(transactions))
+  }
+
+  async function handleFix() {
+    setFixing(true)
+    try {
+      setDone(await fixSigns())
+      setScan(null)
+    } catch (err) {
+      console.error('[settings:refund-signs]', err)
+    } finally {
+      setFixing(false)
+    }
+  }
+
+  const totalDelta = scan?.fixes.reduce((s, f) => s + f.debtDelta, 0) ?? 0
+
+  return (
+    <div className="pt-4 border-t border-border">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <div className="text-sm font-semibold">Taksitli İadelerin İşaretini Onar</div>
+          <div className="text-xs text-muted-foreground mt-0.5">
+            Eski ekstre yüklemelerinde taksitli bir iadenin sonraki taksitleri borç olarak kaydedilebiliyordu
+            (ör. −495,00 TL’lik iadenin 2. ve 3. taksidi +990,00 TL). Kart borcu ve kullanılabilir limit bu yüzden
+            şişik görünür. Taksitler ekstrede basılı olan ilk taksit tutarına çekilir; başka hiçbir alan değişmez.
+          </div>
+        </div>
+        <Button size="sm" variant="secondary" onClick={handleScan} className="flex-shrink-0 rounded-xl px-4 h-9">
+          Tara
+        </Button>
+      </div>
+
+      {done !== null && (
+        <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
+          {done} taksitli iade onarıldı. Hemen ardından çıkan bildirimdeki “Geri al” ile birkaç saniye içinde geri alabilirsin.
+        </div>
+      )}
+
+      {scan && (
+        <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
+          {scan.fixes.length === 0 ? (
+            <div className="text-xs text-muted-foreground">Onarılacak iade yok — tüm taksit grupları tutarlı.</div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-xs text-muted-foreground">
+                  <span className="font-semibold text-foreground">{scan.fixes.length} taksitli iade</span>
+                  {' '}({scan.fixes.reduce((s, f) => s + f.changes.length, 0)} taksit satırı) onarılacak; kart borcu
+                  {' '}<span className="font-semibold text-foreground tabular-nums">{formatCurrency(totalDelta, scan.fixes[0].currency)}</span>
+                  {' '}azalır.
+                </div>
+                <Button size="sm" onClick={handleFix} loading={fixing} className="flex-shrink-0 rounded-xl">
+                  Onar
+                </Button>
+              </div>
+              <ul className="max-h-60 overflow-y-auto flex flex-col gap-2 text-xs">
+                {scan.fixes.map(f => (
+                  <li key={f.groupId} className="flex flex-col gap-0.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="truncate font-medium">{f.description}</span>
+                      <span className="flex-shrink-0 tabular-nums text-muted-foreground">
+                        {accName.get(f.accountId) ?? 'Hesap'} · {f.count} taksit
+                      </span>
+                    </div>
+                    {f.changes.map(c => (
+                      <div key={c.tx.id} className="flex items-center justify-between gap-3 pl-3 text-muted-foreground">
+                        <span className="truncate">{c.tx.installIndex}. taksit</span>
+                        <span className="flex-shrink-0 tabular-nums">
+                          {formatCurrency(c.from, f.currency)} → <span className="text-foreground">{formatCurrency(c.to, f.currency)}</span>
+                        </span>
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {scan.unresolved.length > 0 && (
+            <div className="text-xs text-muted-foreground border-t border-border pt-2">
+              <span className="font-semibold text-foreground">{scan.unresolved.length} taksitli iade</span> otomatik
+              onarılmaz; bunları açıp tutarları elle düzeltmen gerekir:
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {scan.unresolved.map(u => <li key={u.groupId} className="truncate">· {u.description} ({u.reason})</li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -16,6 +16,7 @@ import { InvestmentsViewSettings } from '@/components/settings/InvestmentsViewSe
 import { FundTaxSettings } from '@/components/settings/FundTaxSettings'
 import { ErrorLogsCard } from '@/components/settings/ErrorLogsCard'
 import { InstallmentSplitRepair } from '@/components/settings/InstallmentSplitRepair'
+import { RefundSignRepair } from '@/components/settings/RefundSignRepair'
 import { SettingsSectionBar } from '@/components/settings/SettingsSectionNav'
 import { loadDemoData, clearAllData } from '@/lib/seed'
 import { scanDemoData, removeDemoData, type DemoScan } from '@/lib/demo-cleanup'
@@ -356,6 +357,9 @@ export default function SettingsPage() {
 
                 {/* Taksitli bölünmüş işlemlerin kategori paylarını onar */}
                 <InstallmentSplitRepair />
+
+                {/* Taksit grubunda işareti bozulmuş iadeler */}
+                <RefundSignRepair />
 
                 {/* Import */}
                 <div className="flex items-start justify-between gap-4 pt-4 border-t border-border">
