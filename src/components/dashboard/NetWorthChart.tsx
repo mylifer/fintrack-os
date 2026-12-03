@@ -8,6 +8,7 @@ import { calcNetWorth, calcNetRaw, excludeFuture, calcDebtBurden, buildDebtBurde
 import { getAssetPrice, computeHoldings, GOLD_GRAMS, assetLabel } from '@/store/investment.store'
 import { isTefasAsset, tefasCode } from '@/lib/tefas'
 import { isMarketAsset } from '@/lib/market'
+import { summarizeMarketMoves, type AssetMove } from '@/lib/utils/market-moves'
 import { baseAmount } from '@/lib/utils/fx'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
@@ -274,11 +275,24 @@ export function NetWorthChart() {
       return s.row ? s.row[i] * s.mult * s.scale : s.live
     }
 
-    // Günlük yatırım değeri: ileri yönde kümülatif miktar × günün fiyatı
+    // Günlük yatırım değeri: ileri yönde kümülatif miktar × günün fiyatı.
+    // Aynı turda varlık başına FİYAT HAREKETİ de toplanır: o gün elde TUTULAN
+    // miktar (deltalar uygulanmadan önceki) × fiyat farkı. Portföy giriş/çıkışı
+    // zaten ayrı kalem olarak günün fiyatıyla yazıldığı için günün değer
+    // değişiminin geri kalanı tam olarak budur (bkz. market-moves.ts).
     const investVal = new Array<number>(days.length).fill(0)
+    const priceMoves: AssetMove[][] = Array.from({ length: days.length }, () => [])
     if (prices) {
       const qty = new Map<InvestmentAsset, number>()
       for (let i = 0; i < days.length; i++) {
+        if (i > 0) {
+          for (const s of assetSeries) {
+            const held = qty.get(s.asset)
+            if (!held) continue
+            const move = held * (priceOf(s.asset, i) - priceOf(s.asset, i - 1))
+            if (move !== 0) priceMoves[i].push({ asset: s.asset, amount: move })
+          }
+        }
         const deltas = qtyDeltaByDay.get(days[i])
         // computeHoldings ile aynı kural: aşırı satış miktarı negatife düşürmez
         if (deltas) for (const [a, dq] of deltas) qty.set(a, Math.max(0, (qty.get(a) ?? 0) + dq))
@@ -351,10 +365,17 @@ export function NetWorthChart() {
         p.items.push({ label: `+${rest.length} işlem daha`, amount: restSum })
       }
       if (i > 0) {
+        // Açıklanamayan kalanın NEREDEN geldiği: altın, fon, dolar… Satırlar
+        // varlık bazında hesaplanıp türüne göre gruplanır; artan (hesaplanan
+        // hareketlerle kapanmayan) kuruşlar tek satırda kalır.
+        const moveItems = summarizeMarketMoves(priceMoves[i], assetLabel)
+        p.items.push(...moveItems)
         const explained = p.items.reduce((s, it) => s + it.amount, 0)
         const residual  = Math.round((p.delta - explained) * 100) / 100
         // 5 kuruş eşiği: gün-sonu yuvarlama gürültüsü sahte satır üretmesin
-        if (Math.abs(residual) >= 0.05) p.items.push({ label: 'Piyasa/kur hareketi', amount: residual })
+        if (Math.abs(residual) >= 0.05) {
+          p.items.push({ label: moveItems.length ? 'Diğer piyasa/kur hareketi' : 'Piyasa/kur hareketi', amount: residual })
+        }
       }
     }
 
