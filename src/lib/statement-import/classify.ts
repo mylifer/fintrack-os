@@ -204,6 +204,32 @@ const minor = toMinor
  *  "yeni iade" önerilmez, karar sorulur (tek çekimde ±10 gün). */
 const REFUND_DUP_DAYS = 30
 
+/* Taksitli iade satırları için yer tutucu seçenek: `withRefundOptions` bunu
+   iadenin TAMAMINI tek kayıt olarak giren 'refund-whole' seçeneğiyle (toplam
+   tutar + alıma bağlama) değiştirir. Yer tutucu, seçeneğin satırdaki YERİNİ
+   tutar; böylece "önerilen" indeksi satırı kuran yerde kalır. Seçenek orada
+   kurulamaz çünkü iadenin bağlanabileceği alımlar (refundLinkFor) daha sonra
+   hesaplanır. Plana yer tutucu olarak sızmaz. */
+const WHOLE_REFUND_SLOT: RowOption = { key: 'refund-whole-slot', label: '', actions: [] }
+
+/** Tek iade seçeneğini satıra yerleştirir: yer tutucu varsa onun yerine (öneri
+ *  indeksi değişmez), taksitli iadenin tek satırında en başa — "yalnız bu
+ *  taksiti gir" bir alt seçenek olarak kalır —, bunların dışında sona. */
+function placeWholeRefund(row: PlanRow, opt: RowOption) {
+  const i = row.options.findIndex(o => o.key === WHOLE_REFUND_SLOT.key)
+  if (i >= 0) row.options[i] = opt
+  else if (row.kind === 'refund' && !row.match && row.recommended === 0) row.options.unshift(opt)
+  else row.options.push(opt)
+}
+
+/** Yer tutucu seçenek kullanılmadıysa (tek taksitlik "grup" gibi uç durum)
+ *  plandan düşer; önerisi ona bakıyorsa karar yeniden sorulur. */
+function dropUnusedSlot(row: PlanRow): PlanRow {
+  const i = row.options.findIndex(o => o.key === WHOLE_REFUND_SLOT.key)
+  if (i < 0) return row
+  return { ...row, options: row.options.filter((_, k) => k !== i), recommended: row.recommended === i ? null : row.recommended }
+}
+
 function isoFromDays(n: number): string {
   const d = new Date(n * DAY)
   return d.toISOString().slice(0, 10)
@@ -697,23 +723,12 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       const options: RowOption[] = []
       const recommended = 0
       if (deletable) options.push({ key: 'cancel-group', label: `Taksitli alımı iptal et (sistemdeki ${groupTx.length} kaydı sil)`, actions: [{ type: 'delete', txIds: groupTx.map(t => t.id) }] })
-      if (onlyCredits && hasFirst && !deletable) {
-        const inst = head.installment!
-        // Yön burada verilir: iade toplamı negatiftir. Math.abs, ayrıştırıcıdan
-        // işaretli bir total gelse de yönün iki kez uygulanmasını önler.
-        const refundTotal = -Math.abs(inst.total)
-        const amounts = bankInstallmentAmounts(refundTotal, inst.count, members.find(l => l.installment!.index === 1)!.amount!)
-        options.push({
-          key: 'refund-group',
-          label: `Taksitli iade olarak gir (${inst.count} taksit)`,
-          actions: [{ type: 'create', draft: draftFor(head, rule, {
-            amount: refundTotal, date: pd, description: `[İade] ${rule?.description ?? prettyMerchant(head.description)}`,
-            tags: [...(rule?.tags ?? []), refundTag],
-            installments: { amounts, dates: amounts.map((_, i) => addMonthsIso(pd, i)) },
-            idSeed: installmentGroupSeed(acc, head, st.statementDate),
-          }) }],
-        })
-      }
+      // Taksitli iade TEK KAYIT olarak girilir: banka iadeyi kullanılabilir
+      // limite tek seferde geri yükler, taksitlere bölmek kart borcunu
+      // değiştirmez — yalnız aynı iadeyi üç satıra dağıtır. Seçeneğin kendisi
+      // (toplam tutar, alıma bağlama) withRefundOptions'ta 'refund-whole'
+      // olarak bu yer tutucunun yerine konur.
+      if (onlyCredits && hasFirst && !deletable) options.push(WHOLE_REFUND_SLOT)
       options.push({ key: 'skip', label: 'Hiçbirini girme', actions: [] })
       options.push({
         key: 'separate', label: 'Satırları ayrı ayrı gir',
@@ -737,7 +752,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
           : deletable
           ? `${fmtDayYear(pd)} tarihli ${fmtTr(head.installment!.total)} ₺'lik alım iade edilmiş ve sistemde bu alımın ${groupTx.length} taksiti var. Önerilen: taksit grubunu iptal et; böylece kart borcu bankayla aynı kalır.`
           : onlyCredits && hasFirst
-            ? `${fmtTr(head.installment!.total)} ₺ ${head.installment!.count} taksitte karta geri ödeniyor. Önerilen: iadeyi taksitli olarak bir kez gir; sonraki taksitler sonraki ekstrelerde "zaten var" görünür.`
+            ? `${fmtTr(head.installment!.total)} ₺ ${head.installment!.count} taksitte karta geri ödeniyor. Banka iadenin tamamını kullanılabilir limite tek seferde geri yükler; önerilen: tek iade olarak gir. Sonraki taksitler sonraki ekstrelerde "zaten var" görünür.`
             : `${fmtDayYear(pd)} tarihli ${fmtTr(head.installment!.total)} ₺'lik taksitli alım iade edilmiş; sistemde bu alımın taksitleri yok. Bu satırların karta net etkisi ${fmtTr(net)} ₺. Önerilen: hiçbirini girme.`,
         options,
         recommended: unclear ? null : recommended,
@@ -1322,21 +1337,24 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     return row
   })
 
-  // ── 6) Her alacak satırında iade seçenekleri (seçenekler sona eklenir: kayıtlı
-  // kararların sırası kaymaz):
+  // ── 6) Her alacak satırında iade seçenekleri:
   //  • "İade, alıma bağla": sınıflandırıcı satırı iade diye tanımasa da (taksitli
   //    iade, açılış bakiyesindeki iade taksiti, sistemde zaten olan iade) kullanıcı
   //    onu bir alıma bağlayabilsin. Karşılığı olmayan satırda bağlı iade girilir;
   //    karşılığı olan (gider türünde, eksi tutarlı) kayıtta bağlantı o kayda yazılır.
-  //  • "Tek iade olarak gir": taksitli iade, toplamıyla tek bir iade kaydı olur
-  //    (alım tarihinde). Sistemde taksitli iade olarak duruyorsa o taksitler silinir.
-  //    Sonraki ekstrelerdeki taksitleri "tek kayıt" diye eşleşir.
+  //  • "Tek iade olarak gir": taksitli iade, toplamıyla TEK bir iade kaydı olur
+  //    (alım tarihinde) — banka iadeyi kullanılabilir limite tek seferde geri
+  //    yüklediği için taksitlere bölmenin kart borcuna etkisi yok. Sistemde
+  //    taksitli iade olarak duruyorsa o taksitler silinir. Sonraki ekstrelerdeki
+  //    taksitleri "tek kayıt" diye eşleşir. Taksitli iade satırlarında önerilen
+  //    seçenek budur (bkz. placeWholeRefund); diğer seçenekler sona eklenir ki
+  //    kayıtlı kararların sırası kaymasın.
   const linkedRows = finalRows.map(r => withRefundOptions(r))
   function withRefundOptions(r: PlanRow): PlanRow {
-    if (r.amount === null || r.amount >= 0 || !r.lines.length) return r
+    if (r.amount === null || r.amount >= 0 || !r.lines.length) return dropUnusedSlot(r)
     const headIdx = r.lines.find(i => (lineByIdx.get(i)?.amount ?? 0) < 0) ?? r.lines[0]
     const head = lineByIdx.get(headIdx)
-    if (!head) return r
+    if (!head) return dropUnusedSlot(r)
     const rule = rules.ruleFor(head.description, head.bankCategory)
     const title = rule?.description ?? (rule?.recipientId ? peopleById.get(rule.recipientId)?.name : undefined) ?? prettyMerchant(head.description)
     const refundBits = { description: `[İade] ${title}`, tags: [...(rule?.tags ?? []), refundTag] }
@@ -1368,7 +1386,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       const whole = draftFor(head, rule, { ...refundBits, amount: -wholeTotal, date: purchaseDateOf(head, st.statementDate) })
       const label = `Tek iade olarak gir (toplam ${fmtTr(wholeTotal)} ₺)`
       if (!matched.length) {
-        out.options.push({ key: 'refund-whole', label, actions: [{ type: 'create', draft: whole }] })
+        placeWholeRefund(out, { key: 'refund-whole', label, actions: [{ type: 'create', draft: whole }] })
       } else {
         // Sistemde taksitli iade olarak kayıtlı: taksitleri silinip tek iade girilir
         const gid = byId.get(matched[0])?.installGroupId
@@ -1376,7 +1394,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
         if (group.length && group.every(t => t.type === 'expense' && t.amount < 0 && !t.debtId)) {
           const first = group.find(t => t.installIndex === 1) ?? group[0]
           const keepLink = { refundOfId: first.refundOfId, description: first.description, recipientId: first.recipientId ?? null, categoryId: first.categoryId, familyMemberId: first.familyMemberId ?? null, tags: first.tags }
-          out.options.push({ key: 'refund-whole', label: `${label} · sistemdeki ${group.length} taksit silinir`, actions: [
+          placeWholeRefund(out, { key: 'refund-whole', label: `${label} · sistemdeki ${group.length} taksit silinir`, actions: [
             { type: 'delete', txIds: group.map(t => t.id) },
             { type: 'create', draft: { ...whole, ...keepLink } },
           ] })
@@ -1384,7 +1402,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       }
       if (!out.refundLink && hasCands) out.refundLink = { candidates: link.candidates, more: link.more }
     }
-    return out
+    return dropUnusedSlot(out)
   }
 
   const totalLines = lines.filter(l => l.amount !== null).length

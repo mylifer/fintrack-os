@@ -689,6 +689,8 @@ describe('taksitli iadeyi tek iadeye çevirme ve tutarı düzeltme', () => {
     const p = plan([back(1, '2026-10-08')], hist)
     const r = p.rows[0]
     const i = r.options.findIndex(o => o.key === 'refund-whole')
+    // Tek satırlık taksitli iadede de önerilen budur: "yalnız bu taksit" altta kalır
+    expect(r.recommended).toBe(i)
     expect(r.options[i].label).toBe('Tek iade olarak gir (toplam 3.658,00 ₺)')
     const c = commit(p, hist, { [r.key]: i }, { [r.key]: r.refundLink!.candidates[0].patch })
     expect(c.problems).toEqual([])
@@ -807,30 +809,38 @@ describe('iade adayları: benzerlik', () => {
    kullanılabilir limiti bu yüzden 2.970 TL şişiyordu.
 
    Kural (bkz. StatementInstallment): total her zaman POZİTİF büyüklüktür, yön
-   satırın amount'ındadır. Test iki ucu birlikte tutar: toplam yönsüz gelse de
-   üç taksidin üçü de iade (negatif) olmalı. */
-describe('dönem içi taksitli iade: üç taksidin üçü de iade kalır', () => {
+   satırın amount'ındadır.
+
+   İade artık taksitlere BÖLÜNMEZ: banka iadenin tamamını kullanılabilir limite
+   tek seferde geri yükler, taksitlere bölmek kart borcunu değiştirmez — yalnız
+   aynı iadeyi üç kayda dağıtırdı. Önerilen (ve tek oluşturan) seçenek, toplamı
+   tek kayıt olarak giren "Tek iade olarak gir". */
+describe('dönem içi taksitli iade: tek kayıt olarak girilir', () => {
   const back = (index: number) => line({
     description: 'IYZICO *AMAZON.COM.T', amount: -495, date: '2026-10-24',
     installment: { index, count: 3, total: 1485 },
   })
 
-  it('"Taksitli iade olarak gir" üç taksidi de −495 yazar', () => {
+  it('önerilen seçenek toplamı tek iade olarak girer; taksitli iade seçeneği yok', () => {
     const p = plan([back(1), back(2), back(3)], [])
     const r = p.rows[0]
-    const i = r.options.findIndex(o => o.key === 'refund-group')
-    expect(i).toBeGreaterThanOrEqual(0)
+    expect(r.options.some(o => o.key === 'refund-group')).toBe(false)
+    expect(r.options.some(o => o.key === 'refund-whole-slot')).toBe(false)
+    expect(r.recommended).not.toBeNull()
+    const i = r.recommended!
+    expect(r.options[i].key).toBe('refund-whole')
+    expect(r.options[i].label).toContain('toplam 1.485,00 ₺')
+    const c = commit(p, [], { [r.key]: i }, { [r.key]: { categoryId: 'c-ev' } })
+    expect(c.problems).toEqual([])
+    expect(created(c.ops).map(t => [t.amount, t.isInstallment])).toEqual([[-1485, false]])
+  })
+
+  it('"Satırları ayrı ayrı gir" seçilirse her satır kendi tutarıyla iade kalır', () => {
+    const p = plan([back(1), back(2), back(3)], [])
+    const r = p.rows[0]
+    const i = r.options.findIndex(o => o.key === 'separate')
     const c = commit(p, [], { [r.key]: i }, { [r.key]: { categoryId: 'c-ev' } })
     expect(c.problems).toEqual([])
     expect(created(c.ops).map(t => t.amount)).toEqual([-495, -495, -495])
-  })
-
-  it('"Tek iade olarak gir" etiketi toplamı pozitif yazar, kayıt negatif olur', () => {
-    const p = plan([back(1), back(2), back(3)], [])
-    const r = p.rows[0]
-    const i = r.options.findIndex(o => o.key === 'refund-whole')
-    expect(i).toBeGreaterThanOrEqual(0)
-    expect(r.options[i].label).toContain('toplam 1.485,00 ₺')
-    expect(created(commit(p, [], { [r.key]: i }, { [r.key]: { categoryId: 'c-ev' } }).ops).map(t => t.amount)).toEqual([-1485])
   })
 })
