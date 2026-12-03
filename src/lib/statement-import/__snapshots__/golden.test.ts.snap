@@ -75,7 +75,7 @@ exports[`altın çıktı: PDF ekstreleri > garanti-period 1`] = `
   "4 | 2026-11-06 | purchase | 22.25 | bonus=0.01 | taksit=— | döviz=— | MİGROS- ETHEMEFENDİ MİGRO | etiket=Market",
   "5 | 2026-11-07 | purchase | 500.00 | bonus=— | taksit=— | döviz=— | HGS YÜKLEME | etiket=Market",
   "6 | 2026-11-28 | purchase | 1649.00 | bonus=— | taksit=3/6@9894.00 | döviz=— | BEYMEN PERAKENDE VE TEKST | etiket=Market",
-  "7 | 2026-11-28 | refund | -1649.00 | bonus=— | taksit=3/6@-9894.00 | döviz=— | BEYMEN PERAKENDE VE TEKST | etiket=Market",
+  "7 | 2026-11-28 | refund | -1649.00 | bonus=— | taksit=3/6@9894.00 | döviz=— | BEYMEN PERAKENDE VE TEKST | etiket=Market",
 ]
 `;
 

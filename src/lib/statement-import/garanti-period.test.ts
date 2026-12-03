@@ -65,6 +65,11 @@ describe('Garanti dönem içi işlemler', () => {
     ])
     expect(st.lines[0].installment).toEqual({ index: 1, count: 3, total: 3986.55 })
     expect(st.lines[6].installment).toEqual({ index: 3, count: 6, total: 9894 })
+    /* İADE satırında da toplam POZİTİF: yön `amount`ta (−1.649). Toplam
+       işaretli bırakılırsa taksitli iadeyi kuran yol (classify: -total) yönü
+       ikinci kez çevirip iadeyi borca dönüştürüyordu. */
+    expect(st.lines[7].amount).toBe(-1649)
+    expect(st.lines[7].installment).toEqual({ index: 3, count: 6, total: 9894 })
     expect(parseStatement(pages).provisional).toBe(true)
   })
 

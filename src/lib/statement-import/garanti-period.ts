@@ -134,8 +134,12 @@ export function parseGarantiPeriod(pages: PdfPage[]): ParsedStatement | null {
     description: r.desc,
     amount: r.amount,
     bonus: r.bonus,
+    // Toplam listede yazmaz, taksit × adet ile tahmin edilir. Math.abs: iade
+    // satırında amount negatiftir ama `total` pozitif büyüklüktür (bkz.
+    // StatementInstallment). İşaretli bırakılırsa taksitli iadeyi kuran yol
+    // (classify: -total) yönü ikinci kez çevirip iadeyi borca dönüştürüyordu.
     installment: r.inst && r.amount !== null && r.inst.index <= r.inst.count
-      ? { index: r.inst.index, count: r.inst.count, total: toMajor(toMinor(r.amount) * r.inst.count) }
+      ? { index: r.inst.index, count: r.inst.count, total: toMajor(Math.abs(toMinor(r.amount)) * r.inst.count) }
       : null,
     foreign: null,
     kind: kindOf(r.desc, r.amount),

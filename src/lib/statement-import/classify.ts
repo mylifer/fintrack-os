@@ -699,12 +699,15 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       if (deletable) options.push({ key: 'cancel-group', label: `Taksitli alımı iptal et (sistemdeki ${groupTx.length} kaydı sil)`, actions: [{ type: 'delete', txIds: groupTx.map(t => t.id) }] })
       if (onlyCredits && hasFirst && !deletable) {
         const inst = head.installment!
-        const amounts = bankInstallmentAmounts(-inst.total, inst.count, members.find(l => l.installment!.index === 1)!.amount!)
+        // Yön burada verilir: iade toplamı negatiftir. Math.abs, ayrıştırıcıdan
+        // işaretli bir total gelse de yönün iki kez uygulanmasını önler.
+        const refundTotal = -Math.abs(inst.total)
+        const amounts = bankInstallmentAmounts(refundTotal, inst.count, members.find(l => l.installment!.index === 1)!.amount!)
         options.push({
           key: 'refund-group',
           label: `Taksitli iade olarak gir (${inst.count} taksit)`,
           actions: [{ type: 'create', draft: draftFor(head, rule, {
-            amount: -inst.total, date: pd, description: `[İade] ${rule?.description ?? prettyMerchant(head.description)}`,
+            amount: refundTotal, date: pd, description: `[İade] ${rule?.description ?? prettyMerchant(head.description)}`,
             tags: [...(rule?.tags ?? []), refundTag],
             installments: { amounts, dates: amounts.map((_, i) => addMonthsIso(pd, i)) },
             idSeed: installmentGroupSeed(acc, head, st.statementDate),
@@ -1360,8 +1363,10 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     const inst = head.installment
     const allCredits = r.lines.every(i => (lineByIdx.get(i)?.amount ?? 0) < 0)
     if (inst && inst.count > 1 && allCredits && !out.options.some(o => o.key === 'refund-whole')) {
-      const whole = draftFor(head, rule, { ...refundBits, amount: -inst.total, date: purchaseDateOf(head, st.statementDate) })
-      const label = `Tek iade olarak gir (toplam ${fmtTr(inst.total)} ₺)`
+      // Yön burada verilir (bkz. StatementInstallment: total yönsüz büyüklüktür)
+      const wholeTotal = Math.abs(inst.total)
+      const whole = draftFor(head, rule, { ...refundBits, amount: -wholeTotal, date: purchaseDateOf(head, st.statementDate) })
+      const label = `Tek iade olarak gir (toplam ${fmtTr(wholeTotal)} ₺)`
       if (!matched.length) {
         out.options.push({ key: 'refund-whole', label, actions: [{ type: 'create', draft: whole }] })
       } else {

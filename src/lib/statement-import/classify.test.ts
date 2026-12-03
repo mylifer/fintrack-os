@@ -797,3 +797,40 @@ describe('iade adayları: benzerlik', () => {
     expect(r.refundLink!.more.map(c => c.txId)).toEqual(['s1', 'u1'])
   })
 })
+
+/* ── Dönem içi işlemler PDF'indeki taksitli iade ──────────────────────────────
+   Garanti'nin "Dönem İçi İşlemler" dökümünde taksitli iadenin tutarı TAKSİT
+   BAŞINA basılır (1/3 … 495,00−); toplamı ayrıştırıcı taksit sayısıyla çarparak
+   türetir. Türetirken işareti korursa `installment.total` negatif olur ve yön
+   iki kez uygulanır: bankInstallmentAmounts'a negatif ilk taksit + pozitif
+   toplam gidip 2. ve 3. taksit BORCA dönüyordu (−495 / +990 / +990) — kartın
+   kullanılabilir limiti bu yüzden 2.970 TL şişiyordu.
+
+   Kural (bkz. StatementInstallment): total her zaman POZİTİF büyüklüktür, yön
+   satırın amount'ındadır. Test iki ucu birlikte tutar: toplam yönsüz gelse de
+   üç taksidin üçü de iade (negatif) olmalı. */
+describe('dönem içi taksitli iade: üç taksidin üçü de iade kalır', () => {
+  const back = (index: number) => line({
+    description: 'IYZICO *AMAZON.COM.T', amount: -495, date: '2026-10-24',
+    installment: { index, count: 3, total: 1485 },
+  })
+
+  it('"Taksitli iade olarak gir" üç taksidi de −495 yazar', () => {
+    const p = plan([back(1), back(2), back(3)], [])
+    const r = p.rows[0]
+    const i = r.options.findIndex(o => o.key === 'refund-group')
+    expect(i).toBeGreaterThanOrEqual(0)
+    const c = commit(p, [], { [r.key]: i }, { [r.key]: { categoryId: 'c-ev' } })
+    expect(c.problems).toEqual([])
+    expect(created(c.ops).map(t => t.amount)).toEqual([-495, -495, -495])
+  })
+
+  it('"Tek iade olarak gir" etiketi toplamı pozitif yazar, kayıt negatif olur', () => {
+    const p = plan([back(1), back(2), back(3)], [])
+    const r = p.rows[0]
+    const i = r.options.findIndex(o => o.key === 'refund-whole')
+    expect(i).toBeGreaterThanOrEqual(0)
+    expect(r.options[i].label).toContain('toplam 1.485,00 ₺')
+    expect(created(commit(p, [], { [r.key]: i }, { [r.key]: { categoryId: 'c-ev' } }).ops).map(t => t.amount)).toEqual([-1485])
+  })
+})
