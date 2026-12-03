@@ -464,13 +464,12 @@ export function SidebarPanel() {
                 {formatCompact(animTotalWealth)}
               </span>
             </span>
-            {/* Geçen aya göre: yüzde VE tutar (bkz. NetWorthTrend) */}
-            {trendAmount !== 0 && (
-              <span className="flex items-baseline justify-between gap-2">
-                <span className="text-[10.5px] text-muted-foreground/80">geçen aya göre</span>
-                <NetWorthTrend amount={trendAmount} pct={trendPct} />
-              </span>
-            )}
+            {/* Geçen aya göre: yüzde VE tutar; değişim yoksa da satır durur
+                (bkz. NetWorthTrend) */}
+            <span className="flex items-baseline justify-between gap-2">
+              <span className="text-[11px] text-muted-foreground/80">geçen aya göre</span>
+              <NetWorthTrend amount={trendAmount} pct={trendPct} />
+            </span>
           </Link>
         )}
         <div className={mini ? 'flex flex-col items-center gap-1' : 'flex items-center gap-1'}>

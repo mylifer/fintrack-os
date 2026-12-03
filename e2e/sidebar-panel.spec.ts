@@ -62,3 +62,13 @@ test('net varlık şeridi geçen aya göre değişimi gösterir', async ({ page 
   await expect(netWorth).toContainText('geçen aya göre')
   await expect(netWorth).toContainText('▼ %20,0 · −₺5.000')
 })
+
+/* Değişim sıfırken de satır basılır: hiçbir şey göstermemek "hesaplanmadı" gibi
+   okunuyordu (bu ay hiç hareketi olmayan bir çalışma alanında şerit boş
+   kalıyordu). */
+test('bu ay hareket yoksa net varlık şeridi "değişim yok" yazar', async ({ page }) => {
+  await openApp(page)
+  const netWorth = page.locator('a[title^="Toplam net varlık"]')
+  await expect(netWorth).toContainText('geçen aya göre')
+  await expect(netWorth).toContainText('değişim yok')
+})

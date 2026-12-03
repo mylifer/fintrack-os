@@ -34,7 +34,11 @@ function CustomTooltip({ active, payload }: TooltipProps) {
   if (!active || !payload?.length) return null
   const { fullLabel, netWorth, delta, items } = payload[0].payload
   return (
-    <div className="rounded-xl border border-border bg-background/95 backdrop-blur px-3.5 py-2.5 shadow-xl text-xs min-w-[120px] max-w-[260px]">
+    /* Genişlik içerikle büyür (w-max): "Portföye giriş: 12,5 Gr Altın (piyasa
+       değeri)" gibi uzun kalemler 260px'lik sabit kutuda kesiliyordu. Üst sınır
+       ekranı aşmasın diye vw'ye bağlı; sınıra dayanan etiketler kesilmek yerine
+       alt satıra sarar. */
+    <div className="rounded-xl border border-border bg-background/95 backdrop-blur px-3.5 py-2.5 shadow-xl text-xs w-max min-w-[120px] max-w-[min(88vw,26rem)]">
       <p className="text-muted-foreground mb-1.5 font-medium">{fullLabel}</p>
       <p className="text-sm font-semibold tabular-nums">{formatCurrency(netWorth)}</p>
       {delta !== 0 && (
@@ -46,7 +50,7 @@ function CustomTooltip({ active, payload }: TooltipProps) {
         <div className="mt-1.5 pt-1.5 border-t border-border/60 space-y-0.5">
           {items.map((it, i) => (
             <div key={i} className="flex items-baseline justify-between gap-3">
-              <span className="text-muted-foreground truncate">{it.label}</span>
+              <span className="text-muted-foreground min-w-0 break-words">{it.label}</span>
               <span className={`tabular-nums shrink-0 ${it.amount > 0 ? 'text-green-500' : it.amount < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
                 {it.amount > 0 ? '+' : ''}{formatCompact(it.amount)}
               </span>
