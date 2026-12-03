@@ -20,6 +20,7 @@ import { toBaseTry, fromBaseTry, baseAmount, baseSnapshot } from '@/lib/utils/fx
 import { txTouchesAccount } from '@/lib/utils/calculations'
 import { splitInstallments, mulMoney, toMinor } from '@/lib/utils/money'
 import { findInstallmentRoundingFixes, findInstallmentSplitFixes, groupCategorySplits } from '@/lib/utils/installments'
+import { findRefundSignFixes } from '@/lib/utils/refund-installments'
 import { splitsAreValid, splitsMatchAmount, primarySplitCategoryId, rescaleSplits, splitsForInstallments, txHasCategory } from '@/lib/utils/categorySplits'
 import { tagKey, normalizeTag, dedupeTags } from '@/lib/utils/tags'
 import { withLinkedInterestTax } from '@/lib/utils/interest-tax'
@@ -269,6 +270,10 @@ interface TransactionState {
   /** Taksitli + bölünmüş alışverişlerde kuruş kaymış kategori paylarını onarır
    *  (bkz. findInstallmentSplitFixes). Onarılan grup sayısını döner; geri alınabilir. */
   fixInstallmentSplits: () => Promise<number>
+  /** Taksit grubunda işareti bozulmuş iadeleri onarır: borca dönmüş taksitler
+   *  ilk taksit tutarına (iadeye) çekilir (bkz. findRefundSignFixes).
+   *  Onarılan grup sayısını döner; geri alınabilir. */
+  fixRefundSignGroups: () => Promise<number>
   update: (id: string, patch: Partial<Transaction>, source?: TxHistorySource) => Promise<void>
   updateMany: (
     ids: string[],
@@ -887,6 +892,43 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
     useAccountStore.getState().recomputeBalances(next)
 
     useUndoStore.getState().pushUndo(`${fixes.length} taksitli işlemin kategori payları onarıldı`, async () => {
+      await localBatch(undoOps, { source: 'undo' })
+      const reverted = get().transactions.map(t => prevById.get(t.id) ?? t)
+      set({ transactions: reverted })
+      useAccountStore.getState().recomputeBalances(reverted)
+    })
+    return fixes.length
+  },
+
+  fixRefundSignGroups: async () => {
+    const { fixes } = findRefundSignFixes(get().transactions)
+    if (fixes.length === 0) return 0
+    const now = new Date().toISOString()
+    type PatchOp = Extract<BatchOp, { kind: 'patch' }>
+    const forward: PatchOp[] = []
+    const undoOps: PatchOp[] = []
+    const nextById = new Map<string, Transaction>()
+    const prevById = new Map<string, Transaction>()
+
+    for (const fix of fixes) {
+      for (const { tx, to } of fix.changes) {
+        // Tutar değişiyor → TRY damgası yeni tutara göre yenilenir (S2/S3).
+        // Kur henüz yoksa damga DÜŞER (null): eski damga artık bu tutara ait
+        // değil, baseAmount() kurlar gelince canlı çevirir.
+        const snap = baseSnapshot(to, tx.currency)
+        forward.push({ kind: 'patch', table: 'transactions', id: tx.id, patch: { amount: to, amountTry: snap, updatedAt: now } })
+        undoOps.push({ kind: 'patch', table: 'transactions', id: tx.id, patch: { amount: tx.amount, amountTry: tx.amountTry ?? null, updatedAt: tx.updatedAt } })
+        nextById.set(tx.id, { ...tx, amount: to, amountTry: snap ?? undefined, updatedAt: now })
+        prevById.set(tx.id, tx)
+      }
+    }
+
+    await localBatch(forward, { source: 'app' })
+    const next = get().transactions.map(t => nextById.get(t.id) ?? t)
+    set({ transactions: next })
+    useAccountStore.getState().recomputeBalances(next)
+
+    useUndoStore.getState().pushUndo(`${fixes.length} taksitli iadenin işareti düzeltildi`, async () => {
       await localBatch(undoOps, { source: 'undo' })
       const reverted = get().transactions.map(t => prevById.get(t.id) ?? t)
       set({ transactions: reverted })
