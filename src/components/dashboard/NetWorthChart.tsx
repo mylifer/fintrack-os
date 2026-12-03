@@ -392,8 +392,10 @@ export function NetWorthChart() {
   // gelir — grafiğiyle birlikte gizlenir
   const hasData = data.length >= 2 && !histLoading
 
+  // Kartta overflow-hidden YOK: grafiğin tooltip'i kartın sınırını aşabilmeli —
+  // uzun kalem listesi kartın altından taşıyor ve kesiliyordu.
   return (
-    <Card className="overflow-hidden min-w-0">
+    <Card className="min-w-0 overflow-visible">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between gap-2 mb-2">
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Net Varlık</p>
