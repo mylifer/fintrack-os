@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Icon, IC } from '@/components/layout/sidebar/icons'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
 /* ── Ayarlar bölüm gezintisi ─────────────────────────────────────────────
    Ayarlar sayfası uzun; her kart bir `<section id>` içinde durur. Bu liste tek
@@ -25,8 +26,14 @@ export const SETTINGS_SECTIONS = [
 
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id']
 
-/** Yapışkan başlığın altında kalan okuma çizgisi (px). */
-const SPY_LINE = 140
+/** Okuma çizgisi: yapışkan başlığın hemen altı. Sabit bir sayı değil, çünkü
+ *  başlığın yüksekliği ekrana göre değişiyor — mobilde bölüm şeridi de onun
+ *  içinde duruyor (masaüstü ~65px, telefon ~141px). Pay, bölümlerin
+ *  scroll-mt'sinden biraz büyük: bir bölüme atlayınca o bölüm etkin sayılmalı. */
+function spyLine(): number {
+  const header = document.querySelector('header')
+  return (header ? header.getBoundingClientRect().bottom : 0) + 28
+}
 
 /** Pencere kaydırmasına göre o an okunan bölüm. Sayfanın sonuna gelindiyse son
  *  bölüm (kısa son kartlar hiçbir zaman çizgiye ulaşamaz). */
@@ -45,10 +52,11 @@ export function useActiveSettingsSection(): SettingsSectionId {
         setActive(SETTINGS_SECTIONS.some(s => s.id === hash) && isVisible(hash) ? hash as SettingsSectionId : last)
         return
       }
+      const line = spyLine()
       let current: SettingsSectionId = SETTINGS_SECTIONS[0].id
       for (const s of SETTINGS_SECTIONS) {
         const el = document.getElementById(s.id)
-        if (el && el.getBoundingClientRect().top <= SPY_LINE) current = s.id
+        if (el && el.getBoundingClientRect().top <= line) current = s.id
       }
       setActive(current)
     }
@@ -116,33 +124,63 @@ export function SettingsSectionList({ rowCls, iconSize = 17, iconActive = 'text-
   )
 }
 
-/** Kenar çubuğunun olmadığı dar ekranlar için yatay çip şeridi. */
-export function SettingsSectionChips() {
+/* ── Mobil bölüm gezintisi ───────────────────────────────────────────────────
+   Kenar çubuğu (ve onun Ayarlar katmanı) lg altında yok. Eskiden sayfanın
+   başında yatay bir çip şeridi vardı: 11 bölüm 393px'lik ekranda 1355px'lik bir
+   şerit demek — aradığın bölümü bulmak için şeridi yana kaydırmak, sonra da
+   sayfayı kaydırınca şeridi tamamen kaybetmek gerekiyordu.
+
+   Yerine: yapışkan başlığın içinde duran tek satır. O an okunan bölümü yazar
+   (kaydırma takibi aynı), dokununca bölüm listesini alttan açar. Liste
+   kaydırmayla birlikte hep elinin altında kalır. */
+export function SettingsSectionBar() {
   const active = useActiveSettingsSection()
+  const [open, setOpen] = useState(false)
+  const current = SETTINGS_SECTIONS.find(s => s.id === active) ?? SETTINGS_SECTIONS[0]
+
+  const go = (id: SettingsSectionId) => { setOpen(false); scrollToSettingsSection(id) }
+
   return (
-    <nav aria-label="Ayarlar bölümleri" className="lg:hidden -mx-6 px-6 overflow-x-auto [scrollbar-width:none]">
-      <div className="flex gap-2 w-max">
-        {SETTINGS_SECTIONS.map(s => {
-          const on = s.id === active
-          return (
-            <a
-              key={s.id}
-              href={`#${s.id}`}
-              onClick={e => { e.preventDefault(); scrollToSettingsSection(s.id) }}
-              aria-current={on ? 'location' : undefined}
-              className={[
-                'flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-medium whitespace-nowrap transition-colors',
-                on
-                  ? 'border-primary bg-primary/10 text-foreground'
-                  : 'border-border text-muted-foreground hover:text-foreground hover:bg-accent',
-              ].join(' ')}
-            >
-              <Icon d={s.icon} size={14} className={on ? 'text-primary' : ''} />
-              {s.label}
-            </a>
-          )
-        })}
-      </div>
-    </nav>
+    <div className="lg:hidden print:hidden px-4 pb-3">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        className="w-full h-11 flex items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-medium text-foreground active:bg-accent transition-colors"
+      >
+        <Icon d={current.icon} size={16} className="text-primary" />
+        <span className="flex-1 text-left truncate">{current.label}</span>
+        <span className="text-xs font-semibold text-muted-foreground">Bölümler</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-muted-foreground" aria-hidden>
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="top-auto bottom-0 left-0 translate-x-0 translate-y-0 w-full max-w-none sm:max-w-none rounded-b-none rounded-t-2xl p-4 pb-[calc(1rem+var(--safe-bottom))] gap-2 max-h-[80dvh] overflow-y-auto">
+          <DialogTitle className="px-1 pr-10 text-sm font-semibold">Ayarlar bölümleri</DialogTitle>
+          <nav aria-label="Ayarlar bölümleri" className="flex flex-col">
+            {SETTINGS_SECTIONS.map(s => {
+              const on = s.id === active
+              return (
+                <a
+                  key={s.id}
+                  href={`#${s.id}`}
+                  onClick={e => { e.preventDefault(); go(s.id) }}
+                  aria-current={on ? 'location' : undefined}
+                  className={[
+                    'flex items-center gap-3 min-h-12 px-3 rounded-xl text-sm transition-colors',
+                    on ? 'bg-primary/10 font-semibold text-foreground' : 'font-medium text-muted-foreground active:bg-accent',
+                  ].join(' ')}
+                >
+                  <Icon d={s.icon} size={18} className={on ? 'text-primary' : ''} />
+                  <span className="flex-1 truncate">{s.label}</span>
+                </a>
+              )
+            })}
+          </nav>
+        </DialogContent>
+      </Dialog>
+    </div>
   )
 }

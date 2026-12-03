@@ -16,7 +16,7 @@ import { InvestmentsViewSettings } from '@/components/settings/InvestmentsViewSe
 import { FundTaxSettings } from '@/components/settings/FundTaxSettings'
 import { ErrorLogsCard } from '@/components/settings/ErrorLogsCard'
 import { InstallmentSplitRepair } from '@/components/settings/InstallmentSplitRepair'
-import { SettingsSectionChips } from '@/components/settings/SettingsSectionNav'
+import { SettingsSectionBar } from '@/components/settings/SettingsSectionNav'
 import { loadDemoData, clearAllData } from '@/lib/seed'
 import { scanDemoData, removeDemoData, type DemoScan } from '@/lib/demo-cleanup'
 import { SelectField } from '@/components/ui/Select'
@@ -177,14 +177,13 @@ export default function SettingsPage() {
 
   return (
     <>
-      <Header title="Ayarlar" />
+      {/* Mobil bölüm gezintisi yapışkan başlığın içinde: sayfayı kaydırınca da
+          elinin altında kalır (masaüstünde kenar çubuğunun Ayarlar katmanı). */}
+      <Header title="Ayarlar" below={<SettingsSectionBar />} />
 
       <div className="p-6 flex flex-col gap-6 w-full max-w-2xl mx-auto">
 
-        {/* Dar ekranda kenar çubuğu yok — bölümlere çiplerle atla */}
-        <SettingsSectionChips />
-
-        <section id="uygulama" className="scroll-mt-28">
+        <section id="uygulama" className="scroll-mt-40 lg:scroll-mt-28">
           {/* App info */}
           <Card>
             <CardContent>
@@ -198,17 +197,17 @@ export default function SettingsPage() {
           </Card>
         </section>
 
-        <section id="hesap" className="scroll-mt-28">
+        <section id="hesap" className="scroll-mt-40 lg:scroll-mt-28">
           {/* Hesap — şifre, e-posta, iki adımlı doğrulama, hesap silme */}
           <AccountSettings />
         </section>
 
-        <section id="gizlilik" className="scroll-mt-28">
+        <section id="gizlilik" className="scroll-mt-40 lg:scroll-mt-28">
           {/* Gizlilik — tutarları gizle, çevrimiçi logo, PIN kilidi */}
           <PrivacySettings />
         </section>
 
-        <section id="gorunum" className="scroll-mt-28 flex flex-col gap-6">
+        <section id="gorunum" className="scroll-mt-40 lg:scroll-mt-28 flex flex-col gap-6">
           {/* Görünüm — kenar çubuğu varyantı */}
           <AppearanceSettings />
 
@@ -216,7 +215,7 @@ export default function SettingsPage() {
           <InvestmentsViewSettings />
         </section>
 
-        <section id="islem-kurallari" className="scroll-mt-28">
+        <section id="islem-kurallari" className="scroll-mt-40 lg:scroll-mt-28">
           {/* İşlem Kuralları — yönetim ekranı Kategoriler altında */}
           <Card>
             <CardContent>
@@ -239,18 +238,18 @@ export default function SettingsPage() {
           </Card>
         </section>
 
-        <section id="fon-stopaji" className="scroll-mt-28">
+        <section id="fon-stopaji" className="scroll-mt-40 lg:scroll-mt-28">
           {/* ── TEFAS fon stopajı ───────────────────────────────── */}
           <FundTaxSettings />
         </section>
 
-        <section id="calisma-alanlari" className="scroll-mt-28 flex flex-col gap-6">
+        <section id="calisma-alanlari" className="scroll-mt-40 lg:scroll-mt-28 flex flex-col gap-6">
           {/* Çalışma Alanları */}
           <WorkspaceManager />
           <SharingSettings />
         </section>
 
-        <section id="veri-yonetimi" className="scroll-mt-28">
+        <section id="veri-yonetimi" className="scroll-mt-40 lg:scroll-mt-28">
           {/* Data Management */}
           <Card>
             <CardContent>
@@ -380,17 +379,17 @@ export default function SettingsPage() {
           </Card>
         </section>
 
-        <section id="yedekleme" className="scroll-mt-28">
+        <section id="yedekleme" className="scroll-mt-40 lg:scroll-mt-28">
           {/* Backup */}
           <BackupManager />
         </section>
 
-        <section id="hata-kayitlari" className="scroll-mt-28">
+        <section id="hata-kayitlari" className="scroll-mt-40 lg:scroll-mt-28">
           {/* Hata kayıtları — son 30 gün, kullanıcının kendi kayıtları (0027) */}
           <ErrorLogsCard />
         </section>
 
-        <section id="demo-sifirlama" className="scroll-mt-28">
+        <section id="demo-sifirlama" className="scroll-mt-40 lg:scroll-mt-28">
           {/* Demo & Reset */}
           <Card>
             <CardContent>

@@ -53,3 +53,35 @@ test('telefonda hiçbir sayfa yatay kaymıyor', async ({ page }) => {
   }
   expect(overflowing, 'yatay kayan sayfalar').toEqual([])
 })
+
+/* Ayarlar bölüm gezintisi: masaüstünde kenar çubuğunun yanındaki katman, lg
+   altında ise yapışkan başlığın içindeki şerit + alttan açılan liste. Eskiden
+   telefonda 11 bölüm, 393px ekranda 1355px'lik yatay bir çip şeridiydi ve sayfa
+   kaydırılınca tamamen kayboluyordu. */
+test('telefonda ayarlar: bölüm listesi her kaydırmada elinin altında', async ({ page }) => {
+  await openApp(page)
+  await page.goto('/settings')
+  const bar = page.getByRole('button', { name: /Bölümler/ })
+  await expect(bar).toContainText('Uygulama')
+
+  // Sayfayı aşağı kaydır: şerit yapışkan başlığın içinde olduğu için durur
+  await page.evaluate(() => window.scrollTo(0, 1200))
+  await page.waitForTimeout(400)
+  await expect(bar).toBeVisible()
+
+  // Listeden bir bölüme atla
+  await bar.click()
+  const sheet = page.getByRole('dialog').filter({ hasText: 'Ayarlar bölümleri' })
+  await expect(sheet.getByRole('link')).toHaveCount(11)
+  await sheet.getByRole('link', { name: 'Yedekleme' }).click()
+  await expect(sheet).toBeHidden()
+
+  // Bölüm başlığı yapışkan başlığın ALTINDA kalır (arkasına girmez) ve şerit
+  // o bölümü gösterir
+  const pos = await page.evaluate(() => ({
+    section: Math.round(document.getElementById('yedekleme')!.getBoundingClientRect().top),
+    headerBottom: Math.round(document.querySelector('header')!.getBoundingClientRect().bottom),
+  }))
+  expect(pos.section).toBeGreaterThanOrEqual(pos.headerBottom)
+  await expect(bar).toContainText('Yedekleme')
+})
