@@ -31,7 +31,11 @@ export interface StatementInstallment {
   /** Kaçıncı taksit (1 tabanlı) */
   index: number
   count: number
-  /** Alımın toplam tutarı */
+  /** Alımın toplam tutarı — HER ZAMAN POZİTİF büyüklük (bankanın "1.219,34x3=
+   *  3.658,00" diye yazdığı tutar). Yön satırın `amount`ındadır: iade satırında
+   *  amount negatiftir, total yine pozitif kalır. Tüketiciler yönü kendileri
+   *  verir (classify.ts taksitli iadede `-total` kullanır); total da işaretli
+   *  olursa yön iki kez uygulanıp iade borca dönüşür. */
   total: number
 }
 

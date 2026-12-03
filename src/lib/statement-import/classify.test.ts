@@ -689,6 +689,8 @@ describe('taksitli iadeyi tek iadeye çevirme ve tutarı düzeltme', () => {
     const p = plan([back(1, '2026-10-08')], hist)
     const r = p.rows[0]
     const i = r.options.findIndex(o => o.key === 'refund-whole')
+    // Tek satırlık taksitli iadede de önerilen budur: "yalnız bu taksit" altta kalır
+    expect(r.recommended).toBe(i)
     expect(r.options[i].label).toBe('Tek iade olarak gir (toplam 3.658,00 ₺)')
     const c = commit(p, hist, { [r.key]: i }, { [r.key]: r.refundLink!.candidates[0].patch })
     expect(c.problems).toEqual([])
@@ -795,5 +797,50 @@ describe('iade adayları: benzerlik', () => {
     const r = plan([refund()], hist).rows.find(x => x.kind === 'refund')!
     expect(r.refundLink!.candidates).toEqual([])      // 180 günden eski: aday değil
     expect(r.refundLink!.more.map(c => c.txId)).toEqual(['s1', 'u1'])
+  })
+})
+
+/* ── Dönem içi işlemler PDF'indeki taksitli iade ──────────────────────────────
+   Garanti'nin "Dönem İçi İşlemler" dökümünde taksitli iadenin tutarı TAKSİT
+   BAŞINA basılır (1/3 … 495,00−); toplamı ayrıştırıcı taksit sayısıyla çarparak
+   türetir. Türetirken işareti korursa `installment.total` negatif olur ve yön
+   iki kez uygulanır: bankInstallmentAmounts'a negatif ilk taksit + pozitif
+   toplam gidip 2. ve 3. taksit BORCA dönüyordu (−495 / +990 / +990) — kartın
+   kullanılabilir limiti bu yüzden 2.970 TL şişiyordu.
+
+   Kural (bkz. StatementInstallment): total her zaman POZİTİF büyüklüktür, yön
+   satırın amount'ındadır.
+
+   İade artık taksitlere BÖLÜNMEZ: banka iadenin tamamını kullanılabilir limite
+   tek seferde geri yükler, taksitlere bölmek kart borcunu değiştirmez — yalnız
+   aynı iadeyi üç kayda dağıtırdı. Önerilen (ve tek oluşturan) seçenek, toplamı
+   tek kayıt olarak giren "Tek iade olarak gir". */
+describe('dönem içi taksitli iade: tek kayıt olarak girilir', () => {
+  const back = (index: number) => line({
+    description: 'IYZICO *AMAZON.COM.T', amount: -495, date: '2026-10-24',
+    installment: { index, count: 3, total: 1485 },
+  })
+
+  it('önerilen seçenek toplamı tek iade olarak girer; taksitli iade seçeneği yok', () => {
+    const p = plan([back(1), back(2), back(3)], [])
+    const r = p.rows[0]
+    expect(r.options.some(o => o.key === 'refund-group')).toBe(false)
+    expect(r.options.some(o => o.key === 'refund-whole-slot')).toBe(false)
+    expect(r.recommended).not.toBeNull()
+    const i = r.recommended!
+    expect(r.options[i].key).toBe('refund-whole')
+    expect(r.options[i].label).toContain('toplam 1.485,00 ₺')
+    const c = commit(p, [], { [r.key]: i }, { [r.key]: { categoryId: 'c-ev' } })
+    expect(c.problems).toEqual([])
+    expect(created(c.ops).map(t => [t.amount, t.isInstallment])).toEqual([[-1485, false]])
+  })
+
+  it('"Satırları ayrı ayrı gir" seçilirse her satır kendi tutarıyla iade kalır', () => {
+    const p = plan([back(1), back(2), back(3)], [])
+    const r = p.rows[0]
+    const i = r.options.findIndex(o => o.key === 'separate')
+    const c = commit(p, [], { [r.key]: i }, { [r.key]: { categoryId: 'c-ev' } })
+    expect(c.problems).toEqual([])
+    expect(created(c.ops).map(t => t.amount)).toEqual([-495, -495, -495])
   })
 })

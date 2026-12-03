@@ -173,7 +173,8 @@ export function parseOdeabankCard(pages: PdfPage[]): ParsedStatement | null {
     amount: r.amount,
     bonus: r.bonus,
     installment: r.inst && r.amount !== null && r.inst.index <= r.inst.count
-      ? { index: r.inst.index, count: r.inst.count, total: toMajor(toMinor(r.amount) * r.inst.count) }
+      // Math.abs: `total` yönsüz büyüklüktür (bkz. StatementInstallment)
+      ? { index: r.inst.index, count: r.inst.count, total: toMajor(Math.abs(toMinor(r.amount)) * r.inst.count) }
       : null,
     foreign: null,
     kind: r.carry ? 'carry' : kindOf(r.desc, r.amount),
