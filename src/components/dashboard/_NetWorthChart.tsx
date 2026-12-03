@@ -266,9 +266,15 @@ function NetWorthLineChart({ data }: Props) {
               strokeDasharray="4 4"
             />
           )}
+          {/* allowEscapeViewBox: uzun kalem listesi grafiğin alt/sağ sınırını
+              aştığında kesilmesin. wrapperStyle'daki z-index komşu kartların
+              (ve onların gölgelerinin) üstünde kalmasını sağlar; pointerEvents
+              none olmazsa tooltip imlecin altına girip titreşim yapıyor. */}
           <Tooltip
             content={<CustomTooltip />}
             cursor={{ stroke: 'currentColor', strokeOpacity: 0.12, strokeWidth: 1 }}
+            allowEscapeViewBox={{ x: true, y: true }}
+            wrapperStyle={{ zIndex: 60, pointerEvents: 'none' }}
           />
           <Area
             type="monotone"
