@@ -30,7 +30,7 @@ import { DEFAULT_TX_VIEW, type TxViewId } from '@/lib/tx-view'
 import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
 import { useTxSelection } from '@/lib/hooks/useTxSelection'
 import { useWorkspaceSwitchFallback } from '@/lib/hooks/useWorkspaceSwitchFallback'
-import type { Account, PersonRole, Transaction } from '@/types'
+import type { Account, PeriodType, PersonRole, Transaction } from '@/types'
 
 const TYPE_LABELS: Record<string, string> = {
   cash: 'Nakit', checking: 'Vadesiz', savings: 'Vadeli',
@@ -52,7 +52,6 @@ export default function AccountDetailClient({
   const txsReady      = useTransactionStore(s => s.ready)
   const account       = accounts.find(a => a.id === id)
   const openModal     = useUIStore(s => s.openModal)
-  const periodType    = useUIStore(s => s.periodType)
   const people        = usePeopleStore(s => s.people)
   const categories    = useCategoryStore(s => s.categories)
   // Kalıcı tercih (settings.store) — İşlemler sayfasıyla ortak, yenilemede korunur
@@ -73,6 +72,11 @@ export default function AccountDetailClient({
   const [categoryFilter, setCategoryFilter] = useState('')
   const [sortOption, setSortOption]         = useState<TxSortOption>('date-desc')
   const [periodOffset, setPeriodOffset]     = useState(0)
+  /* Dönem bu sayfaya ÖZEL ve her açılışta "Tüm Zamanlar": bir hesaba girince
+     önce hesabın tamamı görünsün, "bu ay hareket yok" diye boş açılmasın
+     (Hesaplar listesiyle aynı kural). Sayfaya özel olduğu için buradaki seçim
+     İşlemler/Raporlar'ın global dönemini değiştirmez. */
+  const [periodType, setPeriodType]         = useState<PeriodType>('all')
 
   const recurring = useRecurringStore(s => s.recurring)
 
@@ -225,6 +229,8 @@ export default function AccountDetailClient({
       />
 
       <PeriodTabs
+        value={periodType}
+        onChange={setPeriodType}
         nav={{
           offset:   periodOffset,
           label:    formatPeriodLabel(periodType, periodOffset),

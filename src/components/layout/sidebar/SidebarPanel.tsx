@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { NAV_GROUPS, activeNavHref, type NavItem } from './nav'
 import { useSidebarData } from './useSidebarData'
+import { NetWorthTrend } from './NetWorthTrend'
 import type { Account } from '@/types'
 import { useCollapsed, useFavorites, type FavoriteKey } from './useSidebarPrefs'
 
@@ -456,23 +457,20 @@ export function SidebarPanel() {
       {/* ── Alt şerit: net varlık, ayarlar, tema, gizlilik, çıkış ── */}
       <div className={`flex-shrink-0 border-t border-border pt-3 pb-4 flex flex-col gap-1 ${mini ? 'px-2 items-center' : 'px-3'}`}>
         {!mini && (
-          <Link
-            href="/dashboard"
-            className="px-2.5 pb-1 flex items-baseline justify-between gap-2 rounded-[8px]"
-            title={trendAmount !== 0 ? `Toplam net varlık — geçen aya göre ${trendAmount >= 0 ? '+' : '−'}${formatWhole(Math.abs(trendAmount))}` : 'Toplam net varlık'}
-          >
-            <span className="text-[12px] text-muted-foreground">Net varlık</span>
-            <span className="flex items-baseline gap-1.5">
+          <Link href="/dashboard" className="px-2.5 pb-1 flex flex-col gap-0.5 rounded-[8px]" title="Toplam net varlık (borçlar düşülmüş)">
+            <span className="flex items-baseline justify-between gap-2">
+              <span className="text-[12px] text-muted-foreground">Net varlık</span>
               <span className={`text-[14px] font-semibold tabular-nums ${totalWealth >= 0 ? 'text-foreground' : 'text-destructive'}`}>
                 {formatCompact(animTotalWealth)}
               </span>
-              {/* Geçen aya göre değişim — diğer kenar çubuğu varyantlarıyla aynı dil */}
-              {trendAmount !== 0 && trendPct !== null && (
-                <span className={`text-[10.5px] font-bold tabular-nums ${trendAmount >= 0 ? 'text-green-500' : 'text-destructive'}`}>
-                  {trendAmount >= 0 ? '▲' : '▼'} %{Math.abs(trendPct).toFixed(1).replace('.', ',')}
-                </span>
-              )}
             </span>
+            {/* Geçen aya göre: yüzde VE tutar (bkz. NetWorthTrend) */}
+            {trendAmount !== 0 && (
+              <span className="flex items-baseline justify-between gap-2">
+                <span className="text-[10.5px] text-muted-foreground/80">geçen aya göre</span>
+                <NetWorthTrend amount={trendAmount} pct={trendPct} />
+              </span>
+            )}
           </Link>
         )}
         <div className={mini ? 'flex flex-col items-center gap-1' : 'flex items-center gap-1'}>

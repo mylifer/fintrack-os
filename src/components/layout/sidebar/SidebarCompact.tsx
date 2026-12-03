@@ -11,6 +11,7 @@ import { formatCompact, formatWhole } from '@/lib/utils/currency'
 import { Icon, Chevron, IC } from './icons'
 import { NAV_GROUPS } from './nav'
 import { useSidebarData } from './useSidebarData'
+import { NetWorthTrend } from './NetWorthTrend'
 import { SearchTrigger } from '@/components/layout/command-palette/SearchTrigger'
 
 /* ── Varyant: KOMPAKT (varsayılan) ────────────────────────────────────────
@@ -204,14 +205,7 @@ export function SidebarCompact() {
           <span className={`text-base font-semibold tabular-nums ${totalWealth >= 0 ? 'text-foreground' : 'text-destructive'}`}>
             {formatCompact(animTotalWealth)}
           </span>
-          {trendAmount !== 0 && trendPct !== null && (
-            <span
-              className={`text-[10.5px] font-bold tabular-nums ${trendAmount >= 0 ? 'text-green-500' : 'text-destructive'}`}
-              title="Geçen aya göre"
-            >
-              {trendAmount >= 0 ? '▲' : '▼'} %{Math.abs(trendPct).toFixed(1).replace('.', ',')}
-            </span>
-          )}
+          <NetWorthTrend amount={trendAmount} pct={trendPct} />
         </div>
       </div>
 

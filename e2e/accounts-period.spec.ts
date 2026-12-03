@@ -49,4 +49,9 @@ test('Hesaplar her açılışta Tüm Zamanlar, seçim global dönemi bozmaz', as
   // Hesaplara dönünce yeniden Tüm Zamanlar
   await goTo(page, 'hesaplar', /\/accounts$/)
   await expect.poll(() => selected(page)).toBe('Tüm Zamanlar')
+
+  // Tek bir hesabın detayı da aynı kuralla açılır: önce hesabın tamamı
+  await page.getByRole('link', { name: /Garanti Business/ }).first().click()
+  await page.waitForURL(/\/accounts\/[^/]+$/)
+  await expect.poll(() => selected(page)).toBe('Tüm Zamanlar')
 })
