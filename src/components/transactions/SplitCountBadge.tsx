@@ -12,7 +12,7 @@ export function SplitCountBadge({ tx }: { tx: Pick<Transaction, 'categorySplits'
   return (
     <span
       title={`${count} kategoriye bölündü`}
-      className="shrink-0 rounded-sm bg-muted px-1 text-[10px] font-semibold tabular-nums text-muted-foreground"
+      className="shrink-0 rounded-sm bg-muted px-1 text-xs font-semibold tabular-nums text-muted-foreground"
     >
       +{count - 1}
     </span>

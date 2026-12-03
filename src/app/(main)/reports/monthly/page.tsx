@@ -40,12 +40,12 @@ function rangeLabel(f: MonthFlow) {
 /** % değişim rozeti. `goodWhenUp`: gelir/net için artış iyi, gider için kötü. */
 function Delta({ current, prev, goodWhenUp, label }: { current: number; prev: number; goodWhenUp: boolean; label: string }) {
   const pct = pctChange(current, prev)
-  if (pct === null) return <div className="text-[11px] text-muted-foreground">{label}: <span className="font-medium">yeni</span></div>
+  if (pct === null) return <div className="text-xs text-muted-foreground">{label}: <span className="font-medium">yeni</span></div>
   const rounded = Math.round(pct)
-  if (rounded === 0) return <div className="text-[11px] text-muted-foreground">{label}: <span className="font-medium">aynı</span> ({formatCurrency(prev)})</div>
+  if (rounded === 0) return <div className="text-xs text-muted-foreground">{label}: <span className="font-medium">aynı</span> ({formatCurrency(prev)})</div>
   const tone = (rounded > 0) === goodWhenUp ? 'text-green-600' : 'text-destructive'
   return (
-    <div className="text-[11px] text-muted-foreground">
+    <div className="text-xs text-muted-foreground">
       {label}: <span className={`font-semibold ${tone}`}>{rounded > 0 ? '▲' : '▼'} %{Math.abs(rounded)}</span>
       <span className="ml-1">({formatCurrency(prev)})</span>
     </div>
@@ -116,7 +116,7 @@ export default function MonthlySummaryPage() {
         <button onClick={() => setMy(nextMonth(my))} aria-label="Sonraki ay" disabled={sameMonth(my, currentMonthYear()) || isFuture}
           className="print:hidden text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground text-sm px-1">→</button>
         {summary.partial && (
-          <span className="text-[11px] rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 px-2 py-0.5">
+          <span className="text-xs rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 px-2 py-0.5">
             Ay sürüyor · {summary.daysCounted}/{summary.daysInMonth} gün — kıyaslar ayın ilk {summary.daysCounted} günüyle
           </span>
         )}
@@ -137,24 +137,24 @@ export default function MonthlySummaryPage() {
             <Delta current={cur.expense} prev={ly.expense} goodWhenUp={false} label="Geçen yıl" />
           </KpiCard>
           <KpiCard title="Net" value={formatCurrency(cur.net)} tone={cur.net < 0 ? 'text-destructive' : undefined}>
-            <div className="text-[11px] text-muted-foreground">Önceki ay: <span className="font-medium">{formatCurrency(prev.net)}</span></div>
-            <div className="text-[11px] text-muted-foreground">Geçen yıl: <span className="font-medium">{formatCurrency(ly.net)}</span></div>
+            <div className="text-xs text-muted-foreground">Önceki ay: <span className="font-medium">{formatCurrency(prev.net)}</span></div>
+            <div className="text-xs text-muted-foreground">Geçen yıl: <span className="font-medium">{formatCurrency(ly.net)}</span></div>
           </KpiCard>
           <KpiCard
             title="Tasarruf oranı"
             value={cur.savingsRate === null ? '—' : `%${Math.round(cur.savingsRate)}`}
             tone={cur.savingsRate !== null && cur.savingsRate < 0 ? 'text-destructive' : undefined}
           >
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Önceki ay: <span className="font-medium">{prev.savingsRate === null ? '—' : `%${Math.round(prev.savingsRate)}`}</span>
             </div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Günlük ort. gider: <span className="font-medium">{formatCurrency(summary.dailyAvgExpense)}</span>
             </div>
           </KpiCard>
         </div>
 
-        <div className="text-[11px] text-muted-foreground -mt-2">
+        <div className="text-xs text-muted-foreground -mt-2">
           {rangeLabel(cur)} · {summary.txCount} işlem · kıyas: {rangeLabel(prev)} ve {rangeLabel(ly)}
         </div>
 
@@ -175,7 +175,7 @@ export default function MonthlySummaryPage() {
           </Section>
         )}
 
-        <Section title="Kategoriler" aside={<span className="text-[11px] text-muted-foreground">Gider · önceki ay · geçen yıl</span>}>
+        <Section title="Kategoriler" aside={<span className="text-xs text-muted-foreground">Gider · önceki ay · geçen yıl</span>}>
           {summary.categories.length === 0 ? (
             <p className="text-sm text-muted-foreground">Bu ay gider yok.</p>
           ) : (
@@ -194,7 +194,7 @@ export default function MonthlySummaryPage() {
                         <div className="flex items-center gap-2 min-w-0">
                           <CatMark icon={cat?.icon} color={c.color} />
                           <span className="truncate">{c.name}</span>
-                          <span className="text-[11px] text-muted-foreground">%{Math.round(share)}</span>
+                          <span className="text-xs text-muted-foreground">%{Math.round(share)}</span>
                         </div>
                       </td>
                       <td className="py-2 pr-3 text-right font-semibold tabular-nums whitespace-nowrap">{formatCurrency(c.amount)}</td>
@@ -215,7 +215,7 @@ export default function MonthlySummaryPage() {
           <Section
             title="Bütçeler"
             aside={
-              <span className={`text-[11px] font-medium ${exceeded ? 'text-destructive' : 'text-green-600'}`}>
+              <span className={`text-xs font-medium ${exceeded ? 'text-destructive' : 'text-green-600'}`}>
                 {monthBudgets.length - exceeded}/{monthBudgets.length} limit içinde
               </span>
             }
@@ -247,7 +247,7 @@ export default function MonthlySummaryPage() {
                     <CatMark icon={cat?.icon} color={cat?.color} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate">{t.description || cat?.name || 'Gider'}</div>
-                      <div className="text-[11px] text-muted-foreground">{formatDate(t.date.slice(0, 10), 'd MMMM')}{cat ? ` · ${cat.name}` : ''}</div>
+                      <div className="text-xs text-muted-foreground">{formatDate(t.date.slice(0, 10), 'd MMMM')}{cat ? ` · ${cat.name}` : ''}</div>
                     </div>
                     <span className="font-semibold tabular-nums whitespace-nowrap">{formatCurrency(baseAmount(t))}</span>
                   </li>

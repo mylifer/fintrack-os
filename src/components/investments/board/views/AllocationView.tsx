@@ -71,7 +71,7 @@ export function AllocationView({
       <div className="rounded-xl border border-border/60 bg-card px-5 py-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3">
           <span className="text-sm font-semibold text-foreground/90">Varlık Dağılımı</span>
-          <div className="flex items-center gap-4 text-[11px] text-muted-foreground tabular-nums">
+          <div className="flex items-center gap-4 text-xs text-muted-foreground tabular-nums">
             <span>en büyük pozisyon {pctLabel(topShare)}</span>
             <span>ilk 3 varlık {pctLabel(top3Share)}</span>
           </div>
@@ -94,7 +94,7 @@ export function AllocationView({
             <button
               type="button"
               onClick={() => setScope(null)}
-              className="text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+              className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
             >
               ✕ {CLASS_META[scope].label} kapsamından çık
             </button>
@@ -105,10 +105,10 @@ export function AllocationView({
         {assetSegs.length > 1 && (
           <div className="mt-5 pt-4 border-t border-border/50">
             <div className="flex items-baseline justify-between gap-3 mb-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {scope ? `${CLASS_META[scope].label} içi kırılım` : 'Varlık kırılımı'}
               </span>
-              <span className="text-[11px] tabular-nums text-muted-foreground">{formatCurrency(scopeValue)}</span>
+              <span className="text-xs tabular-nums text-muted-foreground">{formatCurrency(scopeValue)}</span>
             </div>
             <AllocBar segments={assetSegs} height={12} />
             <div className="mt-2.5">
@@ -132,7 +132,7 @@ export function AllocationView({
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-border/60 text-[10px] text-muted-foreground">
+              <tr className="border-b border-border/60 text-xs text-muted-foreground">
                 <SortTh id="name"   sort={sort} onSort={onSort} className="pl-4 pr-3 text-left">Varlık</SortTh>
                 <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Miktar</th>
                 <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Ort. Mal.</th>
@@ -155,7 +155,7 @@ export function AllocationView({
                         <Highlight text={r.meta.label} query={query} />
                       </span>
                       {r.meta.subLabel && (
-                        <span className="text-[10px] text-muted-foreground max-w-[150px] truncate" title={r.meta.subLabel}>
+                        <span className="text-xs text-muted-foreground max-w-[150px] truncate" title={r.meta.subLabel}>
                           {r.meta.subLabel}
                         </span>
                       )}

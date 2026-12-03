@@ -197,9 +197,15 @@ export function DeleteConfirmDialog({
   )
 }
 
-// CSS grid template columns for table layout.
-const TABLE_COLS = 'minmax(130px,1.4fr) minmax(96px,1fr) minmax(96px,1fr) minmax(76px,0.85fr) minmax(76px,0.85fr) minmax(76px,0.85fr) minmax(72px,0.85fr) minmax(84px,0.9fr) 76px'
-const TABLE_MIN_W = 130 + 96 + 96 + 76 + 76 + 76 + 72 + 84 + 76 + 24
+/* CSS grid template columns for table layout.
+
+   "Alıcı Hesap" ayrı bir sütun DEĞİL: yalnız transferlerde (ve alanlar arası
+   transfer bacaklarında) doluydu, geri kalan her satırda "—" olarak yer
+   kaplıyordu. Hedef hesap artık Hesap sütununda okun sağında duruyor
+   ("Garanti → Ziraat"); kazanılan yer açıklamaya veriliyor, çünkü asıl
+   kırpılan alan oydu. */
+const TABLE_COLS = 'minmax(240px,2.8fr) minmax(140px,1.4fr) minmax(76px,0.8fr) minmax(76px,0.8fr) minmax(76px,0.8fr) minmax(100px,0.9fr) minmax(104px,0.95fr) 76px'
+const TABLE_MIN_W = 240 + 140 + 76 + 76 + 76 + 100 + 104 + 76 + 24
 // Toplu seçim etkinken satırların/başlığın soluna eklenen onay kutusu sütunu.
 const SELECT_COL = '34px '
 const SELECT_COL_W = 34
@@ -314,7 +320,7 @@ type Row =
 function DateSeparator({ date, topClass, future }: { date: string; topClass: string; future?: boolean }) {
   return (
     <div className={`flex items-center gap-3 ${topClass}`}>
-      <span className={`text-[10px] font-semibold uppercase tracking-wider whitespace-nowrap select-none ${future ? 'text-sky-500/80' : 'text-muted-foreground'}`}>
+      <span className={`text-xs font-semibold uppercase tracking-wider whitespace-nowrap select-none ${future ? 'text-sky-500/80' : 'text-muted-foreground'}`}>
         {formatDate(date, 'd MMM')} · {formatDate(date, 'EEEE')}
       </span>
       <div className={`flex-1 h-px ${future ? 'bg-sky-500/20' : 'bg-border/60'}`} />
@@ -325,7 +331,7 @@ function DateSeparator({ date, topClass, future }: { date: string; topClass: str
 // ── Day label (table gün-bloğu düzeni): tarih, bloğun üstünde duran etiket ──
 function DayLabel({ date, future }: { date: string; future?: boolean }) {
   return (
-    <div className={`text-[10px] font-bold uppercase tracking-[0.1em] whitespace-nowrap select-none ${future ? 'text-sky-500/90' : 'text-muted-foreground'}`}>
+    <div className={`text-xs font-bold uppercase tracking-[0.1em] whitespace-nowrap select-none ${future ? 'text-sky-500/90' : 'text-muted-foreground'}`}>
       {formatDate(date, 'd MMM')} · {formatDate(date, 'EEEE')}
     </div>
   )
@@ -337,7 +343,7 @@ function SectionBanner({ id, count, topClass }: { id: 'future' | 'past'; count: 
   return (
     <div className={`flex items-center gap-3 py-1.5 ${topClass}`}>
       <span className={[
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider select-none',
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wider select-none',
         future ? 'bg-sky-500/10 text-sky-500' : 'bg-muted text-muted-foreground',
       ].join(' ')}>
         {future ? 'Gelecek İşlemler' : 'Gerçekleşen İşlemler'}
@@ -357,7 +363,7 @@ const TableTxRow = memo(function TableTxRow({
   cat?: Category
   account?: Account
   toAccount?: Account
-  /** Alanlar arası transfer bacağıysa karşı taraf (Alıcı Hesap sütununda gösterilir) */
+  /** Alanlar arası transfer bacağıysa karşı taraf (Hesap sütununda okun sağında) */
   crossWs?: CrossWsPeer
   recipient?: Person
   family?: Person
@@ -441,39 +447,39 @@ const TableTxRow = memo(function TableTxRow({
           satır içi bir önek olarak durur. */}
       <div className="px-3 py-2 flex items-center gap-2 min-w-0 overflow-hidden">
         {compact && (
-          <span className="flex-shrink-0 text-[10px] font-bold tabular-nums text-sky-600 dark:text-sky-400">
+          <span className="flex-shrink-0 text-xs font-bold tabular-nums text-sky-600 dark:text-sky-400">
             {formatDate(tx.date, 'd MMM')}
           </span>
         )}
         <TxIcon description={tx.description} recipient={recipient} />
         <div className="min-w-0 overflow-hidden">
-          <div className="text-xs font-medium text-foreground truncate leading-none">
+          <div className="text-sm font-medium text-foreground truncate leading-tight">
             {tx.description}
-            {tx.receipt && <span className="ml-1 text-[11px] opacity-70" title="Fiş ekli" aria-label="Fiş ekli">📎</span>}
+            {tx.receipt && <span className="ml-1 text-xs opacity-70" title="Fiş ekli" aria-label="Fiş ekli">📎</span>}
             {tx.isInstallment && (
               <span className="ml-1 font-normal text-orange-500/80">
                 ({installmentLabel(tx)})
               </span>
             )}
             {isRefund && (
-              <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-green-600">
+              <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-green-600">
                 İade
               </span>
             )}
             {projected && (
-              <span className="ml-1.5 align-middle rounded-sm bg-sky-500/10 px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-sky-500">
+              <span className="ml-1.5 align-middle rounded-sm bg-sky-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-sky-500">
                 Planlandı
               </span>
             )}
             {awaitsApproval(tx) && (
-              <span className="ml-1.5 align-middle rounded-sm bg-orange-500/10 px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-orange-500">
+              <span className="ml-1.5 align-middle rounded-sm bg-orange-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-orange-500">
                 Onay bekliyor
               </span>
             )}
           </div>
           {purchaseTotal !== undefined && (
             <div
-              className="text-[10px] tabular-nums text-muted-foreground/70 leading-tight truncate"
+              className="text-xs tabular-nums text-muted-foreground/70 leading-tight truncate"
               title={`Alımın toplam tutarı (${tx.installTotal} taksit); bu satır yalnız ${installmentLabel(tx)}. taksittir`}
             >
               {installmentLabel(tx)} · Alım {formatCurrency(purchaseTotal, tx.currency)}
@@ -483,7 +489,7 @@ const TableTxRow = memo(function TableTxRow({
         </div>
       </div>
 
-      {/* Hesap */}
+      {/* Hesap — transferde hedef hesap da burada, okun sağında */}
       <div className="px-2 py-2 flex items-center gap-1.5 min-w-0 overflow-hidden">
         {account ? (
           <Link href={`/accounts/${tx.accountId}`} className="flex items-center gap-1.5 min-w-0 group/link">
@@ -491,22 +497,21 @@ const TableTxRow = memo(function TableTxRow({
             <span className="text-xs text-muted-foreground truncate min-w-0 group-hover/link:text-primary transition-colors">{account.name}</span>
           </Link>
         ) : null}
-      </div>
-
-      {/* Alıcı Hesap — transferlerde ve alanlar arası transfer bacaklarında dolu */}
-      <div className="px-2 py-2 flex items-center gap-1.5 min-w-0 overflow-hidden">
-        {crossWs ? (
-          <CrossWsLink peer={crossWs} className="flex items-center gap-1.5 group/link">
-            {crossWs.account && <AccountAvatar account={crossWs.account} size="xs" className="flex-shrink-0" />}
-            <span className="text-xs text-muted-foreground truncate min-w-0 group-hover/link:text-primary transition-colors">{crossWsLabel(crossWs)}</span>
-          </CrossWsLink>
-        ) : isXfer && toAccount ? (
-          <Link href={`/accounts/${tx.toAccountId}`} className="flex items-center gap-1.5 min-w-0 group/link">
-            <AccountAvatar account={toAccount} size="xs" className="flex-shrink-0" />
-            <span className="text-xs text-muted-foreground truncate min-w-0 group-hover/link:text-primary transition-colors">{toAccount.name}</span>
-          </Link>
-        ) : (
-          <span className="text-xs text-muted-foreground/25">—</span>
+        {(crossWs || (isXfer && toAccount)) && (
+          <>
+            <span className="flex-shrink-0 text-xs text-muted-foreground/50" aria-hidden>→</span>
+            {crossWs ? (
+              <CrossWsLink peer={crossWs} className="flex items-center gap-1.5 min-w-0 group/link">
+                {crossWs.account && <AccountAvatar account={crossWs.account} size="xs" className="flex-shrink-0" />}
+                <span className="text-xs text-muted-foreground truncate min-w-0 group-hover/link:text-primary transition-colors">{crossWsLabel(crossWs)}</span>
+              </CrossWsLink>
+            ) : (
+              <Link href={`/accounts/${tx.toAccountId}`} className="flex items-center gap-1.5 min-w-0 group/link">
+                <AccountAvatar account={toAccount!} size="xs" className="flex-shrink-0" />
+                <span className="text-xs text-muted-foreground truncate min-w-0 group-hover/link:text-primary transition-colors">{toAccount!.name}</span>
+              </Link>
+            )}
+          </>
         )}
       </div>
 
@@ -546,7 +551,7 @@ const TableTxRow = memo(function TableTxRow({
             className="inline-flex items-center gap-1.5 max-w-full rounded-full border border-border bg-[#f2f2f0] px-2 py-0.5 hover:bg-[#ebebe8] hover:border-border/80 transition-all group/link dark:bg-[#1c1c1c] dark:hover:bg-[#232323] dark:border-[#262626] dark:hover:border-[#262626]"
           >
             <span className="h-[7px] w-[7px] rounded-full flex-shrink-0" style={{ background: cat.color }} />
-            <span className="text-[11px] font-medium text-foreground/80 truncate min-w-0 group-hover/link:text-foreground transition-colors">{cat.name}</span>
+            <span className="text-xs font-medium text-foreground/80 truncate min-w-0 group-hover/link:text-foreground transition-colors">{cat.name}</span>
             <SplitCountBadge tx={tx} />
           </Link>
         ) : (
@@ -557,7 +562,7 @@ const TableTxRow = memo(function TableTxRow({
       {/* Miktar */}
       <div className="px-3 py-2 flex flex-col items-end justify-center">
         <span className={[
-          'text-xs font-semibold tabular-nums',
+          'text-xs font-semibold tabular-nums whitespace-nowrap',
           isIncome || isRefund ? 'text-green-600' : isXfer ? 'text-foreground/50' : 'text-foreground',
         ].join(' ')}>
           {isIncome || isRefund ? '+' : isXfer ? '' : '−'}
@@ -565,7 +570,7 @@ const TableTxRow = memo(function TableTxRow({
         </span>
         {focusShare !== undefined && (
           <span
-            className="text-[10px] tabular-nums text-muted-foreground/70 leading-tight whitespace-nowrap"
+            className="text-xs tabular-nums text-muted-foreground/70 leading-tight whitespace-nowrap"
             title={tx.isInstallment ? 'Bu taksidin tamamı (üstte kategorinin payı)' : 'İşlemin tamamı (üstte kategorinin payı)'}
           >
             {tx.isInstallment ? 'Bu taksit' : 'İşlem'} {isIncome || isRefund ? '+' : '−'}{formatCurrency(Math.abs(tx.amount), tx.currency)}
@@ -577,7 +582,7 @@ const TableTxRow = memo(function TableTxRow({
       <div className="px-3 py-2 flex items-center justify-end">
         {balanceAfter !== undefined ? (
           <span className={[
-            'text-xs tabular-nums',
+            'text-xs tabular-nums whitespace-nowrap',
             balanceAfter < 0 ? 'text-destructive' : 'text-muted-foreground/60',
           ].join(' ')}>
             {formatCurrency(balanceAfter, balanceCurrency ?? account?.currency)}
@@ -769,25 +774,25 @@ const CardTxRow = memo(function CardTxRow({
       <div className="flex-1 min-w-0">
         <div className="text-[13px] font-medium text-foreground truncate leading-snug">
           {tx.description}
-          {tx.receipt && <span className="ml-1 text-[11px] opacity-70" title="Fiş ekli" aria-label="Fiş ekli">📎</span>}
+          {tx.receipt && <span className="ml-1 text-xs opacity-70" title="Fiş ekli" aria-label="Fiş ekli">📎</span>}
           {isRefund && (
-            <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-green-600">
+            <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-green-600">
               İade
             </span>
           )}
           {projected && (
-            <span className="ml-1.5 align-middle rounded-sm bg-sky-500/10 px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-sky-500">
+            <span className="ml-1.5 align-middle rounded-sm bg-sky-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-sky-500">
               Planlandı
             </span>
           )}
           {awaitsApproval(tx) && (
-            <span className="ml-1.5 align-middle rounded-sm bg-orange-500/10 px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-orange-500">
+            <span className="ml-1.5 align-middle rounded-sm bg-orange-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-orange-500">
               Onay bekliyor
             </span>
           )}
         </div>
         {hasSubline && (
-          <div className="text-[11px] text-muted-foreground/60 truncate leading-snug">
+          <div className="text-xs text-muted-foreground/60 truncate leading-snug">
             {metaItems.map((item, i) => (
               <span key={i}>
                 {i > 0 && <span className="opacity-40"> · </span>}
@@ -1133,11 +1138,11 @@ export function TransactionList({
                   />
                 </div>
               )}
-              {['Açıklama', 'Hesap', 'Alıcı Hesap', 'Alıcı', 'Aile Üyesi', 'Kategori', 'Miktar', 'Güncel Bakiye', ''].map((h, i) => (
+              {['Açıklama', 'Hesap', 'Alıcı', 'Aile Üyesi', 'Kategori', 'Miktar', 'Güncel Bakiye', ''].map((h, i) => (
                 <div
                   key={i}
                   className={[
-                    'py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/60 select-none',
+                    'py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground/60 select-none',
                     h === 'Açıklama' ? 'px-3' : h === 'Miktar' || h === 'Güncel Bakiye' ? 'px-3 text-right' : 'px-2',
                   ].join(' ')}
                 >

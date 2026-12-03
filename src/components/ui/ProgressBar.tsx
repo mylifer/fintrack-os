@@ -29,7 +29,7 @@ export function ProgressBar({ percent, status = 'ok', className = '', showLabel 
         />
       </div>
       {showLabel && (
-        <span className={`font-mono text-[10px] tabular w-8 text-right ${
+        <span className={`font-mono text-xs tabular w-8 text-right ${
           status === 'exceeded' ? 'text-destructive' : status === 'warning' ? 'text-orange-500' : 'text-muted-foreground'
         }`}>
           {Math.round(safe)}%

@@ -36,7 +36,7 @@ export function CategoryField({
           Kategori
           {autoCategory && form.categoryId === autoCategory && !splits && (
             <span
-              className="ml-1.5 text-[10px] font-normal text-muted-foreground"
+              className="ml-1.5 text-xs font-normal text-muted-foreground"
               title="Açıklamadaki kurala ya da alıcının geçmişine göre seçildi — değiştirebilirsiniz"
             >
               otomatik

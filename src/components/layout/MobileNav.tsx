@@ -18,7 +18,7 @@ import { openCommandPalette, useCommandPalette } from '@/components/layout/comma
 const PRIMARY: NavItem[] = MOBILE_PRIMARY_HREFS.map(href => ALL_NAV_ITEMS.find(i => i.href === href)!)
 
 const tabCls = (active: boolean) => [
-  'flex-1 flex flex-col items-center justify-center py-2 gap-1 text-[10px] font-semibold tracking-wide transition-colors',
+  'flex-1 flex flex-col items-center justify-center py-2 gap-1 text-xs font-semibold tracking-wide transition-colors',
   'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary',
   active ? 'text-primary' : 'text-muted-foreground',
 ].join(' ')
@@ -112,7 +112,7 @@ function MoreSheetBody({ current, onClose }: { current: string | null; onClose: 
       <nav aria-label="Tüm sayfalar" className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4">
         {NAV_GROUPS.map(group => (
           <section key={group.title} aria-labelledby={`more-${group.title}`}>
-            <h3 id={`more-${group.title}`} className="pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-[0.13em] text-muted-foreground">
+            <h3 id={`more-${group.title}`} className="pt-4 pb-1.5 text-xs font-bold uppercase tracking-[0.13em] text-muted-foreground">
               {group.title}
             </h3>
             <ul className="grid grid-cols-2 gap-1.5">
@@ -159,7 +159,7 @@ function SheetLink({ item, active, counts, onClose }: {
           title={badge.title}
           aria-label={`${badge.count} — ${badge.title}`}
           className={[
-            'text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none flex-shrink-0',
+            'text-xs font-bold px-1.5 py-0.5 rounded-full leading-none flex-shrink-0',
             badge.tone === 'danger' ? 'bg-destructive/15 text-destructive' : 'bg-orange-500/20 text-orange-500',
           ].join(' ')}
         >

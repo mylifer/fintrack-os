@@ -761,7 +761,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
                   {formatCurrency(total - sellTax)}
                 </span>
               </div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">
+              <div className="text-xs text-muted-foreground mt-0.5">
                 {sellTax > 0
                   ? 'Kesinti ayrı bir "Satış Stopajı" gideri olarak Vergi kategorisine yazılır.'
                   : 'Kâr olmadığı için kesinti yazılmaz.'}

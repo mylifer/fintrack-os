@@ -113,7 +113,7 @@ export function SidebarRefined() {
                             <span className="flex-1 min-w-0 truncate">{account.name}</span>
                             <span
                               className={[
-                                'flex-shrink-0 tabular-nums text-[11px] font-semibold',
+                                'flex-shrink-0 tabular-nums text-xs font-semibold',
                                 account.balance < 0
                                   ? 'text-destructive'
                                   : account.balance > 0

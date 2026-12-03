@@ -57,7 +57,7 @@ export function ConsoleView({
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="border-b border-border/60 text-[10px] text-muted-foreground">
+            <tr className="border-b border-border/60 text-xs text-muted-foreground">
               <SortTh id="name"   sort={sort} onSort={onSort} className="pl-4 pr-3 text-left">Varlık</SortTh>
               <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Miktar</th>
               <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Ort. Mal.</th>
@@ -126,13 +126,13 @@ function FragmentRow({
       >
         <td className="pl-4 pr-3 whitespace-nowrap">
           <span className="inline-flex items-center gap-2">
-            <span className={`text-[9px] text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
+            <span className={`text-xs text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
             <ClassDot cls={r.cls} />
             <span className="font-medium text-foreground">
               <Highlight text={r.meta.label} query={query} />
             </span>
             {r.meta.subLabel && (
-              <span className="text-[10px] text-muted-foreground max-w-[140px] truncate" title={r.meta.subLabel}>
+              <span className="text-xs text-muted-foreground max-w-[140px] truncate" title={r.meta.subLabel}>
                 {r.meta.subLabel}
               </span>
             )}

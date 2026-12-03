@@ -469,7 +469,7 @@ export default function DashboardPage() {
                           <p className="text-sm font-medium truncate">
                             {tx.description}
                             {isRefund && (
-                              <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-green-600">
+                              <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-green-600">
                                 İade
                               </span>
                             )}

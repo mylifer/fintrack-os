@@ -254,7 +254,7 @@ export default function ForecastPage() {
                       <div className="text-sm font-semibold tabular-nums">
                         {up ? '+' : '−'}{formatCompact(Math.abs(delta))}
                       </div>
-                      <div className="text-[10px] text-muted-foreground mt-0.5">bugüne göre</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">bugüne göre</div>
                     </div>
                   )}
                 </div>

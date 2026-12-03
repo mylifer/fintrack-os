@@ -92,7 +92,7 @@ export function CashFlowCard({
           {/* Taksitli alışverişler burada aya yayılmaz — toplam tutar satın
               alma ayında görünür (bkz. collapseInstallments). */}
           {hasInstallment && (
-            <span className="text-[11px] text-muted-foreground/80">
+            <span className="text-xs text-muted-foreground/80">
               Taksitli alışverişler satın alma ayına toplam yazılır
             </span>
           )}

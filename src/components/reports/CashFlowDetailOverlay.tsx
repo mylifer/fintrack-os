@@ -124,11 +124,11 @@ export function CashFlowDetailOverlay({ open, from, to, label, transactions, onC
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-bold text-foreground truncate">Nakit Akışı Detayı</h2>
-              <span className="text-[9px] font-semibold uppercase tracking-wide px-1.5 py-0.5 bg-muted/50 text-muted-foreground rounded flex-shrink-0">
+              <span className="text-xs font-semibold uppercase tracking-wide px-1.5 py-0.5 bg-muted/50 text-muted-foreground rounded flex-shrink-0">
                 {label}
               </span>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-0.5">{rangeLabel}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{rangeLabel}</p>
           </div>
           <button
             onClick={onClose}
@@ -208,7 +208,7 @@ function SummaryCell({
 }) {
   return (
     <div className="px-4 py-3 flex flex-col gap-1">
-      <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {icon}
         {label}
       </div>

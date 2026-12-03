@@ -11,7 +11,7 @@ import { formatWhole } from '@/lib/utils/currency'
    Karşılaştırma noktası GEÇEN AY SONUDUR (bkz. useSidebarData). Geçen ayki net
    varlık sıfırsa yüzde tanımsızdır; o zaman yalnız tutar yazılır. Tutarlar
    formatWhole'dan geçtiği için "tutarları gizle" kipinde maskelenir. */
-export function NetWorthTrend({ amount, pct, className = 'text-[11px]' }: {
+export function NetWorthTrend({ amount, pct, className = 'text-xs' }: {
   amount: number
   /** null: geçen ay sıfırdı, oran tanımsız */
   pct: number | null

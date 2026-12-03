@@ -34,7 +34,7 @@ function BackHeader({ onBack }: { onBack: () => void }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground mb-0.5">{label}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-0.5">{label}</div>
       <div className="text-sm font-medium tabular-nums text-foreground">{value}</div>
     </div>
   )

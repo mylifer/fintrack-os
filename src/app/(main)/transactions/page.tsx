@@ -304,7 +304,7 @@ export default function TransactionsPage() {
         >
           Filtrele
           {activeFilterCount > 0 && (
-            <span className="inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-primary text-primary-foreground text-[11px] font-bold tabular-nums">
+            <span className="inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-primary text-primary-foreground text-xs font-bold tabular-nums">
               {activeFilterCount}
             </span>
           )}

@@ -58,7 +58,7 @@ export function ProjectionView({
               return (
                 <div key={i}>
                   {newMonth && (
-                    <div className="text-[11px] font-medium tracking-wide uppercase text-muted-foreground mt-3 mb-1.5 first:mt-0">
+                    <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mt-3 mb-1.5 first:mt-0">
                       {formatDate(e.date, 'MMMM yyyy')}
                     </div>
                   )}
@@ -70,13 +70,13 @@ export function ProjectionView({
                     <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="text-[13px] text-foreground/80 truncate">{e.name}</div>
-                        <div className="text-[11px] text-muted-foreground tabular-nums">{formatDate(e.date)}</div>
+                        <div className="text-xs text-muted-foreground tabular-nums">{formatDate(e.date)}</div>
                       </div>
                       <div className="text-right flex-shrink-0">
                         <div className={`text-[13px] tabular-nums font-medium ${income ? 'text-green-600' : 'text-destructive'}`}>
                           {income ? '+' : '−'}{formatCompact(e.amountTry)}
                         </div>
-                        <div className={`text-[11px] tabular-nums ${e.balanceAfter < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                        <div className={`text-xs tabular-nums ${e.balanceAfter < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
                           {formatCompact(e.balanceAfter)}
                         </div>
                       </div>
@@ -93,7 +93,7 @@ export function ProjectionView({
                 {showAll ? 'Daha az göster' : `Tümünü göster (${events.length})`}
               </button>
             )}
-            <p className="text-[11px] text-muted-foreground mt-2">
+            <p className="text-xs text-muted-foreground mt-2">
               Sağdaki ikinci satır, işlem sonrası tahmini bakiyeyi gösterir.
             </p>
           </CardContent>
@@ -129,7 +129,7 @@ export function ProjectionView({
                 </div>
               )
             })}
-            <p className="text-[11px] text-muted-foreground mt-2">
+            <p className="text-xs text-muted-foreground mt-2">
               Her işlemin aylığa çevrilmiş ortalama tutarı. Tahmin, işlemlerin gerçek tekrar tarihlerine göre hesaplanır.
             </p>
           </CardContent>

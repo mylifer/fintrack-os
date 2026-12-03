@@ -50,7 +50,7 @@ export function TrackingManagerModal({ open, targets, accounts, onClose, onSetti
 
         {groups.map(g => (
           <div key={g.title}>
-            <div className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1.5">{g.title}</div>
+            <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-1.5">{g.title}</div>
             <ul className="rounded-xl border border-border/60 divide-y divide-border/40">
               {g.items.map(t => {
                 const from = accounts.find(a => a.id === t.defaultFromAccountId)?.name ?? 'hesap seçilmedi'
@@ -62,7 +62,7 @@ export function TrackingManagerModal({ open, targets, accounts, onClose, onSetti
                     <TargetMark target={t} size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className={`text-sm font-medium truncate ${t.isActive ? '' : 'text-muted-foreground line-through'}`}>{t.name}</div>
-                      <div className="text-[11px] text-muted-foreground truncate">
+                      <div className="text-xs text-muted-foreground truncate">
                         {t.dayOfMonth !== null
                           ? <>Ayın {t.dayOfMonth}. günü · {amount} · {from}</>
                           : <span className="text-amber-600">Ödeme günü girilmedi — Ayarlar&apos;dan gir</span>}

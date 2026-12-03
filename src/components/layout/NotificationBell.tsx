@@ -59,7 +59,7 @@ export function NotificationBell() {
           <span className="absolute top-1.5 right-1.5 lg:top-1 lg:right-1 w-2.5 h-2.5 rounded-full bg-destructive border-2 border-background" />
         )}
         {count > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-orange-500 text-white text-[10px] font-bold flex items-center justify-center leading-none border-2 border-background">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-orange-500 text-white text-xs font-bold flex items-center justify-center leading-none border-2 border-background">
             {count > 99 ? '99+' : count}
           </span>
         )}

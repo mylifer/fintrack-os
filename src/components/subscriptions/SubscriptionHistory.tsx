@@ -112,7 +112,7 @@ export function SubscriptionHistory({ transactions }: { transactions: readonly T
                   <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                     <span className="truncate">{monthName(selected.month)}</span>
                     {isCurrent && (
-                      <span className="text-[11px] font-medium text-muted-foreground px-1.5 py-0.5 rounded-md bg-accent whitespace-nowrap">
+                      <span className="text-xs font-medium text-muted-foreground px-1.5 py-0.5 rounded-md bg-accent whitespace-nowrap">
                         devam ediyor
                       </span>
                     )}
@@ -160,7 +160,7 @@ export function SubscriptionHistory({ transactions }: { transactions: readonly T
                       <div className="flex-1 min-w-0 flex items-center gap-2">
                         <span className="text-sm font-medium text-foreground truncate">{s.name}</span>
                         {s.count > 1 && (
-                          <span className="text-[11px] font-medium text-muted-foreground px-1.5 py-0.5 rounded-md bg-accent tabular-nums whitespace-nowrap">
+                          <span className="text-xs font-medium text-muted-foreground px-1.5 py-0.5 rounded-md bg-accent tabular-nums whitespace-nowrap">
                             {s.count} ödeme
                           </span>
                         )}

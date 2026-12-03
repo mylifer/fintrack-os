@@ -364,7 +364,7 @@ export function PriceHistoryChart({
         {/* flex-1 şart: @container (container-type:inline-size) içsel genişliğe
             katkı vermez — flex item olarak 0'a çöker, başlık 2. satıra kayar. */}
         <div className="@container min-w-0 flex-1">
-          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground block mb-1.5">
+          <span className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground block mb-1.5">
             {label}
           </span>
 
@@ -382,7 +382,7 @@ export function PriceHistoryChart({
           ) : null}
 
           {periodResult && (
-            <div className={`text-[11px] font-bold tabular mt-1 ${up ? 'text-green-600' : 'text-destructive'}`}>
+            <div className={`text-xs font-bold tabular mt-1 ${up ? 'text-green-600' : 'text-destructive'}`}>
               {up ? '↑ +' : '↓ −'}{formatCurrency(Math.abs(periodResult.pnl))}
               {periodResult.pct !== null && ` (%${Math.abs(periodResult.pct).toFixed(2)})`}
               <span className="font-medium text-muted-foreground"> bu dönemde K/Z</span>
@@ -397,7 +397,7 @@ export function PriceHistoryChart({
               key={p.key}
               onClick={() => setPeriod(p.key)}
               className={[
-                'px-2 py-1 min-h-9 lg:min-h-0 text-[9px] font-bold rounded transition-colors leading-none',
+                'px-2 py-1 min-h-9 lg:min-h-0 text-xs font-bold rounded transition-colors leading-none',
                 period === p.key ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground/60',
               ].join(' ')}
             >
@@ -414,13 +414,13 @@ export function PriceHistoryChart({
             <svg width="20" height="8">
               <line x1="0" y1="4" x2="20" y2="4" stroke={color} strokeWidth="2" />
             </svg>
-            <span className="text-[9px] text-muted-foreground font-medium">Portföy</span>
+            <span className="text-xs text-muted-foreground font-medium">Portföy</span>
           </div>
           <div className="flex items-center gap-1.5">
             <svg width="20" height="8">
               <line x1="0" y1="4" x2="20" y2="4" stroke={PRICE_COLOR} strokeWidth="1.5" strokeDasharray="4 2" />
             </svg>
-            <span className="text-[9px] text-muted-foreground font-medium">
+            <span className="text-xs text-muted-foreground font-medium">
               {RAW_PRICE_LABEL[asset]}
               {lastRaw && (
                 <span className="ml-1 tabular">
@@ -454,7 +454,7 @@ export function PriceHistoryChart({
 
         {error && (
           <div className="flex items-center justify-center" style={{ height: CHART_H }}>
-            <span className="text-[11px] text-muted-foreground">Veri alınamadı</span>
+            <span className="text-xs text-muted-foreground">Veri alınamadı</span>
           </div>
         )}
 
@@ -647,7 +647,7 @@ export function PriceHistoryChart({
 
         {!loading && !error && chartData.length <= 1 && (
           <div className="flex items-center justify-center" style={{ height: CHART_H }}>
-            <span className="text-[11px] text-muted-foreground">Yeterli veri yok</span>
+            <span className="text-xs text-muted-foreground">Yeterli veri yok</span>
           </div>
         )}
       </div>

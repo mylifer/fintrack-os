@@ -34,7 +34,7 @@ export function TransactionTable({
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
-          <tr className="border-b border-border/60 text-[10px] text-muted-foreground">
+          <tr className="border-b border-border/60 text-xs text-muted-foreground">
             <th className="pl-4 pr-3 py-2 text-left  font-semibold uppercase tracking-wide whitespace-nowrap">Tarih</th>
             {showAsset && <th className="px-3 py-2 text-left font-semibold uppercase tracking-wide whitespace-nowrap">Varlık</th>}
             <th className="px-3 py-2 text-left  font-semibold uppercase tracking-wide whitespace-nowrap">Tür</th>
@@ -67,7 +67,7 @@ export function TransactionTable({
                 )}
 
                 <td className="px-3 whitespace-nowrap">
-                  <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                  <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full ${
                     isBuy ? 'bg-green-600/10 text-green-600' : 'bg-destructive/10 text-destructive'
                   }`}>
                     {isBuy ? 'AL' : 'SAT'}
@@ -99,12 +99,12 @@ export function TransactionTable({
                       <>
                         <button
                           onClick={() => { onDelete(tx.id); setConfirmId(null) }}
-                          className="px-2 h-6 rounded-lg bg-destructive text-white text-[10px] font-semibold"
+                          className="px-2 h-6 rounded-lg bg-destructive text-white text-xs font-semibold"
                         >Sil</button>
                         <button
                           onClick={() => setConfirmId(null)}
                           aria-label="Vazgeç"
-                          className="size-6 rounded-lg border border-border text-muted-foreground text-[10px]"
+                          className="size-6 rounded-lg border border-border text-muted-foreground text-xs"
                         >✕</button>
                       </>
                     ) : (

@@ -105,15 +105,15 @@ export default function PersonDetailClient({ id, role, backHref, backLabel }: Pr
 
         <div className="flex gap-6 pt-4 border-t border-border">
           <div>
-            <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground mb-0.5">Gelir</div>
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-0.5">Gelir</div>
             <div className="text-sm font-medium tabular-nums text-green-600">+{formatCurrency(totalIncome)}</div>
           </div>
           <div>
-            <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground mb-0.5">Gider</div>
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-0.5">Gider</div>
             <div className="text-sm font-medium tabular-nums text-destructive">−{formatCurrency(totalExpense)}</div>
           </div>
           <div>
-            <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground mb-0.5">İşlem</div>
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-0.5">İşlem</div>
             <div className="text-sm font-medium tabular-nums text-foreground">{flowTxs.length}</div>
           </div>
         </div>

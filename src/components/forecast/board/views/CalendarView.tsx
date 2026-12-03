@@ -75,7 +75,7 @@ export function CalendarView({ points, events, todayStr, horizonEnd }: ForecastV
             <CardContent className="p-0">
               <div className="grid grid-cols-7 border-b border-border/50">
                 {WEEKDAYS.map(w => (
-                  <div key={w} className="py-1.5 text-center text-[10px] font-medium tracking-wide uppercase text-muted-foreground">
+                  <div key={w} className="py-1.5 text-center text-xs font-medium tracking-wide uppercase text-muted-foreground">
                     {w}
                   </div>
                 ))}
@@ -110,7 +110,7 @@ export function CalendarView({ points, events, todayStr, horizonEnd }: ForecastV
                       <div className="flex items-center justify-between gap-1">
                         <span
                           className={[
-                            'text-[11px] tabular-nums',
+                            'text-xs tabular-nums',
                             isToday
                               ? 'inline-flex items-center justify-center size-5 rounded-full bg-primary text-primary-foreground font-semibold'
                               : 'text-muted-foreground',
@@ -119,7 +119,7 @@ export function CalendarView({ points, events, todayStr, horizonEnd }: ForecastV
                           {Number(date.slice(8))}
                         </span>
                         {net !== 0 && (
-                          <span className={`text-[10px] tabular-nums font-semibold ${net > 0 ? 'text-green-600' : 'text-destructive'}`}>
+                          <span className={`text-xs tabular-nums font-semibold ${net > 0 ? 'text-green-600' : 'text-destructive'}`}>
                             {net > 0 ? '+' : '−'}{formatCompact(Math.abs(net))}
                           </span>
                         )}
@@ -129,19 +129,19 @@ export function CalendarView({ points, events, todayStr, horizonEnd }: ForecastV
                         {dayEvents.slice(0, 2).map((e, j) => (
                           <span
                             key={j}
-                            className={`block truncate text-[10px] leading-tight ${e.type === 'income' ? 'text-green-600/90' : 'text-destructive/90'}`}
+                            className={`block truncate text-xs leading-tight ${e.type === 'income' ? 'text-green-600/90' : 'text-destructive/90'}`}
                           >
                             {e.name}
                           </span>
                         ))}
                         {dayEvents.length > 2 && (
-                          <span className="text-[10px] leading-tight text-muted-foreground">+{dayEvents.length - 2} işlem</span>
+                          <span className="text-xs leading-tight text-muted-foreground">+{dayEvents.length - 2} işlem</span>
                         )}
                       </div>
 
                       {inHorizon && balance != null && dayEvents.length > 0 && (
                         <span
-                          className={`absolute bottom-1 right-1.5 text-[10px] tabular-nums ${negative ? 'text-destructive font-semibold' : 'text-muted-foreground/70'}`}
+                          className={`absolute bottom-1 right-1.5 text-xs tabular-nums ${negative ? 'text-destructive font-semibold' : 'text-muted-foreground/70'}`}
                         >
                           {formatCompact(balance)}
                         </span>
@@ -158,7 +158,7 @@ export function CalendarView({ points, events, todayStr, horizonEnd }: ForecastV
                     <span className="text-xs font-semibold text-foreground/90">{formatDate(selectedInMonth, 'd MMMM EEEE')}</span>
                     <button
                       onClick={() => setSelected(null)}
-                      className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                      className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                     >
                       Kapat
                     </button>

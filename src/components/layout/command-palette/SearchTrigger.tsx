@@ -23,7 +23,7 @@ export function SearchTrigger({ dense = false }: { dense?: boolean }) {
     >
       <Icon d={IC.search} size={dense ? 14 : 15} />
       <span className="flex-1">Ara…</span>
-      <kbd className="font-sans text-[10px] font-semibold border border-border rounded px-1 py-px">{hint}</kbd>
+      <kbd className="font-sans text-xs font-semibold border border-border rounded px-1 py-px">{hint}</kbd>
     </button>
   )
 }

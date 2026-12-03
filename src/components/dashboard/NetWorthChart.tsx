@@ -404,7 +404,7 @@ export function NetWorthChart() {
               <button
                 key={r.key}
                 onClick={() => setRange(r.key)}
-                className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors ${
+                className={`px-2 py-0.5 rounded text-xs font-medium transition-colors ${
                   range === r.key
                     ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted'
@@ -428,7 +428,7 @@ export function NetWorthChart() {
               <p className="text-xs opacity-75">
                 {pct >= 0 ? '+' : ''}{pct.toFixed(1)}%
               </p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">{trendLabel}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{trendLabel}</p>
             </div>
           )}
         </div>

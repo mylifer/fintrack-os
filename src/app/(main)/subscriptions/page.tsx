@@ -147,13 +147,13 @@ export default function SubscriptionsPage() {
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-sm text-foreground truncate">{g.name}</span>
                         {g.count > 1 && (
-                          <span className="text-[11px] font-medium text-muted-foreground px-1.5 py-0.5 rounded-md bg-accent tabular-nums">
+                          <span className="text-xs font-medium text-muted-foreground px-1.5 py-0.5 rounded-md bg-accent tabular-nums">
                             {g.count} ödeme
                           </span>
                         )}
                         {g.priceChange && (
                           <span
-                            className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded-md bg-amber-500/10 tabular-nums flex-shrink-0"
+                            className="text-xs font-semibold text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded-md bg-amber-500/10 tabular-nums flex-shrink-0"
                             title={`${formatCurrency(g.priceChange.from, g.currency)} → ${formatCurrency(g.priceChange.to, g.currency)} (${formatDate(g.priceChange.date)})`}
                           >
                             Zam +%{Math.round(g.priceChange.pct)}
@@ -176,7 +176,7 @@ export default function SubscriptionsPage() {
                       <div className="font-medium tabular-nums text-base sm:text-lg text-foreground">
                         {formatCurrency(g.latestAmount, g.currency)}
                       </div>
-                      <div className="text-[11px] font-medium text-muted-foreground">son ödeme</div>
+                      <div className="text-xs font-medium text-muted-foreground">son ödeme</div>
                     </div>
 
                     {/* Dekoratif chevron — dar ekranda ad kolonuna yer açmak için gizli */}

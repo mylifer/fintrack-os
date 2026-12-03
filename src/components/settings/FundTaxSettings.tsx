@@ -189,7 +189,7 @@ export function FundTaxSettings() {
           </div>
         )}
         {enabled && (
-          <div className="mt-3 text-[11px] text-muted-foreground">
+          <div className="mt-3 text-xs text-muted-foreground">
             Oran bilgisi uygulamaya gömülü değildir ve otomatik güncellenmez; yürürlükteki
             oranı kendin doğrula. Hesap fon bazındadır — zarardaki bir fon, kârdaki fonun
             matrahını düşürmez. Satış kesintisi oran o anda neyse ona göre yazılır, sonradan

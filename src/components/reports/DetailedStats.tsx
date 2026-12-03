@@ -483,7 +483,7 @@ function Divider() {
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="p-5">
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
         {title}
       </div>
       <div className="flex flex-col">{children}</div>
@@ -530,7 +530,7 @@ function RankList({
           key={item.key}
           className="flex items-center gap-2.5 py-1.5 border-b border-border/40 last:border-0"
         >
-          <span className="w-3 text-[11px] tabular-nums text-muted-foreground text-right flex-shrink-0">
+          <span className="w-3 text-xs tabular-nums text-muted-foreground text-right flex-shrink-0">
             {i + 1}
           </span>
           {showDot && (
@@ -559,7 +559,7 @@ function NetWorthCell({
   const cls = amount >= 0 ? 'text-foreground' : 'text-destructive'
   return (
     <div className="p-5">
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
         {title}
       </div>
       <div className={`text-2xl font-normal tabular-nums ${cls}`}>

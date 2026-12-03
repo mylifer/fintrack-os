@@ -197,7 +197,7 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
           onChange={v => { setAmountStr(v); if (error) setError('') }}
           placeholder={target.defaultAmount !== null ? formatNumberForInput(target.defaultAmount) : 'Tutar girin'}
         />
-        <p className="text-[11px] text-muted-foreground">{amountHint}</p>
+        <p className="text-xs text-muted-foreground">{amountHint}</p>
         {chips.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {chips.map(c => (
@@ -205,7 +205,7 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
                 key={c.label}
                 type="button"
                 onClick={() => setAmountStr(formatNumberForInput(c.value))}
-                className="h-6 px-2 rounded-md bg-secondary text-[11px] font-medium tabular-nums hover:bg-secondary/70 transition-colors"
+                className="h-6 px-2 rounded-md bg-secondary text-xs font-medium tabular-nums hover:bg-secondary/70 transition-colors"
               >
                 {c.label}: {formatCurrency(c.value, cur)}
               </button>
@@ -223,7 +223,7 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
             <button
               type="button"
               onClick={() => setDueDate(defaultDue)}
-              className="self-start text-[11px] text-muted-foreground hover:text-foreground underline underline-offset-2"
+              className="self-start text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
             >
               Varsayılana al: {formatDate(defaultDue, 'd MMMM')}
             </button>
@@ -262,7 +262,7 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {scope === 'month'
             ? `Yalnız ${monthTitle(row.month)} değişir; diğer aylar varsayılanı kullanmaya devam eder.`
             : `${monthTitle(row.month)} ve sonraki aylar için varsayılan olur (ödeme günü = seçtiğin tarihin günü). Önceki aylar şimdiki değerleriyle korunur; kendine özel değeri olan aylar değişmez.`}
@@ -316,7 +316,7 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
       {confirmUnpay && (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 flex flex-col gap-2">
           <p className="text-[12.5px]">Bu ödeme kaydedilirken hesaptan bir işlem de oluşturulmuştu. İşlem de silinsin mi?</p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Silersen hesap bakiyesi{target.kind === 'debt' ? ' ve borcun ödenen tutarı' : ' ve kart bakiyesi'} eski haline döner;
             silme bildiriminden geri alabilirsin. Silmezsen işlem kalır, yalnız bu ayın işareti kalkar.
           </p>

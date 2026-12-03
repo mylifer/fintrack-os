@@ -28,13 +28,13 @@ export interface NavTreeStyles {
 
 export const defaultBadge = (tone: 'warn' | 'danger') =>
   [
-    'text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none flex-shrink-0 tabular-nums',
+    'text-xs font-bold px-1.5 py-0.5 rounded-full leading-none flex-shrink-0 tabular-nums',
     tone === 'danger' ? 'bg-destructive/15 text-destructive' : 'bg-orange-500/20 text-orange-500',
   ].join(' ')
 
 function balanceCls(balance: number) {
   return [
-    'flex-shrink-0 tabular-nums text-[11px] font-semibold',
+    'flex-shrink-0 tabular-nums text-xs font-semibold',
     balance < 0 ? 'text-destructive' : balance > 0 ? 'text-green-500' : 'text-muted-foreground',
   ].join(' ')
 }

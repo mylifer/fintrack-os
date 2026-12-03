@@ -108,12 +108,12 @@ export function CategoryDonutChartInner({ data, activeIndex, onSliceClick, onDri
         <div className="px-5 pt-3 flex items-center gap-2 min-w-0">
           <button
             onClick={() => goTo(false)}
-            className="flex items-center gap-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors -ml-1"
+            className="flex items-center gap-0.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors -ml-1"
           >
             <ChevronLeft size={13} />
             Geri
           </button>
-          <span className="text-[11px] text-muted-foreground/70 truncate">
+          <span className="text-xs text-muted-foreground/70 truncate">
             Diğer · {rest.length} kategori
           </span>
         </div>
@@ -170,7 +170,7 @@ export function CategoryDonutChartInner({ data, activeIndex, onSliceClick, onDri
           </div>
         ) : (
           <div className="flex items-center justify-center gap-1.5">
-            <span className="text-[9px] text-muted-foreground uppercase tracking-wide font-semibold">Toplam</span>
+            <span className="text-xs text-muted-foreground uppercase tracking-wide font-semibold">Toplam</span>
             <span className="text-[13px] font-black text-foreground tabular leading-tight">{totalLabel}</span>
           </div>
         )}

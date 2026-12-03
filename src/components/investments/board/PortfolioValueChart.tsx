@@ -155,7 +155,7 @@ export function PortfolioValueChart({
               type="button"
               onClick={() => setPeriod(p)}
               aria-pressed={period === p}
-              className={`px-2.5 h-6 rounded-lg text-[11px] font-semibold transition-colors ${
+              className={`px-2.5 h-6 rounded-lg text-xs font-semibold transition-colors ${
                 period === p ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
               }`}
             >{p}</button>
@@ -165,11 +165,11 @@ export function PortfolioValueChart({
 
       {/* ── Açıklama (iki seri → açıklama her zaman var) ───────────── */}
       <div className="flex items-center gap-4 px-5 pb-2">
-        <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-medium">
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
           <svg width="14" height="6" aria-hidden><line x1="0" y1="3" x2="14" y2="3" stroke={VALUE_COLOR} strokeWidth="2" /></svg>
           Portföy değeri
         </span>
-        <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-medium">
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
           <svg width="14" height="6" aria-hidden><line x1="0" y1="3" x2="14" y2="3" stroke={COST_COLOR} strokeWidth="1.5" strokeDasharray="4 2" /></svg>
           Maliyet bazı {formatCompact(totalCost)}
         </span>
@@ -188,7 +188,7 @@ export function PortfolioValueChart({
 
         {!loading && (error || data.length <= 1) && (
           <div className="flex items-center justify-center" style={{ height: CHART_H }}>
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {error ? 'Fiyat geçmişi alınamadı' : 'Yeterli veri yok'}
             </span>
           </div>
@@ -227,28 +227,28 @@ export function PortfolioValueChart({
                 const rowPnl = row.date !== first?.date ? pnlUntil(row) : null
                 return (
                   <div className="rounded-lg border border-border bg-card px-3 py-2 shadow-md min-w-[168px]">
-                    <div className="text-[9px] uppercase tracking-wider text-muted-foreground mb-1.5">
+                    <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
                       {fmtFull(row.date)}
                     </div>
                     <div className="flex items-center gap-2 mb-1">
                       <svg width="12" height="6" aria-hidden><line x1="0" y1="3" x2="12" y2="3" stroke={VALUE_COLOR} strokeWidth="2" /></svg>
-                      <span className="text-[9px] text-muted-foreground">Değer</span>
+                      <span className="text-xs text-muted-foreground">Değer</span>
                       <span className="ml-auto text-xs font-semibold tabular-nums text-foreground">{formatCurrency(row.value)}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <svg width="12" height="6" aria-hidden><line x1="0" y1="3" x2="12" y2="3" stroke={COST_COLOR} strokeWidth="1.5" strokeDasharray="3 2" /></svg>
-                      <span className="text-[9px] text-muted-foreground">Maliyet</span>
+                      <span className="text-xs text-muted-foreground">Maliyet</span>
                       <span className="ml-auto text-xs font-medium tabular-nums text-muted-foreground">{formatCurrency(row.cost)}</span>
                     </div>
                     <div className="mt-1.5 pt-1.5 border-t border-border/60 flex items-center gap-2">
-                      <span className="text-[9px] text-muted-foreground">K/Z</span>
+                      <span className="text-xs text-muted-foreground">K/Z</span>
                       <span className={`ml-auto text-xs font-semibold tabular-nums ${pnl >= 0 ? 'text-green-600' : 'text-destructive'}`}>
                         {(pnl >= 0 ? '+' : '−') + formatCurrency(Math.abs(pnl))} · {fmtPct(pct)}
                       </span>
                     </div>
                     {rowPnl && (
                       <div className="mt-1 flex items-center gap-2">
-                        <span className="text-[9px] text-muted-foreground">Dönem K/Z</span>
+                        <span className="text-xs text-muted-foreground">Dönem K/Z</span>
                         <span className={`ml-auto text-xs font-semibold tabular-nums ${rowPnl.pnl >= 0 ? 'text-green-600' : 'text-destructive'}`}>
                           {(rowPnl.pnl >= 0 ? '+' : '−') + formatCurrency(Math.abs(rowPnl.pnl))}
                           {rowPnl.pct !== null && ` · ${fmtPct(rowPnl.pct)}`}

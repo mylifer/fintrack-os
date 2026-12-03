@@ -258,7 +258,7 @@ export default function BudgetDetailClient({ id }: { id: string }) {
         <span className="text-sm font-semibold text-foreground truncate flex items-center gap-1.5 flex-1">
           {title}
           {archived && (
-            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">
+            <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">
               arşiv
             </span>
           )}
@@ -325,7 +325,7 @@ export default function BudgetDetailClient({ id }: { id: string }) {
                   style={{ height: `${Math.max(row.pct, row.spent > 0 ? 4 : 0)}%` }}
                 />
               </div>
-              <span className={`text-[9px] leading-none ${
+              <span className={`text-xs leading-none ${
                 row.isSelected ? 'text-foreground font-semibold' : 'text-muted-foreground'
               }`}>
                 {row.label}

@@ -151,7 +151,7 @@ export function RulesManager({ initialPattern }: { initialPattern?: string }) {
               <span className="w-6 text-xs tabular-nums text-muted-foreground text-right flex-shrink-0">{i + 1}.</span>
               <div className="min-w-0 flex-1">
                 <div className="text-sm truncate" title={describe(r)}>{describe(r)}</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">
+                <div className="text-xs text-muted-foreground mt-0.5">
                   {r.isActive ? '' : 'Kapalı · '}
                   Mevcut {matchCounts.get(r.id) ?? 0} işlemle eşleşiyor
                 </div>

@@ -65,7 +65,7 @@ export function TransferTargetField({
         </span>
         {/* Bağlı bacakta yön sabittir; bağsız borç ödemesinde ise geri
             dönülebilsin diye seçim görünür kalır. */}
-        {!(incoming && isLinkedLeg) && <div className="flex rounded border border-input overflow-hidden text-[11px]">
+        {!(incoming && isLinkedLeg) && <div className="flex rounded border border-input overflow-hidden text-xs">
           <button
             type="button"
             onClick={() => { setCrossWs(false); patch({ isDebtPayment: false, debtId: undefined }) }}
@@ -132,7 +132,7 @@ export function TransferTargetField({
           {errors.targetWorkspaceId && <p className="text-xs text-destructive">{errors.targetWorkspaceId}</p>}
           {incoming && accountPicker}
           {targetWorkspaceId && (
-            <div className="flex self-start rounded border border-input overflow-hidden text-[11px]">
+            <div className="flex self-start rounded border border-input overflow-hidden text-xs">
               <button
                 type="button"
                 onClick={() => { setCrossWsDebt(false); setTargetDebtId('') }}

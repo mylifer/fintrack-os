@@ -247,7 +247,7 @@ export default function CategoryDetailClient({ id }: Props) {
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <CategoryIcon icon={cat.icon} color={cat.color} size={13} />
           <span className="text-sm font-semibold text-foreground truncate">{cat.name}</span>
-          {cat.isSystem && <span className="text-[10px] text-muted-foreground/50">sistem</span>}
+          {cat.isSystem && <span className="text-xs text-muted-foreground/50">sistem</span>}
         </div>
 
         {!editing && (
@@ -312,20 +312,20 @@ export default function CategoryDetailClient({ id }: Props) {
       {/* ── Stats ── */}
       <div className="flex items-center gap-6 px-6 py-3 border-b border-border bg-muted/20 flex-shrink-0">
         <div>
-          <div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-0.5">İşlem</div>
+          <div className="text-xs text-muted-foreground uppercase tracking-wide mb-0.5">İşlem</div>
           {/* Dilimler değil GERÇEK işlemler sayılır: bölünmüş bir satırın iki
               payı aynı alt ağaca düşse bile tek işlemdir. */}
           <div className="text-sm font-semibold text-foreground tabular-nums">{flowCatTxCount}</div>
         </div>
         <div>
-          <div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-0.5">Toplam</div>
+          <div className="text-xs text-muted-foreground uppercase tracking-wide mb-0.5">Toplam</div>
           <div className={`text-sm font-semibold tabular-nums ${totalAmount >= 0 ? 'text-green-600 dark:text-green-400' : 'text-destructive'}`}>
             {formatCurrency(Math.abs(totalAmount))}
           </div>
         </div>
         {descendantIds.size > 1 && (
           <div>
-            <div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-0.5">Alt Kategori</div>
+            <div className="text-xs text-muted-foreground uppercase tracking-wide mb-0.5">Alt Kategori</div>
             <div className="text-sm font-semibold text-foreground">{descendantIds.size - 1}</div>
           </div>
         )}
@@ -334,7 +334,7 @@ export default function CategoryDetailClient({ id }: Props) {
       {/* ── Children chips ── */}
       {children.length > 0 && (
         <div className="px-6 py-3 border-b border-border bg-background flex-shrink-0">
-          <div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-2">Alt Kategoriler</div>
+          <div className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Alt Kategoriler</div>
           <div className="flex flex-wrap gap-1.5">
             {children.map(child => (
               <button key={child.id} onClick={() => router.push(`/categories/${child.id}`)}

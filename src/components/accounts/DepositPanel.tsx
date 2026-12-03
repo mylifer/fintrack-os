@@ -94,7 +94,7 @@ function Cell({ label, value, note, tone }: { label: string; value: string; note
     <div className="rounded-xl border border-border px-4 py-3">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className={`text-lg font-medium tabular-nums mt-0.5 ${tone ?? ''}`}>{value}</div>
-      {note && <div className="text-[11px] text-muted-foreground">{note}</div>}
+      {note && <div className="text-xs text-muted-foreground">{note}</div>}
     </div>
   )
 }

@@ -79,7 +79,7 @@ export function PendingBadge({ count }: { count: number }) {
   return (
     <span
       title={`${count} işlem toplamlara girmiyor (onay bekleyen, tarihi gelmemiş ya da anapara hareketi)`}
-      className="text-[10px] font-medium tabular-nums text-sky-500/90 whitespace-nowrap"
+      className="text-xs font-medium tabular-nums text-sky-500/90 whitespace-nowrap"
     >
       +{count} bekleyen
     </span>

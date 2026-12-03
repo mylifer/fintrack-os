@@ -79,10 +79,10 @@ export function FocusView({
       {/* ── Varlık rayı ──────────────────────────────────────────── */}
       <div className="rounded-xl border border-border/60 bg-card overflow-hidden lg:sticky lg:top-0">
         <div className="px-3 h-8 flex items-center border-b border-border/60">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Varlıklar
           </span>
-          <span className="ml-auto text-[10px] tabular-nums text-muted-foreground">{sorted.length}</span>
+          <span className="ml-auto text-xs tabular-nums text-muted-foreground">{sorted.length}</span>
         </div>
 
         <div className="divide-y divide-border/40">
@@ -103,10 +103,10 @@ export function FocusView({
                   <Highlight text={r.meta.label} query={query} />
                 </span>
                 <span className="ml-auto flex items-center gap-2 flex-shrink-0">
-                  <span className="text-[10px] tabular-nums text-muted-foreground">
+                  <span className="text-xs tabular-nums text-muted-foreground">
                     {r.hasPrices ? formatCurrency(r.currentValue) : '—'}
                   </span>
-                  <span className={`text-[10px] tabular-nums w-12 text-right ${r.hasPrices ? pnlColor(r.pnl) : 'text-muted-foreground'}`}>
+                  <span className={`text-xs tabular-nums w-12 text-right ${r.hasPrices ? pnlColor(r.pnl) : 'text-muted-foreground'}`}>
                     {r.hasPrices ? fmtPct(r.pnlPercent, 1) : '—'}
                   </span>
                 </span>
@@ -125,7 +125,7 @@ export function FocusView({
             <div>
               <div className="flex items-center gap-2">
                 <span
-                  className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md"
+                  className="text-xs font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md"
                   style={{ background: CLASS_META[active.cls].color + '22', color: 'inherit' }}
                 >
                   {CLASS_META[active.cls].label}
@@ -133,7 +133,7 @@ export function FocusView({
                 <span className="text-sm font-semibold text-foreground">{active.meta.label}</span>
               </div>
               {active.meta.subLabel && (
-                <span className="block text-[11px] text-muted-foreground mt-0.5 max-w-[420px] truncate" title={active.meta.subLabel}>
+                <span className="block text-xs text-muted-foreground mt-0.5 max-w-[420px] truncate" title={active.meta.subLabel}>
                   {active.meta.subLabel}
                 </span>
               )}
@@ -150,7 +150,7 @@ export function FocusView({
             </div>
             <div className="flex flex-col items-end gap-1">
               <Sparkline values={sparkFor(active)} w={110} h={32} />
-              <span className="text-[10px] text-muted-foreground">son 30 gün · birim fiyat</span>
+              <span className="text-xs text-muted-foreground">son 30 gün · birim fiyat</span>
             </div>
           </div>
 
@@ -180,7 +180,7 @@ export function FocusView({
         <div className="rounded-xl border border-border/60 bg-card overflow-hidden">
           <div className="px-5 h-11 flex items-center border-b border-border/60">
             <span className="text-sm font-semibold text-foreground/90">{active.meta.label} işlemleri</span>
-            <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{assetTxs.length} işlem</span>
+            <span className="ml-auto text-xs tabular-nums text-muted-foreground">{assetTxs.length} işlem</span>
           </div>
           <TransactionTable
             transactions={assetTxs}
@@ -199,7 +199,7 @@ export function FocusView({
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className="text-sm font-medium tabular-nums text-foreground mt-0.5">{value}</dd>
     </div>
   )

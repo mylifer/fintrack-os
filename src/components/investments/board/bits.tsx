@@ -24,7 +24,7 @@ export function Sparkline({ values, w = 68, h = 22 }: { values: number[]; w?: nu
       .join(' ')
   }, [values, w, h])
 
-  if (!d) return <span className="inline-block text-muted-foreground/50 text-[10px]">—</span>
+  if (!d) return <span className="inline-block text-muted-foreground/50 text-xs">—</span>
 
   const up = values[values.length - 1] >= values[0]
   const stroke = up ? 'var(--color-green-600, #16a34a)' : '#dc2626'
@@ -46,7 +46,7 @@ export function WeightBar({ weight, cls, w = 44 }: { weight: number; cls: AssetC
           style={{ width: `${Math.max(2, weight * 100)}%`, background: CLASS_META[cls].color }}
         />
       </span>
-      <span className="tabular-nums text-muted-foreground text-[11px] w-11 text-right">
+      <span className="tabular-nums text-muted-foreground text-xs w-11 text-right">
         {pctLabel(weight)}
       </span>
     </span>

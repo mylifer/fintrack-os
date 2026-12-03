@@ -80,7 +80,7 @@ function Badge({ n, tone, title }: { n: number; tone: 'warn' | 'danger'; title?:
     <span
       title={title}
       className={[
-        'min-w-[18px] h-[18px] px-1.5 rounded-full text-[11px] font-semibold tabular-nums leading-none flex items-center justify-center flex-shrink-0',
+        'min-w-[18px] h-[18px] px-1.5 rounded-full text-xs font-semibold tabular-nums leading-none flex items-center justify-center flex-shrink-0',
         tone === 'danger' ? 'bg-destructive/15 text-destructive' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
       ].join(' ')}
     >
@@ -404,7 +404,7 @@ export function SidebarPanel() {
         >
           <Ico as={Search} />
           {!mini && <span className="flex-1 text-left">Ara…</span>}
-          {!mini && <kbd className="font-sans text-[11px] text-muted-foreground/80">{shortcut}</kbd>}
+          {!mini && <kbd className="font-sans text-xs text-muted-foreground/80">{shortcut}</kbd>}
         </button>
       </div>
 
@@ -467,7 +467,7 @@ export function SidebarPanel() {
             {/* Geçen aya göre: yüzde VE tutar; değişim yoksa da satır durur
                 (bkz. NetWorthTrend) */}
             <span className="flex items-baseline justify-between gap-2">
-              <span className="text-[11px] text-muted-foreground/80">geçen aya göre</span>
+              <span className="text-xs text-muted-foreground/80">geçen aya göre</span>
               <NetWorthTrend amount={trendAmount} pct={trendPct} />
             </span>
           </Link>

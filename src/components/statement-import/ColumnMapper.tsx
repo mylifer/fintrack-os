@@ -137,7 +137,7 @@ export function ColumnMapper({ table, mapping: m, onChange, label, onLabel, file
                 const role = roleOf(i)
                 return (
                   <th key={i} className={cn('px-3 py-2 text-left font-semibold whitespace-nowrap', role && 'text-primary')}>
-                    {h}{role && <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold">{role}</span>}
+                    {h}{role && <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold">{role}</span>}
                   </th>
                 )
               })}
@@ -151,7 +151,7 @@ export function ColumnMapper({ table, mapping: m, onChange, label, onLabel, file
             ))}
           </tbody>
         </table>
-        {table.rows.length > 8 && <div className="px-3 py-1.5 text-[11px] text-muted-foreground border-t border-border/50">… {table.rows.length - 8} satır daha</div>}
+        {table.rows.length > 8 && <div className="px-3 py-1.5 text-xs text-muted-foreground border-t border-border/50">… {table.rows.length - 8} satır daha</div>}
       </section>
 
       {/* Okunan sonuç */}
@@ -172,7 +172,7 @@ export function ColumnMapper({ table, mapping: m, onChange, label, onLabel, file
             ))}
           </ul>
         )}
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {isCard ? 'Harcamalar “−”, kartınıza ödemeler ve iadeler yeşil “+” görünmeli.' : 'Hesaptan çıkanlar “−”, hesaba girenler yeşil “+” görünmeli.'}{' '}
           Bankanın toplamı bilinmediği için toplam kontrolü yapılamaz.
         </p>

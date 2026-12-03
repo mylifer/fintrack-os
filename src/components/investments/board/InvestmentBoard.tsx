@@ -193,7 +193,7 @@ export function InvestmentBoard() {
               className={dayPct === null ? 'text-muted-foreground' : pnlColor(dayValue)}
               note={dayMissing > 0 ? `${dayMissing} varlıkta önceki kapanış yok` : undefined}
             />
-            <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+            <span className="ml-auto text-xs tabular-nums text-muted-foreground">
               {allRows.length} varlık · {transactions.length} işlem
             </span>
           </div>
@@ -256,7 +256,7 @@ export function InvestmentBoard() {
           </div>
         </div>
 
-        <p className="text-[11px] text-muted-foreground -mt-2 px-1">
+        <p className="text-xs text-muted-foreground -mt-2 px-1">
           {activeView.hint}
           {query && ` · ${rows.length}/${allRows.length} varlık eşleşti`}
         </p>
@@ -317,7 +317,7 @@ export function InvestmentBoard() {
           <div className="rounded-xl border border-border/60 bg-card overflow-hidden">
             <div className="px-5 h-11 flex items-center border-b border-border/60">
               <span className="text-sm font-semibold text-foreground/90">İşlem Geçmişi</span>
-              <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+              <span className="ml-auto text-xs tabular-nums text-muted-foreground">
                 {visibleTxs.length} işlem
               </span>
             </div>
@@ -347,11 +347,11 @@ function SumItem({ label, value, className = '', strong = false, note }: {
 }) {
   return (
     <div title={note}>
-      <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground block">{label}</span>
+      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground block">{label}</span>
       <span className={`tabular-nums ${strong ? 'text-lg font-medium' : 'text-sm font-medium'} ${className || 'text-foreground'}`}>
         {value}
       </span>
-      {note && <span className="block text-[9px] text-sky-500/90">{note}</span>}
+      {note && <span className="block text-xs text-sky-500/90">{note}</span>}
     </div>
   )
 }

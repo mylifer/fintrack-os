@@ -91,7 +91,7 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
         <TargetMark target={target} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium truncate">{target.name}</div>
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             {kindLabel(target)} · {isCard ? 'uygulamadaki bakiye' : 'kalan'} {formatCurrency(target.outstanding, cur)}
           </div>
         </div>
@@ -143,7 +143,7 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
 
       <div className="flex flex-col gap-1.5">
         <CurrencyInput label="Aylık sabit tutar (isteğe bağlı)" value={amountStr} currency={cur} onChange={setAmountStr} placeholder="Boş = her ay girilir" />
-        <p className="text-[11px] text-muted-foreground">{amountHint}</p>
+        <p className="text-xs text-muted-foreground">{amountHint}</p>
       </div>
 
       <Input
@@ -157,7 +157,7 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
 
       <Input label="Not" value={notes} onChange={e => setNotes(e.target.value)} placeholder="İsteğe bağlı" />
 
-      <p className="text-[11px] text-muted-foreground rounded-lg bg-secondary/40 px-3 py-2">
+      <p className="text-xs text-muted-foreground rounded-lg bg-secondary/40 px-3 py-2">
         Varsayılanlar bu aydan itibaren geçerli olur. Önceki aylar şimdiki değerleriyle korunur; ödenmiş aylar ve
         tek tek düzenlediğin aylar değişmez.
       </p>

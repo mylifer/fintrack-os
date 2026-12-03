@@ -142,7 +142,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           className="flex-1 min-w-0 h-12 bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         <DialogPrimitive.Close
-          className="text-[11px] font-semibold text-muted-foreground border border-border rounded-md px-1.5 py-0.5 hover:text-foreground"
+          className="text-xs font-semibold text-muted-foreground border border-border rounded-md px-1.5 py-0.5 hover:text-foreground"
           aria-label="Aramayı kapat"
         >
           Esc
@@ -156,7 +156,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           </div>
         ) : sections.map(section => (
           <div key={section.kind} role="group" aria-labelledby={`${baseId}-${section.kind}`}>
-            <div id={`${baseId}-${section.kind}`} className="px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+            <div id={`${baseId}-${section.kind}`} className="px-4 pt-2.5 pb-1 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
               {section.title}
             </div>
             {section.hits.map(hit => {
@@ -198,7 +198,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         ))}
       </div>
 
-      <div className="hidden sm:flex items-center gap-3 px-4 py-2 border-t border-border text-[11px] text-muted-foreground flex-shrink-0">
+      <div className="hidden sm:flex items-center gap-3 px-4 py-2 border-t border-border text-xs text-muted-foreground flex-shrink-0">
         <span><kbd className="font-sans">↑↓</kbd> gez</span>
         <span><kbd className="font-sans">Enter</kbd> aç</span>
         <span><kbd className="font-sans">Esc</kbd> kapat</span>
