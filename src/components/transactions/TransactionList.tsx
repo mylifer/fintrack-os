@@ -439,16 +439,17 @@ function TxRowActions({ tx, projected, openModal, removeTx }: {
 //  • statement — "Banka ekstresi": gün başlığı yok, tarih kendi sütununda;
 //    tutar hesaba göre Çıkan / Giren diye ikiye ayrılır; satırlar sırayla
 //    beyaz / açık gri.
-//  • twoLine — "İki satırlı liste": sütun yok; açıklamanın altında soluk
-//    "kategori · hesap", tutarın altında güncel bakiye; gün başlığında günün
-//    toplamı.
+//  • twoLine — "İki satırlı liste": tam genişlik; açıklama, Kategori sütunu,
+//    tutarın altında güncel bakiye; gün başlığında günün toplamı. Hesabın
+//    içinde olunduğu için hesap adı yazılmaz — yalnız transferde açıklamanın
+//    altında okla karşı hesap.
 // Varsayılan (ledger) TableTxRow'dur; bunlar yalnız hesap detayında
 // (primaryAccountId verildiğinde) kullanılır.
 export type TxTableStyle = 'ledger' | 'statement' | 'twoLine'
 
 export const STMT_COLS = '96px minmax(240px,2.4fr) minmax(130px,1fr) minmax(112px,0.9fr) minmax(112px,0.9fr) minmax(120px,1fr) 76px'
 export const STMT_MIN_W = 96 + 240 + 130 + 112 + 112 + 120 + 76 + 24
-const TWO_COLS = '52px minmax(0,1fr) auto 76px'
+const TWO_COLS = '52px minmax(240px,1fr) minmax(150px,0.4fr) minmax(140px,auto) 76px'
 
 const AltTxRow = memo(function AltTxRow({
   variant, tx, cat, account, toAccount, recipient, balanceAfter, balanceCurrency, projected, future,
@@ -504,6 +505,17 @@ const AltTxRow = memo(function AltTxRow({
     </div>
   ) : null
 
+  const catPill = cat ? (
+    <Link
+      href={`/categories/${cat.id}`}
+      className="inline-flex items-center gap-1.5 max-w-full rounded-full border border-border bg-[#f2f2f0] px-2 py-0.5 hover:bg-[#ebebe8] transition-all group/link dark:bg-[#1c1c1c] dark:hover:bg-[#232323] dark:border-[#262626]"
+    >
+      <span className="h-[7px] w-[7px] rounded-full flex-shrink-0" style={{ background: cat.color }} />
+      <span className="text-sm font-medium text-foreground/80 truncate min-w-0 group-hover/link:text-foreground transition-colors">{cat.name}</span>
+      <SplitCountBadge tx={tx} />
+    </Link>
+  ) : <span className="text-sm text-muted-foreground/25">—</span>
+
   if (variant === 'statement') {
     const sameYear = tx.date.slice(0, 4) === today().slice(0, 4)
     return (
@@ -526,18 +538,7 @@ const AltTxRow = memo(function AltTxRow({
             <TagBadges tags={tx.tags} className="mt-1" />
           </div>
         </div>
-        <div className="px-2 py-2 flex items-center min-w-0 overflow-hidden">
-          {cat ? (
-            <Link
-              href={`/categories/${cat.id}`}
-              className="inline-flex items-center gap-1.5 max-w-full rounded-full border border-border bg-[#f2f2f0] px-2 py-0.5 hover:bg-[#ebebe8] transition-all group/link dark:bg-[#1c1c1c] dark:hover:bg-[#232323] dark:border-[#262626]"
-            >
-              <span className="h-[7px] w-[7px] rounded-full flex-shrink-0" style={{ background: cat.color }} />
-              <span className="text-sm font-medium text-foreground/80 truncate min-w-0 group-hover/link:text-foreground transition-colors">{cat.name}</span>
-              <SplitCountBadge tx={tx} />
-            </Link>
-          ) : <span className="text-sm text-muted-foreground/25">—</span>}
-        </div>
+        <div className="px-2 py-2 flex items-center min-w-0 overflow-hidden">{catPill}</div>
         <div className="px-3 py-2 flex items-center justify-end">
           {flow < 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-destructive">{abs}</span>
             : <span className="text-sm text-muted-foreground/25">—</span>}
@@ -553,11 +554,6 @@ const AltTxRow = memo(function AltTxRow({
   }
 
   // twoLine
-  const meta = [
-    cat ? <span key="c" className="inline-flex items-center gap-1.5"><span className="h-[7px] w-[7px] rounded-full flex-shrink-0" style={{ background: cat.color }} />{cat.name}</span> : null,
-    other ? <span key="o">{flow > 0 ? '←' : '→'} {other.name}</span> : account ? <span key="a">{account.name}</span> : null,
-    recipient ? <span key="r">{recipient.name}</span> : null,
-  ].filter(Boolean)
   return (
     <div
       className={['group grid items-center rounded-xl transition-colors', bg, projected ? 'opacity-60' : '', focused ? FOCUS_ROW_CLASS : ''].join(' ')}
@@ -573,13 +569,12 @@ const AltTxRow = memo(function AltTxRow({
           <div className="min-w-0"><TxTitle tx={tx} projected={projected} /></div>
         </div>
         {purchase}
-        {meta.length > 0 && (
-          <div className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground truncate">
-            {meta.map((m, i) => <span key={i} className="inline-flex items-center gap-1 whitespace-nowrap">{i > 0 && <span className="opacity-50">·</span>}{m}</span>)}
-          </div>
+        {other && (
+          <div className="mt-0.5 text-xs text-muted-foreground truncate">{flow > 0 ? '←' : '→'} {other.name}</div>
         )}
         <TagBadges tags={tx.tags} className="mt-1" />
       </div>
+      <div className="px-2 py-2 flex items-center min-w-0 overflow-hidden">{catPill}</div>
       <div className="flex flex-col items-end py-2 pr-1">
         <span className={`text-sm font-semibold tabular-nums whitespace-nowrap ${flow > 0 ? 'text-green-600' : isXfer ? 'text-foreground/60' : 'text-foreground'}`}>
           {flow > 0 ? '+' : '−'}{abs}
@@ -1312,8 +1307,7 @@ export function TransactionList({
         ? 'rounded-3xl border border-border bg-card'
         : 'mx-6 my-3 rounded-xl border border-border/70 bg-background dark:bg-[#101010]'}`}>
         <div
-          className={tableStyle === 'twoLine' ? 'mx-auto max-w-[1000px]' : undefined}
-          style={{ minWidth: tableStyle === 'twoLine' ? undefined : (tableStyle === 'statement' ? STMT_MIN_W : TABLE_MIN_W) + (selectable ? SELECT_COL_W : 0) }}
+          style={{ minWidth: (tableStyle === 'twoLine' ? 52 + 240 + 150 + 140 + 76 + 24 : tableStyle === 'statement' ? STMT_MIN_W : TABLE_MIN_W) + (selectable ? SELECT_COL_W : 0) }}
         >
 
           {/* Özet şeridi — sütun başlığının hemen üstünde, aynı çerçevenin parçası
@@ -1341,7 +1335,7 @@ export function TransactionList({
               {(tableStyle === 'statement'
                 ? ['Tarih', 'Açıklama', 'Kategori', 'Çıkan', 'Giren', 'Bakiye', '']
                 : tableStyle === 'twoLine'
-                ? ['', 'İşlem', 'Tutar · Bakiye', '']
+                ? ['', 'İşlem', 'Kategori', 'Tutar · Bakiye', '']
                 : ['Açıklama', 'Hesap', 'Alıcı', 'Aile Üyesi', 'Kategori', 'Miktar', 'Güncel Bakiye', '']
               ).map((h, i) => (
                 <div
