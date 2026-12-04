@@ -292,7 +292,7 @@ export function SidebarPanel() {
   function selfRow(item: NavItem) {
     const label = item.panelLabel ?? item.label
     return (
-      <Link href={item.href} className={`${flyLink(activeHref === item.href)} mb-1 border-b border-border/60 rounded-b-none`}>
+      <Link href={item.href} className={`${flyLink(pathname === item.href)} mb-1 border-b border-border/60 rounded-b-none`}>
         <Ico as={item.panelAction ? Plus : List} />
         <span className="flex-1">{label}</span>
       </Link>
