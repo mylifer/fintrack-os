@@ -299,7 +299,7 @@ export default function CategoryDetailClient({ id }: Props) {
           )}
 
           <button onClick={saveEdit} disabled={!editName.trim()}
-            className="px-3 h-9 bg-primary text-white rounded-lg text-xs font-medium disabled:opacity-40 hover:bg-primary/85 transition-colors flex-shrink-0">
+            className="px-3 h-9 bg-primary text-primary-foreground rounded-lg text-xs font-medium disabled:opacity-40 hover:bg-primary/85 transition-colors flex-shrink-0">
             Kaydet
           </button>
           <button onClick={() => setEditing(false)}

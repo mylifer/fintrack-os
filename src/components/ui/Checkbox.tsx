@@ -44,12 +44,12 @@ export function Checkbox({
           'grid h-[17px] w-[17px] place-items-center rounded-[5px] border-[1.5px] transition-colors',
           'peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--batch-accent)]/40 peer-focus-visible:ring-offset-1 peer-focus-visible:ring-offset-background',
           active
-            ? 'border-[var(--batch-accent)] bg-[var(--batch-accent)] text-white'
+            ? 'border-[var(--batch-accent)] bg-[var(--batch-accent)] text-[var(--batch-accent-fg)]'
             : 'border-input bg-card hover:border-[var(--batch-accent)]',
         )}
       >
         {indeterminate ? (
-          <span className="h-[2px] w-2 rounded-full bg-white" />
+          <span className="h-[2px] w-2 rounded-full bg-[var(--batch-accent-fg)]" />
         ) : checked ? (
           <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
             <path d="M2.5 6.3 4.8 8.6 9.5 3.5" />

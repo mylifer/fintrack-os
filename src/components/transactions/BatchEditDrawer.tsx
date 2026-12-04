@@ -327,7 +327,7 @@ export function BatchEditDrawer({
           <button
             onClick={handleApply}
             disabled={!canApply || saving}
-            className="flex-1 h-9 rounded-xl bg-[var(--batch-accent)] text-white text-xs font-semibold hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            className="flex-1 h-9 rounded-xl bg-[var(--batch-accent)] text-[var(--batch-accent-fg)] text-xs font-semibold hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
           >
             {saving ? 'Uygulanıyor…' : `Uygula (${count})`}
           </button>
