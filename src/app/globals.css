@@ -261,6 +261,22 @@
 ::-webkit-scrollbar-thumb   { background: var(--border); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
 
+/* Yuvarlak köşeli çerçeve içindeki kaydırma çubuğu (rounded-3xl = 24 px).
+   8 px'lik oluğun ortasında 4 px'lik hap: 2 px saydam kenarlık onu çerçeve
+   kenarından içeri alır, iz 24 px kısaltılarak köşe kavislerine hiç girmez.
+   Oluk, satırların 8 px yan boşluğuyla aynı; liste sağ boşluğu buna göre kısar. */
+.frame-scroll::-webkit-scrollbar        { width: 8px; height: 8px; }
+.frame-scroll::-webkit-scrollbar-track  { background: transparent; margin: 24px; }
+.frame-scroll::-webkit-scrollbar-thumb  {
+  background: var(--border); background-clip: padding-box;
+  border: 2px solid transparent; border-radius: 999px;
+}
+.frame-scroll::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); background-clip: padding-box; }
+.frame-scroll::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) {
+  .frame-scroll { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;
