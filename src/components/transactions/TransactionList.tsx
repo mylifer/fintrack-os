@@ -320,7 +320,7 @@ type Row =
 function DateSeparator({ date, topClass, future }: { date: string; topClass: string; future?: boolean }) {
   return (
     <div className={`flex items-center gap-3 ${topClass}`}>
-      <span className={`text-xs font-semibold uppercase tracking-wider whitespace-nowrap select-none ${future ? 'text-sky-500/80' : 'text-muted-foreground'}`}>
+      <span className={`text-xs font-medium whitespace-nowrap select-none ${future ? 'text-sky-500/80' : 'text-muted-foreground/80'}`}>
         {formatDate(date, 'd MMM')} · {formatDate(date, 'EEEE')}
       </span>
       <div className={`flex-1 h-px ${future ? 'bg-sky-500/20' : 'bg-border/60'}`} />
@@ -331,7 +331,7 @@ function DateSeparator({ date, topClass, future }: { date: string; topClass: str
 // ── Day label (table gün-bloğu düzeni): tarih, bloğun üstünde duran etiket ──
 function DayLabel({ date, future }: { date: string; future?: boolean }) {
   return (
-    <div className={`text-xs font-semibold uppercase tracking-wider whitespace-nowrap select-none ${future ? 'text-sky-500/90' : 'text-muted-foreground'}`}>
+    <div className={`text-xs font-medium whitespace-nowrap select-none ${future ? 'text-sky-500/90' : 'text-muted-foreground/80'}`}>
       {formatDate(date, 'd MMM')} · {formatDate(date, 'EEEE')}
     </div>
   )
@@ -343,7 +343,7 @@ function SectionBanner({ id, count, topClass }: { id: 'future' | 'past'; count: 
   return (
     <div className={`flex items-center gap-3 py-1.5 ${topClass}`}>
       <span className={[
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wider select-none',
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium select-none',
         future ? 'bg-sky-500/10 text-sky-500' : 'bg-muted text-muted-foreground',
       ].join(' ')}>
         {future ? 'Gelecek İşlemler' : 'Gerçekleşen İşlemler'}
@@ -462,17 +462,17 @@ const TableTxRow = memo(function TableTxRow({
               </span>
             )}
             {isRefund && (
-              <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-green-600">
+              <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-medium text-green-600">
                 İade
               </span>
             )}
             {projected && (
-              <span className="ml-1.5 align-middle rounded-sm bg-sky-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-sky-500">
+              <span className="ml-1.5 align-middle rounded-sm bg-sky-500/10 px-1 py-px text-xs font-medium text-sky-500">
                 Planlandı
               </span>
             )}
             {awaitsApproval(tx) && (
-              <span className="ml-1.5 align-middle rounded-sm bg-orange-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-orange-500">
+              <span className="ml-1.5 align-middle rounded-sm bg-orange-500/10 px-1 py-px text-xs font-medium text-orange-500">
                 Onay bekliyor
               </span>
             )}
@@ -776,17 +776,17 @@ const CardTxRow = memo(function CardTxRow({
           {tx.description}
           {tx.receipt && <span className="ml-1 text-sm opacity-70" title="Fiş ekli" aria-label="Fiş ekli">📎</span>}
           {isRefund && (
-            <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-green-600">
+            <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-medium text-green-600">
               İade
             </span>
           )}
           {projected && (
-            <span className="ml-1.5 align-middle rounded-sm bg-sky-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-sky-500">
+            <span className="ml-1.5 align-middle rounded-sm bg-sky-500/10 px-1 py-px text-xs font-medium text-sky-500">
               Planlandı
             </span>
           )}
           {awaitsApproval(tx) && (
-            <span className="ml-1.5 align-middle rounded-sm bg-orange-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-orange-500">
+            <span className="ml-1.5 align-middle rounded-sm bg-orange-500/10 px-1 py-px text-xs font-medium text-orange-500">
               Onay bekliyor
             </span>
           )}
@@ -1142,7 +1142,7 @@ export function TransactionList({
                 <div
                   key={i}
                   className={[
-                    'py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground/60 select-none',
+                    'py-1.5 text-xs font-medium text-muted-foreground/70 select-none',
                     h === 'Açıklama' ? 'px-3' : h === 'Miktar' || h === 'Güncel Bakiye' ? 'px-3 text-right' : 'px-2',
                   ].join(' ')}
                 >

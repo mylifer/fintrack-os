@@ -55,9 +55,12 @@ başlamadan önce o dosya ve `README.md` okunur.
   `text-[9px]`, `text-[10px]`, `text-[11px]` yazılmaz. Tek istisna: avatar baş
   harfleri ve sıralama ok karakterleri.
 - İşlem listesinde satır yazıları (açıklama, hesap, kategori, tutar) `text-sm`
-  (14 px). BÜYÜK HARFLİ etiketler — sütun başlıkları, tarih başlıkları, "Gelecek/
-  Gerçekleşen İşlemler" bandı, İade/Planlandı/Onay bekliyor rozetleri — `text-xs`
-  (12 px): büyük harf + kalın + harf aralığı aynı boyutta daha iri görünür.
+  (14 px). Etiketler — sütun başlıkları, tarih başlıkları, "Gelecek/Gerçekleşen
+  İşlemler" bandı, İade/Planlandı/Onay bekliyor rozetleri — `text-xs` (12 px),
+  `font-medium`, soluk renk ve **büyük harfsiz** (`uppercase` ve `tracking-*`
+  yok). 12 px büyük harf, 14 px küçük harfle aynı yükseklikte görünür ve
+  başlıklar satırlarla yarışır; kullanıcı bunu iki kez görsel hiyerarşi sorunu
+  olarak bildirdi.
 - Grafik tooltip'leri pencere dışına taşmaz. Recharts tooltip'i React'ten
   bağımsız ve geçiş animasyonuyla konumlandığı için konum düzeltmesi **ref
   callback + MutationObserver + ResizeObserver + transitionend** ile yapılır
