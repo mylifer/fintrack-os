@@ -1,5 +1,6 @@
 'use client'
 
+import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { useMemo, useState } from 'react'
 import { format, isValid, parseISO } from 'date-fns'
 import { tr } from 'date-fns/locale'
@@ -144,7 +145,10 @@ export default function RecentTransactionsPage() {
                             <div className="w-16 flex-shrink-0 text-xs tabular-nums text-foreground" title={format(at, 'd MMMM yyyy HH:mm:ss', { locale: tr })}>
                               <div className="font-semibold">{format(at, 'HH:mm:ss')}</div>
                             </div>
-                            {cat ? (
+                            {tx.type === 'transfer' && toAcc ? (
+                              // Transferde ikon, paranın gittiği hesabın logosu
+                              <span className="size-[26px] flex-shrink-0 flex items-center justify-center"><AccountAvatar account={toAcc} size="xs" /></span>
+                            ) : cat ? (
                               <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
                             ) : (
                               <span className="size-[26px] flex-shrink-0 rounded-md bg-muted flex items-center justify-center text-xs text-muted-foreground">
