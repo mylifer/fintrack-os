@@ -13,11 +13,11 @@ describe('hesap ikonu kaynakları', () => {
   })
 
   it('uygulamayla gelen banka logoları adla eşleşir ve dosyası vardır', () => {
-    for (const name of ['Garanti BBVA Vadesiz', 'QNB', 'Burgan']) {
+    for (const name of ['Garanti BBVA Vadesiz', 'QNB', 'Burgan', 'Akbank Birikim', 'Kuveyt Türk', 'Odeabank Private', 'Yapı Kredi Platinum']) {
       const logo = getBankBrand(name)?.logo
       expect(logo, name).toBeTruthy()
       expect(fs.existsSync(path.join(process.cwd(), 'public', logo!))).toBe(true)
     }
-    expect(getBankBrand('Akbank Birikim')?.logo).toBeUndefined()   // favicon'a düşer
+    expect(getBankBrand('Ziraat')?.logo).toBeUndefined()   // logosu olmayan banka favicon'a düşer
   })
 })

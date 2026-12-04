@@ -5,17 +5,18 @@ import { LogoTile } from '@/components/ui/LogoTile'
 
 /* Banka markaları: alan adı favicon için, renk çevrimdışı rozet için (çevrimiçi
    logolar gizlilik ayarıyla kapalıyken de banka tanınır kalsın). `logo`:
-   uygulamayla gelen saydam, kare PNG sembol (public/bank-logos, kaynak
-   Wikimedia Commons). Yerel dosya olduğu için gizlilik ayarından bağımsız
+   uygulamayla gelen kare PNG (public/bank-logos): bankanın sembolü varsa
+   saydam sembol (Wikimedia Commons), yoksa mobil uygulamasının ikonu (App
+   Store; Burgan için dijital markası ON). Yerel dosya olduğu için gizlilik ayarından bağımsız
    gösterilir ve favicon'un yerine geçer. */
 const BANKS: { pattern: RegExp; domain: string; color: string; logo?: string }[] = [
   { pattern: /garanti|bbva/i,                        domain: 'garantibbva.com.tr',  color: '#00A19B', logo: '/bank-logos/garanti.png' },
   { pattern: /iş bank|işbank|isbank/i,               domain: 'isbank.com.tr',       color: '#0D4E96' },
-  { pattern: /yapı kredi|yapikredi|\bykb\b/i,        domain: 'yapikredi.com.tr',    color: '#0B3C7E' },
+  { pattern: /yapı kredi|yapikredi|\bykb\b/i,        domain: 'yapikredi.com.tr',    color: '#0B3C7E', logo: '/bank-logos/yapikredi.png' },
   { pattern: /ziraat/i,                              domain: 'ziraatbank.com.tr',   color: '#C8102E' },
   { pattern: /vakıf|vakif/i,                         domain: 'vakifbank.com.tr',    color: '#E8A200' },
   { pattern: /halkbank|halk bank/i,                  domain: 'halkbank.com.tr',     color: '#005BAA' },
-  { pattern: /akbank/i,                              domain: 'akbank.com',          color: '#E2001A' },
+  { pattern: /akbank/i,                              domain: 'akbank.com',          color: '#E2001A', logo: '/bank-logos/akbank.png' },
   { pattern: /finansbank|qnb/i,                      domain: 'finansbank.com.tr',   color: '#7F2653', logo: '/bank-logos/qnb.png' },
   { pattern: /enpara/i,                              domain: 'enpara.com',          color: '#8E2B8C' },
   { pattern: /\bteb\b|türk ekonomi/i,                domain: 'teb.com.tr',          color: '#00874A' },
@@ -23,11 +24,11 @@ const BANKS: { pattern: RegExp; domain: string; color: string; logo?: string }[]
   { pattern: /\bing\b/i,                             domain: 'ingbank.com.tr',      color: '#FF6200' },
   { pattern: /\bhsbc\b/i,                            domain: 'hsbc.com.tr',         color: '#DB0011' },
   { pattern: /fibabanka|fiba bank/i,                 domain: 'fibabanka.com',       color: '#005A9C' },
-  { pattern: /kuveyt türk|kuveyt turk|kuveytturk/i,  domain: 'kuveytturk.com.tr',   color: '#0B7C3F' },
+  { pattern: /kuveyt türk|kuveyt turk|kuveytturk/i,  domain: 'kuveytturk.com.tr',   color: '#0B7C3F', logo: '/bank-logos/kuveytturk.png' },
   { pattern: /albaraka/i,                            domain: 'albaraka.com.tr',     color: '#00573F' },
   { pattern: /türkiye finans|turkiye finans/i,        domain: 'turkiyefinans.com.tr', color: '#0C8A4A' },
   { pattern: /şekerbank|sekerbank/i,                 domain: 'sekerbank.com.tr',    color: '#009640' },
-  { pattern: /odeabank|\bodea bank/i,                domain: 'odeabank.com',        color: '#E30613' },
+  { pattern: /odeabank|\bodea bank/i,                domain: 'odeabank.com',        color: '#E30613', logo: '/bank-logos/odeabank.png' },
   { pattern: /burgan/i,                              domain: 'burgan.com.tr',       color: '#00707F', logo: '/bank-logos/burgan.png' },
   { pattern: /papara/i,                              domain: 'papara.com',          color: '#662D91' },
   { pattern: /nkolay/i,                              domain: 'nkolay.com',          color: '#F15A29' },
