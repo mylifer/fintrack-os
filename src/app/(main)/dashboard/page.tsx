@@ -449,9 +449,13 @@ export default function DashboardPage() {
                     const isIncome   = tx.type === 'income'
                     const isTransfer = tx.type === 'transfer'
                     const isRefund   = tx.type === 'expense' && tx.amount < 0
+                    // Transferde ikon, paranın gittiği hesabın logosu
+                    const toAccount  = isTransfer && tx.toAccountId ? allAccounts.find(a => a.id === tx.toAccountId) : undefined
                     return (
                       <li key={tx.id} className="flex items-center gap-3 px-6 py-3">
-                        {person ? (
+                        {toAccount ? (
+                          <AccountAvatar account={toAccount} size="sm" className="shrink-0" />
+                        ) : person ? (
                           <PersonAvatar person={person} size="sm" className="shrink-0" />
                         ) : cat ? (
                           <span

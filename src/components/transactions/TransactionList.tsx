@@ -221,6 +221,8 @@ type MetaItem = { text: string; href?: string; crossWs?: CrossWsPeer }
 //   3. işlemin alıcısının ikonu (alıcı avatarıyla aynı kaynak: kayıtlı URL veya
 //      küratörlü marka listesi) → favicon
 //   4. baş harf monogramı
+// Transferde ikon, paranın GİTTİĞİ hesabın logosudur (toAccountId) — açıklama
+// ve alıcıdan önce gelir.
 // Serbest metin AÇIKLAMA hiçbir dış servise gönderilmez (güvenlik denetimi F2:
 // eskiden tanınmayan her açıklama /api/brand-logo üzerinden Clearbit ve
 // Wikidata'ya gidiyordu — açıklamalar kişi adları, sağlık harcamaları, borç
@@ -229,10 +231,14 @@ type MetaItem = { text: string; href?: string; crossWs?: CrossWsPeer }
 export const TxIcon = memo(function TxIcon({
   description,
   recipient,
+  toAccountId,
 }: {
   description: string
   recipient?: { name: string; url?: string }
+  /** Transferin hedef hesabı: verilirse ikon o hesabın logosu olur. */
+  toAccountId?: string
 }) {
+  const toAccount = useAccountStore(s => (toAccountId ? s.accounts.find(a => a.id === toAccountId) : undefined))
   const onlineLogos = usePrivacyStore(s => s.onlineLogos)
   const brand  = useMemo(() => detectBrand(description), [description])
   const known  = useMemo(() => (brand ? null : getBrandDomain(description)), [brand, description])
@@ -243,6 +249,8 @@ export const TxIcon = memo(function TxIcon({
     () => (recipient ? recipientIconDomain(recipient) : null),
     [recipient],
   )
+
+  if (toAccount) return <AccountAvatar account={toAccount} size="xs" className="flex-shrink-0" />
 
   if (onlineLogos && !brand && known && failedDomain !== known) {
     return <Favicon domain={known} alt={description} onError={() => setFailedDomain(known)} />
@@ -545,7 +553,7 @@ const AltTxRow = memo(function AltTxRow({
       )
       case 'desc': return (
         <div key={c} className="px-3 py-2 flex items-center gap-2 min-w-0 overflow-hidden">
-          <TxIcon description={tx.description} recipient={recipient} />
+          <TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} />
           <div className="min-w-0 overflow-hidden">
             <TxTitle tx={tx} projected={projected} />
             {purchase}
@@ -557,7 +565,7 @@ const AltTxRow = memo(function AltTxRow({
       case 'tx': return (
         <div key={c} className="flex items-center min-w-0">
           <div className="flex w-[52px] flex-shrink-0 items-center justify-center py-2">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-muted"><TxIcon description={tx.description} recipient={recipient} /></span>
+            <span className="flex size-9 items-center justify-center rounded-xl bg-muted"><TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} /></span>
           </div>
           <div className="min-w-0 py-2 pl-1 pr-3">
             <div className="flex items-baseline gap-1.5 min-w-0">
@@ -776,7 +784,7 @@ const TableTxRow = memo(function TableTxRow({
             {formatDate(tx.date, 'd MMM')}
           </span>
         )}
-        <TxIcon description={tx.description} recipient={recipient} />
+        <TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} />
         <div className="min-w-0 overflow-hidden">
           <TxTitle tx={tx} projected={projected} />
           {purchaseTotal !== undefined && (
@@ -1033,7 +1041,7 @@ const CardTxRow = memo(function CardTxRow({
       focused ? FOCUS_ROW_CLASS : '',
     ].join(' ')}>
       {/* Icon — yalnızca açıklamadan */}
-      <TxIcon description={tx.description} recipient={recipient} />
+      <TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} />
 
       {/* Description + meta */}
       <div className="flex-1 min-w-0">
