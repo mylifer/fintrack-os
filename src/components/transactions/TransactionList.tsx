@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { Wand2 } from 'lucide-react'
+import { GripVertical, RotateCcw, Wand2 } from 'lucide-react'
 import { suggestPatternFrom } from '@/lib/utils/transaction-rules'
 import { AlertDialog } from 'radix-ui'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -12,6 +12,7 @@ import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
 import { awaitsApproval, groupByDate } from '@/lib/utils/calculations'
 import { accountFlowMinor } from '@/lib/utils/accountFlow'
+import { moveColumn, useColumnOrder } from '@/lib/hooks/useColumnOrder'
 import { computeRunningBalanceEntries, type RunningBalanceEntry } from '@/lib/utils/runningBalance'
 import { compareByAmount, splitFuture } from '@/components/transactions/views/shared'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -447,15 +448,45 @@ function TxRowActions({ tx, projected, openModal, removeTx }: {
 // (primaryAccountId verildiğinde) kullanılır.
 export type TxTableStyle = 'ledger' | 'statement' | 'twoLine'
 
-export const STMT_COLS = '96px minmax(240px,2.4fr) minmax(130px,1fr) minmax(112px,0.9fr) minmax(112px,0.9fr) minmax(120px,1fr) 76px'
-export const STMT_MIN_W = 96 + 240 + 130 + 112 + 112 + 120 + 76 + 24
-const TWO_COLS = '52px minmax(240px,1fr) minmax(150px,0.4fr) minmax(140px,auto) 76px'
+// Sütun tanımları — sıra kullanıcıya göre değişir (başlık sürükle-bırak), seçim
+// kutusu en başta ve işlem düğmeleri (76 px) en sonda sabittir.
+export type StmtCol = 'date' | 'desc' | 'cat' | 'out' | 'in' | 'bal'
+export type TwoCol = 'tx' | 'cat' | 'amount' | 'bal'
+export type AltCol = StmtCol | TwoCol
+export const STMT_DEFAULT: readonly StmtCol[] = ['date', 'desc', 'cat', 'out', 'in', 'bal']
+export const TWO_DEFAULT: readonly TwoCol[] = ['tx', 'cat', 'amount', 'bal']
+type ColDef = { label: string; width: string; minW: number; align: 'left' | 'right'; headPad: string }
+export const COL_DEFS: Record<'statement' | 'twoLine', Partial<Record<AltCol, ColDef>>> = {
+  statement: {
+    date: { label: 'Tarih',         width: '96px',               minW: 96,  align: 'left',  headPad: 'px-3' },
+    desc: { label: 'Açıklama',      width: 'minmax(240px,2.4fr)', minW: 240, align: 'left',  headPad: 'px-3' },
+    cat:  { label: 'Kategori',      width: 'minmax(130px,1fr)',   minW: 130, align: 'left',  headPad: 'px-2' },
+    out:  { label: 'Çıkan',         width: 'minmax(112px,0.9fr)', minW: 112, align: 'right', headPad: 'px-3' },
+    in:   { label: 'Giren',         width: 'minmax(112px,0.9fr)', minW: 112, align: 'right', headPad: 'px-3' },
+    bal:  { label: 'Güncel Bakiye', width: 'minmax(130px,1fr)',   minW: 130, align: 'right', headPad: 'px-3' },
+  },
+  twoLine: {
+    // İşlem hücresi: 52 px ikon alanı + metin; başlık metinle hizalı (52 + 4).
+    tx:     { label: 'İşlem',         width: 'minmax(292px,1fr)',   minW: 292, align: 'left',  headPad: 'pl-14 pr-3' },
+    cat:    { label: 'Kategori',      width: 'minmax(150px,0.4fr)', minW: 150, align: 'left',  headPad: 'px-2' },
+    amount: { label: 'Tutar',         width: 'minmax(130px,auto)',  minW: 130, align: 'right', headPad: 'px-3' },
+    bal:    { label: 'Güncel Bakiye', width: 'minmax(140px,auto)',  minW: 140, align: 'right', headPad: 'px-3' },
+  },
+}
+const ACTIONS_W = 76
+export function altGridTemplate(variant: 'statement' | 'twoLine', cols: readonly AltCol[], selectable?: boolean) {
+  return (selectable ? SELECT_COL : '') + cols.map(c => COL_DEFS[variant][c]!.width).join(' ') + ` ${ACTIONS_W}px`
+}
+export function altMinWidth(variant: 'statement' | 'twoLine', cols: readonly AltCol[]) {
+  return cols.reduce((s, c) => s + COL_DEFS[variant][c]!.minW, 0) + ACTIONS_W + 24
+}
 
 const AltTxRow = memo(function AltTxRow({
-  variant, tx, cat, account, toAccount, recipient, balanceAfter, balanceCurrency, projected, future,
+  variant, cols, tx, cat, account, toAccount, recipient, balanceAfter, balanceCurrency, projected, future,
   openModal, removeTx, selectable, selected, onToggleSelect, focused, purchaseTotal, primaryAccountId,
 }: {
   variant: 'statement' | 'twoLine'
+  cols: readonly AltCol[]
   tx: Transaction
   cat?: Category
   account?: Account
@@ -485,27 +516,12 @@ const AltTxRow = memo(function AltTxRow({
   const bg = selected ? 'bg-[var(--batch-accent-soft)] ring-1 ring-inset ring-[var(--batch-accent)]/40'
     : future ? 'bg-sky-500/[0.07] hover:bg-sky-500/[0.11] dark:bg-sky-400/[0.07] dark:hover:bg-sky-400/[0.11]'
     : 'bg-muted/50 hover:bg-muted dark:bg-white/[0.035] dark:hover:bg-white/[0.06]'
-  const select = selectable ? (
-    <div className="flex items-center justify-center">
-      {!projected && <Checkbox checked={!!selected} onChange={() => onToggleSelect?.(tx.id)} aria-label="İşlemi seç" />}
-    </div>
-  ) : null
-  const balance = balanceAfter !== undefined ? (
-    <span className={`text-sm tabular-nums whitespace-nowrap ${balanceAfter < 0 ? 'text-destructive' : 'text-muted-foreground/60'}`}>
-      {formatCurrency(balanceAfter, balanceCurrency ?? account?.currency)}
-    </span>
-  ) : <span className="text-sm text-muted-foreground/25">—</span>
-  const actions = (
-    <div className="row-actions px-2 py-2 flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-      <TxRowActions tx={tx} projected={projected} openModal={openModal} removeTx={removeTx} />
-    </div>
-  )
+  const dash = <span className="text-sm text-muted-foreground/25">—</span>
   const purchase = purchaseTotal !== undefined ? (
     <div className="text-sm tabular-nums text-muted-foreground/70 leading-tight truncate">
       {installmentLabel(tx)} · Alım {formatCurrency(purchaseTotal, tx.currency)}
     </div>
   ) : null
-
   const catPill = cat ? (
     <Link
       href={`/categories/${cat.id}`}
@@ -515,22 +531,20 @@ const AltTxRow = memo(function AltTxRow({
       <span className="text-sm font-medium text-foreground/80 truncate min-w-0 group-hover/link:text-foreground transition-colors">{cat.name}</span>
       <SplitCountBadge tx={tx} />
     </Link>
-  ) : <span className="text-sm text-muted-foreground/25">—</span>
+  ) : dash
+  const sameYear = tx.date.slice(0, 4) === today().slice(0, 4)
 
-  if (variant === 'statement') {
-    const sameYear = tx.date.slice(0, 4) === today().slice(0, 4)
-    return (
-      <div
-        className={['group grid rounded-2xl transition-colors', bg, projected ? 'opacity-60' : '', focused ? FOCUS_ROW_CLASS : ''].join(' ')}
-        style={{ gridTemplateColumns: (selectable ? SELECT_COL : '') + STMT_COLS }}
-      >
-        {select}
-        <div className="px-3 py-2 flex items-center">
+  const cell = (c: AltCol): ReactNode => {
+    switch (c) {
+      case 'date': return (
+        <div key={c} className="px-3 py-2 flex items-center">
           <span className={`text-sm tabular-nums whitespace-nowrap ${future ? 'font-bold text-sky-600 dark:text-sky-400' : 'text-muted-foreground'}`}>
             {formatDate(tx.date, sameYear ? 'd MMM' : 'd MMM yy')}
           </span>
         </div>
-        <div className="px-3 py-2 flex items-center gap-2 min-w-0 overflow-hidden">
+      )
+      case 'desc': return (
+        <div key={c} className="px-3 py-2 flex items-center gap-2 min-w-0 overflow-hidden">
           <TxIcon description={tx.description} recipient={recipient} />
           <div className="min-w-0 overflow-hidden">
             <TxTitle tx={tx} projected={projected} />
@@ -539,53 +553,131 @@ const AltTxRow = memo(function AltTxRow({
             <TagBadges tags={tx.tags} className="mt-1" />
           </div>
         </div>
-        <div className="px-2 py-2 flex items-center min-w-0 overflow-hidden">{catPill}</div>
-        <div className="px-3 py-2 flex items-center justify-end">
-          {flow < 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-destructive">{abs}</span>
-            : <span className="text-sm text-muted-foreground/25">—</span>}
+      )
+      case 'tx': return (
+        <div key={c} className="flex items-center min-w-0">
+          <div className="flex w-[52px] flex-shrink-0 items-center justify-center py-2">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-muted"><TxIcon description={tx.description} recipient={recipient} /></span>
+          </div>
+          <div className="min-w-0 py-2 pl-1 pr-3">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              {future && <span className="flex-shrink-0 text-sm font-bold tabular-nums text-sky-600 dark:text-sky-400">{formatDate(tx.date, 'd MMM')}</span>}
+              <div className="min-w-0"><TxTitle tx={tx} projected={projected} /></div>
+            </div>
+            {purchase}
+            {other && <div className="mt-0.5 text-xs text-muted-foreground truncate">{flow > 0 ? '←' : '→'} {other.name}</div>}
+            <TagBadges tags={tx.tags} className="mt-1" />
+          </div>
         </div>
-        <div className="px-3 py-2 flex items-center justify-end">
-          {flow > 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-green-600">{abs}</span>
-            : <span className="text-sm text-muted-foreground/25">—</span>}
+      )
+      case 'cat': return <div key={c} className="px-2 py-2 flex items-center min-w-0 overflow-hidden">{catPill}</div>
+      case 'out': return (
+        <div key={c} className="px-3 py-2 flex items-center justify-end">
+          {flow < 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-destructive">{abs}</span> : dash}
         </div>
-        <div className="px-3 py-2 flex items-center justify-end">{balance}</div>
-        {actions}
-      </div>
-    )
+      )
+      case 'in': return (
+        <div key={c} className="px-3 py-2 flex items-center justify-end">
+          {flow > 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-green-600">{abs}</span> : dash}
+        </div>
+      )
+      case 'amount': return (
+        <div key={c} className="px-3 py-2 flex items-center justify-end">
+          <span className={`text-sm font-semibold tabular-nums whitespace-nowrap ${flow > 0 ? 'text-green-600' : isXfer ? 'text-foreground/60' : 'text-foreground'}`}>
+            {flow > 0 ? '+' : '−'}{abs}
+          </span>
+        </div>
+      )
+      case 'bal': return (
+        <div key={c} className="px-3 py-2 flex items-center justify-end">
+          {balanceAfter !== undefined ? (
+            <span className={`text-sm tabular-nums whitespace-nowrap ${balanceAfter < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+              {formatCurrency(balanceAfter, balanceCurrency ?? account?.currency)}
+            </span>
+          ) : dash}
+        </div>
+      )
+    }
   }
 
-  // twoLine
   return (
     <div
       className={['group grid items-center rounded-2xl transition-colors', bg, projected ? 'opacity-60' : '', focused ? FOCUS_ROW_CLASS : ''].join(' ')}
-      style={{ gridTemplateColumns: (selectable ? SELECT_COL : '') + TWO_COLS }}
+      style={{ gridTemplateColumns: altGridTemplate(variant, cols, selectable) }}
     >
-      {select}
-      <div className="flex items-center justify-center py-2">
-        <span className="flex size-9 items-center justify-center rounded-xl bg-muted"><TxIcon description={tx.description} recipient={recipient} /></span>
-      </div>
-      <div className="min-w-0 py-2 pl-1 pr-3">
-        <div className="flex items-baseline gap-1.5 min-w-0">
-          {future && <span className="flex-shrink-0 text-sm font-bold tabular-nums text-sky-600 dark:text-sky-400">{formatDate(tx.date, 'd MMM')}</span>}
-          <div className="min-w-0"><TxTitle tx={tx} projected={projected} /></div>
+      {selectable && (
+        <div className="flex items-center justify-center">
+          {!projected && <Checkbox checked={!!selected} onChange={() => onToggleSelect?.(tx.id)} aria-label="İşlemi seç" />}
         </div>
-        {purchase}
-        {other && (
-          <div className="mt-0.5 text-xs text-muted-foreground truncate">{flow > 0 ? '←' : '→'} {other.name}</div>
-        )}
-        <TagBadges tags={tx.tags} className="mt-1" />
+      )}
+      {cols.map(cell)}
+      <div className="row-actions px-2 py-2 flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+        <TxRowActions tx={tx} projected={projected} openModal={openModal} removeTx={removeTx} />
       </div>
-      <div className="px-2 py-2 flex items-center min-w-0 overflow-hidden">{catPill}</div>
-      <div className="flex flex-col items-end py-2 pr-1">
-        <span className={`text-sm font-semibold tabular-nums whitespace-nowrap ${flow > 0 ? 'text-green-600' : isXfer ? 'text-foreground/60' : 'text-foreground'}`}>
-          {flow > 0 ? '+' : '−'}{abs}
-        </span>
-        <span className="mt-0.5 [&>span]:text-xs">{balance}</span>
-      </div>
-      {actions}
     </div>
   )
 })
+
+// ── Sürüklenebilir sütun başlıkları (ekstre / liste düzeni) ─────────────────
+function AltHeader({ variant, cols, onReorder, onReset, isDefault, selectAll }: {
+  variant: 'statement' | 'twoLine'
+  cols: readonly AltCol[]
+  onReorder: (from: AltCol, to: AltCol, after: boolean) => void
+  onReset: () => void
+  isDefault: boolean
+  selectAll: ReactNode
+}) {
+  const [drag, setDrag] = useState<AltCol | null>(null)
+  const [over, setOver] = useState<{ id: AltCol; after: boolean } | null>(null)
+  const end = () => { setDrag(null); setOver(null) }
+  return (
+    <>
+      {selectAll}
+      {cols.map(c => {
+        const d = COL_DEFS[variant][c]!
+        const mark = over && over.id === c && drag && drag !== c ? (over.after ? 'right' : 'left') : null
+        return (
+          <div
+            key={c}
+            draggable
+            title="Sürükleyerek taşı"
+            onDragStart={e => { setDrag(c); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c) }}
+            onDragOver={e => {
+              if (!drag) return
+              e.preventDefault()
+              const r = e.currentTarget.getBoundingClientRect()
+              const after = e.clientX > r.left + r.width / 2
+              if (over?.id !== c || over.after !== after) setOver({ id: c, after })
+            }}
+            onDrop={e => { e.preventDefault(); if (drag && over) onReorder(drag, over.id, over.after); end() }}
+            onDragEnd={end}
+            className={[
+              'group/h relative flex h-full items-center gap-1 cursor-grab active:cursor-grabbing select-none text-xs font-medium text-muted-foreground/70 hover:text-foreground transition-colors',
+              d.align === 'right' ? 'justify-end' : '', d.headPad, drag === c ? 'opacity-40' : '',
+            ].join(' ')}
+          >
+            <GripVertical aria-hidden className={`size-3 flex-shrink-0 opacity-0 group-hover/h:opacity-60 transition-opacity ${d.align === 'right' ? '' : '-ml-4'}`} />
+            {d.label}
+            {mark && <span aria-hidden className={`pointer-events-none absolute inset-y-2.5 w-0.5 rounded-full bg-foreground ${mark === 'left' ? '-left-px' : '-right-px'}`} />}
+          </div>
+        )
+      })}
+      <div className="flex items-center justify-end pr-2">
+        {!isDefault && (
+          <button
+            type="button"
+            onClick={onReset}
+            title="Sütun sırasını sıfırla"
+            aria-label="Sütun sırasını sıfırla"
+            className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+          >
+            <RotateCcw className="size-3.5" />
+          </button>
+        )}
+      </div>
+    </>
+  )
+}
 
 // ── TABLE row ─────────────────────────────────────────────────────────────
 const TableTxRow = memo(function TableTxRow({
@@ -1275,6 +1367,17 @@ export function TransactionList({
     return () => ro.disconnect()
   }, [framed, view])
   const padR = framed ? Math.max(0, 8 - gutter) : 8
+  // Ekstre / Liste düzeninde sütun sırası (başlık sürükle-bırak, tarayıcıda kalır)
+  const [stmtCols, setStmtCols] = useColumnOrder<StmtCol>('statement', STMT_DEFAULT)
+  const [twoCols, setTwoCols] = useColumnOrder<TwoCol>('twoLine', TWO_DEFAULT)
+  const altVariant = tableStyle === 'twoLine' ? 'twoLine' : 'statement'
+  const altCols: readonly AltCol[] = altVariant === 'twoLine' ? twoCols : stmtCols
+  const altIsDefault = altCols.join() === (altVariant === 'twoLine' ? TWO_DEFAULT : STMT_DEFAULT).join()
+  const reorderAlt = useCallback((from: AltCol, to: AltCol, after: boolean) => {
+    if (altVariant === 'twoLine') setTwoCols(moveColumn(twoCols, from as TwoCol, to as TwoCol, after))
+    else setStmtCols(moveColumn(stmtCols, from as StmtCol, to as StmtCol, after))
+  }, [altVariant, twoCols, stmtCols, setTwoCols, setStmtCols])
+  const resetAlt = useCallback(() => (altVariant === 'twoLine' ? setTwoCols(null) : setStmtCols(null)), [altVariant, setTwoCols, setStmtCols])
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual; derleyici bu bileşeni atlar, bilinen ve zararsız
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -1327,7 +1430,7 @@ export function TransactionList({
         ? 'frame-scroll rounded-3xl border border-border bg-card'
         : 'mx-6 my-3 rounded-xl border border-border/70 bg-background dark:bg-[#101010]'}`}>
         <div
-          style={{ minWidth: (tableStyle === 'twoLine' ? 52 + 240 + 150 + 140 + 76 + 24 : tableStyle === 'statement' ? STMT_MIN_W : TABLE_MIN_W) + (selectable ? SELECT_COL_W : 0) }}
+          style={{ minWidth: (tableStyle !== 'ledger' ? altMinWidth(altVariant, altCols) : TABLE_MIN_W) + (selectable ? SELECT_COL_W : 0) }}
         >
 
           {/* Özet şeridi — sütun başlığının hemen üstünde, aynı çerçevenin parçası
@@ -1340,36 +1443,39 @@ export function TransactionList({
               kademe siyah, mockup konumu), gün bloğu inseti (px-2) ile kolon
               hizası korunur. Sticky olduğu için opak zemin şart. */}
           <div className={`sticky top-0 z-10 ${framed ? 'bg-card' : 'border-b border-border bg-background dark:bg-[#101010]'}`}>
-            <div className={`grid items-center ${framed ? 'h-[49px] ml-2 border-b border-border' : 'h-12 px-2'}`} style={{ marginRight: framed ? padR : undefined, gridTemplateColumns: tableStyle === 'statement' ? (selectable ? SELECT_COL : '') + STMT_COLS : tableStyle === 'twoLine' ? (selectable ? SELECT_COL : '') + TWO_COLS : colsFor(selectable) }}>
-              {selectable && (
-                <div className="flex items-center justify-center">
-                  <Checkbox
-                    checked={allSelected}
-                    indeterminate={someSelected}
-                    onChange={() => onSelectMany?.(eligibleIds, !allSelected)}
-                    disabled={eligibleIds.length === 0}
-                    aria-label="Tümünü seç"
-                  />
-                </div>
-              )}
-              {(tableStyle === 'statement'
-                ? ['Tarih', 'Açıklama', 'Kategori', 'Çıkan', 'Giren', 'Bakiye', '']
-                : tableStyle === 'twoLine'
-                ? ['', 'İşlem', 'Kategori', 'Tutar · Bakiye', '']
-                : ['Açıklama', 'Hesap', 'Alıcı', 'Aile Üyesi', 'Kategori', 'Miktar', 'Güncel Bakiye', '']
-              ).map((h, i) => (
-                <div
-                  key={i}
-                  className={[
-                    'text-xs font-medium text-muted-foreground/70 select-none',
-                    h === 'Açıklama' || h === 'Tarih' ? 'px-3'
-                      : ['Miktar', 'Güncel Bakiye', 'Çıkan', 'Giren', 'Bakiye'].includes(h) ? 'px-3 text-right'
-                      : h === 'Tutar · Bakiye' ? 'pr-1 text-right' : h === 'İşlem' ? 'pl-1' : 'px-2',
-                  ].join(' ')}
-                >
-                  {h}
-                </div>
-              ))}
+            <div className={`grid items-center ${framed ? 'h-[49px] ml-2 border-b border-border' : 'h-12 px-2'}`} style={{ marginRight: framed ? padR : undefined, gridTemplateColumns: tableStyle !== 'ledger' ? altGridTemplate(altVariant, altCols, selectable) : colsFor(selectable) }}>
+              {(() => {
+                const selectAll = selectable ? (
+                  <div className="flex items-center justify-center">
+                    <Checkbox
+                      checked={allSelected}
+                      indeterminate={someSelected}
+                      onChange={() => onSelectMany?.(eligibleIds, !allSelected)}
+                      disabled={eligibleIds.length === 0}
+                      aria-label="Tümünü seç"
+                    />
+                  </div>
+                ) : null
+                if (tableStyle !== 'ledger') {
+                  return <AltHeader variant={altVariant} cols={altCols} onReorder={reorderAlt} onReset={resetAlt} isDefault={altIsDefault} selectAll={selectAll} />
+                }
+                return (
+                  <>
+                    {selectAll}
+                    {['Açıklama', 'Hesap', 'Alıcı', 'Aile Üyesi', 'Kategori', 'Miktar', 'Güncel Bakiye', ''].map((h, i) => (
+                      <div
+                        key={i}
+                        className={[
+                          'text-xs font-medium text-muted-foreground/70 select-none',
+                          h === 'Açıklama' ? 'px-3' : ['Miktar', 'Güncel Bakiye'].includes(h) ? 'px-3 text-right' : 'px-2',
+                        ].join(' ')}
+                      >
+                        {h}
+                      </div>
+                    ))}
+                  </>
+                )
+              })()}
             </div>
           </div>
 
@@ -1388,13 +1494,28 @@ export function TransactionList({
                     {row.kind === 'section' ? (
                       <div style={{ paddingLeft: contentInsetLeft, paddingRight: padR + 4 }}><SectionBanner id={row.id} count={row.count} topClass={row.first ? 'pt-1' : 'pt-4'} /></div>
                     ) : row.kind === 'header' && tableStyle === 'twoLine' ? (
-                      <div className={`flex items-baseline justify-between gap-3 ${row.dateIdx > 0 ? 'pt-5 pb-1.5' : 'pt-2 pb-1.5'}`} style={{ paddingLeft: (selectable ? SELECT_COL_W : 0) + 12, paddingRight: padR + 4 }}>
-                        <DayLabel date={row.date} future={row.future} />
-                        {dayFlow.has(row.date.slice(0, 10)) && (
-                          <span className="text-xs font-medium tabular-nums text-muted-foreground" style={{ marginRight: 76 }}>
-                            {dayFlow.get(row.date.slice(0, 10))! > 0 ? '+' : '−'}{formatCurrency(Math.abs(dayFlow.get(row.date.slice(0, 10))!) / 100, accById.get(primaryAccountId ?? '')?.currency)}
-                          </span>
-                        )}
+                      <div className={`pl-2 ${row.dateIdx > 0 ? 'pt-5 pb-1.5' : 'pt-2 pb-1.5'}`} style={{ paddingRight: padR }}>
+                        {/* Satırlarla aynı ızgara: günün toplamı, Tutar sütunu nereye
+                            taşınırsa onun altında durur. */}
+                        <div className="grid items-baseline" style={{ gridTemplateColumns: altGridTemplate('twoLine', altCols, selectable) }}>
+                          {(() => {
+                            const off = selectable ? 1 : 0
+                            const ai = altCols.indexOf('amount')
+                            const flowDay = dayFlow.get(row.date.slice(0, 10))
+                            return (
+                              <>
+                                <div className="pl-1" style={{ gridRow: 1, gridColumn: `${off + (ai === 0 ? 2 : 1)} / -1` }}>
+                                  <DayLabel date={row.date} future={row.future} />
+                                </div>
+                                {flowDay !== undefined && (
+                                  <span className="px-3 text-right text-xs font-medium tabular-nums text-muted-foreground" style={{ gridRow: 1, gridColumn: off + ai + 1 }}>
+                                    {flowDay > 0 ? '+' : '−'}{formatCurrency(Math.abs(flowDay) / 100, accById.get(primaryAccountId ?? '')?.currency)}
+                                  </span>
+                                )}
+                              </>
+                            )
+                          })()}
+                        </div>
                       </div>
                     ) : row.kind === 'header' ? (
                       <div className={row.dateIdx > 0 ? 'pt-5 pb-2' : 'pt-2 pb-2'} style={{ paddingLeft: dayLabelInset, paddingRight: 12 }}><DayLabel date={row.date} future={row.future} /></div>
@@ -1402,6 +1523,7 @@ export function TransactionList({
                       <div className="pl-2 py-0.5" style={{ paddingRight: padR }}>
                         <AltTxRow
                           variant={tableStyle}
+                          cols={altCols}
                           tx={row.tx}
                           primaryAccountId={primaryAccountId}
                           purchaseTotal={row.tx.installGroupId ? purchaseTotals.get(row.tx.installGroupId) : undefined}

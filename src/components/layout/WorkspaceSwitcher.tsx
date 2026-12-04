@@ -171,7 +171,7 @@ export function WorkspaceSwitcher({ dense = false, brand = false }: { dense?: bo
                 />
                 <button
                   type="submit"
-                  className="h-8 px-2.5 rounded-lg bg-primary text-white text-xs font-semibold disabled:opacity-50"
+                  className="h-8 px-2.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-50"
                   disabled={!name.trim() || switching}
                 >
                   Ekle

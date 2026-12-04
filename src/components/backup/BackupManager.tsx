@@ -526,7 +526,7 @@ export function BackupManager() {
           <button
             onClick={handleExport}
             disabled={exporting}
-            className="flex-shrink-0 px-4 h-9 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary/85 disabled:opacity-40 transition-colors"
+            className="flex-shrink-0 px-4 h-9 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/85 disabled:opacity-40 transition-colors"
           >
             {exporting ? '...' : 'Dışa Aktar'}
           </button>
