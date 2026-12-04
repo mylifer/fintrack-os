@@ -1,7 +1,7 @@
 import { today } from '@/lib/utils/date'
 import { baseAmount } from '@/lib/utils/fx'
 import type { Account, PersonRole, Transaction } from '@/types'
-import type { TxSortOption } from '../TransactionList'
+import type { TxSortOption, TxTableStyle } from '../TransactionList'
 
 /* Hesap detayındaki işlem tablosunun sözleşmesi. Tablo yalnızca SUNUM
    katmanıdır: filtreleme, dönem, planlanan işlem üretimi ve seçim state'i
@@ -28,6 +28,8 @@ export interface TxViewProps {
   selectedIds?: Set<string>
   onToggleSelect?: (id: string) => void
   onSelectMany?: (ids: string[], selected: boolean) => void
+  /** Masaüstü liste stili (bkz. TransactionList → AltTxRow) */
+  tableStyle?: TxTableStyle
 }
 
 /** Gün sınırı: legacy tam-ISO datetime tarihler (`2026-08-15T15:00`) de doğru
