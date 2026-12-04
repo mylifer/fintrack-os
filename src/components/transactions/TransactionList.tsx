@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Wand2 } from 'lucide-react'
 import { suggestPatternFrom } from '@/lib/utils/transaction-rules'
@@ -208,8 +208,8 @@ export function DeleteConfirmDialog({
 const TABLE_COLS = 'minmax(240px,2.6fr) minmax(140px,1.4fr) minmax(92px,0.85fr) minmax(92px,0.85fr) minmax(92px,0.85fr) minmax(108px,0.95fr) minmax(112px,1fr) 76px'
 const TABLE_MIN_W = 240 + 140 + 92 + 92 + 92 + 108 + 112 + 76 + 24
 // Toplu seçim etkinken satırların/başlığın soluna eklenen onay kutusu sütunu.
-const SELECT_COL = '34px '
-const SELECT_COL_W = 34
+const SELECT_COL = '32px '
+const SELECT_COL_W = 32
 const colsFor = (selectable: boolean) => (selectable ? SELECT_COL + TABLE_COLS : TABLE_COLS)
 
 type MetaItem = { text: string; href?: string; crossWs?: CrossWsPeer }
@@ -453,7 +453,7 @@ const TWO_COLS = '52px minmax(240px,1fr) minmax(150px,0.4fr) minmax(140px,auto) 
 
 const AltTxRow = memo(function AltTxRow({
   variant, tx, cat, account, toAccount, recipient, balanceAfter, balanceCurrency, projected, future,
-  openModal, removeTx, selectable, selected, onToggleSelect, focused, purchaseTotal, primaryAccountId, stripe,
+  openModal, removeTx, selectable, selected, onToggleSelect, focused, purchaseTotal, primaryAccountId,
 }: {
   variant: 'statement' | 'twoLine'
   tx: Transaction
@@ -473,17 +473,18 @@ const AltTxRow = memo(function AltTxRow({
   focused?: boolean
   purchaseTotal?: number
   primaryAccountId?: string
-  /** Sıradaki satır (ekstre düzeninde açık gri zemin) */
-  stripe?: boolean
 }) {
   const flow = accountFlowMinor(tx, primaryAccountId)
   const abs = formatCurrency(Math.abs(flow) / 100, tx.currency)
   const isXfer = tx.type === 'transfer'
   const other = isXfer ? (tx.toAccountId === primaryAccountId ? account : toAccount) : undefined
-  const bg = selected ? 'bg-[var(--batch-accent-soft)]'
-    : future ? 'bg-sky-500/[0.06] hover:bg-sky-500/[0.09]'
-    : stripe ? 'bg-muted/60 hover:bg-accent dark:bg-white/[0.03]'
-    : 'hover:bg-accent/40'
+  // Her satır kendi yüzeyi olan bir karo: çerçeveden bir kademe ayrışır, satırlar
+  // arasında 4 px boşluk kalır (sarmalayıcıdaki py-0.5). Köşe 16 px = çerçeve
+  // köşesi 24 px − 8 px iç boşluk, yani çerçeveyle eş merkezli. Seçili satırda
+  // ince aksan halkası; bitişik seçimler boşluk sayesinde tek blokta erimez.
+  const bg = selected ? 'bg-[var(--batch-accent-soft)] ring-1 ring-inset ring-[var(--batch-accent)]/40'
+    : future ? 'bg-sky-500/[0.07] hover:bg-sky-500/[0.11] dark:bg-sky-400/[0.07] dark:hover:bg-sky-400/[0.11]'
+    : 'bg-muted/50 hover:bg-muted dark:bg-white/[0.035] dark:hover:bg-white/[0.06]'
   const select = selectable ? (
     <div className="flex items-center justify-center">
       {!projected && <Checkbox checked={!!selected} onChange={() => onToggleSelect?.(tx.id)} aria-label="İşlemi seç" />}
@@ -520,7 +521,7 @@ const AltTxRow = memo(function AltTxRow({
     const sameYear = tx.date.slice(0, 4) === today().slice(0, 4)
     return (
       <div
-        className={['group grid mx-2 rounded-lg transition-colors', bg, projected ? 'opacity-60' : '', focused ? FOCUS_ROW_CLASS : ''].join(' ')}
+        className={['group grid rounded-2xl transition-colors', bg, projected ? 'opacity-60' : '', focused ? FOCUS_ROW_CLASS : ''].join(' ')}
         style={{ gridTemplateColumns: (selectable ? SELECT_COL : '') + STMT_COLS }}
       >
         {select}
@@ -556,7 +557,7 @@ const AltTxRow = memo(function AltTxRow({
   // twoLine
   return (
     <div
-      className={['group grid items-center rounded-xl transition-colors', bg, projected ? 'opacity-60' : '', focused ? FOCUS_ROW_CLASS : ''].join(' ')}
+      className={['group grid items-center rounded-2xl transition-colors', bg, projected ? 'opacity-60' : '', focused ? FOCUS_ROW_CLASS : ''].join(' ')}
       style={{ gridTemplateColumns: (selectable ? SELECT_COL : '') + TWO_COLS }}
     >
       {select}
@@ -1255,6 +1256,25 @@ export function TransactionList({
   const someSelected = !allSelected && eligibleIds.some(id => selectedIds?.has(id))
 
   const parentRef = useRef<HTMLDivElement>(null)
+  // Çerçeveli listede dikey kaydırma çubuğu sağda 8 px oluk kaplar. Satırların
+  // sağ boşluğu bu kadar kısılır ki sol ve sağ boşluk eşit (8 px) kalsın.
+  // Kaydırma yoksa ya da çubuk üstte süzülüyorsa (macOS) oluk 0, boşluk 8 px.
+  const [gutter, setGutter] = useState(0)
+  useEffect(() => {
+    const el = parentRef.current
+    if (!framed || !el) return
+    const measure = () => {
+      const cs = getComputedStyle(el)
+      const borders = parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)
+      setGutter(Math.max(0, el.offsetWidth - el.clientWidth - borders))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    if (el.firstElementChild) ro.observe(el.firstElementChild)
+    return () => ro.disconnect()
+  }, [framed, view])
+  const padR = framed ? Math.max(0, 8 - gutter) : 8
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual; derleyici bu bileşeni atlar, bilinen ve zararsız
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -1304,7 +1324,7 @@ export function TransactionList({
       // kart yüzeyinde ada gibi durur. Dark'ta mockup B değeri (#101010) —
       // #0a0a0a'dan bir tık açık, blok kontrastı daha yumuşak.
       <div ref={parentRef} className={`${heightClass} overflow-auto ${framed
-        ? 'rounded-3xl border border-border bg-card'
+        ? 'frame-scroll rounded-3xl border border-border bg-card'
         : 'mx-6 my-3 rounded-xl border border-border/70 bg-background dark:bg-[#101010]'}`}>
         <div
           style={{ minWidth: (tableStyle === 'twoLine' ? 52 + 240 + 150 + 140 + 76 + 24 : tableStyle === 'statement' ? STMT_MIN_W : TABLE_MIN_W) + (selectable ? SELECT_COL_W : 0) }}
@@ -1319,10 +1339,10 @@ export function TransactionList({
           {/* Sticky column headers — çerçevenin koyu yüzeyi (özet şeridinden bir
               kademe siyah, mockup konumu), gün bloğu inseti (px-2) ile kolon
               hizası korunur. Sticky olduğu için opak zemin şart. */}
-          <div className={`sticky top-0 z-10 border-b border-border ${framed ? 'bg-card' : 'bg-background dark:bg-[#101010]'}`}>
-            <div className="grid px-2" style={{ gridTemplateColumns: tableStyle === 'statement' ? (selectable ? SELECT_COL : '') + STMT_COLS : tableStyle === 'twoLine' ? (selectable ? SELECT_COL : '') + TWO_COLS : colsFor(selectable) }}>
+          <div className={`sticky top-0 z-10 ${framed ? 'bg-card' : 'border-b border-border bg-background dark:bg-[#101010]'}`}>
+            <div className={`grid items-center ${framed ? 'h-[49px] ml-2 border-b border-border' : 'h-12 px-2'}`} style={{ marginRight: framed ? padR : undefined, gridTemplateColumns: tableStyle === 'statement' ? (selectable ? SELECT_COL : '') + STMT_COLS : tableStyle === 'twoLine' ? (selectable ? SELECT_COL : '') + TWO_COLS : colsFor(selectable) }}>
               {selectable && (
-                <div className="flex items-center justify-center py-1.5">
+                <div className="flex items-center justify-center">
                   <Checkbox
                     checked={allSelected}
                     indeterminate={someSelected}
@@ -1341,7 +1361,7 @@ export function TransactionList({
                 <div
                   key={i}
                   className={[
-                    'py-1.5 text-xs font-medium text-muted-foreground/70 select-none',
+                    'text-xs font-medium text-muted-foreground/70 select-none',
                     h === 'Açıklama' || h === 'Tarih' ? 'px-3'
                       : ['Miktar', 'Güncel Bakiye', 'Çıkan', 'Giren', 'Bakiye'].includes(h) ? 'px-3 text-right'
                       : h === 'Tutar · Bakiye' ? 'pr-1 text-right' : h === 'İşlem' ? 'pl-1' : 'px-2',
@@ -1366,9 +1386,9 @@ export function TransactionList({
                     style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}
                   >
                     {row.kind === 'section' ? (
-                      <div style={{ paddingLeft: contentInsetLeft, paddingRight: 12 }}><SectionBanner id={row.id} count={row.count} topClass={row.first ? 'pt-1' : 'pt-4'} /></div>
+                      <div style={{ paddingLeft: contentInsetLeft, paddingRight: padR + 4 }}><SectionBanner id={row.id} count={row.count} topClass={row.first ? 'pt-1' : 'pt-4'} /></div>
                     ) : row.kind === 'header' && tableStyle === 'twoLine' ? (
-                      <div className={`flex items-baseline justify-between gap-3 px-3 ${row.dateIdx > 0 ? 'pt-5 pb-1.5' : 'pt-2 pb-1.5'}`} style={{ paddingLeft: (selectable ? SELECT_COL_W : 0) + 12 }}>
+                      <div className={`flex items-baseline justify-between gap-3 ${row.dateIdx > 0 ? 'pt-5 pb-1.5' : 'pt-2 pb-1.5'}`} style={{ paddingLeft: (selectable ? SELECT_COL_W : 0) + 12, paddingRight: padR + 4 }}>
                         <DayLabel date={row.date} future={row.future} />
                         {dayFlow.has(row.date.slice(0, 10)) && (
                           <span className="text-xs font-medium tabular-nums text-muted-foreground" style={{ marginRight: 76 }}>
@@ -1379,11 +1399,10 @@ export function TransactionList({
                     ) : row.kind === 'header' ? (
                       <div className={row.dateIdx > 0 ? 'pt-5 pb-2' : 'pt-2 pb-2'} style={{ paddingLeft: dayLabelInset, paddingRight: 12 }}><DayLabel date={row.date} future={row.future} /></div>
                     ) : tableStyle !== 'ledger' ? (
-                      <div className={tableStyle === 'twoLine' ? 'px-2' : undefined}>
+                      <div className="pl-2 py-0.5" style={{ paddingRight: padR }}>
                         <AltTxRow
                           variant={tableStyle}
                           tx={row.tx}
-                          stripe={tableStyle === 'statement' && vi.index % 2 === 0}
                           primaryAccountId={primaryAccountId}
                           purchaseTotal={row.tx.installGroupId ? purchaseTotals.get(row.tx.installGroupId) : undefined}
                           future={row.future}
@@ -1441,7 +1460,7 @@ export function TransactionList({
 
   // ── CARDS layout (compact minimal) ────────────────────────────────────────
   return (
-    <div ref={parentRef} className={`${heightClass} overflow-y-auto ${framed ? 'rounded-3xl border border-border bg-card' : ''}`}>
+    <div ref={parentRef} className={`${heightClass} overflow-y-auto ${framed ? 'frame-scroll rounded-3xl border border-border bg-card' : ''}`}>
       {/* Özet şeridi (gelir/gider/transfer) tablo düzeninde sütun başlığının
           üstünde duruyor; kart düzeninde listenin başında kalır — mobilde de
           dönemin toplamları görünsün diye. */}
