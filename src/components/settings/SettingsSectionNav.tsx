@@ -20,6 +20,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'calisma-alanlari',  label: 'Çalışma Alanları',  icon: IC.family },
   { id: 'veri-yonetimi',     label: 'Veri Yönetimi',     icon: IC.database },
   { id: 'yedekleme',         label: 'Yedekleme',         icon: IC.cloud },
+  { id: 'islem-kaydi',       label: 'İşlem Kaydı',       icon: IC.history },
   { id: 'hata-kayitlari',    label: 'Hata Kayıtları',    icon: IC.warning },
   { id: 'demo-sifirlama',    label: 'Demo & Sıfırlama',  icon: IC.beaker },
 ] as const

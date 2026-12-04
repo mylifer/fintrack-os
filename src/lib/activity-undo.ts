@@ -1,0 +1,115 @@
+import type { ActivityLogEntry } from '@/types'
+import { UNLOGGED_TABLES } from '@/lib/sync/activity'
+
+/* ────────────────────────────────────────────────────────────────────────
+   İşlem Kaydı — GERİ ALMA planı (SAF)
+
+   Bir eylem grubu (`batchId`) geri alınırken her kayıt için tek bir yerel
+   yazma üretilir:
+   • Grup kaydı OLUŞTURDUYSA → kayıt silinir (`deleted_at` damgası).
+   • Düzenleme / silme / geri yükleme → değişen alanlar ESKİ değerlerine
+     döner. Silme de bir alan değişikliğidir (`deleted_at: null → zaman`), o
+     yüzden aynı yol silinen kaydı geri getirir.
+
+   Çakışma: kaydın şu anki `updatedAt`'i, eylemden hemen sonraki damgadan
+   (`rowUpdatedAt`) farklıysa kayıt o eylemden SONRA yine değişmiştir. Plan
+   bunu `conflicts` olarak döndürür; arayüz kullanıcıya sorar.
+
+   Yazma kısmı (localBatch + store yenileme) ActivityLogCard'da; bu dosya
+   test edilebilsin diye Dexie/React'ten bağımsızdır.
+──────────────────────────────────────────────────────────────────────── */
+
+export type UndoOp = { table: string; id: string; patch: Record<string, unknown> }
+
+export interface UndoPlan {
+  ops: UndoOp[]
+  /** Eylemden sonra yeniden değişmiş kayıtlar (okunur adlarıyla) */
+  conflicts: string[]
+  /** Yerelde bulunamayan / zaten aynı durumda olan kayıt sayısı */
+  skipped: number
+  /** Grup geri alınamıyor: kırpılmış değer ya da desteklenmeyen tablo */
+  blocked: string | null
+}
+
+const keyOf = (e: { entity: string; entityId: string }) => `${e.entity}:${e.entityId}`
+
+const canon = (v: unknown): string => {
+  if (v === undefined || v === null) return 'null'
+  try { return JSON.stringify(v) ?? 'null' } catch { return String(v) }
+}
+
+/** Aynı grupta bir alan birden fazla kez değiştiyse zincirin BAŞINDAKİ eski
+ *  değer: başka bir satırın "yeni" değeri OLMAYAN eski değer. */
+function chainStart(pairs: [unknown, unknown][]): unknown {
+  if (pairs.length === 1) return pairs[0][0]
+  for (let i = 0; i < pairs.length; i++) {
+    const prev = canon(pairs[i][0])
+    if (!pairs.some(([, next], j) => j !== i && canon(next) === prev)) return pairs[i][0]
+  }
+  return pairs[0][0]
+}
+
+/** `current`: kaydın ŞU ANKİ yerel satırı (`table:id` → satır). */
+export function planUndo(
+  entries: ActivityLogEntry[],
+  current: Map<string, Record<string, unknown> | undefined>,
+  at: string,
+): UndoPlan {
+  const plan: UndoPlan = { ops: [], conflicts: [], skipped: 0, blocked: null }
+  if (entries.some(e => e.partial)) {
+    plan.blocked = 'Bu eylemde çok büyük bir değer (ör. fiş görseli) kırpılarak kaydedildi; geri alınamaz.'
+    return plan
+  }
+  if (entries.some(e => UNLOGGED_TABLES.has(e.entity))) {
+    plan.blocked = 'Bu kayıt türü geri alınamaz.'
+    return plan
+  }
+
+  const groups = new Map<string, ActivityLogEntry[]>()
+  for (const e of entries) {
+    const k = keyOf(e)
+    groups.set(k, [...(groups.get(k) ?? []), e])
+  }
+
+  for (const [k, group] of groups) {
+    const { entity: table, entityId: id } = group[0]
+    const row = current.get(k)
+    if (!row) { plan.skipped++; continue }
+
+    // Çakışma: grubun en son damgası ile kaydın şu anki damgası
+    const stamps = group.map(e => e.rowUpdatedAt).filter((s): s is string => !!s).sort()
+    const lastStamp = stamps[stamps.length - 1]
+    if (lastStamp && row.updatedAt !== lastStamp) {
+      plan.conflicts.push(group.find(e => e.label)?.label ?? 'Adsız kayıt')
+    }
+
+    if (group.some(e => e.action === 'create')) {
+      if (row.deleted_at) { plan.skipped++; continue }
+      plan.ops.push({ table, id, patch: { deleted_at: at } })
+      continue
+    }
+
+    const fields = new Map<string, [unknown, unknown][]>()
+    for (const e of group) {
+      for (const [f, pair] of Object.entries(e.changes ?? {})) {
+        fields.set(f, [...(fields.get(f) ?? []), pair as [unknown, unknown]])
+      }
+    }
+    const patch: Record<string, unknown> = {}
+    for (const [f, pairs] of fields) {
+      const target = chainStart(pairs)
+      if (canon(row[f]) === canon(target)) continue
+      patch[f] = target ?? null
+    }
+    if (Object.keys(patch).length === 0) { plan.skipped++; continue }
+    plan.ops.push({ table, id, patch })
+  }
+  return plan
+}
+
+/** Bir grup başka bir grubun geri alınmasıyla geri alındı mı? */
+export function undoneBatches(entries: ActivityLogEntry[]): Set<string> {
+  const out = new Set<string>()
+  for (const e of entries) if (e.undoOf) out.add(e.undoOf)
+  return out
+}

@@ -9,6 +9,7 @@ import { sanitizeIdRefs } from './sanitize'
 import { useSyncStatusStore } from '@/store/sync-status.store'
 import type { OutboxEntry, TxHistorySource } from '@/types'
 import { historyRowFor, deviceLabel } from './history'
+import { activityRowFor } from './activity'
 import {
   getActiveWorkspaceId, getMemberWorkspaceIds, setMemberWorkspaceIds, rowInActiveWorkspace,
   getReadOnlyWorkspaceIds, setReadOnlyWorkspaceIds,
@@ -51,6 +52,7 @@ export type SyncTable =
   | 'savings_goals'
   | 'transaction_rules'
   | 'transaction_history'
+  | 'activity_log'
 
 // Minimal row shape every synced table shares. `workspaces` itself has no
 // workspaceId (it IS the partition axis for the other 8 tables).
@@ -92,6 +94,7 @@ const DEXIE: Record<SyncTable, EntityTable<Row, 'id'>> = {
   savings_goals:           db.savingsGoals as unknown as EntityTable<Row, 'id'>,
   transaction_rules:       db.transactionRules as unknown as EntityTable<Row, 'id'>,
   transaction_history:     db.transactionHistory as unknown as EntityTable<Row, 'id'>,
+  activity_log:            db.activityLog as unknown as EntityTable<Row, 'id'>,
 }
 
 export function isSyncTable(name: string): name is SyncTable {
@@ -261,6 +264,9 @@ async function putOutbox(table: SyncTable, row: { id: string }, ownerId: string 
  *  primitive'lere isteğe bağlı son parametre olarak geçirir. */
 export interface WriteMeta {
   source?: TxHistorySource
+  /** Bu yazma bir geri almaysa, geri alınan toplu işlemin batchId'si
+   *  (İşlem Kaydı onu "geri alındı" diye işaretler). */
+  undoOf?: string
 }
 
 // Cihaz etiketi oturum boyunca sabittir — her yazmada yeniden türetilmez.
@@ -299,20 +305,53 @@ async function recordHistory(
   }
 }
 
+/* ── İşlem kaydı (activity log) ───────────────────────────────────────────
+   recordHistory'nin tüm tablolara açılan kardeşi: her yazma, aynı Dexie
+   işleminde `activityLog`a bir satır bırakır (Ayarlar → İşlem Kaydı). Aynı
+   primitive çağrısında doğan satırlar ortak `batchId` taşır — toplu işlem
+   (ekstre içe aktarma, hesap silme…) tek satırda görünür ve tek tıkla geri
+   alınır. Aynı kurallar: kayıt ana yazmayı asla bozmaz, kaydın kendisi için
+   kayıt yazılmaz (bkz. activity.ts UNLOGGED_TABLES). */
+async function recordActivity(
+  table: SyncTable, id: string, prev: AnyRow, next: AnyRow,
+  meta: WriteMeta | undefined, at: string, ownerId: string | null, batchId: string,
+): Promise<void> {
+  try {
+    const row = activityRowFor(table, id, prev, next, {
+      source: meta?.source, undoOf: meta?.undoOf ?? null, device: device(),
+    }, at, historyId(), batchId)
+    if (!row) return
+    await db.activityLog.put(row)
+    await putOutbox('activity_log', row, ownerId)
+  } catch (err) {
+    console.error('[sync:activity]', err)
+  }
+}
+
+/** Bir yazmanın iki kaydı birlikte: işlem geçmişi (yalnız işlemler) + işlem kaydı. */
+async function recordAll(
+  table: SyncTable, id: string, prev: AnyRow, next: AnyRow,
+  meta: WriteMeta | undefined, at: string, ownerId: string | null, batchId: string,
+): Promise<void> {
+  await recordHistory(table, id, prev, next, meta, at, ownerId)
+  await recordActivity(table, id, prev, next, meta, at, ownerId, batchId)
+}
+
 /* ── Local mutation primitives (entity + outbox, one transaction) ──────── */
 
 /** Insert-or-replace a full entity locally and enqueue it for push. */
 export async function localUpsert<T extends { id: string }>(table: SyncTable, entity: T, meta?: WriteMeta): Promise<void> {
   const t = DEXIE[table]
   const ts = now()
+  const batch = historyId()   // İşlem Kaydı: bu çağrının satırları tek grup
   const ownerId = await currentOwnerId()   // capture before the tx (see currentOwnerId)
-  await db.transaction('rw', t, db._outbox, db.transactionHistory, async () => {
+  await db.transaction('rw', t, db._outbox, db.transactionHistory, db.activityLog, async () => {
     const prev = await t.get(entity.id) as AnyRow
     const stamped = stampTime(stampWorkspace(table, entity), stampAfter(prev?.updatedAt, ts))
     if (!assertWritable(table, [wsOf(stamped), wsOf(prev)])) return
     await t.put(stamped)
     await putOutbox(table, stamped, ownerId)
-    await recordHistory(table, entity.id, prev, stamped as unknown as AnyRow, meta, ts, ownerId)
+    await recordAll(table, entity.id, prev, stamped as unknown as AnyRow, meta, ts, ownerId, batch)
   })
   kickSync()
 }
@@ -322,8 +361,9 @@ export async function localBulkUpsert<T extends { id: string }>(table: SyncTable
   if (entities.length === 0) return
   const t = DEXIE[table]
   const ts = now()
+  const batch = historyId()   // İşlem Kaydı: bu çağrının satırları tek grup
   const ownerId = await currentOwnerId()
-  await db.transaction('rw', t, db._outbox, db.transactionHistory, async () => {
+  await db.transaction('rw', t, db._outbox, db.transactionHistory, db.activityLog, async () => {
     const stamped = []
     const prevs: AnyRow[] = []                    // satır başına bir geçmiş satırı için
     for (const e of entities) {
@@ -336,7 +376,7 @@ export async function localBulkUpsert<T extends { id: string }>(table: SyncTable
     await t.bulkPut(stamped)
     for (const e of stamped) await putOutbox(table, e, ownerId)
     for (let i = 0; i < stamped.length; i++) {
-      await recordHistory(table, stamped[i].id, prevs[i], stamped[i] as unknown as AnyRow, meta, ts, ownerId)
+      await recordAll(table, stamped[i].id, prevs[i], stamped[i] as unknown as AnyRow, meta, ts, ownerId, batch)
     }
   })
   kickSync()
@@ -347,14 +387,15 @@ export async function localPatch(table: SyncTable, id: string, patch: Record<str
   const t = DEXIE[table]
   const norm = nullifyPatch(patch)
   const ts = now()
+  const batch = historyId()   // İşlem Kaydı: bu çağrının satırları tek grup
   const ownerId = await currentOwnerId()
-  await db.transaction('rw', t, db._outbox, db.transactionHistory, async () => {
+  await db.transaction('rw', t, db._outbox, db.transactionHistory, db.activityLog, async () => {
     const prev = await t.get(id) as AnyRow
     if (!assertWritable(table, [wsOf(prev), patchWs(norm)])) return
     await t.update(id, stampTime(norm, stampAfter(prev?.updatedAt, ts)))
     const full = await t.get(id)
     if (full) await putOutbox(table, full, ownerId)
-    if (full) await recordHistory(table, id, prev, full as unknown as AnyRow, meta, ts, ownerId)
+    if (full) await recordAll(table, id, prev, full as unknown as AnyRow, meta, ts, ownerId, batch)
   })
   kickSync()
 }
@@ -365,8 +406,9 @@ export async function localPatchMany(table: SyncTable, ids: string[], patch: Rec
   const t = DEXIE[table]
   const norm = nullifyPatch(patch)
   const ts = now()
+  const batch = historyId()   // İşlem Kaydı: bu çağrının satırları tek grup
   const ownerId = await currentOwnerId()
-  await db.transaction('rw', t, db._outbox, db.transactionHistory, async () => {
+  await db.transaction('rw', t, db._outbox, db.transactionHistory, db.activityLog, async () => {
     // Satır başına damga (her satırın son damgası farklı olabilir)
     const before = await t.where('id').anyOf(ids).toArray() as Array<{ id: string; updatedAt?: unknown }>
     if (before.length && !assertWritable(table, [...before.map(wsOf), patchWs(norm)])) return
@@ -376,7 +418,7 @@ export async function localPatchMany(table: SyncTable, ids: string[], patch: Rec
     for (const r of rows) await putOutbox(table, r, ownerId)
     // Satır başına bir geçmiş satırı
     for (const r of rows) {
-      await recordHistory(table, r.id, prevById.get(r.id), r as unknown as AnyRow, meta, ts, ownerId)
+      await recordAll(table, r.id, prevById.get(r.id), r as unknown as AnyRow, meta, ts, ownerId, batch)
     }
   })
   kickSync()
@@ -412,11 +454,13 @@ export async function localBatch(ops: BatchOp[], meta?: WriteMeta): Promise<void
   const involved = new Set<EntityTable<Row, 'id'>>([
     db._outbox as unknown as EntityTable<Row, 'id'>,
     db.transactionHistory as unknown as EntityTable<Row, 'id'>,
+    db.activityLog as unknown as EntityTable<Row, 'id'>,
   ])
   for (const op of ops) involved.add(DEXIE[op.table])
 
   const ownerId = await currentOwnerId()   // capture before the tx (see currentOwnerId)
   const ts = now()
+  const batch = historyId()   // İşlem Kaydı: bu çağrının satırları tek grup
   await db.transaction('rw', [...involved], async () => {
     // Salt okuma kilidi (0028) HİÇBİR yazmadan önce, tüm işlemler için: tek
     // bir işlem bile salt okuma alanına dokunuyorsa toplu işlemin tamamı
@@ -444,13 +488,13 @@ export async function localBatch(ops: BatchOp[], meta?: WriteMeta): Promise<void
         const stamped = stampTime(stampWorkspace(op.table, op.entity), stampAfter(prev?.updatedAt, ts))
         await t.put(stamped)
         await putOutbox(op.table, stamped, ownerId)
-        await recordHistory(op.table, op.entity.id, prev, stamped as unknown as AnyRow, meta, ts, ownerId)
+        await recordAll(op.table, op.entity.id, prev, stamped as unknown as AnyRow, meta, ts, ownerId, batch)
       } else if (op.kind === 'patch') {
         const prev = await t.get(op.id) as AnyRow
         await t.update(op.id, stampTime(nullifyPatch(op.patch), stampAfter(prev?.updatedAt, ts)))
         const full = await t.get(op.id)
         if (full) await putOutbox(op.table, full, ownerId)
-        if (full) await recordHistory(op.table, op.id, prev, full as unknown as AnyRow, meta, ts, ownerId)
+        if (full) await recordAll(op.table, op.id, prev, full as unknown as AnyRow, meta, ts, ownerId, batch)
       } else {
         if (op.ids.length === 0) continue
         const norm = nullifyPatch(op.patch)
@@ -461,7 +505,7 @@ export async function localBatch(ops: BatchOp[], meta?: WriteMeta): Promise<void
         for (const r of rows) await putOutbox(op.table, r, ownerId)
         // Satır başına bir geçmiş satırı
         for (const r of rows) {
-          await recordHistory(op.table, r.id, prevById.get(r.id), r as unknown as AnyRow, meta, ts, ownerId)
+          await recordAll(op.table, r.id, prevById.get(r.id), r as unknown as AnyRow, meta, ts, ownerId, batch)
         }
       }
     }
