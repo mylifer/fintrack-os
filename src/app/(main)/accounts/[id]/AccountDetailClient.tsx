@@ -23,7 +23,7 @@ import { Badge }              from '@/components/ui/Badge'
 import { Button }             from '@/components/ui/button'
 import { SelectField }        from '@/components/ui/Select'
 import { AccountFormModal }   from '@/components/accounts/AccountFormModal'
-import { CardStatementPanel } from '@/components/accounts/CardStatementPanel'
+import { CardStatementButton } from '@/components/accounts/CardStatementPanel'
 import { DepositPanel } from '@/components/accounts/DepositPanel'
 import { TX_SORT_OPTIONS, type TxSortOption } from '@/components/transactions/TransactionList'
 import { TableView } from '@/components/transactions/views/TableView'
@@ -253,7 +253,9 @@ export default function AccountDetailClient({ id }: { id: string }) {
               <Badge variant="default">{TYPE_LABELS[account.type]}</Badge>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {/* Ekstre sayfanın gövdesinde değil, bu düğmenin açtığı pencerede */}
+            {account.type === 'credit_card' && <CardStatementButton account={account} />}
             <Button
               size="sm"
               variant="secondary"
@@ -317,7 +319,6 @@ export default function AccountDetailClient({ id }: { id: string }) {
         </div>
       </div>
 
-      {account.type === 'credit_card' && <CardStatementPanel account={account} />}
       {account.type === 'savings' && <DepositPanel account={account} />}
 
       {/* Search + filters */}
@@ -390,8 +391,10 @@ export default function AccountDetailClient({ id }: { id: string }) {
           ≥ 1760 px ekranda sağda içgörü sütunu (Nereye gitti?, Haftalık harcama,
           Taksitler); daha dar ekranda tablonun altına iner. Eşik: tablo ~1010 px
           ister (TransactionList TABLE_MIN_W + seçim sütunu) + 360 px sütun + kenar
-          çubuğu; daha dar ekranda yan yana koymak Miktar/Bakiye sütunlarını kesiyordu. */}
-      <div className="flex-1 overflow-auto min-[1760px]:grid min-[1760px]:grid-cols-[minmax(0,1fr)_360px] min-[1760px]:items-start">
+          çubuğu; daha dar ekranda yan yana koymak Miktar/Bakiye sütunlarını kesiyordu.
+          Liste de widget'lar gibi kart çerçevesinde (TableView → framed); ikisi
+          arasında 16 px boşluk, üstleri hizalı. */}
+      <div className="flex-1 overflow-auto grid grid-cols-1 items-start gap-4 px-4 pt-4 pb-28 lg:px-6 lg:pb-6 min-[1760px]:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0">
         <TableView
           heightClass="h-[calc(100vh-220px)]"

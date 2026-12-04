@@ -19,6 +19,7 @@ export function TableView({
       projectedIds={projectedIds}
       plannedTxs={plannedTxs}
       layout="table"
+      framed
       sort={sort}
       showAccount={false}
       primaryAccountId={account.id}
