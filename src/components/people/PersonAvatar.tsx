@@ -99,8 +99,8 @@ function RecipientAvatar({
       alt={name}
       box={s.box}
       className={className}
-      fallbackBg="#00E5FF"
-      fallback={<span className={`${s.text} font-bold text-white`}>{initials}</span>}
+      fallbackBg="var(--muted)"
+      fallback={<span className={`${s.text} font-bold text-foreground`}>{initials}</span>}
     />
   )
 }
