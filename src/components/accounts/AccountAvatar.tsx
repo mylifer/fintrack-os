@@ -4,16 +4,19 @@ import { usePrivacyStore } from '@/store/privacy.store'
 import { LogoTile } from '@/components/ui/LogoTile'
 
 /* Banka markaları: alan adı favicon için, renk çevrimdışı rozet için (çevrimiçi
-   logolar gizlilik ayarıyla kapalıyken de banka tanınır kalsın). */
-const BANKS: { pattern: RegExp; domain: string; color: string }[] = [
-  { pattern: /garanti|bbva/i,                        domain: 'garantibbva.com.tr',  color: '#00A19B' },
+   logolar gizlilik ayarıyla kapalıyken de banka tanınır kalsın). `logo`:
+   uygulamayla gelen saydam, kare PNG sembol (public/bank-logos, kaynak
+   Wikimedia Commons). Yerel dosya olduğu için gizlilik ayarından bağımsız
+   gösterilir ve favicon'un yerine geçer. */
+const BANKS: { pattern: RegExp; domain: string; color: string; logo?: string }[] = [
+  { pattern: /garanti|bbva/i,                        domain: 'garantibbva.com.tr',  color: '#00A19B', logo: '/bank-logos/garanti.png' },
   { pattern: /iş bank|işbank|isbank/i,               domain: 'isbank.com.tr',       color: '#0D4E96' },
   { pattern: /yapı kredi|yapikredi|\bykb\b/i,        domain: 'yapikredi.com.tr',    color: '#0B3C7E' },
   { pattern: /ziraat/i,                              domain: 'ziraatbank.com.tr',   color: '#C8102E' },
   { pattern: /vakıf|vakif/i,                         domain: 'vakifbank.com.tr',    color: '#E8A200' },
   { pattern: /halkbank|halk bank/i,                  domain: 'halkbank.com.tr',     color: '#005BAA' },
   { pattern: /akbank/i,                              domain: 'akbank.com',          color: '#E2001A' },
-  { pattern: /finansbank|qnb/i,                      domain: 'finansbank.com.tr',   color: '#7F2653' },
+  { pattern: /finansbank|qnb/i,                      domain: 'finansbank.com.tr',   color: '#7F2653', logo: '/bank-logos/qnb.png' },
   { pattern: /enpara/i,                              domain: 'enpara.com',          color: '#8E2B8C' },
   { pattern: /\bteb\b|türk ekonomi/i,                domain: 'teb.com.tr',          color: '#00874A' },
   { pattern: /denizbank/i,                           domain: 'denizbank.com',       color: '#005EB8' },
@@ -25,15 +28,20 @@ const BANKS: { pattern: RegExp; domain: string; color: string }[] = [
   { pattern: /türkiye finans|turkiye finans/i,        domain: 'turkiyefinans.com.tr', color: '#0C8A4A' },
   { pattern: /şekerbank|sekerbank/i,                 domain: 'sekerbank.com.tr',    color: '#009640' },
   { pattern: /odeabank|\bodea bank/i,                domain: 'odeabank.com',        color: '#E30613' },
-  { pattern: /burgan/i,                              domain: 'burgan.com.tr',       color: '#00707F' },
+  { pattern: /burgan/i,                              domain: 'burgan.com.tr',       color: '#00707F', logo: '/bank-logos/burgan.png' },
   { pattern: /papara/i,                              domain: 'papara.com',          color: '#662D91' },
   { pattern: /nkolay/i,                              domain: 'nkolay.com',          color: '#F15A29' },
 ]
 
 /** Banka adından marka (favicon alanı + çevrimdışı rozet rengi); tanınmazsa null */
-export function getBankBrand(name: string): { domain: string; color: string } | null {
-  for (const b of BANKS) if (b.pattern.test(name)) return { domain: b.domain, color: b.color }
+export function getBankBrand(name: string): { domain: string; color: string; logo?: string } | null {
+  for (const b of BANKS) if (b.pattern.test(name)) return { domain: b.domain, color: b.color, logo: b.logo }
   return null
+}
+
+/** Görsel kaynağı mı (data:, http(s), site içi yol)? Emoji ve düz metin değil. */
+export function isImageSrc(v: string): boolean {
+  return /^(data:image\/|https?:\/\/|\/)/.test(v.trim())
 }
 
 export function getBankDomain(name: string): string | null {
@@ -60,10 +68,14 @@ export function AccountAvatar({ account, size = 'md', className = '' }: Props) {
   // Gizlilik tercihi kapalıyken dış adres yüklenmez: yalnız cihazda gömülü
   // (data:) ikon kalır; banka favicon'u ve kullanıcının girdiği URL atlanır.
   const onlineLogos = usePrivacyStore(s => s.onlineLogos)
-  const ownIcon = account.icon && (onlineLogos || account.icon.startsWith('data:')) ? account.icon : null
-  const bankDomain = onlineLogos ? getBankDomain(account.name) : null
+  // Emoji (eski sürümlerin 🏦 / 💳 varsayılanı) görsel adresi değildir; yok sayılır.
+  const icon = account.icon && isImageSrc(account.icon) ? account.icon : null
+  const ownIcon = icon && (onlineLogos || icon.startsWith('data:')) ? icon : null
+  const brand = getBankBrand(account.name)
+  const bundled = brand?.logo ?? null
   const iconSrc = ownIcon
-    ?? (bankDomain ? `https://www.google.com/s2/favicons?domain=${bankDomain}&sz=128` : null)
+    ?? bundled
+    ?? (onlineLogos && brand ? `https://www.google.com/s2/favicons?domain=${brand.domain}&sz=128` : null)
 
   return (
     <LogoTile
@@ -74,7 +86,7 @@ export function AccountAvatar({ account, size = 'md', className = '' }: Props) {
       fallbackBg={account.color}
       // Kullanıcının yüklediği/verdiği görsel saydam görünür; banka favicon'u
       // beyaz zeminli kalır (çoğu küçük ve zeminsiz tasarlanmamış).
-      transparent={!!ownIcon && iconSrc === ownIcon}
+      transparent={iconSrc !== null && (iconSrc === ownIcon || iconSrc === bundled)}
       fallback={<span className={`${s.text} font-bold text-white`}>{initial}</span>}
     />
   )
