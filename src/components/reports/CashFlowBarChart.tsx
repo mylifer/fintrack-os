@@ -7,7 +7,7 @@ import type { CashFlowPoint, CashFlowChartType } from './_CashFlowBarChart'
 
 const Inner = dynamic(
   () => import('./_CashFlowBarChart').then(m => ({ default: m.CashFlowBarChartInner })),
-  { ssr: false, loading: () => <ChartSkeleton variant="bars" height={252} /> },
+  { ssr: false, loading: () => <ChartSkeleton variant="bars" height={244} /> },
 )
 
 export function CashFlowBarChart({
@@ -31,7 +31,7 @@ export function CashFlowBarChart({
 }) {
   // Tüm veri gelmeden çizme: kısmi veriyle çizilen grafik her parçada zıplıyordu.
   const ready = useChartsReady()
-  if (!ready) return <ChartSkeleton variant="bars" height={252} />
+  if (!ready) return <ChartSkeleton variant="bars" height={244} />
   return (
     <Inner
       data={data}

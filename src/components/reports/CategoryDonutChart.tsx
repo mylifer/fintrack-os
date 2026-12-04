@@ -7,7 +7,7 @@ import type { CategorySlice } from './_CategoryDonutChart'
 
 const Inner = dynamic(
   () => import('./_CategoryDonutChart').then(m => ({ default: m.CategoryDonutChartInner })),
-  { ssr: false, loading: () => <ChartSkeleton variant="donut" height={340} /> },
+  { ssr: false, loading: () => <ChartSkeleton variant="donut" height={366} /> },
 )
 
 interface Props {
@@ -20,7 +20,7 @@ interface Props {
 
 export function CategoryDonutChart({ data, activeIndex, onSliceClick, onDrillChange, emptyMessage }: Props) {
   const ready = useChartsReady()
-  if (!ready) return <ChartSkeleton variant="donut" height={340} />
+  if (!ready) return <ChartSkeleton variant="donut" height={366} />
   return (
     <Inner
       data={data}

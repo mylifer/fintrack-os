@@ -419,12 +419,14 @@ export function NetWorthChart() {
           </div>
         </div>
 
-        <div className="flex items-end justify-between gap-2">
+        {/* Sağdaki değişim bloğu (3 satır) veri gelince belirir; yeri baştan
+            ayrılır ki kart o anda büyümesin. */}
+        <div className="flex min-h-[54px] items-end justify-between gap-2">
           <p className="text-2xl font-semibold tabular-nums leading-none">
             {formatCurrency(currentNW)}
           </p>
           {hasData && trend !== 0 && (
-            <div className={`text-right shrink-0 ${up ? 'text-green-500' : 'text-destructive'}`}>
+            <div className={`text-right shrink-0 animate-in fade-in-0 duration-300 ${up ? 'text-green-500' : 'text-destructive'}`}>
               <p className="text-sm font-semibold tabular-nums">
                 {up ? '+' : ''}{formatCompact(trend)}
               </p>

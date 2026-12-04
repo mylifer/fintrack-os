@@ -26,6 +26,8 @@ import { Separator } from '@/components/ui/separator'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { Header } from '@/components/layout/Header'
 import { PeriodTabs } from '@/components/ui/PeriodTabs'
+import { SmoothHeight } from '@/components/ui/SmoothHeight'
+import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
 import { FundGainToggle } from '@/components/dashboard/FundGainToggle'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
@@ -33,14 +35,63 @@ import { PersonAvatar } from '@/components/people/PersonAvatar'
 import { TagBadges } from '@/components/transactions/TagBadges'
 import type { PeriodType } from '@/types'
 
+/* Grafik kartı kodu gelene kadar: gerçek kartın iskeleti (aynı başlık düzeni,
+   aynı grafik yüksekliği), böylece kart yerine geçerken boyu değişmez. */
+function CashflowPlaceholder() {
+  return (
+    <Card className="overflow-hidden gap-0 py-0">
+      <CardHeader className="flex-row items-center justify-between px-5 py-4 border-b border-border/50">
+        <span className="text-sm font-semibold text-foreground/90">Nakit Akışı</span>
+        <span className="h-7" />
+      </CardHeader>
+      <CardContent className="p-0">
+        <ChartSkeleton variant="bars" height={244} />
+        <div className="px-5 pb-4 h-9" />
+      </CardContent>
+    </Card>
+  )
+}
+function NetWorthPlaceholder() {
+  return (
+    <Card className="min-w-0">
+      <CardHeader className="pb-2">
+        <p className="mb-2 h-6 text-xs font-medium text-muted-foreground uppercase tracking-wide">Net Varlık</p>
+        <div className="flex min-h-[54px] items-end"><div className="h-6 w-36 rounded-md bg-muted" /></div>
+      </CardHeader>
+      <CardContent className="p-0"><ChartSkeleton variant="area" height={240} /></CardContent>
+    </Card>
+  )
+}
 const CashflowChart = dynamic(
   () => import('@/components/dashboard/CashflowChart').then(m => ({ default: m.CashflowChart })),
-  { ssr: false, loading: () => <Card className="h-[360px] animate-pulse bg-muted/30" /> },
+  { ssr: false, loading: () => <CashflowPlaceholder /> },
 )
 const NetWorthChart = dynamic(
   () => import('@/components/dashboard/NetWorthChart').then(m => ({ default: m.NetWorthChart })),
-  { ssr: false, loading: () => <Card className="h-[360px] animate-pulse bg-muted/30" /> },
+  { ssr: false, loading: () => <NetWorthPlaceholder /> },
 )
+
+/* Liste kartları veri gelene kadar gerçek satırla aynı boyda iskelet satırlar
+   gösterir (kenar ışını grafik iskeletleriyle aynı dil). */
+function ListSkeleton({ rows }: { rows: number }) {
+  return (
+    <div role="status" aria-label="Yükleniyor">
+      <span className="skel-beam" aria-hidden><span /></span>
+      <ul className="skel-breathe divide-y divide-border" aria-hidden>
+        {Array.from({ length: rows }, (_, i) => (
+          <li key={i} className="flex items-center gap-3 px-6 py-3">
+            <span className="size-7 shrink-0 rounded-md bg-muted" />
+            <div className="flex h-9 flex-1 flex-col justify-center gap-2">
+              <div className="h-3 rounded bg-muted" style={{ width: `${40 + ((i * 37) % 35)}%` }} />
+              <div className="h-2.5 w-1/4 rounded bg-muted" />
+            </div>
+            <div className="h-3 w-16 shrink-0 rounded bg-muted" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 const PERIOD_LABEL: Record<PeriodType, string> = {
   daily: 'Bugün', weekly: 'Bu Hafta', monthly: 'Bu Ay',
@@ -65,6 +116,8 @@ export default function DashboardPage() {
   const selectedPeriod = useUIStore(s => s.selectedPeriod)
 
   const transactions = useTransactionStore(s => s.transactions)
+  const txReady      = useTransactionStore(s => s.ready)
+  const accountsReady = useAccountStore(s => s.ready)
   const allAccounts  = useAccountStore(s => s.accounts)
   const accounts     = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
   const categories   = useCategoryStore(s => s.categories)
@@ -364,15 +417,21 @@ export default function DashboardPage() {
                   <CardDescription>{label}</CardDescription>
                   <p className={`kpi-value font-normal tabular-nums ${ok ? 'text-green-600' : 'text-destructive'}`}>{value}</p>
                 </CardHeader>
-                <CardContent className="space-y-1">
-                  {trendDiff !== null && trendDiff !== 0 && (
-                    <p className={`text-xs font-semibold tabular-nums ${isPositiveTrend ? 'text-green-500' : 'text-destructive'}`}>
-                      {trendDiff > 0 ? '▲' : '▼'} {formatCompact(Math.abs(trendDiff))}
-                      <span className="font-normal text-muted-foreground ml-1">önceki dönemden</span>
-                    </p>
-                  )}
-                  <p className="text-xs text-muted-foreground">{sub}</p>
-                </CardContent>
+                {/* Trend satırının yeri her zaman ayrılır: veri gelince satır
+                    eklenip kart büyümesin. Kalan farkı SmoothHeight yumuşatır. */}
+                <SmoothHeight>
+                  <CardContent className="space-y-1">
+                    {trendDiff !== null && trendDiff !== 0 ? (
+                      <p className={`text-xs font-semibold tabular-nums animate-in fade-in-0 duration-300 ${isPositiveTrend ? 'text-green-500' : 'text-destructive'}`}>
+                        {trendDiff > 0 ? '▲' : '▼'} {formatCompact(Math.abs(trendDiff))}
+                        <span className="font-normal text-muted-foreground ml-1">önceki dönemden</span>
+                      </p>
+                    ) : (
+                      <p className="text-xs invisible" aria-hidden>·</p>
+                    )}
+                    <p className="text-xs text-muted-foreground">{sub}</p>
+                  </CardContent>
+                </SmoothHeight>
               </Card>
             )
           })}
@@ -401,11 +460,13 @@ export default function DashboardPage() {
                 </Link>
               </div>
             </CardHeader>
-            <CardContent className="p-0">
-              {accounts.length === 0 ? (
+            <CardContent className="p-0"><SmoothHeight>
+              {!accountsReady ? (
+                <ListSkeleton rows={5} />
+              ) : accounts.length === 0 ? (
                 <p className="px-6 py-4 text-sm text-muted-foreground">Henüz hesap yok.</p>
               ) : (
-                <ul className="divide-y divide-border">
+                <ul className="divide-y divide-border animate-in fade-in-0 duration-300">
                   {accounts.map(a => (
                     <li key={a.id}>
                       <Link href={`/accounts/${a.id}`} className="flex items-center gap-3 px-6 py-3 hover:bg-muted/50 transition-colors">
@@ -422,7 +483,7 @@ export default function DashboardPage() {
                   ))}
                 </ul>
               )}
-            </CardContent>
+            </SmoothHeight></CardContent>
           </Card>
 
           {/* Recent Transactions */}
@@ -435,11 +496,13 @@ export default function DashboardPage() {
                 </Link>
               </div>
             </CardHeader>
-            <CardContent className="p-0">
-              {recent.length === 0 ? (
+            <CardContent className="p-0"><SmoothHeight>
+              {!txReady || !accountsReady ? (
+                <ListSkeleton rows={8} />
+              ) : recent.length === 0 ? (
                 <p className="px-6 py-4 text-sm text-muted-foreground">Henüz işlem yok.</p>
               ) : (
-                <ul className="divide-y divide-border">
+                <ul className="divide-y divide-border animate-in fade-in-0 duration-300">
                   {recent.map(tx => {
                     const cat       = categories.find(c => c.id === tx.categoryId)
                     const account   = allAccounts.find(a => a.id === tx.accountId)
@@ -492,7 +555,7 @@ export default function DashboardPage() {
                   })}
                 </ul>
               )}
-            </CardContent>
+            </SmoothHeight></CardContent>
           </Card>
         </div>
 
