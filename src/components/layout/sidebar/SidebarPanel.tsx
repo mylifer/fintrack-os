@@ -6,7 +6,7 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { PrivacyToggle } from '@/components/layout/PrivacyToggle'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { openCommandPalette, shortcutLabel } from '@/components/layout/command-palette/useCommandPalette'
 import { resolveBudgetCategories } from '@/lib/utils/calculations'
 import { formatCompact, formatWhole } from '@/lib/utils/currency'
@@ -214,8 +214,28 @@ export function SidebarPanel() {
      içeriğe yer açar). Kullanıcının kendi daraltma tercihi ayrıca saklanır;
      panel kapanınca menü o tercihe döner. */
   const { collapsed, setCollapsed } = useCollapsed()
-  const mini = collapsed || !!flyout
-  const expandRail = () => { setFlyout(null); setCollapsed(false) }
+  const rail = collapsed || !!flyout
+
+  /* Supabase deseni: daralmış menünün üstüne fare gelince menü yazılarıyla
+     açılır ve yan panelin ÜSTÜNE biner (sayfayı itmez); fare çekilince yine
+     daralır. Yerleşimdeki genişlik daralmış kalır, yalnız görünen katman
+     genişler. Kısa giriş gecikmesi: imleç menünün üstünden geçip panele
+     giderken menü boşuna açılıp kapanmasın. Yalnız fare için (dokunmada yok). */
+  const [peek, setPeek] = useState(false)
+  const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const onRailEnter = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse' || !rail) return
+    if (peekTimer.current) clearTimeout(peekTimer.current)
+    peekTimer.current = setTimeout(() => setPeek(true), 120)
+  }
+  const onRailLeave = () => {
+    if (peekTimer.current) clearTimeout(peekTimer.current)
+    setPeek(false)
+  }
+  useEffect(() => () => { if (peekTimer.current) clearTimeout(peekTimer.current) }, [])
+  const peeking = rail && peek
+  const mini = rail && !peek
+  const expandRail = () => { setPeek(false); setFlyout(null); setCollapsed(false) }
 
   /* Daralma/genişleme sırasında hiçbir şey sökülüp takılmaz (yükseklik ve
      konum sabit); yazılar yerinde söner, rozet yerine küçük nokta belirir. */
@@ -427,11 +447,23 @@ export function SidebarPanel() {
 
   return (
     <>
+    {/* Dış kutu yerleşimdeki yeri tutar (daralmışken 62 px); içteki katman
+        fareyle açıldığında yan panelin üstüne taşar. */}
     <aside
+      onPointerEnter={onRailEnter}
+      onPointerLeave={onRailLeave}
       className={[
-        'hidden lg:flex print:hidden flex-col h-screen sticky top-0 shrink-0 bg-sidebar border-r border-border',
-        `transition-[width] ${EASE} motion-reduce:transition-none overflow-x-clip`,
+        'hidden lg:block print:hidden h-screen sticky top-0 shrink-0 z-40',
+        `transition-[width] ${EASE} motion-reduce:transition-none`,
+        rail ? RAIL_W : 'w-64',
+      ].join(' ')}
+    >
+    <div
+      className={[
+        'absolute inset-y-0 left-0 flex flex-col bg-sidebar border-r border-border overflow-x-clip',
+        `transition-[width,box-shadow] ${EASE} motion-reduce:transition-none`,
         mini ? RAIL_W : 'w-64',
+        peeking ? 'shadow-2xl shadow-black/25' : '',
       ].join(' ')}
     >
       {/* ── Başlık: çalışma alanı + daraltma ──
@@ -452,11 +484,11 @@ export function SidebarPanel() {
         )}
         <button
           type="button"
-          onClick={() => setCollapsed(true)}
+          onClick={() => (peeking ? expandRail() : setCollapsed(true))}
           tabIndex={mini ? -1 : 0}
           aria-hidden={mini}
-          title="Kenar çubuğunu daralt"
-          aria-label="Kenar çubuğunu daralt"
+          title={peeking ? 'Kenar çubuğunu açık tut' : 'Kenar çubuğunu daralt'}
+          aria-label={peeking ? 'Kenar çubuğunu açık tut' : 'Kenar çubuğunu daralt'}
           className={`absolute right-3 top-5 w-8 h-8 rounded-[8px] flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors ${fade} ${mini ? 'pointer-events-none' : ''}`}
         >
           <PanelLeft size={18} strokeWidth={1.5} aria-hidden />
@@ -480,7 +512,8 @@ export function SidebarPanel() {
       </div>
 
       {/* ── Menü ── */}
-      <nav className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-3 flex flex-col px-3">
+      {/* Daralmışken kaydırma çubuğu gizli (fare tekerleği yine kaydırır) */}
+      <nav className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-3 flex flex-col px-3 ${rail ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : ''}`}>
         {NAV_GROUPS.map((group, gi) => (
           <div key={group.title} className="flex flex-col gap-px">
             {gi > 0 && groupTitle(group.title)}
@@ -587,6 +620,7 @@ export function SidebarPanel() {
           <span className={fade}>Çıkış Yap</span>
         </button>
       </div>
+    </div>
     </aside>
 
     {/* ── Yan sütun ──
