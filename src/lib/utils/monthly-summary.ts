@@ -1,5 +1,6 @@
 import { endOfMonth, format, getDaysInMonth, parseISO } from 'date-fns'
-import { calcPeriodFlow, excludeFuture, isRealizedInvestmentPnlTx, sumExpenseByKey } from './calculations'
+import { calcPeriodFlow, excludeFuture, isDebtCollectionTx, isRealizedInvestmentPnlTx, sumExpenseByKey } from './calculations'
+import { expandByCategory } from './categorySplits'
 import { collapseInstallments } from './installments'
 import { isReconciliation } from './reconciliation'
 import { baseAmount } from './fx'
@@ -69,6 +70,10 @@ export interface MonthlySummary {
   /** önceki aya göre en çok artan 3 kategori (tutar farkına göre) */
   increases: CategoryRow[]
   largestExpenses: Transaction[]
+  /** Ayın gider satırları, kategori dağılımıyla AYNI kuralla (çoklu kategori
+   *  paylarına açılmış, iade eksi). Bir kategorinin satırları toplandığında
+   *  o kategorinin tutarı çıkar — kategori detay penceresi bunu listeler. */
+  expenseItems: Transaction[]
 }
 
 function shiftMonth(my: MonthYear, delta: number): MonthYear {
@@ -174,6 +179,10 @@ export function buildMonthlySummary(
     .sort((a, b) => baseAmount(b) - baseAmount(a))
     .slice(0, 5)
 
+  const expenseItems = expandByCategory(curTxs)
+    .filter(t => t.type === 'expense' && !t.icon && !isReconciliation(t) && !isDebtCollectionTx(t))
+    .sort((a, b) => baseAmount(b) - baseAmount(a))
+
   return {
     current, previous, lastYear, partial, daysCounted, daysInMonth,
     dailyAvgExpense: daysCounted > 0 ? current.expense / daysCounted : 0,
@@ -182,5 +191,6 @@ export function buildMonthlySummary(
     accounts,
     increases,
     largestExpenses,
+    expenseItems,
   }
 }

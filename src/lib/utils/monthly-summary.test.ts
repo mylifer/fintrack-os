@@ -70,6 +70,15 @@ describe('buildMonthlySummary', () => {
     expect(accSum).toBeCloseTo(catSum)
   })
 
+  it('kategori detayı: kategorinin satırları toplamı kategori tutarına eşit', () => {
+    const s = buildMonthlySummary(ledger, { year: 2025, month: 9 }, cats, opts)
+    for (const c of s.categories) {
+      const items = s.expenseItems.filter(t => (t.categoryId ?? null) === c.categoryId)
+      expect(items.reduce((x, t) => x + t.amount, 0)).toBeCloseTo(c.amount)
+    }
+    expect(s.expenseItems.filter(t => t.categoryId === 'food').map(t => t.amount)).toEqual([6000, 4000])
+  })
+
   it('devam eden ay: kıyaslar aynı gün sayısına kırpılır, gelecek tarihli işlem sayılmaz', () => {
     const withFuture = [...ledger, tx({ amount: 999, date: '2025-09-25', categoryId: 'fun' })]
     const s = buildMonthlySummary(withFuture, { year: 2025, month: 9 }, cats, { includeRealizedPnl: true, asOf: '2025-09-15' })

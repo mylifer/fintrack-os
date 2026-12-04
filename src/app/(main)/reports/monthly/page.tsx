@@ -7,7 +7,8 @@ import { Header } from '@/components/layout/Header'
 import { PrintButton } from '@/components/layout/PrintSupport'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { ProgressBar } from '@/components/ui/ProgressBar'
-import { useTransactionStore, useCategoryStore, useBudgetStore, useSettingsStore, useAccountStore } from '@/store'
+import { useTransactionStore, useCategoryStore, useBudgetStore, useSettingsStore, useAccountStore, useUIStore } from '@/store'
+import { Modal } from '@/components/ui/Modal'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate, formatMonthYear, prevMonth, nextMonth, currentMonthYear, today } from '@/lib/utils/date'
@@ -15,7 +16,7 @@ import { enrichBudget, resolveBudgetCategories, isMonthlyCategoryBudget } from '
 import { collapseInstallments } from '@/lib/utils/installments'
 import { baseAmount } from '@/lib/utils/fx'
 import { pctChange } from '@/lib/utils/period-compare'
-import { buildMonthlySummary, type MonthFlow } from '@/lib/utils/monthly-summary'
+import { buildMonthlySummary, type CategoryRow, type MonthFlow } from '@/lib/utils/monthly-summary'
 import type { MonthYear } from '@/types'
 
 /* Aylık Özet — bir ayın tek sayfalık dökümü: gelir/gider/net/tasarruf oranı,
@@ -105,6 +106,14 @@ export default function MonthlySummaryPage() {
   const catById = useMemo(() => new Map(categories.map(c => [c.id, c])), [categories])
   const accById = useMemo(() => new Map(accounts.map(a => [a.id, a])), [accounts])
   const accTotal = summary.accounts.reduce((s, a) => s + a.amount, 0)
+  const openModal = useUIStore(s => s.openModal)
+
+  // Kategori detayı: satıra tıklayınca o ayın o kategorideki harcamaları.
+  const [openCat, setOpenCat] = useState<CategoryRow | null>(null)
+  const catItems = useMemo(
+    () => openCat ? summary.expenseItems.filter(t => (t.categoryId ?? null) === openCat.categoryId) : [],
+    [openCat, summary.expenseItems],
+  )
   const isFuture = my.year * 12 + my.month > currentMonthYear().year * 12 + currentMonthYear().month
   const { current: cur, previous: prev, lastYear: ly } = summary
   const exceeded = monthBudgets.filter(b => b.status === 'exceeded').length
@@ -193,11 +202,18 @@ export default function MonthlySummaryPage() {
                   const share = topTotal > 0 ? (c.amount / topTotal) * 100 : 0
                   const change = c.change === null ? null : Math.round(c.change)
                   return (
-                    <tr key={c.categoryId ?? 'none'} className="border-t border-border/50 first:border-t-0">
+                    <tr
+                      key={c.categoryId ?? 'none'}
+                      onClick={() => setOpenCat(c)}
+                      className="border-t border-border/50 first:border-t-0 cursor-pointer hover:bg-secondary/40 transition-colors"
+                    >
                       <td className="py-2 pr-3">
                         <div className="flex items-center gap-2 min-w-0">
                           <CatMark icon={cat?.icon} color={c.color} />
-                          <span className="truncate">{c.name}</span>
+                          {/* Klavyeyle de açılsın diye ad bir düğme; tıklama satırın tamamında */}
+                          <button type="button" onClick={e => { e.stopPropagation(); setOpenCat(c) }} className="truncate text-left hover:underline focus-visible:underline outline-none">
+                            {c.name}
+                          </button>
                           <span className="text-xs text-muted-foreground">%{Math.round(share)}</span>
                         </div>
                       </td>
@@ -302,6 +318,50 @@ export default function MonthlySummaryPage() {
           </Section>
         )}
       </div>
+
+      <Modal open={!!openCat} onClose={() => setOpenCat(null)} title={openCat ? `${openCat.name} · ${formatMonthYear(my)}` : undefined} size="lg">
+        {openCat && (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <div>
+                <div className="text-2xl font-semibold tabular-nums">{formatCurrency(openCat.amount)}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  {catItems.length} harcama · önceki ay {formatCurrency(openCat.prevAmount)}
+                </div>
+              </div>
+            </div>
+            <ul className="flex flex-col -mx-2">
+              {catItems.map((t, i) => {
+                const acc = accById.get(t.accountId)
+                const amt = baseAmount(t)
+                return (
+                  <li key={`${t.id}:${i}`}>
+                    <button
+                      type="button"
+                      onClick={() => { setOpenCat(null); openModal('edit-transaction', { id: t.id }) }}
+                      className="w-full flex items-center gap-3 px-2 py-2.5 rounded-lg text-left text-sm hover:bg-secondary/60 transition-colors"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate">{t.description || openCat.name}</div>
+                        <div className="text-xs text-muted-foreground truncate flex items-center gap-1.5">
+                          <span>{formatDate(t.date.slice(0, 10), 'd MMMM')}</span>
+                          {acc && <><span aria-hidden>·</span><AccountAvatar account={acc} size="xs" /><span className="truncate">{acc.name}</span></>}
+                        </div>
+                      </div>
+                      <span className={`font-semibold tabular-nums whitespace-nowrap ${amt < 0 ? 'text-green-600' : ''}`}>
+                        {amt < 0 ? `+${formatCurrency(-amt)}` : formatCurrency(amt)}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            {catItems.some(t => baseAmount(t) < 0) && (
+              <p className="text-xs text-muted-foreground">Yeşil tutarlar iadedir; toplamdan düşülür.</p>
+            )}
+          </div>
+        )}
+      </Modal>
     </>
   )
 }
