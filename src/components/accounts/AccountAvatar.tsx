@@ -72,6 +72,9 @@ export function AccountAvatar({ account, size = 'md', className = '' }: Props) {
       box={s.box}
       className={className}
       fallbackBg={account.color}
+      // Kullanıcının yüklediği/verdiği görsel saydam görünür; banka favicon'u
+      // beyaz zeminli kalır (çoğu küçük ve zeminsiz tasarlanmamış).
+      transparent={!!ownIcon && iconSrc === ownIcon}
       fallback={<span className={`${s.text} font-bold text-white`}>{initial}</span>}
     />
   )
