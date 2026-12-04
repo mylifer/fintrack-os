@@ -294,26 +294,34 @@
   body { background: #fff !important; }
 }
 
-/* Grafik iskeleti (ChartSkeleton) — "Kalem": çizgi kendini çizer, altı dolar,
-   sonra söner ve baştan başlar; çubuklar sırayla büyür. Hepsi aynı 2.8 sn
-   döngüde. Hareket azaltma tercihinde genel kural animasyonları durdurur. */
-.kalem-line {
-  fill: none; stroke: var(--foreground); stroke-width: 2; stroke-linecap: round;
-  stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0.55;
-  animation: kalem-draw 2.8s cubic-bezier(.65, 0, .35, 1) infinite;
+/* Grafik iskeleti (ChartSkeleton) — "Kenar ışını": içerik sakin nefes alır,
+   kartın kenarında ince bir ışık dolaşır.
+   Neden yalnız transform/opacity: bunları ekran kartı (compositor) oynatır;
+   veri yüklenirken ana iş parçacığı meşgul olsa da, kart 2560 px genişlikte
+   olsa da kare atlamaz. Eski "Kalem" stroke-dashoffset canlandırıyordu — her
+   karede yeniden boyama, ultrawide ekranda kesik kesik görünüyordu.
+   Işın, iskeleti taşıyan kartın (konumlu en yakın ata) kenarına oturur. */
+[data-slot="card"]:has(.skel-beam) { position: relative; }
+.skel-beam {
+  position: absolute; inset: -1px; z-index: 1; pointer-events: none;
+  border-radius: var(--radius-xl); overflow: hidden; padding: 1.5px;
+  container-type: size;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.kalem-ring { stroke-width: 12; stroke-linecap: butt; opacity: 0.35; animation-name: kalem-draw-ring; }
-.kalem-fill {
-  fill: color-mix(in oklab, var(--foreground) 14%, transparent); opacity: 0;
-  animation: kalem-fill 2.8s ease infinite;
+.skel-beam > span {
+  position: absolute; left: 50%; top: 50%;
+  width: hypot(100cqw, 100cqh); aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(from 0deg, transparent 0 70%, color-mix(in oklab, var(--primary) 35%, transparent) 82%, var(--primary) 89%, transparent 93% 100%);
+  will-change: transform;
+  animation: skel-spin 3.4s linear infinite;
 }
-.kalem-grow { transform-origin: bottom; animation: kalem-grow 2.8s cubic-bezier(.65, 0, .35, 1) infinite; }
-@keyframes kalem-draw { 0% { stroke-dashoffset: 1; opacity: .55 } 55% { stroke-dashoffset: 0; opacity: .55 } 85%, 100% { stroke-dashoffset: 0; opacity: 0 } }
-@keyframes kalem-draw-ring { 0% { stroke-dashoffset: 1; opacity: .35 } 55% { stroke-dashoffset: 0; opacity: .35 } 85%, 100% { stroke-dashoffset: 0; opacity: 0 } }
-@keyframes kalem-fill { 0%, 35% { opacity: 0 } 60% { opacity: .5 } 85%, 100% { opacity: 0 } }
-@keyframes kalem-grow { 0% { transform: scaleY(0); opacity: 1 } 45% { transform: scaleY(1); opacity: 1 } 80%, 100% { transform: scaleY(1); opacity: 0 } }
+.skel-breathe { animation: skel-breathe 3.4s ease-in-out infinite; }
+@keyframes skel-spin { to { transform: rotate(1turn); } }
+@keyframes skel-breathe { 0%, 100% { opacity: 1 } 50% { opacity: .45 } }
 @media (prefers-reduced-motion: reduce) {
-  .kalem-line, .kalem-fill, .kalem-grow { animation: none !important; }
-  .kalem-line { stroke-dashoffset: 0; }
-  .kalem-fill { opacity: .5; }
+  .skel-beam > span, .skel-breathe { animation: none !important; }
+  .skel-beam { display: none; }
 }

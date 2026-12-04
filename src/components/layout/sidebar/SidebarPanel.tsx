@@ -202,7 +202,12 @@ export function SidebarPanel() {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [flyout])
-  const { collapsed: mini, setCollapsed } = useCollapsed()
+  /* Supabase deseni: yan panel açıkken ana menü ikonlara daralır (panel
+     içeriğe yer açar). Kullanıcının kendi daraltma tercihi ayrıca saklanır;
+     panel kapanınca menü o tercihe döner. */
+  const { collapsed, setCollapsed } = useCollapsed()
+  const mini = collapsed || !!flyout
+  const expandRail = () => { setFlyout(null); setCollapsed(false) }
   const { favorites: savedFavs, setFavorites } = useFavorites()
 
   const activeHref = activeNavHref(pathname)
@@ -272,12 +277,11 @@ export function SidebarPanel() {
   const sectionActive = (item: NavItem) =>
     item.expand === 'accounts' ? isOnAccounts : item.expand === 'budgets' ? isOnBudgets : inSection(item.href)
 
-  /* Paneli olan satır iki iş yapar (Linear, Notion, Stripe'taki gibi):
-     bölümün genel sayfasına gider VE yan paneli açar. Böylece panelde
-     "Tüm Hesaplar / Tüm İşlemler" gibi menü öğesini tekrar eden bir satıra
-     gerek kalmaz; panel yalnız bölümün İÇERİĞİNİ (hesaplar, alt sayfalar)
-     gösterir. Zaten bu bölümdeysen yalnız panel açılır; panel açıkken tekrar
-     tıklamak onu kapatır. */
+  /* Paneli olan satır (Supabase'deki gibi) bölümün genel sayfasına gider ve
+     yan paneli açar. Panel bir menü kopyası değil: en üstünde bölümün adı
+     tıklanmayan bir BAŞLIK olarak durur, altında yalnız bölümün içeriği
+     (hesaplar, bütçeler, alt sayfalar) listelenir. Panel X, Esc ya da bölüm
+     dışına çıkınca kapanır. */
   function panelRow(item: NavItem) {
     const open = flyout === item.href
     const active = open || (!flyout && sectionActive(item))
@@ -288,9 +292,7 @@ export function SidebarPanel() {
         href={item.href}
         onClick={e => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
-          if (open) { e.preventDefault(); setFlyout(null); return }
           setFlyout(item.href)
-          if (sectionActive(item)) e.preventDefault()
         }}
         aria-expanded={open}
         aria-controls="sidebar-flyout"
@@ -420,7 +422,7 @@ export function SidebarPanel() {
         {mini ? (
           <button
             type="button"
-            onClick={() => setCollapsed(false)}
+            onClick={expandRail}
             title="Kenar çubuğunu genişlet"
             aria-label="Kenar çubuğunu genişlet"
             className="w-8 h-8 rounded-[8px] bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold"
@@ -434,7 +436,7 @@ export function SidebarPanel() {
         )}
         <button
           type="button"
-          onClick={() => setCollapsed(!mini)}
+          onClick={() => (mini ? expandRail() : setCollapsed(true))}
           title={mini ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'}
           aria-label={mini ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'}
           className="w-8 h-8 rounded-[8px] flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors flex-shrink-0"
@@ -575,18 +577,9 @@ export function SidebarPanel() {
         {shownItem && (
           // Bölümler arası geçişte içerik yumuşakça yer değiştirir.
           <div key={shownItem.href} className="flex flex-col min-h-0 h-full animate-in fade-in-0 duration-200 motion-reduce:animate-none">
-            <div className="px-4 pt-5 pb-3 flex items-center gap-2 flex-shrink-0">
-              {/* Başlık bölümün genel sayfasına gider (ayrı bir "Tüm …" satırı yok). */}
-              <Link
-                href={shownItem.href}
-                aria-current={pathname === shownItem.href ? 'page' : undefined}
-                title={`${shownItem.label} sayfasına git`}
-                className="group/title flex-1 min-w-0 flex items-center gap-2 -ml-1.5 px-1.5 h-8 rounded-lg hover:bg-secondary/60 transition-colors"
-              >
-                {(() => { const C = NAV_ICONS[shownItem.href] ?? Circle; return <C size={17} strokeWidth={1.75} className="text-primary flex-shrink-0" aria-hidden /> })()}
-                <span className="min-w-0 truncate text-[15px] font-bold tracking-tight text-foreground">{shownItem.label}</span>
-                <ChevronRight size={15} strokeWidth={1.75} className="flex-shrink-0 text-muted-foreground opacity-0 -translate-x-1 transition-all duration-150 group-hover/title:opacity-100 group-hover/title:translate-x-0" aria-hidden />
-              </Link>
+            <div className="h-[76px] px-4 flex items-center gap-2 flex-shrink-0 border-b border-border">
+              {/* Bölümün adı: tıklanan bir menü öğesi DEĞİL, panelin başlığı. */}
+              <h2 className="flex-1 min-w-0 truncate text-base font-semibold tracking-tight text-foreground">{shownItem.label}</h2>
               <button
                 type="button"
                 onClick={close}
@@ -597,7 +590,7 @@ export function SidebarPanel() {
                 <X size={16} strokeWidth={1.5} aria-hidden />
               </button>
             </div>
-            <nav className="flex-1 min-h-0 overflow-y-auto px-2 pb-4 flex flex-col gap-0.5">
+            <nav className="flex-1 min-h-0 overflow-y-auto px-2 pt-3 pb-4 flex flex-col gap-0.5">
               {flyoutBody(shownItem.href)}
             </nav>
           </div>
