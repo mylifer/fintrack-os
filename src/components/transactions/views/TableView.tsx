@@ -4,8 +4,9 @@ import { TransactionList } from '@/components/transactions/TransactionList'
 import type { TxViewProps } from './shared'
 
 /* ── Tablo görünümü ──────────────────────────────────────────────────────────
-   Mevcut defter tablosu — sütunlu, güncel bakiyeli, toplu seçim destekli.
-   Varsayılan görünüm; gün kartı görünümü buna alternatiftir. */
+   Hesap detayındaki defter tablosu — sütunlu, güncel bakiyeli, toplu seçim
+   destekli. Tek görünüm: "Ayraçsız" ve "Tarih Kolonu" alternatifleri
+   kullanıcının isteğiyle kaldırıldı (Aralık 2026). */
 export function TableView({
   transactions, account, projectedIds, plannedTxs, sort,
   emptyTitle, emptyDescription, onPersonClick, heightClass,

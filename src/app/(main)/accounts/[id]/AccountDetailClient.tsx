@@ -25,8 +25,7 @@ import { AccountFormModal }   from '@/components/accounts/AccountFormModal'
 import { CardStatementPanel } from '@/components/accounts/CardStatementPanel'
 import { DepositPanel } from '@/components/accounts/DepositPanel'
 import { TX_SORT_OPTIONS, type TxSortOption } from '@/components/transactions/TransactionList'
-import { TxViewsShell } from '@/components/transactions/views/TxViewsShell'
-import { DEFAULT_TX_VIEW, type TxViewId } from '@/lib/tx-view'
+import { TableView } from '@/components/transactions/views/TableView'
 import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
 import { useTxSelection } from '@/lib/hooks/useTxSelection'
 import { useWorkspaceSwitchFallback } from '@/lib/hooks/useWorkspaceSwitchFallback'
@@ -39,14 +38,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 type PersonFilter = { id: string; name: string } | null
 
-export default function AccountDetailClient({
-  id,
-  initialView = DEFAULT_TX_VIEW,
-}: {
-  id: string
-  /** Sunucuda çerezden okunan işlem listesi görünümü (bkz. lib/tx-view.ts). */
-  initialView?: TxViewId
-}) {
+export default function AccountDetailClient({ id }: { id: string }) {
   const accounts      = useAccountStore(s => s.accounts)
   const accountsReady = useAccountStore(s => s.ready)
   const txsReady      = useTransactionStore(s => s.ready)
@@ -391,11 +383,12 @@ export default function AccountDetailClient({
         </div>
       )}
 
-      {/* Transaction list — Tablo / Gün Kartı arasında geçilebilir. İkisi de AYNI
-          listeyi alır: gerçekleşen + gelecek (planlanan) işlemler. */}
+      {/* İşlem tablosu: gerçekleşen + gelecek (planlanan) işlemler. Yükseklik
+          viewport'a göre: 220px liste öncesi sabit krom (başlık + dönem + hesap
+          özeti + filtreler); sayfa kolonu `min-h-screen` olduğu için h-full çöker. */}
       <div className="flex-1 overflow-auto">
-        <TxViewsShell
-          initialView={initialView}
+        <TableView
+          heightClass="h-[calc(100vh-220px)]"
           transactions={filteredTxs}
           account={account}
           projectedIds={projectedIds}

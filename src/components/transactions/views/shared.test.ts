@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { compareByAmount, sortWithinDay } from './shared'
+import { compareByAmount } from './shared'
 import { setBaseRates } from '@/lib/utils/fx'
 import type { Transaction } from '@/types'
 
@@ -18,8 +18,8 @@ describe('compareByAmount — para birimine duyarlı tutar sıralaması', () => 
   it('$100, ₺500\'ün üstünde sıralanır (₺ karşılığıyla kıyas)', () => {
     const usd = tx({ id: 'usd', amount: 100, currency: 'USD' })
     const tl  = tx({ id: 'tl', amount: 500 })
-    expect(sortWithinDay([tl, usd], 'amount-desc').map(t => t.id)).toEqual(['usd', 'tl'])
-    expect(sortWithinDay([usd, tl], 'amount-asc').map(t => t.id)).toEqual(['tl', 'usd'])
+    expect([tl, usd].sort((a, b) => compareByAmount(a, b, 'amount-desc')).map(t => t.id)).toEqual(['usd', 'tl'])
+    expect([usd, tl].sort((a, b) => compareByAmount(a, b, 'amount-asc')).map(t => t.id)).toEqual(['tl', 'usd'])
   })
 
   it('kayıtlı amountTry anlık görüntüsü önceliklidir ve işaret yok sayılır', () => {
