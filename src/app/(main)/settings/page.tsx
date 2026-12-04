@@ -14,6 +14,7 @@ import { PrivacySettings } from '@/components/settings/PrivacySettings'
 import { AppearanceSettings } from '@/components/settings/AppearanceSettings'
 import { InvestmentsViewSettings } from '@/components/settings/InvestmentsViewSettings'
 import { FundTaxSettings } from '@/components/settings/FundTaxSettings'
+import { ActivityLogCard } from '@/components/settings/ActivityLogCard'
 import { ErrorLogsCard } from '@/components/settings/ErrorLogsCard'
 import { InstallmentSplitRepair } from '@/components/settings/InstallmentSplitRepair'
 import { RefundSignRepair } from '@/components/settings/RefundSignRepair'
@@ -386,6 +387,11 @@ export default function SettingsPage() {
         <section id="yedekleme" className="scroll-mt-40 lg:scroll-mt-28">
           {/* Backup */}
           <BackupManager />
+        </section>
+
+        <section id="islem-kaydi" className="scroll-mt-40 lg:scroll-mt-28">
+          {/* İşlem kaydı — son 90 günün eylemleri, geri alınabilir (0030) */}
+          <ActivityLogCard />
         </section>
 
         <section id="hata-kayitlari" className="scroll-mt-40 lg:scroll-mt-28">

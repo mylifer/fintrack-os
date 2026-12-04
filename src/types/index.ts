@@ -561,6 +561,41 @@ export interface TransactionHistoryEntry {
   deleted_at?: string | null    // Tombstone (C3)
 }
 
+// ─── İşlem kaydı (activity log) — tüm tabloların denetim satırı ──────────────
+
+/** Uygulamadaki HER kayıt değişikliğinin zaman damgalı satırı (Ayarlar →
+ *  İşlem Kaydı). Sync engine'in yerel yazma primitive'leri ana yazmayla AYNI
+ *  IndexedDB işleminde üretir (bkz. src/lib/sync/activity.ts). Geri alma için
+ *  değişen alanların TAM eski/yeni değerleri tutulur. */
+export interface ActivityLogEntry {
+  id: string
+  /** Değişikliğin anı — ISO zaman damgası */
+  at: string
+  /** Değişen kaydın tablosu (SyncTable adı: 'accounts', 'transactions'…) */
+  entity: string
+  entityId: string
+  /** Kaydın o anki okunur adı (hesap adı, işlem açıklaması…) */
+  label?: string | null
+  action: TxHistoryAction
+  source?: TxHistorySource | null
+  /** alan adı → [eski, yeni]; TAM değerler (çok uzunsa kırpılır, bkz. partial) */
+  changes?: Record<string, [unknown, unknown]> | null
+  /** Aynı yazma çağrısında doğan satırların ortak kimliği (toplu işlemler) */
+  batchId?: string | null
+  /** Yazmadan sonra kaydın `updatedAt` damgası — geri almada "sonra değişti mi?" */
+  rowUpdatedAt?: string | null
+  /** Bir değer sınırı aştığı için kırpıldı → bu satır geri alınamaz */
+  partial?: boolean | null
+  /** Bu satır bir geri almanın sonucuysa, geri alınan toplu işlemin batchId'si */
+  undoOf?: string | null
+  /** Kısa cihaz etiketi ("Chrome · macOS") */
+  device?: string | null
+  createdAt?: string
+  updatedAt?: string
+  workspaceId?: string | null
+  deleted_at?: string | null
+}
+
 // ─── Sync outbox (C1 — durable offline writes) ──────────────────────────────
 
 /** A pending mutation awaiting push to Supabase. One entry per (table, entity):

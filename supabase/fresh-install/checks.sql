@@ -183,6 +183,16 @@ do $$ begin
   end if;
 end $$;
 
+-- 6b. İşlem kaydı (0030): RLS zorlanmış, paylaşım temizliği kapsıyor
+do $$ begin
+  if (select relforcerowsecurity from pg_class where relnamespace = 'public'::regnamespace and relname = 'activity_log') is not true then
+    raise exception 'activity_log FORCE RLS değil';
+  end if;
+  if position('activity_log' in pg_get_functiondef('public.create_workspace_invite(text,text)'::regprocedure)) = 0 then
+    raise exception 'create_workspace_invite activity_log temizliğini kapsamıyor';
+  end if;
+end $$;
+
 -- 7. Girişsiz erişim reddedilir
 begin;
 set local role anon;

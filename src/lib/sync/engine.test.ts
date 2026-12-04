@@ -77,6 +77,7 @@ const tables = {
   paymentPlans: new FakeTable(), paymentOccurrences: new FakeTable(), savingsGoals: new FakeTable(),
   transactionRules: new FakeTable(),
   transactionHistory: new FakeTable(),
+  activityLog: new FakeTable(),
   _outbox: new FakeTable(),
 }
 
@@ -349,9 +350,9 @@ describe('salt okuma alanı — yazma yerel katmanda reddedilir', () => {
   it('dropReadOnlyPending salt okumaya düşen alanın bekleyen yazmalarını ve yerel satırlarını düşürür', async () => {
     await localUpsert('transactions', tx('t-ro', { workspaceId: RO }))
     await localUpsert('transactions', tx('t-me', { workspaceId: 'ws-me' }))
-    // 2 girdi düşer: satırın kendisi + o satırın geçmiş satırı (ikisi de salt
-    // okuma alanına ait, ikisi de buluta itilemez).
-    expect(await dropReadOnlyPending([RO])).toBe(2)
+    // 3 girdi düşer: satırın kendisi + o satırın geçmiş satırı + işlem kaydı
+    // satırı (hepsi salt okuma alanına ait, hiçbiri buluta itilemez).
+    expect(await dropReadOnlyPending([RO])).toBe(3)
     expect(await txTable.get('t-ro')).toBeUndefined()
     expect((await entriesOf('transactions')).map(e => e.id)).toEqual(['transactions:t-me'])
   })
@@ -741,8 +742,8 @@ describe('senkron bütünlüğü — updatedAt, silme/düzenleme çakışması, 
 
   it('"updatedAt" sütunu yoksa (0016 öncesi) alan atılıp yeniden gönderilir, tablo hatırlanır', async () => {
     const calls: Record<string, unknown>[] = []
-    upsertImpl = async (_t, payload) => {
-      calls.push({ ...payload })
+    upsertImpl = async (t, payload) => {
+      if (t === 'people') calls.push({ ...payload })   // işlem kaydı satırı ayrı tablo
       return 'updatedAt' in payload
         ? { error: { code: 'PGRST204', message: "Could not find the 'updatedAt' column of 'people' in the schema cache" } as { message: string } }
         : { error: null }
@@ -852,8 +853,8 @@ describe('paylaşılan alanlar (0021)', () => {
 
     const removed = await purgeWorkspacesLocal(['ws-aile'])
 
-    // 4 satır: işlem + hesap + alan + o işlemin geçmiş satırı
-    expect(removed).toBe(4)
+    // 5 satır: işlem + hesap + alan + o işlemin geçmiş satırı + işlem kaydı satırı
+    expect(removed).toBe(5)
     expect([...txTable.rows.keys()]).toEqual(['t-benim'])
     expect([...tables.workspaces.rows.keys()]).toEqual(['ws-benim'])
     expect(tables.accounts.rows.size).toBe(0)
@@ -964,5 +965,51 @@ describe('işlem geçmişi — merkezde yazılır', () => {
     await expect(localPatch('transactions', 't1', { amount: 1 })).rejects.toThrow(/salt okuma/)
     expect(await historyTable.count()).toBe(0)
     expect(await pendingCount()).toBe(0)
+  })
+})
+
+describe('işlem kaydı (activity log) — her tabloda merkezde yazılır', () => {
+  const activity = tables.activityLog
+  const rows = async () => (await activity.toArray()) as Array<Record<string, unknown>>
+
+  it('işlem dışı bir tabloya yazma da kayda girer; değişen alanlar TAM değerle tutulur', async () => {
+    await localUpsert('accounts', { id: 'a1', name: 'Garanti', initialBalance: 100, workspaceId: 'ws-1' })
+    const longNote = 'x'.repeat(800)                   // işlem geçmişinin 500 sınırını aşar
+    await localPatch('accounts', 'a1', { name: 'Garanti Bonus', note: longNote })
+    const [create, update] = (await rows()).sort((a, b) => String(a.at).localeCompare(String(b.at)) || (a.action === 'create' ? -1 : 1))
+    expect(create).toMatchObject({ entity: 'accounts', entityId: 'a1', action: 'create', label: 'Garanti' })
+    expect(update).toMatchObject({ action: 'update', label: 'Garanti Bonus' })
+    expect((update.changes as Record<string, unknown[]>).name).toEqual(['Garanti', 'Garanti Bonus'])
+    expect((update.changes as Record<string, unknown[]>).note[1]).toBe(longNote)
+    expect(update.partial).toBeNull()
+    expect(update.rowUpdatedAt).toBe((await tables.accounts.get('a1'))!.updatedAt)
+    expect(await pendingOf('activity_log')).toBe(2)
+  })
+
+  it('tek çağrıdaki satırlar ortak batchId taşır; ayrı çağrılar ayrı', async () => {
+    await localBulkUpsert('people', [{ id: 'p1', name: 'Ali' }, { id: 'p2', name: 'Veli' }])
+    await localUpsert('people', { id: 'p3', name: 'Can' })
+    const r = await rows()
+    const b1 = r.find(x => x.entityId === 'p1')!.batchId
+    expect(r.find(x => x.entityId === 'p2')!.batchId).toBe(b1)
+    expect(r.find(x => x.entityId === 'p3')!.batchId).not.toBe(b1)
+  })
+
+  it('localBatch: tablolar arası toplu işlem tek grup; geri alma kaynağı ve undoOf yazılır', async () => {
+    await localBatch([
+      { kind: 'upsert', table: 'accounts', entity: { id: 'a9', name: 'Nakit' } as { id: string } },
+      { kind: 'upsert', table: 'transactions', entity: tx('t9', { accountId: 'a9' }) },
+    ], { source: 'undo', undoOf: 'b-eski' })
+    const r = await rows()
+    expect(r).toHaveLength(2)
+    expect(new Set(r.map(x => x.batchId)).size).toBe(1)
+    expect(r.every(x => x.source === 'undo' && x.undoOf === 'b-eski')).toBe(true)
+  })
+
+  it('değişmeyen yazma ve çalışma alanı yazması kayda girmez', async () => {
+    await localUpsert('people', { id: 'p1', name: 'Ali' })
+    await localPatch('people', 'p1', { name: 'Ali' })
+    await localUpsert('workspaces', { id: 'ws-x', name: 'Aile', isDefault: false })
+    expect((await rows()).map(x => x.action)).toEqual(['create'])
   })
 })

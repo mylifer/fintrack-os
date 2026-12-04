@@ -8,6 +8,7 @@ import {
 import { useRulesStore } from '@/store/rules.store'
 import { runCategoryRestructurePass } from '@/lib/category-restructure'
 import type { SyncTable } from '@/lib/sync/engine'
+import { pruneActivityLog } from '@/store/activity-log.store'
 
 /* Tüm veri store'larını (fiyat feed'i / sync altyapısı HARİÇ — bunlar
    workspace'e özgü değil, uygulama ömrü boyunca bir kez kurulur) yeniden
@@ -55,6 +56,9 @@ export async function reloadAllStores(): Promise<void> {
 
   const { transactions } = useTransactionStore.getState()
   recomputeBalances(transactions)
+
+  // İşlem kaydının 90 günden eski yerel satırları — arka planda, sessiz.
+  void pruneActivityLog()
 }
 
 /** Tek bir tablonun store'unu yeniden yükler — canlı senkron (sync/realtime)
@@ -87,6 +91,8 @@ export async function reloadTable(table: SyncTable): Promise<void> {
     // kaydın geçmişini açınca — bkz. store/transaction-history.store.ts).
     // Dolayısıyla canlı senkron bildirimi gelince yenilenecek bir store yok.
     case 'transaction_history':    break
+    // İşlem Kaydı da talep üzerine okunur (Ayarlar → İşlem Kaydı).
+    case 'activity_log':           break
     case 'workspaces': {
       const before = useWorkspaceStore.getState().activeId
       await useWorkspaceStore.getState().load()
