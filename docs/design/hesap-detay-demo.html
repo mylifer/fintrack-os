@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hesap Detayı Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<style>
+/* Demo: hesap detayı — (1) işlem listesi kart çerçevesinde, içgörü kartlarına
+   16 px aralıkla yaslı; (2) Ekstre bölümü sayfadan kalktı, "Ekstre" düğmesi
+   açılır pencerede gösteriyor. Veriler örnektir. */
+:root{
+  --bg:#f4f4f1; --card:#ffffff; --line:#e3e3df; --soft:#f1f1ee; --hover:#f6f6f3;
+  --fg:#151514; --muted:#64645f; --faint:#8a8a85;
+  --accent:#2bd4d8; --accent-ink:#06393b; --accent-soft:#e3f8f8; --accent-text:#0a7478;
+  --violet:#5b4cff; --red:#dc2626; --red-soft:#fdecec; --green:#15803d; --green-soft:#e7f6ec;
+  --amber:#b45309; --amber-soft:#fdf3e3; --future:#eef6fb; --future-ink:#0284c7;
+  --font:"Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f0f0e; --card:#1b1b19; --line:#2e2e2b; --soft:#232321; --hover:#222220;
+  --fg:#f1f1ee; --muted:#a3a39d; --faint:#7d7d77;
+  --accent-soft:#123637; --accent-text:#5fe3e6; --red:#f87171; --red-soft:#3a1d1d;
+  --green:#4ade80; --green-soft:#16301f; --amber:#fbbf24; --amber-soft:#3a2c12;
+  --future:#14232c; --future-ink:#7dd3fc; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f0f0e; --card:#1b1b19; --line:#2e2e2b; --soft:#232321; --hover:#222220;
+  --fg:#f1f1ee; --muted:#a3a39d; --faint:#7d7d77;
+  --accent-soft:#123637; --accent-text:#5fe3e6; --red:#f87171; --red-soft:#3a1d1d;
+  --green:#4ade80; --green-soft:#16301f; --amber:#fbbf24; --amber-soft:#3a2c12;
+  --future:#14232c; --future-ink:#7dd3fc; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+
+/* Demo çubuğu */
+.demobar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 16px;background:var(--fg);color:var(--bg);font-size:13px}
+.demobar b{font-weight:600}
+.seg{display:inline-flex;gap:2px;background:rgba(255,255,255,.12);border-radius:10px;padding:2px}
+.seg button{border:0;background:transparent;color:inherit;padding:5px 10px;border-radius:8px;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--bg);color:var(--fg)}
+.demobar .note{opacity:.75}
+
+/* Uygulama iskeleti */
+.frame{margin:0 auto;transition:max-width .2s}
+.frame.phone{max-width:393px;border-left:1px solid var(--line);border-right:1px solid var(--line);min-height:100vh}
+@media (max-width:699px){.frame.phone{border:0}}
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+.phone .app{grid-template-columns:minmax(0,1fr)}
+.side{border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.phone .side{display:none}
+.side .ws{font-weight:600;padding:4px 8px 14px}
+.side a{display:block;padding:7px 10px;border-radius:10px;color:var(--fg);text-decoration:none}
+.side a.on{background:var(--soft);font-weight:500}
+.side .grp{font-size:12px;color:var(--muted);padding:14px 10px 4px}
+main{min-width:0}
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--line)}
+.top h1{font-size:16px;font-weight:600;margin:0}
+.btn-primary{border:0;background:var(--accent);color:var(--accent-ink);font-weight:600;border-radius:12px;padding:9px 14px}
+.tabs{display:flex;gap:4px;padding:10px 24px;border-bottom:1px solid var(--line);overflow-x:auto;font-size:13px}
+.tabs span{padding:5px 10px;border-radius:8px;color:var(--muted);white-space:nowrap}
+.tabs span.on{background:var(--soft);color:var(--fg);font-weight:500}
+
+/* Hesap özeti */
+.hero{background:var(--card);border-bottom:1px solid var(--line);padding:20px 24px}
+.hero-row{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.who{display:flex;gap:12px;align-items:center}
+.avatar{width:48px;height:48px;border-radius:14px;background:#0f5132;color:#fff;display:grid;place-items:center;font-weight:700}
+.name{font-weight:600;font-size:15px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;border-radius:999px;padding:2px 8px;background:var(--accent);color:var(--accent-ink)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:7px 12px;font-weight:500;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--hover)}
+.btn .pill{font-size:12px;font-weight:600;border-radius:999px;padding:1px 7px;background:var(--amber-soft);color:var(--amber)}
+.btn.new{box-shadow:0 0 0 2px var(--accent)}
+.bal{font-size:30px;margin:14px 0 10px}
+.util{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:6px}
+.bar{height:6px;background:var(--soft);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green);border-radius:999px}
+.stats{display:flex;gap:24px;border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.stats .k{font-size:12px;color:var(--muted)}
+.stats .v{font-weight:500}
+
+/* Filtreler */
+.filters{display:flex;flex-wrap:wrap;gap:8px;padding:12px 24px;border-bottom:1px solid var(--line)}
+.filters .search{flex:1;min-width:180px;color:var(--faint);padding:8px 12px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 10px;font-size:13px}
+
+/* İçerik: liste kartı + içgörü kartları */
+.content{display:grid;gap:16px;padding:16px 24px 32px;align-items:start}
+@media (min-width:1500px){.content{grid-template-columns:minmax(0,1fr) 340px}}
+.phone .content{grid-template-columns:minmax(0,1fr);padding:12px 12px 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px}
+.list{overflow:hidden}
+.thead,.row{display:grid;grid-template-columns:minmax(200px,2.4fr) minmax(110px,1.2fr) minmax(100px,1fr) 110px 110px;align-items:center;gap:8px}
+.thead{padding:12px 20px;font-size:12px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--line)}
+.thead .r,.row .r{text-align:right}
+.day{padding:14px 20px 6px;font-size:12px;font-weight:500;color:var(--muted)}
+.row{padding:10px 20px;border-top:1px solid var(--soft)}
+.day + .row{border-top:0}
+.row:hover{background:var(--hover)}
+.row.future{background:var(--future)}
+.desc{display:flex;flex-direction:column;min-width:0}
+.desc b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desc small{font-size:12px;color:var(--muted)}
+.cat{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--soft);border-radius:999px;padding:3px 10px;width:max-content;max-width:100%}
+.cat i{width:7px;height:7px;border-radius:50%;flex:none}
+.amt{font-weight:600}
+.bakiye{color:var(--faint)}
+.band{display:flex;align-items:center;gap:10px;padding:12px 20px 4px}
+.band span{font-size:12px;font-weight:500;border-radius:999px;padding:3px 10px;background:var(--future);color:var(--future-ink)}
+.band span.past{background:var(--soft);color:var(--muted)}
+.band hr{flex:1;border:0;border-top:1px solid var(--line);margin:0}
+.phone .thead{display:none}
+.phone .row{grid-template-columns:minmax(0,1fr) auto;padding:10px 14px}
+.phone .row .hide-m{display:none}
+.phone .day,.phone .band{padding-left:14px;padding-right:14px}
+
+.ins{display:grid;gap:16px}
+@media (min-width:1500px){.ins{position:sticky;top:60px}}
+@media (min-width:900px) and (max-width:1499px){.frame:not(.phone) .ins{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.wcard{padding:18px 20px}
+.wcard h2{font-size:15px;font-weight:700;margin:0}
+.whead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 10px}
+.ins,.ins > *{min-width:0}
+.stack{display:flex;gap:3px;height:12px;border-radius:999px;overflow:hidden;margin:14px 0 12px}
+.legend{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:14px}
+.legend li{display:flex;justify-content:space-between;gap:10px}
+.legend span{display:flex;align-items:center;gap:8px}
+.legend i{width:9px;height:9px;border-radius:50%}
+.cols{display:flex;align-items:flex-end;gap:8px;height:130px;margin-top:12px}
+.cols div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%;font-size:12px;color:var(--muted);font-weight:600}
+.cols div i{width:100%;max-width:44px;border-radius:9px;background:var(--violet);opacity:.45}
+.cols div.max i{opacity:1}
+.plan{display:flex;align-items:center;gap:12px;padding:8px 0}
+.plan .t{flex:1;min-width:0;display:flex;flex-direction:column}
+.plan .t b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan .t small,.plan .l small{font-size:12px;color:var(--muted)}
+.plan .l{display:flex;flex-direction:column;align-items:flex-end}
+
+/* Ekstre penceresi */
+dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100%;height:100%;color:var(--fg)}
+dialog::backdrop{background:rgba(10,10,9,.45)}
+.sheet{background:var(--card);border-radius:24px;width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 48px);margin:24px auto;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.sheet-head{display:flex;justify-content:space-between;gap:12px;padding:20px 24px 14px;border-bottom:1px solid var(--line)}
+.sheet-head h2{margin:0;font-size:18px;font-weight:600}
+.sheet-head p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.sheet-head a{color:var(--accent-text)}
+.x{border:0;background:var(--soft);width:34px;height:34px;border-radius:10px;flex:none;font-size:18px;line-height:1}
+.sheet-body{overflow:auto;padding:18px 24px 24px;display:flex;flex-direction:column;gap:18px}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.box{border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.box .k{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.box .v{font-size:22px;font-weight:600;margin:4px 0 2px}
+.box .s{font-size:12px;color:var(--muted)}
+.box.hl{background:var(--soft);border-color:transparent}
+.paybar{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin:10px 0 6px}
+.paybar i{display:block;height:100%;background:var(--green)}
+.st{font-size:12px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.st.ok{background:var(--green-soft);color:var(--green)}
+.st.wait{background:var(--soft);color:var(--muted)}
+.box .st.wait{background:var(--card)}
+.st.part{background:var(--amber-soft);color:var(--amber)}
+.st.late{background:var(--red-soft);color:var(--red)}
+.hist h3{margin:0 0 6px;font-size:14px;font-weight:600}
+.hrow,.hhead{display:grid;grid-template-columns:20px minmax(130px,1.3fr) repeat(3,minmax(90px,1fr)) 90px;gap:8px;align-items:center;padding:9px 8px}
+.hhead{font-size:12px;color:var(--muted);font-weight:500;border-bottom:1px solid var(--line)}
+.hhead .r,.hrow .r{text-align:right}
+.hrow{border-bottom:1px solid var(--soft);cursor:pointer;border-radius:10px}
+.hrow:hover{background:var(--hover)}
+.hrow .chev{color:var(--faint);transition:transform .15s}
+.hrow[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.charges{display:none;margin:2px 0 8px 28px;padding:10px 14px;background:var(--soft);border-radius:14px;font-size:13px}
+.hrow[aria-expanded="true"] + .charges{display:block}
+.charges li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+.charges ul{list-style:none;margin:0;padding:0}
+.charges .d{color:var(--muted);margin-right:8px}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.hrow small{font-size:12px}
+
+/* Telefonda pencere alttan açılan sayfa olur */
+@media (max-width:640px){
+  .sheet{width:100vw;margin:auto 0 0;border-radius:24px 24px 0 0;max-height:92vh;position:absolute;bottom:0}
+  .sum{grid-template-columns:1fr}
+  .hhead{display:none}
+  .hrow{grid-template-columns:20px minmax(0,1fr) auto;row-gap:2px}
+  .hrow .m{display:none}
+  .hrow .per{grid-column:2}
+  .hrow .tot{grid-column:3;text-align:right}
+  .hrow .stc{grid-column:2 / 4}
+  .charges{margin-left:0}
+}
+.phone-sheet .sheet{width:393px;margin:auto auto 0;border-radius:24px 24px 0 0;max-height:92vh;position:absolute;bottom:0;left:0;right:0}
+.phone-sheet .sum{grid-template-columns:1fr}
+.phone-sheet .hhead{display:none}
+.phone-sheet .hrow{grid-template-columns:20px minmax(0,1fr) auto;row-gap:2px}
+.phone-sheet .hrow .m{display:none}
+.phone-sheet .hrow .per{grid-column:2}
+.phone-sheet .hrow .tot{grid-column:3;text-align:right}
+.phone-sheet .hrow .stc{grid-column:2 / 4}
+.phone-sheet .charges{margin-left:0}
+</style>
+</head>
+<body>
+<div class="demobar" role="toolbar" aria-label="Demo ayarları">
+  <b>Hesap detayı · demo</b>
+  <span class="seg" aria-label="Ekran">
+    <button type="button" data-view="desk" aria-pressed="true">Bilgisayar</button>
+    <button type="button" data-view="phone" aria-pressed="false">Telefon</button>
+  </span>
+  <span class="note">“Ekstre” düğmesine bas · satırlara tıklayınca dönemin işlemleri açılır · veriler örnek</span>
+</div>
+
+<div class="frame" id="frame">
+<div class="app">
+  <nav class="side" aria-label="Kenar çubuğu">
+    <div class="ws">Genel</div>
+    <a href="#">Ana Sayfa</a><a href="#" class="on">Hesaplar</a><a href="#">İşlemler</a><a href="#">Ekstre Yükle</a><a href="#">Kategoriler</a>
+    <div class="grp">Analiz</div><a href="#">Raporlar</a><a href="#">İstatistikler</a>
+    <div class="grp">Planlama</div><a href="#">Bütçeler</a><a href="#">Kart Takvimi</a>
+  </nav>
+
+  <main>
+    <div class="top"><h1>Garanti Bonus</h1><button class="btn-primary" type="button">+ İşlem Ekle</button></div>
+    <div class="tabs"><span>Günlük</span><span>Haftalık</span><span>Aylık</span><span>Yıllık</span><span class="on">Tüm Zamanlar</span></div>
+
+    <section class="hero" aria-label="Hesap özeti">
+      <div class="hero-row">
+        <div class="who">
+          <div class="avatar">G</div>
+          <div><div class="name">Garanti Bonus</div><span class="badge">Kredi Kartı</span></div>
+        </div>
+        <div class="actions">
+          <button class="btn new" type="button" id="openStmt" aria-haspopup="dialog">
+            Ekstre <span class="pill">28 Kas</span>
+          </button>
+          <button class="btn" type="button">Bakiyeyi Eşitle</button>
+          <button class="btn" type="button">Düzenle</button>
+        </div>
+      </div>
+      <div class="bal num" style="color:var(--red)">−₺21.352,85</div>
+      <div class="util num"><span>Kullanılabilir: ₺58.647,15</span><span>Limit: ₺80.000,00</span></div>
+      <div class="bar"><i style="width:27%"></i></div>
+      <div class="stats">
+        <div><div class="k">Gelir</div><div class="v num" style="color:var(--green)">+₺0,00</div></div>
+        <div><div class="k">Gider</div><div class="v num" style="color:var(--red)">−₺31.919,14</div></div>
+        <div><div class="k">İşlem</div><div class="v num">20</div></div>
+      </div>
+    </section>
+
+    <div class="filters">
+      <span class="search">Ara: açıklama, alıcı, kategori…</span>
+      <span class="chip">Tüm Türler ▾</span><span class="chip">Tüm Kategoriler ▾</span><span class="chip">Tarih: Yeni → Eski ▾</span>
+    </div>
+
+    <div class="content">
+      <section class="card list" aria-label="İşlemler">
+        <div class="thead"><span>Açıklama</span><span>Kategori</span><span class="hide-m">Alıcı</span><span class="r">Miktar</span><span class="r">Güncel Bakiye</span></div>
+        <div class="band"><span>Gelecek İşlemler 3</span><hr></div>
+        <div class="day" style="color:var(--future-ink)">15 Oca · Cuma</div>
+        <div class="row future"><div class="desc"><b>Teknosa Dizüstü Bilgisayar (4/6)</b><small>Alım ₺15.000,00</small></div><span class="cat hide-m"><i style="background:#ec4899"></i>Alışveriş</span><span class="hide-m muted">—</span><span class="r amt num">−₺2.500,00</span><span class="r bakiye num hide-m">−₺25.052,85</span></div>
+        <div class="day" style="color:var(--future-ink)">20 Ara · Pazar</div>
+        <div class="row future"><div class="desc"><b>IKEA Koltuk (2/3)</b><small>Alım ₺3.600,00</small></div><span class="cat hide-m"><i style="background:#ec4899"></i>Alışveriş</span><span class="hide-m muted">—</span><span class="r amt num">−₺1.200,00</span><span class="r bakiye num hide-m">−₺22.552,85</span></div>
+        <div class="row future"><div class="desc"><b>Teknosa Dizüstü Bilgisayar (3/6)</b><small>Alım ₺15.000,00</small></div><span class="cat hide-m"><i style="background:#ec4899"></i>Alışveriş</span><span class="hide-m muted">—</span><span class="r amt num">−₺2.500,00</span><span class="r bakiye num hide-m">−₺21.352,85</span></div>
+        <div class="band"><span class="past">Gerçekleşen İşlemler 17</span><hr></div>
+        <div class="day">4 Ara · Cuma</div>
+        <div class="row"><div class="desc"><b>Shell Akaryakıt</b></div><span class="cat hide-m"><i style="background:#3b82f6"></i>Ulaşım</span><span class="hide-m muted">—</span><span class="r amt num">−₺2.150,00</span><span class="r bakiye num hide-m">−₺18.852,85</span></div>
+        <div class="row"><div class="desc"><b>Migros Sanal Market</b></div><span class="cat hide-m"><i style="background:#ec4899"></i>Alışveriş</span><span class="hide-m muted">—</span><span class="r amt num">−₺1.245,90</span><span class="r bakiye num hide-m">−₺16.702,85</span></div>
+        <div class="day">3 Ara · Perşembe</div>
+        <div class="row"><div class="desc"><b>Kahve Dünyası</b></div><span class="cat hide-m"><i style="background:#713f12"></i>Kahve ve Cafe</span><span class="hide-m muted">—</span><span class="r amt num">−₺185,50</span><span class="r bakiye num hide-m">−₺15.456,95</span></div>
+        <div class="row"><div class="desc"><b>Netflix Abonelik</b></div><span class="cat hide-m"><i style="background:#d946ef"></i>Eğlence</span><span class="hide-m muted">—</span><span class="r amt num">−₺229,99</span><span class="r bakiye num hide-m">−₺15.271,45</span></div>
+        <div class="day">28 Kas · Cumartesi</div>
+        <div class="row"><div class="desc"><b>Kart borcu ödemesi</b><small>Ziraat Vadesiz → Garanti Bonus</small></div><span class="cat hide-m"><i style="background:#94a3b8"></i>Transfer</span><span class="hide-m muted">—</span><span class="r amt num" style="color:var(--green)">+₺5.000,00</span><span class="r bakiye num hide-m">−₺15.041,46</span></div>
+      </section>
+
+      <aside class="ins" aria-label="Hesap içgörüleri">
+        <section class="card wcard">
+          <div class="whead"><h2>Nereye gitti?</h2><b class="num">₺31.919,14</b></div>
+          <div class="stack"><i style="flex:21858;background:#ec4899"></i><i style="flex:4200;background:#06b6d4"></i><i style="flex:4040;background:#3b82f6"></i><i style="flex:750;background:#d946ef"></i><i style="flex:1071;background:#94a3b8"></i></div>
+          <ul class="legend">
+            <li><span><i style="background:#ec4899"></i>Alışveriş</span><b class="num">₺21.858,15</b></li>
+            <li><span><i style="background:#06b6d4"></i>Sigorta</span><b class="num">₺4.200,00</b></li>
+            <li><span><i style="background:#3b82f6"></i>Ulaşım</span><b class="num">₺4.040,00</b></li>
+            <li><span><i style="background:#d946ef"></i>Eğlence</span><b class="num">₺749,99</b></li>
+            <li><span><i style="background:#94a3b8"></i>Diğer</span><b class="num">₺1.071,00</b></li>
+          </ul>
+        </section>
+        <section class="card wcard">
+          <h2>Aylık harcama</h2>
+          <div class="cols">
+            <div><span>520</span><i style="height:4px"></i>Eyl</div>
+            <div class="max"><span>20,8B</span><i style="height:90px"></i>Eki</div>
+            <div><span>6,4B</span><i style="height:28px"></i>Kas</div>
+            <div><span>4,2B</span><i style="height:18px"></i>Ara</div>
+          </div>
+        </section>
+        <section class="card wcard">
+          <div class="whead"><h2>Taksitler</h2><span class="muted" style="font-size:12px">2 plan · kalan ₺12.400,00</span></div>
+          <div class="plan">
+            <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="18" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="5"/><circle cx="23" cy="23" r="18" fill="none" stroke="#5b4cff" stroke-width="5" stroke-linecap="round" stroke-dasharray="37.7 113.1" transform="rotate(-90 23 23)"/><text x="23" y="27" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">2/6</text></svg>
+            <div class="t"><b>Teknosa Dizüstü Bilgisayar</b><small>Sıradaki 15 Ara</small></div>
+            <div class="l"><b class="num">₺10.000,00</b><small>kaldı</small></div>
+          </div>
+          <div class="plan">
+            <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="18" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="5"/><circle cx="23" cy="23" r="18" fill="none" stroke="#5b4cff" stroke-width="5" stroke-linecap="round" stroke-dasharray="37.7 113.1" transform="rotate(-90 23 23)"/><text x="23" y="27" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">1/3</text></svg>
+            <div class="t"><b>IKEA Koltuk</b><small>Sıradaki 20 Ara</small></div>
+            <div class="l"><b class="num">₺2.400,00</b><small>kaldı</small></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</div>
+
+<dialog id="stmt" aria-labelledby="stmtTitle">
+  <div class="sheet" role="document">
+    <div class="sheet-head">
+      <div>
+        <h2 id="stmtTitle">Ekstre · Garanti Bonus</h2>
+        <p>Kesim her ayın 18'i · son ödeme kesimden 10 gün sonra · <a href="#">Kart Takvimi</a></p>
+      </div>
+      <button class="x" type="button" id="closeStmt" aria-label="Kapat">×</button>
+    </div>
+    <div class="sheet-body">
+      <div class="sum">
+        <div class="box hl">
+          <div class="k"><span>Son ekstre · 19 Eki – 18 Kas</span><span class="st wait">Bekliyor</span></div>
+          <div class="v num">₺12.940,55</div>
+          <div class="paybar" aria-hidden="true"><i style="width:39%"></i></div>
+          <div class="s num">Ödenen ₺5.000,00 · kalan ₺7.940,55</div>
+          <div class="s num">Son ödeme <b style="color:var(--fg)">28 Kas</b> · asgari ₺3.882,17</div>
+        </div>
+        <div class="box">
+          <div class="k"><span>Dönem içi · 19 Kas – 18 Ara</span></div>
+          <div class="v num">₺8.412,30</div>
+          <div class="s">18 Ara'da kesilecek</div>
+          <div class="s">Son ödemesi 28 Ara</div>
+        </div>
+      </div>
+
+      <div class="hist">
+        <h3>Geçmiş ekstreler</h3>
+        <div class="hhead"><span></span><span>Dönem</span><span class="r">Borç</span><span class="r">Asgari</span><span class="r">Ödenen</span><span>Durum</span></div>
+
+        <div class="hrow" role="button" tabindex="0" aria-expanded="false">
+          <span class="chev">›</span><span class="per">19 Eki – 18 Kas 26<br><small class="muted">son ödeme 28 Kas</small></span>
+          <span class="r num tot">₺12.940,55</span><span class="r num m muted">₺3.882,17</span><span class="r num m">₺5.000,00</span><span class="stc"><span class="st wait">Bekliyor</span></span>
+        </div>
+        <div class="charges"><ul>
+          <li><span><span class="d">15 Kas</span>Teknosa Dizüstü Bilgisayar (2/6)</span><span class="num">₺2.500,00</span></li>
+          <li><span><span class="d">12 Kas</span>Opet</span><span class="num">₺1.890,00</span></li>
+          <li><span><span class="d">5 Kas</span>Starbucks</span><span class="num">₺245,00</span></li>
+          <li><span><span class="d">20 Eki</span>IKEA Koltuk (1/3)</span><span class="num">₺1.200,00</span></li>
+          <li><span class="muted">+ 6 işlem daha</span><span></span></li>
+        </ul></div>
+
+        <div class="hrow" role="button" tabindex="0" aria-expanded="false">
+          <span class="chev">›</span><span class="per">19 Eyl – 18 Eki 26<br><small class="muted">son ödeme 28 Eki</small></span>
+          <span class="r num tot">₺9.315,40</span><span class="r num m muted">₺2.794,62</span><span class="r num m">₺9.315,40</span><span class="stc"><span class="st ok">Ödendi</span></span>
+        </div>
+        <div class="charges"><ul>
+          <li><span><span class="d">8 Eki</span>Kasko</span><span class="num">₺4.200,00</span></li>
+          <li><span><span class="d">15 Eki</span>Teknosa Dizüstü Bilgisayar (1/6)</span><span class="num">₺2.500,00</span></li>
+          <li><span><span class="d">27 Eyl</span>Sinema</span><span class="num">₺520,00</span></li>
+        </ul></div>
+
+        <div class="hrow" role="button" tabindex="0" aria-expanded="false">
+          <span class="chev">›</span><span class="per">19 Ağu – 18 Eyl 26<br><small class="muted">son ödeme 28 Eyl</small></span>
+          <span class="r num tot">₺6.120,00</span><span class="r num m muted">₺1.836,00</span><span class="r num m">₺3.000,00</span><span class="stc"><span class="st part">Kısmi</span></span>
+        </div>
+        <div class="charges"><ul><li><span><span class="d">2 Eyl</span>Zara</span><span class="num">₺1.599,90</span></li><li><span class="muted">+ 9 işlem daha</span><span></span></li></ul></div>
+
+        <div class="hrow" role="button" tabindex="0" aria-expanded="false">
+          <span class="chev">›</span><span class="per">19 Tem – 18 Ağu 26<br><small class="muted">son ödeme 28 Ağu</small></span>
+          <span class="r num tot">₺4.480,10</span><span class="r num m muted">₺1.344,03</span><span class="r num m muted">—</span><span class="stc"><span class="st late">Gecikti</span></span>
+        </div>
+        <div class="charges"><ul><li><span><span class="d">10 Ağu</span>Eczane</span><span class="num">₺640,50</span></li><li><span class="muted">+ 7 işlem daha</span><span></span></li></ul></div>
+      </div>
+
+      <p class="hint">Ekstreler uygulamaya girdiğin işlemlerden hesaplanır; bankanınkiyle fark varsa eksik girilmiş bir işlem vardır.</p>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const frame = document.getElementById('frame')
+  const dlg = document.getElementById('stmt')
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+    const phone = b.dataset.view === 'phone'
+    frame.classList.toggle('phone', phone)
+    dlg.classList.toggle('phone-sheet', phone)
+    document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x === b)))
+  }))
+  // Dar ekranda (gerçek telefon) telefon görünümü kendiliğinden açılır
+  if (window.innerWidth < 700) document.querySelector('[data-view="phone"]').click()
+  document.getElementById('openStmt').addEventListener('click', () => dlg.showModal())
+  document.getElementById('closeStmt').addEventListener('click', () => dlg.close())
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close() })
+  document.querySelectorAll('.hrow').forEach(r => {
+    const toggle = () => r.setAttribute('aria-expanded', String(r.getAttribute('aria-expanded') !== 'true'))
+    r.addEventListener('click', toggle)
+    r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() } })
+  })
+})()
+</script>
+</body>
+</html>

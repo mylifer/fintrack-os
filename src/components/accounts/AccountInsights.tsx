@@ -150,7 +150,7 @@ export function AccountInsights({
   const card = 'rounded-3xl border border-border/70 bg-card p-5'
 
   return (
-    <aside className="grid grid-cols-1 items-start gap-4 px-4 pb-6 pt-4 lg:px-6 lg:max-[1759px]:grid-cols-3 min-[1760px]:pl-0 min-[1760px]:pt-3" aria-label="Hesap içgörüleri">
+    <aside className="grid min-w-0 grid-cols-1 items-start gap-4 lg:max-[1759px]:grid-cols-3" aria-label="Hesap içgörüleri">
       <section className={card} aria-labelledby="ins-cat">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="ins-cat" className="text-base font-bold">Nereye gitti?</h2>

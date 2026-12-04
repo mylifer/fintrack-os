@@ -914,6 +914,9 @@ interface Props {
    *  satırlarda ana tutar bu kategorilere düşen payların toplamı olur, işlemin
    *  toplamı altında küçük gösterilir. */
   focusCategoryIds?: ReadonlySet<string>
+  /** Liste, yanındaki widget'larla aynı kart çerçevesinde durur (hesap detayı).
+   *  Kenar boşluğunu çağıran sayfa verir; çerçeve zemini kart yüzeyidir. */
+  framed?: boolean
 }
 
 export function TransactionList({
@@ -933,6 +936,7 @@ export function TransactionList({
   summary,
   heightClass = 'h-[calc(100dvh-220px)]',
   focusCategoryIds,
+  framed = false,
 }: Props) {
   // Tablo düzeni 9 sütunlu ve en az ~900px geniştir; telefonda tutar sütunu
   // ekranın dışında kalıyordu. Mobilde her zaman kart düzeni gösterilir —
@@ -1113,7 +1117,9 @@ export function TransactionList({
       // Katmanlı nötr: çerçeve zemini bloklardan bir kademe koyu, gün blokları
       // kart yüzeyinde ada gibi durur. Dark'ta mockup B değeri (#101010) —
       // #0a0a0a'dan bir tık açık, blok kontrastı daha yumuşak.
-      <div ref={parentRef} className={`${heightClass} overflow-auto mx-6 my-3 rounded-xl border border-border/70 bg-background dark:bg-[#101010]`}>
+      <div ref={parentRef} className={`${heightClass} overflow-auto ${framed
+        ? 'rounded-3xl border border-border bg-card'
+        : 'mx-6 my-3 rounded-xl border border-border/70 bg-background dark:bg-[#101010]'}`}>
         <div style={{ minWidth: TABLE_MIN_W + (selectable ? SELECT_COL_W : 0) }}>
 
           {/* Özet şeridi — sütun başlığının hemen üstünde, aynı çerçevenin parçası
@@ -1125,7 +1131,7 @@ export function TransactionList({
           {/* Sticky column headers — çerçevenin koyu yüzeyi (özet şeridinden bir
               kademe siyah, mockup konumu), gün bloğu inseti (px-2) ile kolon
               hizası korunur. Sticky olduğu için opak zemin şart. */}
-          <div className="sticky top-0 z-10 bg-background dark:bg-[#101010] border-b border-border">
+          <div className={`sticky top-0 z-10 border-b border-border ${framed ? 'bg-card' : 'bg-background dark:bg-[#101010]'}`}>
             <div className="grid px-2" style={{ gridTemplateColumns: colsFor(selectable) }}>
               {selectable && (
                 <div className="flex items-center justify-center py-1.5">
@@ -1207,14 +1213,14 @@ export function TransactionList({
 
   // ── CARDS layout (compact minimal) ────────────────────────────────────────
   return (
-    <div ref={parentRef} className={`${heightClass} overflow-y-auto`}>
+    <div ref={parentRef} className={`${heightClass} overflow-y-auto ${framed ? 'rounded-3xl border border-border bg-card' : ''}`}>
       {/* Özet şeridi (gelir/gider/transfer) tablo düzeninde sütun başlığının
           üstünde duruyor; kart düzeninde listenin başında kalır — mobilde de
           dönemin toplamları görünsün diye. */}
       {summary && <div className="mx-4 mt-2 rounded-xl border border-border bg-card">{summary}</div>}
       {/* Mobilde alt menü (56px + güvenli alan) ve hızlı ekleme düğmesi listenin
           üstünde durur; son satırlar onların altında kalmasın. */}
-      <div className="px-4 py-2 pb-28 lg:pb-2">
+      <div className={framed ? 'px-2 py-2' : 'px-4 py-2 pb-28 lg:pb-2'}>
         <div style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
           {virtualItems.map(vi => {
             const row = rows[vi.index]
