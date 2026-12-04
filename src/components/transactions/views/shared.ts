@@ -1,13 +1,11 @@
-import { computeTransactionEffect } from '@/lib/utils/calculations'
 import { today } from '@/lib/utils/date'
 import { baseAmount } from '@/lib/utils/fx'
 import type { Account, PersonRole, Transaction } from '@/types'
 import type { TxSortOption } from '../TransactionList'
 
-/* Hesap detayındaki işlem listesinin görünümleri arasında paylaşılan sözleşme.
-   Görünümler yalnızca SUNUM katmanıdır: filtreleme, dönem, planlanan işlem
-   üretimi ve seçim state'i sayfada (AccountDetailClient) kalır — böylece
-   görünüm değiştirmek listenin kapsamını hiç değiştirmez. */
+/* Hesap detayındaki işlem tablosunun sözleşmesi. Tablo yalnızca SUNUM
+   katmanıdır: filtreleme, dönem, planlanan işlem üretimi ve seçim state'i
+   sayfada (AccountDetailClient) kalır. */
 
 export interface TxViewProps {
   /** Gösterilecek işlemler — gerçekleşenler + planlananlar birlikte. */
@@ -24,7 +22,7 @@ export interface TxViewProps {
   onPersonClick?: (role: PersonRole, id: string) => void
   /** Kaydırma kabının yükseklik sınıfı. Sayfa kolonu sınırsız yükseklikte
    *  (ana layout `min-h-screen`) olduğu için `h-full` çöker — yükseklik
-   *  viewport'a göre verilir, görünüm çubuğunun payı kabuktan gelir. */
+   *  viewport'a göre verilir. */
   heightClass: string
   selectable?: boolean
   selectedIds?: Set<string>
@@ -39,7 +37,7 @@ export function isFutureDate(date: string, todayStr: string = today()): boolean 
 }
 
 /** Listeyi "gelecek" (bugünden sonrası) ve "gerçekleşen" olarak ikiye ayırır —
- *  her görünüm bu ayrımı aynı şekilde gösterir. */
+ *  liste bu ayrımı iki bölüm olarak gösterir. */
 export function splitFuture(
   transactions: Transaction[],
   todayStr: string = today(),
@@ -52,32 +50,6 @@ export function splitFuture(
   return { future, past }
 }
 
-export interface DayTotals {
-  /** Bakiyeyi artıran hareketlerin toplamı (gelir + gelen transfer). */
-  inflow: number
-  /** Bakiyeyi azaltan hareketlerin toplamı (gider + giden transfer), pozitif. */
-  outflow: number
-  /** inflow − outflow. */
-  net: number
-}
-
-/** Bir günün hesabın KENDİ para birimindeki net etkisi. computeTransactionEffect
- *  kullanılır: transferin gelen bacağı ve çapraz kur dönüşümü dahil olur. */
-export function dayTotals(account: Account, txs: Transaction[]): DayTotals {
-  let inflow = 0, outflow = 0
-  for (const tx of txs) {
-    const d = computeTransactionEffect(account, [tx])
-    if (d >= 0) inflow += d; else outflow += -d
-  }
-  return { inflow, outflow, net: inflow - outflow }
-}
-
-/** Tarihleri seçili sıralamaya göre dizer. */
-export function sortDates(dates: string[], sort: TxSortOption): string[] {
-  const asc = sort === 'date-asc' || sort === 'amount-asc'
-  return [...dates].sort((a, b) => (asc ? a.localeCompare(b) : b.localeCompare(a)))
-}
-
 /** Tutar sıralaması için karşılaştırıcı. Farklı para birimleri ancak ₺ karşılığı
  *  (baseAmount) üzerinden kıyaslanabilir — ham tutar $100'ü ₺500'ün altına koyar. */
 export function compareByAmount(
@@ -87,12 +59,4 @@ export function compareByAmount(
 ): number {
   const d = Math.abs(baseAmount(a)) - Math.abs(baseAmount(b))
   return sort === 'amount-asc' ? d : -d
-}
-
-/** Gün içi sıralama: tutar seçenekleri tutara, diğerleri kayıt zamanına göre. */
-export function sortWithinDay(txs: Transaction[], sort: TxSortOption): Transaction[] {
-  if (sort === 'amount-asc' || sort === 'amount-desc') {
-    return [...txs].sort((a, b) => compareByAmount(a, b, sort))
-  }
-  return [...txs].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
 }
