@@ -780,7 +780,7 @@ export default function DebtsPage() {
                     const account     = accounts.find(a => a.id === tx.accountId)
                     const isIncome    = tx.type === 'income'
                     const isXfer      = tx.type === 'transfer'
-                    const iconBg      = cat?.color ? `${cat.color}20` : isXfer ? '#00E5FF20' : 'rgba(255,255,255,0.04)'
+                    const iconBg      = cat?.color ? `${cat.color}20` : 'var(--muted)'
                     const displayIcon = cat?.icon ?? tx.icon ?? (isXfer ? '↔' : '·')
                     const iconIsText  = !cat?.icon && !!tx.icon
 

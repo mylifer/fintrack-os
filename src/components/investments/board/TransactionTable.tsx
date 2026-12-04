@@ -83,7 +83,7 @@ export function TransactionTable({
                 <td className="px-3 whitespace-nowrap max-w-[150px] truncate">
                   {acc ? (
                     <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                      <span className="size-1.5 rounded-full flex-shrink-0" style={{ background: acc.color ?? '#00E5FF' }} />
+                      <span className="size-1.5 rounded-full flex-shrink-0" style={{ background: acc.color ?? 'var(--muted-foreground)' }} />
                       {acc.name}
                     </span>
                   ) : <span className="text-muted-foreground/60">—</span>}

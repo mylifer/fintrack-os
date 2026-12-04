@@ -1,14 +1,17 @@
 'use client'
 
-/* ── Grafik iskeleti ─────────────────────────────────────────────────────────
+/* ── Grafik iskeleti — "Kalem" ───────────────────────────────────────────────
    Veri hazır olana kadar (useChartsReady) grafiğin yerini tutar. Grafiğin
    kendi biçimini taklit eder — alan/çizgi, çubuk ya da halka — böylece yerine
-   gerçek grafik gelince sayfa zıplamaz. Üzerinden yumuşak bir ışık geçer;
-   çubuklar sırayla nefes alır. */
+   gerçek grafik gelince sayfa zıplamaz. Çizgi kendini çizer, altı dolar, sonra
+   yavaşça söner ve baştan başlar; çubuklar soldan sağa sırayla büyür. Hareket
+   azaltma tercihinde globals.css animasyonları durdurur, sakin iskelet kalır. */
 
 type Variant = 'area' | 'bars' | 'donut'
 
-const BARS = [58, 36, 72, 48, 84, 40, 66, 52, 76, 44, 62, 50]
+const BARS = [52, 34, 70, 46, 82, 38, 64, 50, 76, 42, 60, 88]
+const LINE = 'M0,70 C30,66 55,48 90,52 C125,56 150,36 185,34 C220,32 245,52 280,46 C315,40 345,24 400,20'
+const FILL = `${LINE} L400,120 L0,120 Z`
 
 export function ChartSkeleton({ variant = 'area', height = 240, className = '', label = 'Grafik yükleniyor' }: {
   variant?: Variant
@@ -17,40 +20,40 @@ export function ChartSkeleton({ variant = 'area', height = 240, className = '', 
   label?: string
 }) {
   return (
-    <div role="status" aria-label={label} className={`skeleton-sweep relative w-full ${className}`} style={{ height }}>
+    <div role="status" aria-label={label} className={`relative w-full overflow-hidden ${className}`} style={{ height }}>
+      {variant !== 'donut' && (
+        <div className="absolute inset-x-4 top-4 bottom-8 flex flex-col justify-between" aria-hidden>
+          {[0, 1, 2, 3].map(i => <div key={i} className="h-px bg-border/70" />)}
+        </div>
+      )}
       {variant === 'bars' && (
-        <div className="absolute inset-x-4 top-4 bottom-8 flex items-end gap-2">
+        <div className="absolute inset-x-5 top-6 bottom-8 flex items-end gap-2" aria-hidden>
           {BARS.map((h, i) => (
-            <div key={i} className="flex flex-1 items-end gap-0.5" style={{ height: '100%' }}>
-              <div className="skeleton-breathe flex-1 rounded-t bg-muted" style={{ height: `${h}%`, animationDelay: `${i * 90}ms` }} />
-              <div className="skeleton-breathe flex-1 rounded-t bg-muted/60" style={{ height: `${h * 0.6}%`, animationDelay: `${i * 90 + 45}ms` }} />
-            </div>
+            <div
+              key={i}
+              className="kalem-grow flex-1 rounded-t-md rounded-b-sm bg-muted-foreground/15"
+              style={{ height: `${h}%`, animationDelay: `${i * 60}ms` }}
+            />
           ))}
         </div>
       )}
       {variant === 'area' && (
-        <svg className="absolute inset-x-4 top-4 bottom-8 h-[calc(100%-3rem)] w-[calc(100%-2rem)]" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden>
-          {[20, 45, 70, 95].map(y => (
-            <line key={y} x1="0" x2="400" y1={y} y2={y} stroke="var(--border)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-          ))}
-          <path
-            d="M0,62 C40,58 70,40 110,44 C150,48 170,30 210,28 C250,26 270,46 310,40 C345,35 370,22 400,20 L400,100 L0,100 Z"
-            fill="var(--muted)" opacity="0.7"
-          />
-          <path
-            d="M0,62 C40,58 70,40 110,44 C150,48 170,30 210,28 C250,26 270,46 310,40 C345,35 370,22 400,20"
-            fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.25" strokeWidth="2" vectorEffect="non-scaling-stroke"
-          />
+        <svg className="absolute inset-x-4 top-4 bottom-8 h-[calc(100%-3rem)] w-[calc(100%-2rem)]" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden>
+          <path className="kalem-fill" d={FILL} />
+          <path className="kalem-line" d={LINE} pathLength={1} vectorEffect="non-scaling-stroke" />
         </svg>
       )}
       {variant === 'donut' && (
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="size-44 rounded-full border-[20px] border-muted" />
+        <div className="absolute inset-0 flex items-center justify-center" aria-hidden>
+          <svg className="size-44 -rotate-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="var(--muted)" strokeWidth="12" />
+            <circle className="kalem-line kalem-ring" cx="50" cy="50" r="40" pathLength={1} />
+          </svg>
         </div>
       )}
       {variant !== 'donut' && (
-        <div className="absolute inset-x-4 bottom-2 flex justify-between">
-          {[0, 1, 2, 3, 4].map(i => <div key={i} className="h-2.5 w-8 rounded bg-muted/70" />)}
+        <div className="absolute inset-x-4 bottom-2 flex justify-between" aria-hidden>
+          {[0, 1, 2, 3, 4].map(i => <div key={i} className="h-2 w-8 rounded bg-muted" />)}
         </div>
       )}
     </div>

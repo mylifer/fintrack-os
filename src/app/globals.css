@@ -294,16 +294,26 @@
   body { background: #fff !important; }
 }
 
-/* Grafik iskeleti (ChartSkeleton): soluk şekil üzerinde soldan sağa geçen ışık
-   ve hafifçe nefes alan çubuklar. Hareket azaltma tercihinde genel kural
-   animasyonları zaten durdurur. */
-.skeleton-sweep { position: relative; overflow: hidden; isolation: isolate; }
-.skeleton-sweep::after {
-  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--foreground) 7%, transparent) 50%, transparent 100%);
-  animation: skeleton-sweep 1.6s ease-in-out infinite;
+/* Grafik iskeleti (ChartSkeleton) — "Kalem": çizgi kendini çizer, altı dolar,
+   sonra söner ve baştan başlar; çubuklar sırayla büyür. Hepsi aynı 2.8 sn
+   döngüde. Hareket azaltma tercihinde genel kural animasyonları durdurur. */
+.kalem-line {
+  fill: none; stroke: var(--foreground); stroke-width: 2; stroke-linecap: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0.55;
+  animation: kalem-draw 2.8s cubic-bezier(.65, 0, .35, 1) infinite;
 }
-@keyframes skeleton-sweep { to { transform: translateX(100%); } }
-.skeleton-breathe { transform-origin: bottom; animation: skeleton-breathe 1.6s ease-in-out infinite; }
-@keyframes skeleton-breathe { 0%, 100% { transform: scaleY(0.82); } 50% { transform: scaleY(1); } }
+.kalem-ring { stroke-width: 12; stroke-linecap: butt; opacity: 0.35; animation-name: kalem-draw-ring; }
+.kalem-fill {
+  fill: color-mix(in oklab, var(--foreground) 14%, transparent); opacity: 0;
+  animation: kalem-fill 2.8s ease infinite;
+}
+.kalem-grow { transform-origin: bottom; animation: kalem-grow 2.8s cubic-bezier(.65, 0, .35, 1) infinite; }
+@keyframes kalem-draw { 0% { stroke-dashoffset: 1; opacity: .55 } 55% { stroke-dashoffset: 0; opacity: .55 } 85%, 100% { stroke-dashoffset: 0; opacity: 0 } }
+@keyframes kalem-draw-ring { 0% { stroke-dashoffset: 1; opacity: .35 } 55% { stroke-dashoffset: 0; opacity: .35 } 85%, 100% { stroke-dashoffset: 0; opacity: 0 } }
+@keyframes kalem-fill { 0%, 35% { opacity: 0 } 60% { opacity: .5 } 85%, 100% { opacity: 0 } }
+@keyframes kalem-grow { 0% { transform: scaleY(0); opacity: 1 } 45% { transform: scaleY(1); opacity: 1 } 80%, 100% { transform: scaleY(1); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) {
+  .kalem-line, .kalem-fill, .kalem-grow { animation: none !important; }
+  .kalem-line { stroke-dashoffset: 0; }
+  .kalem-fill { opacity: .5; }
+}
