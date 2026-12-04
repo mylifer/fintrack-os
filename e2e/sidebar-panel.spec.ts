@@ -39,6 +39,9 @@ test('menü öğesi bölüm sayfasına gider, panel başlığı menü öğesi de
   await expect(page).toHaveURL(/\/transactions$/)
   await expect.poll(() => panelLinks(page)).toEqual(['Tüm İşlemler', 'Son Eklenenler'])
   // Alt sayfadan bölümün ana sayfasına panelin ilk satırıyla dönülür
+  // Fare daralmış menünün üstünde kalırsa menü panelin üstüne açılır (hover);
+  // kullanıcı gibi fareyi panele götür.
+  await page.mouse.move(700, 500)
   await flyout.getByRole('link', { name: 'Son Eklenenler' }).click()
   await expect(page).toHaveURL(/\/transactions\/recent$/)
   await flyout.getByRole('link', { name: 'Tüm İşlemler' }).click()
