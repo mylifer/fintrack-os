@@ -5,7 +5,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 /* ── Hesap detayı sütun sırası ───────────────────────────────────────────────
    Kullanıcı sütun başlığını sürükleyip bırakarak sırayı değiştirir. Sıra her
    liste stili için ayrı ve bu tarayıcıda hatırlanır. Kayıtlı sıra varsayılanla
-   uzlaştırılır: bilinmeyen sütun atılır, yeni eklenen sütun sona eklenir. */
+   uzlaştırılır: bilinmeyen sütun atılır, yeni eklenen sütun varsayılandaki yerine girer. */
 
 const EVENT = 'fintrack:columnOrder'
 const keyOf = (scope: string) => `fintrack:columnOrder:${scope}`
@@ -17,7 +17,18 @@ export function reconcileOrder<T extends string>(stored: readonly string[], defa
   for (const id of stored) {
     if (known.has(id) && !seen.has(id)) { out.push(id as T); seen.add(id) }
   }
-  for (const id of defaults) if (!seen.has(id)) out.push(id)
+  // Kayıtta olmayan (sonradan eklenmiş) sütun, varsayılandaki yerine — kendinden
+  // önce gelen en yakın sütunun hemen arkasına — yerleşir.
+  defaults.forEach((id, i) => {
+    if (seen.has(id)) return
+    let at = 0
+    for (let j = i - 1; j >= 0; j--) {
+      const k = out.indexOf(defaults[j])
+      if (k >= 0) { at = k + 1; break }
+    }
+    out.splice(at, 0, id)
+    seen.add(id)
+  })
   return out
 }
 

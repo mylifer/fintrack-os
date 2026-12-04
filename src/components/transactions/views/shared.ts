@@ -1,7 +1,8 @@
 import { today } from '@/lib/utils/date'
 import { baseAmount } from '@/lib/utils/fx'
+import type { ReactNode } from 'react'
 import type { Account, PersonRole, Transaction } from '@/types'
-import type { TxSortOption, TxTableStyle } from '../TransactionList'
+import type { TxSortOption } from '../TransactionList'
 
 /* Hesap detayındaki işlem tablosunun sözleşmesi. Tablo yalnızca SUNUM
    katmanıdır: filtreleme, dönem, planlanan işlem üretimi ve seçim state'i
@@ -10,8 +11,9 @@ import type { TxSortOption, TxTableStyle } from '../TransactionList'
 export interface TxViewProps {
   /** Gösterilecek işlemler — gerçekleşenler + planlananlar birlikte. */
   transactions: Transaction[]
-  /** Detayı açık olan hesap; bakiye/net hesapları bu hesabın gözünden yapılır. */
-  account: Account
+  /** Detayı açık olan hesap; bakiye/net hesapları bu hesabın gözünden yapılır.
+   *  Verilmezse (İşlemler sayfası) tablo çok hesaplıdır: Hesap sütunu görünür. */
+  account?: Account
   /** Planlanan (tekrarlayan şablondan projekte edilmiş) işlem id'leri. */
   projectedIds: Set<string>
   /** Planlanan işlemlerin kendisi — ileriye dönük bakiye projeksiyonu için. */
@@ -28,8 +30,8 @@ export interface TxViewProps {
   selectedIds?: Set<string>
   onToggleSelect?: (id: string) => void
   onSelectMany?: (ids: string[], selected: boolean) => void
-  /** Masaüstü liste stili (bkz. TransactionList → AltTxRow) */
-  tableStyle?: TxTableStyle
+  /** Tablonun üstünde, çerçevenin içinde gösterilen özet şeridi. */
+  summary?: ReactNode
 }
 
 /** Gün sınırı: legacy tam-ISO datetime tarihler (`2026-08-15T15:00`) de doğru
