@@ -5,6 +5,7 @@ import { notFound, useRouter } from 'next/navigation'
 import { Header }             from '@/components/layout/Header'
 import { PeriodTabs }         from '@/components/ui/PeriodTabs'
 import { AccountAvatar }      from '@/components/accounts/AccountAvatar'
+import { AccountInsights }    from '@/components/accounts/AccountInsights'
 import { useAccountStore, useTransactionStore, useUIStore, usePeopleStore, useRecurringStore, useCategoryStore, useSettingsStore } from '@/store'
 import { makeTxSearchMatcher } from '@/lib/utils/txSearch'
 import { compareCategoriesByName } from '@/lib/utils/categories'
@@ -385,8 +386,13 @@ export default function AccountDetailClient({ id }: { id: string }) {
 
       {/* İşlem tablosu: gerçekleşen + gelecek (planlanan) işlemler. Yükseklik
           viewport'a göre: 220px liste öncesi sabit krom (başlık + dönem + hesap
-          özeti + filtreler); sayfa kolonu `min-h-screen` olduğu için h-full çöker. */}
-      <div className="flex-1 overflow-auto">
+          özeti + filtreler); sayfa kolonu `min-h-screen` olduğu için h-full çöker.
+          ≥ 1760 px ekranda sağda içgörü sütunu (Nereye gitti?, Haftalık harcama,
+          Taksitler); daha dar ekranda tablonun altına iner. Eşik: tablo ~1010 px
+          ister (TransactionList TABLE_MIN_W + seçim sütunu) + 360 px sütun + kenar
+          çubuğu; daha dar ekranda yan yana koymak Miktar/Bakiye sütunlarını kesiyordu. */}
+      <div className="flex-1 overflow-auto min-[1760px]:grid min-[1760px]:grid-cols-[minmax(0,1fr)_360px] min-[1760px]:items-start">
+      <div className="min-w-0">
         <TableView
           heightClass="h-[calc(100vh-220px)]"
           transactions={filteredTxs}
@@ -402,6 +408,8 @@ export default function AccountDetailClient({ id }: { id: string }) {
           onToggleSelect={sel.toggle}
           onSelectMany={sel.selectMany}
         />
+      </div>
+      <AccountInsights account={account} accountTxs={accountTxs} from={from} to={to} />
       </div>
 
       <BatchEditDrawer selectedIds={sel.list} onClose={sel.clear} />
