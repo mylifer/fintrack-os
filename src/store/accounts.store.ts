@@ -30,6 +30,9 @@ export const useAccountStore = create<AccountState>()((set, get) => ({
   loading: false,
   ready: false,
 
+  // `ready` load'da değil, bakiyeler hesaplanınca (recomputeBalances) açılır:
+  // aradaki an hesaplar yalnız açılış bakiyesiyle durur (ör. çalışma alanı
+  // geçişinde Net Varlık bir an yanlış görünüyordu).
   load: async () => {
     set({ loading: true })
     // Reconciling pull (C2) + pagination (C6). Cloud accounts have no `balance`
@@ -37,12 +40,12 @@ export const useAccountStore = create<AccountState>()((set, get) => ({
     try {
       const raw = await reconcilingPull<Account>('accounts')
       const accounts = raw.map(a => ({ ...a, balance: a.initialBalance ?? 0 }))
-      set({ accounts, loading: false, ready: true })
+      set({ accounts, loading: false })
     } catch (err) {
       console.error('[accounts:load]', err)
       const raw = (await db.accounts.toArray()).filter(isLive).filter(rowInActiveWorkspace)
       const accounts = raw.map(a => ({ ...a, initialBalance: a.initialBalance ?? a.balance }))
-      set({ accounts, loading: false, ready: true })
+      set({ accounts, loading: false })
     }
   },
 
@@ -171,6 +174,7 @@ export const useAccountStore = create<AccountState>()((set, get) => ({
         ...a,
         balance: a.initialBalance + computeTransactionEffect(a, posted),
       })),
+      ready: true,
     }))
   },
 
