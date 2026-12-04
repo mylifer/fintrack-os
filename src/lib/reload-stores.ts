@@ -9,6 +9,7 @@ import { useRulesStore } from '@/store/rules.store'
 import { runCategoryRestructurePass } from '@/lib/category-restructure'
 import type { SyncTable } from '@/lib/sync/engine'
 import { pruneActivityLog } from '@/store/activity-log.store'
+import { resetChartsReady } from '@/lib/hooks/useChartsReady'
 
 /* Tüm veri store'larını (fiyat feed'i / sync altyapısı HARİÇ — bunlar
    workspace'e özgü değil, uygulama ömrü boyunca bir kez kurulur) yeniden
@@ -59,6 +60,25 @@ export async function reloadAllStores(): Promise<void> {
 
   // İşlem kaydının 90 günden eski yerel satırları — arka planda, sessiz.
   void pruneActivityLog()
+}
+
+/** Çalışma alanı değişirken veri store'larını ilk açılıştaki "yükleniyor"
+ *  hâline döndürür: eski alanın verisi ekranda kalıp yenisi gelince birden
+ *  değişmez; sayfalar ilk açılıştaki iskelet animasyonlarını gösterir.
+ *  Fiyat beslemesi (yatırım fiyatları) çalışma alanına özgü değil, korunur. */
+export function resetDataStores(): void {
+  useAccountStore.setState({ accounts: [], ready: false })
+  useTransactionStore.setState({ transactions: [], ready: false })
+  useCategoryStore.setState({ categories: [], ready: false })
+  useBudgetStore.setState({ budgets: [], ready: false })
+  useDebtStore.setState({ debts: [], ready: false })
+  usePeopleStore.setState({ people: [], ready: false })
+  useRecurringStore.setState({ recurring: [], ready: false })
+  usePaymentsStore.setState({ plans: [], occurrences: [], ready: false })
+  useGoalsStore.setState({ goals: [], ready: false })
+  useRulesStore.setState({ rules: [], ready: false })
+  useInvestmentStore.setState({ transactions: [], ready: false })
+  resetChartsReady()
 }
 
 /** Tek bir tablonun store'unu yeniden yükler — canlı senkron (sync/realtime)

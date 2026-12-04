@@ -118,6 +118,7 @@ export default function DashboardPage() {
   const transactions = useTransactionStore(s => s.transactions)
   const txReady      = useTransactionStore(s => s.ready)
   const accountsReady = useAccountStore(s => s.ready)
+  const statsReady = txReady && accountsReady
   const allAccounts  = useAccountStore(s => s.accounts)
   const accounts     = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
   const categories   = useCategoryStore(s => s.categories)
@@ -252,11 +253,15 @@ export default function DashboardPage() {
   // Net de içermeli, aksi halde ekranda Gelir − Gider ≠ Net görünür.
   const netTotal = net + fundGain
 
-  const animExpense     = useCountUp(expense)
-  const animIncome      = useCountUp(incomeTotal)
-  const animNetWorth    = useCountUp(Math.abs(netWorth))
-  const animTotalAssets = useCountUp(totalAssets)
-  const animNet         = useCountUp(Math.abs(netTotal))
+  // Veri hazır değilken hedef 0: sayaçlar iskeletin altında ara değerlere
+  // (ör. bakiyeler hesaplanmadan açılış bakiyesine) doğru saymasın; hazır
+  // olunca ilk açılıştaki gibi 0'dan gerçek değere sayılır.
+  const z = (n: number) => (statsReady ? n : 0)
+  const animExpense     = useCountUp(z(expense))
+  const animIncome      = useCountUp(z(incomeTotal))
+  const animNetWorth    = useCountUp(z(Math.abs(netWorth)))
+  const animTotalAssets = useCountUp(z(totalAssets))
+  const animNet         = useCountUp(z(Math.abs(netTotal)))
   const animTotalOwed   = useCountUp(totalOwed)
 
   // Previous period comparison
@@ -411,17 +416,22 @@ export default function DashboardPage() {
             },
           ])().map(({ label, value, sub, ok, trendDiff, betterWhenHigher }) => {
             const isPositiveTrend = trendDiff !== null && (betterWhenHigher ? trendDiff >= 0 : trendDiff <= 0)
+            // Veri hazır değilken (ilk açılış, çalışma alanı geçişi) ara değerler
+            // gösterilmez: metin aynı boyda saydam kalır, üstünde nefes alan iskelet.
+            const loadingCls = statsReady ? '' : 'skel-breathe rounded-md bg-foreground/[0.08] text-transparent'
             return (
               <Card key={label} className="gap-2">
                 <CardHeader className="@container px-4 sm:px-6 pb-2">
                   <CardDescription>{label}</CardDescription>
-                  <p className={`kpi-value font-normal tabular-nums ${ok ? 'text-green-600' : 'text-destructive'}`}>{value}</p>
+                  <p className={`kpi-value font-normal tabular-nums ${ok ? 'text-green-600' : 'text-destructive'}`}>
+                    <span className={loadingCls}>{value}</span>
+                  </p>
                 </CardHeader>
                 {/* Trend satırının yeri her zaman ayrılır: veri gelince satır
                     eklenip kart büyümesin. Kalan farkı SmoothHeight yumuşatır. */}
                 <SmoothHeight>
                   <CardContent className="space-y-1">
-                    {trendDiff !== null && trendDiff !== 0 ? (
+                    {statsReady && trendDiff !== null && trendDiff !== 0 ? (
                       <p className={`text-xs font-semibold tabular-nums animate-in fade-in-0 duration-300 ${isPositiveTrend ? 'text-green-500' : 'text-destructive'}`}>
                         {trendDiff > 0 ? '▲' : '▼'} {formatCompact(Math.abs(trendDiff))}
                         <span className="font-normal text-muted-foreground ml-1">önceki dönemden</span>
@@ -429,7 +439,7 @@ export default function DashboardPage() {
                     ) : (
                       <p className="text-xs invisible" aria-hidden>·</p>
                     )}
-                    <p className="text-xs text-muted-foreground">{sub}</p>
+                    <p className="text-xs text-muted-foreground"><span className={loadingCls}>{sub}</span></p>
                   </CardContent>
                 </SmoothHeight>
               </Card>

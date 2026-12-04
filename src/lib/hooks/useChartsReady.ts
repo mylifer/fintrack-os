@@ -58,5 +58,7 @@ export function useChartsReady(): boolean {
   return ready
 }
 
-/** Testler için: kilidi sıfırlar. */
-export function resetChartsReadyForTests() { latched = false; listeners.forEach(l => l()) }
+/** Kilidi sıfırlar: çalışma alanı değişince grafikler yeniden iskeletle
+ *  başlasın (bkz. resetDataStores). Testler de kullanır. */
+export function resetChartsReady() { latched = false; listeners.forEach(l => l()) }
+export const resetChartsReadyForTests = resetChartsReady

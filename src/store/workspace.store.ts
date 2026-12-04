@@ -12,7 +12,7 @@ import { readOnlyWorkspaceIdsOf } from '@/lib/workspace-permissions'
 import { fetchMyMemberships, memberWorkspaceIdsOf, removeMember } from '@/lib/sharing'
 import { useSyncStatusStore } from '@/store/sync-status.store'
 import { supabase } from '@/lib/supabase'
-import { reloadAllStores } from '@/lib/reload-stores'
+import { reloadAllStores, resetDataStores } from '@/lib/reload-stores'
 import type { Workspace } from '@/types'
 
 /** Paylaşım durumu (0021). owned: paylaştığım alanlar; member: üyesi olduklarım;
@@ -174,6 +174,9 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     if (id === get().activeId) return
     setActiveWorkspaceId(id)
     set({ activeId: id })
+    // Eski alanın verisi ekranda kalmasın: önce "yükleniyor" hâline dön,
+    // sayfalar ilk açılıştaki iskeletleri göstersin.
+    resetDataStores()
     await reloadAllStores()
   },
 }))
