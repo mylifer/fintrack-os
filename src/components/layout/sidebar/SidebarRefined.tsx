@@ -115,7 +115,7 @@ export function SidebarRefined() {
                               className={[
                                 'flex-shrink-0 tabular-nums text-xs font-semibold',
                                 account.balance < 0
-                                  ? 'text-destructive'
+                                  ? 'font-bold text-foreground'
                                   : account.balance > 0
                                     ? 'text-green-500'
                                     : 'text-muted-foreground',

@@ -15,6 +15,7 @@ import { computeHoldings, getAssetPrice, GOLD_GRAMS } from '@/store/investment.s
 import { historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
 import { currentMonthYear, prevMonth, monthRange } from '@/lib/utils/date'
 import { useCountUp } from '@/lib/hooks/useCountUp'
+import { toMinor } from '@/lib/utils/money'
 import { useNavBadges } from './useNavBadges'
 
 /* Her iki kenar çubuğu varyantının ortak beyni: veri, açılır menü durumu ve
@@ -93,6 +94,20 @@ export function useSidebarData() {
     [accounts, transactions],
   )
 
+  // Hesap başına aylık değişim: bugünkü bakiye − geçen ay sonundaki bakiye
+  // (net varlık trendiyle aynı kesim tarihi). Kuruş üzerinden; ham bakiyeyle
+  // hesaplanır, kartın gelecek taksitleri değişime girmez. Hesabın para biriminde.
+  const accountMonthChange = useMemo(() => {
+    const cutoff = monthRange(prevMonth(currentMonthYear())).to
+    const prevTxs = transactions.filter(t => isPosted(t, cutoff))
+    const m = new Map<string, number>()
+    for (const a of accounts) {
+      const prev = a.initialBalance + computeTransactionEffect(a, prevTxs)
+      m.set(a.id, (toMinor(a.balance) - toMinor(prev)) / 100)
+    }
+    return m
+  }, [accounts, transactions])
+
   const budgets       = useBudgetStore(useShallow(s => s.budgets.filter(isMonthlyCategoryBudget)))
   const allCategories = useCategoryStore(useShallow(s => s.categories))
 
@@ -117,6 +132,7 @@ export function useSidebarData() {
   return {
     pathname,
     accounts: navAccounts,
+    accountMonthChange,
     budgets,
     allCategories,
     dueCount,

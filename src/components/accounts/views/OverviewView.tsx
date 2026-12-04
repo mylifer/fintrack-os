@@ -26,8 +26,8 @@ export function OverviewView({ rows, onEdit }: { rows: AccountRow[]; onEdit: (a:
       {/* Özet kutucukları */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatTile label="Net Varlık" value={net} accent />
-        <StatTile label="Varlıklar" value={assetTotal} tone="positive" />
-        <StatTile label="Borçlar" value={-debtTotal} tone="negative" />
+        <StatTile label="Varlıklar" value={assetTotal} />
+        <StatTile label="Borçlar" value={-debtTotal} />
       </div>
 
       {/* Tahsis çubuğu — varlık dağılımı */}
@@ -66,16 +66,13 @@ export function OverviewView({ rows, onEdit }: { rows: AccountRow[]; onEdit: (a:
   )
 }
 
-function StatTile({ label, value, accent, tone }: {
+function StatTile({ label, value, accent }: {
   label: string
   value: number
   accent?: boolean
-  tone?: 'positive' | 'negative'
 }) {
-  const valueColor =
-    tone === 'negative' ? 'text-destructive'
-    : tone === 'positive' ? 'text-foreground'
-    : value < 0 ? 'text-destructive' : 'text-foreground'
+  // Eksi bakiye kırmızı değil: kalın mürekkep (açıkta siyah, koyuda beyaz).
+  const valueColor = value < 0 ? 'text-foreground !font-bold' : 'text-foreground'
 
   return (
     <div className={`rounded-xl border p-5 ${accent ? 'border-primary/25 bg-primary/[0.04]' : 'border-border bg-card'}`}>

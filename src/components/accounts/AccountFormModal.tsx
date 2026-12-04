@@ -284,7 +284,7 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
               <span className="text-xs text-muted-foreground">
                 {isCreditCard ? 'Güncel Borç' : 'Güncel Bakiye'}
               </span>
-              <span className={`text-sm font-semibold tabular-nums ${computedBalance < 0 ? 'text-destructive' : 'text-foreground'}`}>
+              <span className={`text-sm tabular-nums ${computedBalance < 0 ? 'font-bold text-foreground' : 'font-semibold text-foreground'}`}>
                 {computedBalance < 0 ? '−' : ''}{formatCurrency(Math.abs(computedBalance), currency)}
               </span>
             </div>

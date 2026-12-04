@@ -414,7 +414,7 @@ export default function DashboardPage() {
                           <p className="text-sm font-medium truncate">{a.name}</p>
                           <p className="text-xs text-muted-foreground">{ACCOUNT_TYPE[a.type] ?? a.type}</p>
                         </div>
-                        <span className={`text-sm tabular-nums shrink-0 ${a.balance < 0 ? 'text-destructive' : 'text-foreground'}`}>
+                        <span className={`text-sm tabular-nums shrink-0 text-foreground ${a.balance < 0 ? 'font-bold' : ''}`}>
                           {formatCurrency(a.balance, a.currency)}
                         </span>
                       </Link>

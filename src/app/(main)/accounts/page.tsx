@@ -68,7 +68,7 @@ export default function AccountsPage() {
 
       {/* Net worth summary */}
       <div className="px-6 lg:px-8 py-5 border-b border-border bg-card flex items-baseline gap-3 flex-shrink-0">
-        <span className={`text-3xl font-normal tabular-nums ${netTotal >= 0 ? 'text-foreground' : 'text-destructive'}`}>
+        <span className={`text-3xl tabular-nums text-foreground ${netTotal >= 0 ? 'font-normal' : 'font-bold'}`}>
           {formatCurrency(animTotal)}
         </span>
         <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">toplam net varlık</span>

@@ -591,7 +591,7 @@ const AltTxRow = memo(function AltTxRow({
       case 'bal': return (
         <div key={c} className="px-3 py-2 flex items-center justify-end">
           {balanceAfter !== undefined ? (
-            <span className={`text-sm tabular-nums whitespace-nowrap ${balanceAfter < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+            <span className={`text-sm tabular-nums whitespace-nowrap ${balanceAfter < 0 ? 'font-bold text-foreground' : 'text-muted-foreground'}`}>
               {formatCurrency(balanceAfter, balanceCurrency ?? account?.currency)}
             </span>
           ) : dash}
@@ -885,7 +885,7 @@ const TableTxRow = memo(function TableTxRow({
         {balanceAfter !== undefined ? (
           <span className={[
             'text-sm tabular-nums whitespace-nowrap',
-            balanceAfter < 0 ? 'text-destructive' : 'text-muted-foreground/60',
+            balanceAfter < 0 ? 'font-bold text-foreground' : 'text-muted-foreground/60',
           ].join(' ')}>
             {formatCurrency(balanceAfter, balanceCurrency ?? account?.currency)}
           </span>

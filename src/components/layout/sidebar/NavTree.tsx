@@ -35,7 +35,7 @@ export const defaultBadge = (tone: 'warn' | 'danger') =>
 function balanceCls(balance: number) {
   return [
     'flex-shrink-0 tabular-nums text-xs font-semibold',
-    balance < 0 ? 'text-destructive' : balance > 0 ? 'text-green-500' : 'text-muted-foreground',
+    balance < 0 ? 'font-bold text-foreground' : balance > 0 ? 'text-green-500' : 'text-muted-foreground',
   ].join(' ')
 }
 

@@ -14,7 +14,7 @@ import {
   House, WalletCards, ArrowLeftRight, Upload, Tag, Hash, TrendingUp, ChartColumn, ChartPie,
   ChartSpline, PiggyBank, Target, HandCoins, CalendarCheck, CalendarDays, Repeat, Layers,
   Users, UserRound, Settings, LogOut, Search, PanelLeft, ChevronRight, Star, Circle, X,
-  List, Plus,
+  List, Plus, ArrowUpRight, ArrowDownRight, Minus,
   type LucideIcon,
 } from 'lucide-react'
 import { NAV_GROUPS, activeNavHref, type NavItem } from './nav'
@@ -89,6 +89,25 @@ function Badge({ n, tone, title }: { n: number; tone: 'warn' | 'danger'; title?:
   )
 }
 
+// Hesabın bu ayki değişimi: ok yönü artış/azalış, tutar mutlak değer. Fareyle
+// üstüne gelince yerini favori yıldızına bırakır.
+function MonthChange({ value, currency }: { value: number; currency: Account['currency'] }) {
+  const up = value > 0
+  const flat = value === 0
+  const Icon = flat ? Minus : up ? ArrowUpRight : ArrowDownRight
+  return (
+    <span
+      title={flat ? 'Bu ay değişim yok' : `Bu ay ${up ? 'arttı' : 'azaldı'}: ${formatWhole(Math.abs(value), currency)}`}
+      className={`flex flex-shrink-0 items-center gap-0.5 text-xs font-medium tabular-nums transition-opacity group-hover:opacity-0 ${
+        flat ? 'text-muted-foreground/60' : up ? 'text-green-600' : 'text-destructive'
+      }`}
+    >
+      <Icon size={13} strokeWidth={2.2} aria-hidden />
+      {!flat && formatWhole(Math.abs(value), currency)}
+    </span>
+  )
+}
+
 function StarButton({ on, onToggle, label, hoverOnly = false }: { on: boolean; onToggle: () => void; label: string; hoverOnly?: boolean }) {
   return (
     <button
@@ -126,7 +145,7 @@ export function SidebarPanel() {
   // Kısayol ipucu platforma bağlı (Mac'te ⌘K); sunucuda ve ilk karede "Ctrl K".
   const shortcut = useSyncExternalStore(noopSubscribe, shortcutLabel, () => 'Ctrl K')
   const {
-    pathname, accounts, budgets, allCategories, dueCount, paymentAlertCount, draftCount,
+    pathname, accounts, accountMonthChange, budgets, allCategories, dueCount, paymentAlertCount, draftCount,
     totalWealth, animTotalWealth, trendAmount, trendPct,
     isOnAccounts, isOnBudgets,
     handleSignOut,
@@ -298,14 +317,19 @@ export function SidebarPanel() {
             const key = `account:${account.id}` as const
             return (
               <div key={account.id} className="group relative">
-                <Link href={`/accounts/${account.id}`} className={`${flyLink(pathname === `/accounts/${account.id}`)} pr-8`}>
-                  <AccountAvatar account={account} size="xs" />
-                  <span className="flex-1 min-w-0 truncate">{account.name}</span>
-                  <span className={`flex-shrink-0 tabular-nums text-[12px] font-medium group-hover:opacity-0 transition-opacity ${account.balance < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                    {formatWhole(account.balance, account.currency)}
+                <Link href={`/accounts/${account.id}`} className={`${flyLink(pathname === `/accounts/${account.id}`)} h-auto min-h-11 py-1.5`}>
+                  <AccountAvatar account={account} size="sm" />
+                  {/* Ad üstte, bakiye altında (iki satır). Eksi bakiye kırmızı değil:
+                      kalın mürekkep. Sağda bu ayki değişim (geçen ay sonuna göre). */}
+                  <span className="flex-1 min-w-0">
+                    <span className="block truncate leading-tight">{account.name}</span>
+                    <span className={`mt-0.5 block truncate text-xs leading-tight tabular-nums ${account.balance < 0 ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'}`}>
+                      {formatWhole(account.balance, account.currency)}
+                    </span>
                   </span>
+                  <MonthChange value={accountMonthChange.get(account.id) ?? 0} currency={account.currency} />
                 </Link>
-                <StarButton on={isFav(key)} onToggle={() => toggleFav(key)} label={account.name} />
+                <StarButton on={isFav(key)} onToggle={() => toggleFav(key)} label={account.name} hoverOnly />
               </div>
             )
           })}

@@ -44,7 +44,7 @@ export function AccountLine({ row, onEdit }: { row: AccountRow; onEdit: (a: Acco
       </div>
 
       <div className="text-right flex-shrink-0">
-        <div className={`text-sm font-semibold tabular-nums ${account.balance < 0 ? 'text-destructive' : 'text-foreground'}`}>
+        <div className={`text-sm tabular-nums ${account.balance < 0 ? 'font-bold text-foreground' : 'font-semibold text-foreground'}`}>
           <AnimatedNumber value={account.balance} format={v => formatCurrency(v, account.currency)} />
         </div>
         {periodNet !== 0 && (income > 0 || expense > 0) && (
