@@ -556,7 +556,20 @@ export function SidebarPanel() {
             })}
 
             {/* Favoriler ilk grubun hemen ardından */}
-            {gi === 0 && !favsReady && <div aria-hidden className="h-[var(--sb-fav-h,0px)] shrink-0" />}
+            {/* Yüklenirken: favori satırlarına benzeyen nefes alan iskelet. Kutu son
+                ölçülen boyda (--sb-fav-h); satırlar o boya sığdığı kadar görünür,
+                gerçek satırlar gelince aynı yere oturur. */}
+            {gi === 0 && !favsReady && (
+              <div aria-hidden className="h-[var(--sb-fav-h,0px)] shrink-0 overflow-hidden flex flex-col gap-px [&>*]:shrink-0">
+                {groupTitle('Favoriler')}
+                {[62, 48, 70, 54, 66, 44, 58, 50].map((w, i) => (
+                  <div key={i} className={`${row} ${rowPad} shrink-0`}>
+                    <span className="skel-breathe w-[18px] h-[18px] rounded-full bg-foreground/[0.09] flex-shrink-0" style={{ animationDuration: '1.6s', animationDelay: `${i * 120}ms` }} />
+                    <span className={`skel-breathe h-2.5 rounded-full bg-foreground/[0.09] ${fade}`} style={{ width: `${w}%`, animationDuration: '1.6s', animationDelay: `${i * 120}ms` }} />
+                  </div>
+                ))}
+              </div>
+            )}
             {gi === 0 && favsReady && favRows.length > 0 && (
               <div ref={measureFavs} className="flex flex-col gap-px">
                 {groupTitle('Favoriler')}
