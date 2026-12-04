@@ -26,8 +26,7 @@ import { AccountFormModal }   from '@/components/accounts/AccountFormModal'
 import { CardStatementButton } from '@/components/accounts/CardStatementPanel'
 import { DepositPanel } from '@/components/accounts/DepositPanel'
 import { TX_SORT_OPTIONS, type TxSortOption } from '@/components/transactions/TransactionList'
-import { TableView } from '@/components/transactions/views/TableView'
-import { useAccountListStyle } from '@/lib/hooks/useAccountListStyle'
+import { ListStyleToggle, TableView } from '@/components/transactions/views/TableView'
 import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
 import { useTxSelection } from '@/lib/hooks/useTxSelection'
 import { useWorkspaceSwitchFallback } from '@/lib/hooks/useWorkspaceSwitchFallback'
@@ -59,7 +58,6 @@ export default function AccountDetailClient({ id }: { id: string }) {
   const router = useRouter()
 
   const [editingAccount, setEditingAccount] = useState<Account | undefined>()
-  const [listStyle, setListStyle] = useAccountListStyle()
   const [familyFilter, setFamilyFilter]     = useState<PersonFilter>(null)
   const [recipientFilter, setRecipientFilter] = useState<PersonFilter>(null)
   const [search, setSearch]                 = useState('')
@@ -367,20 +365,7 @@ export default function AccountDetailClient({ id }: { id: string }) {
           options={TX_SORT_OPTIONS}
           className="w-fit bg-card text-xs"
         />
-        {/* Masaüstü liste stili — telefonda liste her zaman kart düzeninde */}
-        <div className="ml-auto hidden lg:flex items-center gap-0.5 rounded-lg border border-border bg-card p-0.5" role="group" aria-label="Liste görünümü">
-          {([['statement', 'Ekstre'], ['twoLine', 'Liste']] as const).map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setListStyle(v)}
-              aria-pressed={listStyle === v}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${listStyle === v ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ListStyleToggle className="ml-auto" />
       </div>
 
       {/* Active person filter chips */}
@@ -414,7 +399,6 @@ export default function AccountDetailClient({ id }: { id: string }) {
       <div className="min-w-0">
         <TableView
           heightClass="h-[calc(100vh-220px)]"
-          tableStyle={listStyle}
           transactions={filteredTxs}
           account={account}
           projectedIds={projectedIds}

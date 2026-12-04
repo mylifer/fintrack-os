@@ -14,7 +14,7 @@ import {
   House, WalletCards, ArrowLeftRight, Upload, Tag, Hash, TrendingUp, ChartColumn, ChartPie,
   ChartSpline, PiggyBank, Target, HandCoins, CalendarCheck, CalendarDays, Repeat, Layers,
   Users, UserRound, Settings, LogOut, Search, PanelLeft, ChevronRight, Star, Circle, X,
-  History, FilePen, FileCheck, ArrowUpRight, ArrowDownRight, Minus,
+  History, FilePen, FileCheck, FileUp, List, LayoutGrid, ArrowUpRight, ArrowDownRight, Minus,
   type LucideIcon,
 } from 'lucide-react'
 import { NAV_GROUPS, activeNavHref, type NavItem } from './nav'
@@ -71,8 +71,12 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/alicilar': UserRound,
 }
 
-/** Panelde listelenen alt sayfaların ikonları. */
+/** Panelde listelenen alt sayfaların ikonları (ilk satır: bölümün ana sayfası). */
 const SUB_ICONS: Record<string, LucideIcon> = {
+  '/accounts': LayoutGrid,
+  '/transactions': List,
+  '/ekstre-yukle': FileUp,
+  '/budgets': LayoutGrid,
   '/transactions/recent': History,
   '/ekstre-yukle/taslaklar': FilePen,
   '/ekstre-yukle/yuklenenler': FileCheck,
@@ -367,11 +371,20 @@ export function SidebarPanel() {
     const item = NAV_GROUPS.flatMap(g => g.items).find(i => i.href === href)
     if (!item) return null
 
+    // Bölümün ana sayfası her panelde ilk satır: alt sayfadayken geri dönüş yolu.
+    const home = item.panelLabel && (
+      <Link href={item.href} aria-current={pathname === item.href ? 'page' : undefined} className={flyLink(pathname === item.href)}>
+        <Ico as={SUB_ICONS[item.href] ?? Circle} />
+        <span className="flex-1 min-w-0 truncate">{item.panelLabel}</span>
+      </Link>
+    )
+
     if (item.expand === 'accounts') {
       /* Ferah liste: geniş panel (w-72), 32 px logo, iki satır (ad / bakiye),
          sağda aylık değişim hapı. Üstte toplam özeti. */
       return (
         <>
+          {home && <div className="mb-3">{home}</div>}
           {accounts.length > 0 && <AccountsSummary {...accountsSummary} />}
           {accounts.length > 0 && (
             <div className={`${sectionTitle} flex justify-between`}>
@@ -407,7 +420,8 @@ export function SidebarPanel() {
     if (item.expand === 'budgets') {
       return (
         <>
-          {budgets.length > 0 && <div className={`${sectionTitle} !pt-1`}>Aylık bütçeler</div>}
+          {home}
+          {budgets.length > 0 && <div className={sectionTitle}>Aylık bütçeler</div>}
           {budgets.length === 0 && <p className="px-2.5 py-2 text-sm text-muted-foreground">Henüz bütçe yok.</p>}
           {budgets.map(budget => {
             const { cats, label } = resolveBudgetCategories(budget, allCategories)
@@ -432,6 +446,7 @@ export function SidebarPanel() {
 
     return (
       <>
+        {home}
         {(childrenOf[item.href] ?? []).map(child => (
           <Link key={child.href} href={child.href} aria-current={activeHref === child.href ? 'page' : undefined} className={flyLink(activeHref === child.href)}>
             <Ico as={SUB_ICONS[child.href] ?? Circle} />

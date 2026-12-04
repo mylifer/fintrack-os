@@ -31,17 +31,24 @@ test('menü öğesi bölüm sayfasına gider, panel başlığı menü öğesi de
   await openPanel(page, 'Ekstre Yükle')
   await expect(page).toHaveURL(/\/ekstre-yukle$/)
   await expect(flyout.getByRole('heading', { name: 'Ekstre Yükle' })).toBeVisible()
-  await expect.poll(() => panelLinks(page)).toEqual(['Yarım Kalanlar', 'Yüklenenler'])
+  await expect.poll(() => panelLinks(page)).toEqual(['Yeni Ekstre', 'Yarım Kalanlar', 'Yüklenenler'])
   // Panel açıkken ana menü ikonlara daralır
   await expect.poll(() => rail.evaluate(e => e.getBoundingClientRect().width)).toBeLessThan(100)
 
   await openPanel(page, 'İşlemler')
   await expect(page).toHaveURL(/\/transactions$/)
-  await expect.poll(() => panelLinks(page)).toEqual(['Son Eklenenler'])
+  await expect.poll(() => panelLinks(page)).toEqual(['Tüm İşlemler', 'Son Eklenenler'])
+  // Alt sayfadan bölümün ana sayfasına panelin ilk satırıyla dönülür
+  await flyout.getByRole('link', { name: 'Son Eklenenler' }).click()
+  await expect(page).toHaveURL(/\/transactions\/recent$/)
+  await flyout.getByRole('link', { name: 'Tüm İşlemler' }).click()
+  await expect(page).toHaveURL(/\/transactions$/)
+  await expect(flyout.getByRole('link', { name: 'Tüm İşlemler' })).toHaveAttribute('aria-current', 'page')
 
   await openPanel(page, 'Hesaplar')
   await expect(page).toHaveURL(/\/accounts$/)
-  await expect.poll(async () => (await panelLinks(page))[0]?.split('₺')[0]).toBe('Garanti Business')
+  await expect.poll(() => panelLinks(page).then(l => l[0])).toBe('Tüm Hesaplar')
+  await expect.poll(async () => (await panelLinks(page))[1]?.split('₺')[0]).toBe('Garanti Business')
 
   // Esc paneli kapatır, ana menü eski genişliğine döner
   await page.keyboard.press('Escape')

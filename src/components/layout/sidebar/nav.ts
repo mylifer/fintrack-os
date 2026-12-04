@@ -15,6 +15,9 @@ export interface NavItem {
   badge?: 'due' | 'payments' | 'drafts'
   /** Bir önceki öğenin alt sayfası: girintili, ikonsuz gösterilir */
   sub?: boolean
+  /** Açılır panelde, başlığın hemen altındaki ilk satır: bölümün kendi ana
+   *  sayfası. Başlık tıklanmaz; ana sayfaya bu satırla dönülür. */
+  panelLabel?: string
 }
 
 export interface NavGroup {
@@ -27,10 +30,10 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Genel',
     items: [
       { href: '/dashboard',    label: 'Ana Sayfa',   icon: IC.home },
-      { href: '/accounts',     label: 'Hesaplar',    icon: IC.accounts, expand: 'accounts' },
-      { href: '/transactions', label: 'İşlemler',    icon: IC.tx },
+      { href: '/accounts',     label: 'Hesaplar',    icon: IC.accounts, expand: 'accounts', panelLabel: 'Tüm Hesaplar' },
+      { href: '/transactions', label: 'İşlemler',    icon: IC.tx, panelLabel: 'Tüm İşlemler' },
       { href: '/transactions/recent', label: 'Son Eklenenler', icon: IC.tx, sub: true },
-      { href: '/ekstre-yukle', label: 'Ekstre Yükle', icon: IC.upload },
+      { href: '/ekstre-yukle', label: 'Ekstre Yükle', icon: IC.upload, panelLabel: 'Yeni Ekstre' },
       { href: '/ekstre-yukle/taslaklar', label: 'Yarım Kalanlar', icon: IC.upload, sub: true, badge: 'drafts' },
       { href: '/ekstre-yukle/yuklenenler', label: 'Yüklenenler', icon: IC.upload, sub: true },
       { href: '/categories',   label: 'Kategoriler', icon: IC.categories },
@@ -49,7 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Planlama',
     items: [
-      { href: '/budgets',       label: 'Bütçeler',      icon: IC.budgets, expand: 'budgets' },
+      { href: '/budgets',       label: 'Bütçeler',      icon: IC.budgets, expand: 'budgets', panelLabel: 'Tüm Bütçeler' },
       { href: '/goals',         label: 'Hedefler',      icon: IC.goals },
       { href: '/debts',         label: 'Borçlar',       icon: IC.debts },
       { href: '/payments',      label: 'Ödeme Takibi',  icon: IC.payments, badge: 'payments' },

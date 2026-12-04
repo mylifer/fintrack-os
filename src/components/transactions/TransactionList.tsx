@@ -458,16 +458,22 @@ export type TxTableStyle = 'ledger' | 'statement' | 'twoLine'
 
 // Sütun tanımları — sıra kullanıcıya göre değişir (başlık sürükle-bırak), seçim
 // kutusu en başta ve işlem düğmeleri (76 px) en sonda sabittir.
-export type StmtCol = 'date' | 'desc' | 'cat' | 'out' | 'in' | 'bal'
-export type TwoCol = 'tx' | 'cat' | 'amount' | 'bal'
+// 'acc' (Hesap) yalnız çok hesaplı listede (İşlemler sayfası), 'bal' (Güncel
+// Bakiye) yalnız tek hesabın defterinde (hesap detayı) görünür — bkz. visibleAltCols.
+export type StmtCol = 'date' | 'desc' | 'acc' | 'cat' | 'out' | 'in' | 'bal'
+export type TwoCol = 'tx' | 'acc' | 'cat' | 'amount' | 'bal'
 export type AltCol = StmtCol | TwoCol
-export const STMT_DEFAULT: readonly StmtCol[] = ['date', 'desc', 'cat', 'out', 'in', 'bal']
-export const TWO_DEFAULT: readonly TwoCol[] = ['tx', 'cat', 'amount', 'bal']
+export const STMT_DEFAULT: readonly StmtCol[] = ['date', 'desc', 'acc', 'cat', 'out', 'in', 'bal']
+export const TWO_DEFAULT: readonly TwoCol[] = ['tx', 'acc', 'cat', 'amount', 'bal']
+export function visibleAltCols<T extends AltCol>(order: readonly T[], opts: { showAccount: boolean; showBalance: boolean }): T[] {
+  return order.filter(c => (c !== 'acc' || opts.showAccount) && (c !== 'bal' || opts.showBalance))
+}
 type ColDef = { label: string; width: string; minW: number; align: 'left' | 'right'; headPad: string }
 export const COL_DEFS: Record<'statement' | 'twoLine', Partial<Record<AltCol, ColDef>>> = {
   statement: {
     date: { label: 'Tarih',         width: '96px',               minW: 96,  align: 'left',  headPad: 'px-3' },
     desc: { label: 'Açıklama',      width: 'minmax(240px,2.4fr)', minW: 240, align: 'left',  headPad: 'px-3' },
+    acc:  { label: 'Hesap',         width: 'minmax(150px,1fr)',   minW: 150, align: 'left',  headPad: 'px-2' },
     cat:  { label: 'Kategori',      width: 'minmax(130px,1fr)',   minW: 130, align: 'left',  headPad: 'px-2' },
     out:  { label: 'Çıkan',         width: 'minmax(112px,0.9fr)', minW: 112, align: 'right', headPad: 'px-3' },
     in:   { label: 'Giren',         width: 'minmax(112px,0.9fr)', minW: 112, align: 'right', headPad: 'px-3' },
@@ -476,6 +482,7 @@ export const COL_DEFS: Record<'statement' | 'twoLine', Partial<Record<AltCol, Co
   twoLine: {
     // İşlem hücresi: 52 px ikon alanı + metin; başlık metinle hizalı (52 + 4).
     tx:     { label: 'İşlem',         width: 'minmax(292px,1fr)',   minW: 292, align: 'left',  headPad: 'pl-14 pr-3' },
+    acc:    { label: 'Hesap',         width: 'minmax(150px,0.4fr)', minW: 150, align: 'left',  headPad: 'px-2' },
     cat:    { label: 'Kategori',      width: 'minmax(150px,0.4fr)', minW: 150, align: 'left',  headPad: 'px-2' },
     amount: { label: 'Tutar',         width: 'minmax(130px,auto)',  minW: 130, align: 'right', headPad: 'px-3' },
     bal:    { label: 'Güncel Bakiye', width: 'minmax(140px,auto)',  minW: 140, align: 'right', headPad: 'px-3' },
@@ -576,6 +583,16 @@ const AltTxRow = memo(function AltTxRow({
             {other && <div className="mt-0.5 text-xs text-muted-foreground truncate">{flow > 0 ? '←' : '→'} {other.name}</div>}
             <TagBadges tags={tx.tags} className="mt-1" />
           </div>
+        </div>
+      )
+      case 'acc': return (
+        <div key={c} className="px-2 py-2 flex items-center min-w-0 overflow-hidden">
+          {account ? (
+            <Link href={`/accounts/${account.id}`} className="inline-flex items-center gap-2 min-w-0 max-w-full text-sm text-foreground/80 hover:text-foreground transition-colors">
+              <AccountAvatar account={account} size="xs" />
+              <span className="truncate">{account.name}</span>
+            </Link>
+          ) : dash}
         </div>
       )
       case 'cat': return <div key={c} className="px-2 py-2 flex items-center min-w-0 overflow-hidden">{catPill}</div>
@@ -1379,8 +1396,12 @@ export function TransactionList({
   const [stmtCols, setStmtCols] = useColumnOrder<StmtCol>('statement', STMT_DEFAULT)
   const [twoCols, setTwoCols] = useColumnOrder<TwoCol>('twoLine', TWO_DEFAULT)
   const altVariant = tableStyle === 'twoLine' ? 'twoLine' : 'statement'
-  const altCols: readonly AltCol[] = altVariant === 'twoLine' ? twoCols : stmtCols
-  const altIsDefault = altCols.join() === (altVariant === 'twoLine' ? TWO_DEFAULT : STMT_DEFAULT).join()
+  const altOrder: readonly AltCol[] = altVariant === 'twoLine' ? twoCols : stmtCols
+  const altCols: readonly AltCol[] = useMemo(
+    () => visibleAltCols(altOrder, { showAccount, showBalance: !!primaryAccountId }),
+    [altOrder, showAccount, primaryAccountId],
+  )
+  const altIsDefault = altOrder.join() === (altVariant === 'twoLine' ? TWO_DEFAULT : STMT_DEFAULT).join()
   const reorderAlt = useCallback((from: AltCol, to: AltCol, after: boolean) => {
     if (altVariant === 'twoLine') setTwoCols(moveColumn(twoCols, from as TwoCol, to as TwoCol, after))
     else setStmtCols(moveColumn(stmtCols, from as StmtCol, to as StmtCol, after))

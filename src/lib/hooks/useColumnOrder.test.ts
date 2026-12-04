@@ -7,8 +7,13 @@ describe('reconcileOrder', () => {
   it('kayıt yoksa varsayılan sıra', () => {
     expect(reconcileOrder([], D)).toEqual(['tx', 'cat', 'amount', 'bal'])
   })
-  it('bilinmeyen ve tekrar eden sütunu atar, eksik sütunu sona ekler', () => {
+  it('bilinmeyen ve tekrar eden sütunu atar, eksik sütunu varsayılandaki yerine ekler', () => {
     expect(reconcileOrder(['bal', 'eski', 'bal', 'tx'], D)).toEqual(['bal', 'tx', 'cat', 'amount'])
+  })
+  it('sonradan eklenen sütun, kullanıcı sırasında varsayılan komşusunun arkasına girer', () => {
+    const N = ['tx', 'acc', 'cat', 'amount', 'bal'] as const
+    expect(reconcileOrder(['cat', 'tx', 'amount', 'bal'], N)).toEqual(['cat', 'tx', 'acc', 'amount', 'bal'])
+    expect(reconcileOrder(['cat', 'amount', 'bal'], N)).toEqual(['tx', 'acc', 'cat', 'amount', 'bal'])
   })
 })
 

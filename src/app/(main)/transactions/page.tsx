@@ -5,7 +5,8 @@ import { Header }          from '@/components/layout/Header'
 import { PeriodTabs }      from '@/components/ui/PeriodTabs'
 import { SelectField }     from '@/components/ui/Select'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { TransactionList, TX_SORT_OPTIONS, type TxSortOption } from '@/components/transactions/TransactionList'
+import { TX_SORT_OPTIONS, type TxSortOption } from '@/components/transactions/TransactionList'
+import { ListStyleToggle, TableView } from '@/components/transactions/views/TableView'
 import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
 import { useTransactionStore, useUIStore, usePeopleStore, useCategoryStore, useRecurringStore, useAccountStore, useSettingsStore } from '@/store'
 import { getPeriodRangeAt, formatPeriodLabel, today } from '@/lib/utils/date'
@@ -320,6 +321,7 @@ export default function TransactionsPage() {
             ↓ CSV
           </button>
         </div>
+        <ListStyleToggle className="ml-auto" />
       </div>
 
       {/* Telefon: filtre sayfası */}
@@ -382,12 +384,17 @@ export default function TransactionsPage() {
       )}
 
       {/* Transaction list */}
-      <div className="flex-1 overflow-auto">
-        <TransactionList
+      {/* Hesap detayındakiyle AYNI tablo (TableView): çerçeve, stil ve sütunlar
+          ortak; burada hesap verilmediği için Hesap sütunu görünür. */}
+      <div className="flex-1 overflow-auto px-4 pt-4 pb-28 lg:px-6 lg:pb-6">
+        <TableView
+          heightClass="h-[calc(100vh-220px)]"
           transactions={displayTxs}
           projectedIds={projectedIds}
-          layout="table"
+          plannedTxs={showFuture ? projectedTxs : []}
           sort={sortOption}
+          emptyTitle="İşlem bulunamadı"
+          emptyDescription="Farklı bir dönem ya da filtre dene veya Ekle ile yeni kayıt oluştur."
           onPersonClick={handlePersonClick}
           selectable
           selectedIds={selectedIds}
