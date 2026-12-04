@@ -14,7 +14,7 @@ import {
   House, WalletCards, ArrowLeftRight, Upload, Tag, Hash, TrendingUp, ChartColumn, ChartPie,
   ChartSpline, PiggyBank, Target, HandCoins, CalendarCheck, CalendarDays, Repeat, Layers,
   Users, UserRound, Settings, LogOut, Search, PanelLeft, ChevronRight, Star, Circle, X,
-  List, Plus, ArrowUpRight, ArrowDownRight, Minus,
+  History, FilePen, FileCheck, ArrowUpRight, ArrowDownRight, Minus,
   type LucideIcon,
 } from 'lucide-react'
 import { NAV_GROUPS, activeNavHref, type NavItem } from './nav'
@@ -61,6 +61,13 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/subscriptions': Layers,
   '/aile-uyeleri': Users,
   '/alicilar': UserRound,
+}
+
+/** Panelde listelenen alt sayfaların ikonları. */
+const SUB_ICONS: Record<string, LucideIcon> = {
+  '/transactions/recent': History,
+  '/ekstre-yukle/taslaklar': FilePen,
+  '/ekstre-yukle/yuklenenler': FileCheck,
 }
 
 function Ico({ as: C, className = '' }: { as: LucideIcon; className?: string }) {
@@ -265,15 +272,26 @@ export function SidebarPanel() {
   const sectionActive = (item: NavItem) =>
     item.expand === 'accounts' ? isOnAccounts : item.expand === 'budgets' ? isOnBudgets : inSection(item.href)
 
+  /* Paneli olan satır iki iş yapar (Linear, Notion, Stripe'taki gibi):
+     bölümün genel sayfasına gider VE yan paneli açar. Böylece panelde
+     "Tüm Hesaplar / Tüm İşlemler" gibi menü öğesini tekrar eden bir satıra
+     gerek kalmaz; panel yalnız bölümün İÇERİĞİNİ (hesaplar, alt sayfalar)
+     gösterir. Zaten bu bölümdeysen yalnız panel açılır; panel açıkken tekrar
+     tıklamak onu kapatır. */
   function panelRow(item: NavItem) {
     const open = flyout === item.href
     const active = open || (!flyout && sectionActive(item))
     const childBadge = (childrenOf[item.href] ?? []).find(hasBadge)
     return (
-      <button
+      <Link
         key={item.href}
-        type="button"
-        onClick={() => setFlyout(open ? null : item.href)}
+        href={item.href}
+        onClick={e => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+          if (open) { e.preventDefault(); setFlyout(null); return }
+          setFlyout(item.href)
+          if (sectionActive(item)) e.preventDefault()
+        }}
         aria-expanded={open}
         aria-controls="sidebar-flyout"
         title={mini ? item.label : undefined}
@@ -294,27 +312,12 @@ export function SidebarPanel() {
         {mini && childBadge && (
           <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-orange-500" aria-hidden />
         )}
-      </button>
+      </Link>
     )
   }
 
   const close = () => setFlyout(null)
 
-  /* Panelin ilk satırı bölümün kendi sayfasına gider. Başlıkta bölümün adı ve
-     ikonu zaten duruyor; burada ikisini tekrar etmek satırı "menü öğesinin bir
-     kopyası" gibi gösteriyordu (ör. Ekstre Yükle > Ekstre Yükle). Bunun yerine
-     sayfanın ne olduğunu söyleyen etiket (nav.ts: panelLabel) ve anlamına göre
-     ikon: liste sayfası → liste, eylem sayfası → artı. Alt sayfalardan ince bir
-     ayraçla ayrılır. */
-  function selfRow(item: NavItem) {
-    const label = item.panelLabel ?? item.label
-    return (
-      <Link href={item.href} className={`${flyLink(pathname === item.href)} mb-1 border-b border-border/60 rounded-b-none`}>
-        <Ico as={item.panelAction ? Plus : List} />
-        <span className="flex-1">{label}</span>
-      </Link>
-    )
-  }
   // Ayarlar sütunuyla aynı satır dili: seçili satır aksanlı hap.
   const flyLink = (active: boolean) =>
     `flex items-center gap-2.5 w-full h-9 px-2.5 rounded-lg text-[13px] transition-colors duration-100 ${
@@ -331,13 +334,13 @@ export function SidebarPanel() {
       return (
         <>
           {accounts.length > 0 && <AccountsSummary {...accountsSummary} />}
-          {selfRow(item)}
           {accounts.length > 0 && (
             <div className={`${sectionTitle} flex justify-between`}>
               <span>Hesaplarım</span>
               <span className="tabular-nums">{accounts.length}</span>
             </div>
           )}
+          {accounts.length === 0 && <p className="px-2.5 py-2 text-sm text-muted-foreground">Henüz hesap yok.</p>}
           {accounts.map(account => {
             const key = `account:${account.id}` as const
             return (
@@ -365,8 +368,8 @@ export function SidebarPanel() {
     if (item.expand === 'budgets') {
       return (
         <>
-          {selfRow(item)}
-          {budgets.length > 0 && <div className={sectionTitle}>Aylık bütçeler</div>}
+          {budgets.length > 0 && <div className={`${sectionTitle} !pt-1`}>Aylık bütçeler</div>}
+          {budgets.length === 0 && <p className="px-2.5 py-2 text-sm text-muted-foreground">Henüz bütçe yok.</p>}
           {budgets.map(budget => {
             const { cats, label } = resolveBudgetCategories(budget, allCategories)
             const key = `budget:${budget.id}` as const
@@ -390,10 +393,9 @@ export function SidebarPanel() {
 
     return (
       <>
-        {selfRow(item)}
         {(childrenOf[item.href] ?? []).map(child => (
-          <Link key={child.href} href={child.href} className={flyLink(activeHref === child.href)}>
-            <span className="w-[18px] flex-shrink-0" aria-hidden />
+          <Link key={child.href} href={child.href} aria-current={activeHref === child.href ? 'page' : undefined} className={flyLink(activeHref === child.href)}>
+            <Ico as={SUB_ICONS[child.href] ?? Circle} />
             <span className="flex-1 min-w-0 truncate">{child.label}</span>
             {badgeFor(child)}
           </Link>
@@ -574,8 +576,17 @@ export function SidebarPanel() {
           // Bölümler arası geçişte içerik yumuşakça yer değiştirir.
           <div key={shownItem.href} className="flex flex-col min-h-0 h-full animate-in fade-in-0 duration-200 motion-reduce:animate-none">
             <div className="px-4 pt-5 pb-3 flex items-center gap-2 flex-shrink-0">
-              {(() => { const C = NAV_ICONS[shownItem.href] ?? Circle; return <C size={17} strokeWidth={1.75} className="text-primary flex-shrink-0" aria-hidden /> })()}
-              <span className="flex-1 min-w-0 truncate text-[15px] font-bold tracking-tight text-foreground">{shownItem.label}</span>
+              {/* Başlık bölümün genel sayfasına gider (ayrı bir "Tüm …" satırı yok). */}
+              <Link
+                href={shownItem.href}
+                aria-current={pathname === shownItem.href ? 'page' : undefined}
+                title={`${shownItem.label} sayfasına git`}
+                className="group/title flex-1 min-w-0 flex items-center gap-2 -ml-1.5 px-1.5 h-8 rounded-lg hover:bg-secondary/60 transition-colors"
+              >
+                {(() => { const C = NAV_ICONS[shownItem.href] ?? Circle; return <C size={17} strokeWidth={1.75} className="text-primary flex-shrink-0" aria-hidden /> })()}
+                <span className="min-w-0 truncate text-[15px] font-bold tracking-tight text-foreground">{shownItem.label}</span>
+                <ChevronRight size={15} strokeWidth={1.75} className="flex-shrink-0 text-muted-foreground opacity-0 -translate-x-1 transition-all duration-150 group-hover/title:opacity-100 group-hover/title:translate-x-0" aria-hidden />
+              </Link>
               <button
                 type="button"
                 onClick={close}
