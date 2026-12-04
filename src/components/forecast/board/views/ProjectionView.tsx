@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
+import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
+import { useChartsReady } from '@/lib/hooks/useChartsReady'
 import { Card, CardContent } from '@/components/ui/card'
 import { formatCompact } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
@@ -9,9 +11,7 @@ import { EXPENSE_COLOR, INCOME_COLOR, type ForecastViewProps } from '../shared'
 
 const Chart = dynamic(() => import('@/components/forecast/_ForecastChart'), {
   ssr: false,
-  loading: () => (
-    <div className="h-[260px] flex items-center justify-center text-sm text-muted-foreground">Yükleniyor…</div>
-  ),
+  loading: () => <ChartSkeleton variant="area" height={260} />,
 })
 
 const INITIAL_EVENT_COUNT = 15
@@ -24,6 +24,7 @@ const INITIAL_EVENT_COUNT = 15
 export function ProjectionView({
   chartPoints, chartEvents, events, drivers, shortfallDate, horizonEnd, todayStr, mode,
 }: ForecastViewProps) {
+  const chartsReady = useChartsReady()
   const [showAll, setShowAll] = useState(false)
   const visible = showAll ? events : events.slice(0, INITIAL_EVENT_COUNT)
   const maxDriver = drivers[0]?.monthlyEquivTry ?? 0
@@ -39,7 +40,9 @@ export function ProjectionView({
           </span>
         </div>
         <CardContent className="p-0 py-4">
-          <Chart points={chartPoints} shortfallDate={shortfallDate} events={chartEvents} horizonEnd={horizonEnd} todayStr={todayStr} />
+          {chartsReady
+            ? <Chart points={chartPoints} shortfallDate={shortfallDate} events={chartEvents} horizonEnd={horizonEnd} todayStr={todayStr} />
+            : <ChartSkeleton variant="area" height={260} />}
         </CardContent>
       </Card>
 

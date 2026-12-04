@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
+import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
+import { useChartsReady } from '@/lib/hooks/useChartsReady'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Transaction } from '@/types'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
@@ -15,7 +17,7 @@ import { sumBy, subMoney, roundMoney } from '@/lib/utils/money'
 
 const SubscriptionMonthlyChart = dynamic(
   () => import('./_SubscriptionMonthlyChart').then(m => ({ default: m.SubscriptionMonthlyChartInner })),
-  { ssr: false, loading: () => <div className="h-[200px] rounded-lg bg-muted/40 animate-pulse" /> },
+  { ssr: false, loading: () => <ChartSkeleton variant="bars" height={200} /> },
 )
 
 type RangeKey = 6 | 12 | 'all'
@@ -32,6 +34,7 @@ const monthName = (month: string) => formatDate(`${month}-01`, 'MMMM yyyy')
  *  servis dökümü. Grafikteki bir aya tıklamak ya da oklarla gezinmek dökümü
  *  değiştirir; oklar her ayın değerine hover'a gerek kalmadan ulaştırır. */
 export function SubscriptionHistory({ transactions }: { transactions: readonly Transaction[] }) {
+  const chartsReady = useChartsReady()
   const [range, setRange]   = useState<RangeKey>(12)
   const [picked, setPicked] = useState<string | null>(null)
   // toBaseTry modül düzeyindeki kurları okur: canlı kurlar gelince yeniden hesapla.
@@ -94,7 +97,9 @@ export function SubscriptionHistory({ transactions }: { transactions: readonly T
         ) : (
           <>
             <div className="px-3 sm:px-4 pt-4 pb-2">
-              <SubscriptionMonthlyChart data={history} selected={selected.month} onSelect={setPicked} />
+              {chartsReady
+                ? <SubscriptionMonthlyChart data={history} selected={selected.month} onSelect={setPicked} />
+                : <ChartSkeleton variant="bars" height={200} />}
             </div>
 
             {/* ── Seçilen ay ─────────────────────────────────────────── */}

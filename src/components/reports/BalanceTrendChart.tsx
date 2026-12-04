@@ -1,18 +1,17 @@
+'use client'
+
 import dynamic from 'next/dynamic'
+import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
+import { useChartsReady } from '@/lib/hooks/useChartsReady'
 import type { TrendPoint } from './_BalanceTrendChart'
 
 const Inner = dynamic(
   () => import('./_BalanceTrendChart').then(m => ({ default: m.BalanceTrendChartInner })),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="px-4 pt-4 pb-2" style={{ height: 252 }}>
-        <div className="w-full h-[200px] bg-gradient-to-t from-transparent to-muted animate-pulse rounded-lg" />
-      </div>
-    ),
-  }
+  { ssr: false, loading: () => <ChartSkeleton variant="area" height={252} /> },
 )
 
 export function BalanceTrendChart({ data }: { data: TrendPoint[] }) {
+  const ready = useChartsReady()
+  if (!ready) return <ChartSkeleton variant="area" height={252} />
   return <Inner data={data} />
 }

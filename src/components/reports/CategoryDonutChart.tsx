@@ -1,21 +1,13 @@
+'use client'
+
 import dynamic from 'next/dynamic'
+import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
+import { useChartsReady } from '@/lib/hooks/useChartsReady'
 import type { CategorySlice } from './_CategoryDonutChart'
 
 const Inner = dynamic(
   () => import('./_CategoryDonutChart').then(m => ({ default: m.CategoryDonutChartInner })),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex flex-col items-center gap-4 py-6" style={{ minHeight: 340 }}>
-        <div className="w-44 h-44 rounded-full border-[20px] border-border animate-pulse" />
-        <div className="grid grid-cols-2 gap-2 px-6 w-full">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-4 bg-muted rounded animate-pulse" />
-          ))}
-        </div>
-      </div>
-    ),
-  }
+  { ssr: false, loading: () => <ChartSkeleton variant="donut" height={340} /> },
 )
 
 interface Props {
@@ -27,6 +19,8 @@ interface Props {
 }
 
 export function CategoryDonutChart({ data, activeIndex, onSliceClick, onDrillChange, emptyMessage }: Props) {
+  const ready = useChartsReady()
+  if (!ready) return <ChartSkeleton variant="donut" height={340} />
   return (
     <Inner
       data={data}
