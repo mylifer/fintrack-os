@@ -54,6 +54,22 @@ describe('buildMonthlySummary', () => {
     expect(s.largestExpenses.map(t => t.amount)).toEqual([20000, 6000, 4000, 1500])
   })
 
+  it('hesaplara göre gider: toplamı kategori toplamına eşit, önceki ayla kıyas', () => {
+    const multi = [
+      ...ledger,
+      tx({ amount: 3000, date: '2025-09-12', categoryId: 'food', accountId: 'card' }),
+      // iade: eksi tutarlı gider, kendi hesabının toplamından düşer
+      tx({ amount: -500, date: '2025-09-13', categoryId: 'food', accountId: 'card' }),
+    ]
+    const s = buildMonthlySummary(multi, { year: 2025, month: 9 }, cats, opts)
+    expect(s.accounts.map(a => a.accountId)).toEqual(['a', 'card'])
+    expect(s.accounts[0]).toMatchObject({ amount: 31500, prevAmount: 25000 })
+    expect(s.accounts[1]).toMatchObject({ amount: 2500, prevAmount: 0, change: null })
+    const accSum = s.accounts.reduce((x, a) => x + a.amount, 0)
+    const catSum = s.categories.reduce((x, c) => x + c.amount, 0)
+    expect(accSum).toBeCloseTo(catSum)
+  })
+
   it('devam eden ay: kıyaslar aynı gün sayısına kırpılır, gelecek tarihli işlem sayılmaz', () => {
     const withFuture = [...ledger, tx({ amount: 999, date: '2025-09-25', categoryId: 'fun' })]
     const s = buildMonthlySummary(withFuture, { year: 2025, month: 9 }, cats, { includeRealizedPnl: true, asOf: '2025-09-15' })

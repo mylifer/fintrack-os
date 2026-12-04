@@ -7,7 +7,8 @@ import { Header } from '@/components/layout/Header'
 import { PrintButton } from '@/components/layout/PrintSupport'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { ProgressBar } from '@/components/ui/ProgressBar'
-import { useTransactionStore, useCategoryStore, useBudgetStore, useSettingsStore } from '@/store'
+import { useTransactionStore, useCategoryStore, useBudgetStore, useSettingsStore, useAccountStore } from '@/store'
+import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate, formatMonthYear, prevMonth, nextMonth, currentMonthYear, today } from '@/lib/utils/date'
 import { enrichBudget, resolveBudgetCategories, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
@@ -18,8 +19,8 @@ import { buildMonthlySummary, type MonthFlow } from '@/lib/utils/monthly-summary
 import type { MonthYear } from '@/types'
 
 /* Aylık Özet — bir ayın tek sayfalık dökümü: gelir/gider/net/tasarruf oranı,
-   önceki ay ve geçen yılın aynı ayıyla kıyas, kategoriler, bütçe sonuçları ve en
-   büyük giderler. Yazdır / PDF ile arşivlenebilir. Hesap kuralları Raporlar ile
+   önceki ay ve geçen yılın aynı ayıyla kıyas, kategoriler, hesaplara göre
+   harcama, bütçe sonuçları ve en büyük giderler (hangi hesaptan ödendiğiyle). Yazdır / PDF ile arşivlenebilir. Hesap kuralları Raporlar ile
    aynıdır (bkz. buildMonthlySummary). */
 
 /** Ayın ilk haftasında varsayılan geçen ay: "ay sonu özeti" en çok o zaman açılır. */
@@ -85,6 +86,7 @@ export default function MonthlySummaryPage() {
   const transactions = useTransactionStore(s => s.transactions)
   const categories   = useCategoryStore(s => s.categories)
   const budgets      = useBudgetStore(useShallow(s => s.budgets))
+  const accounts     = useAccountStore(s => s.accounts)
   const includePnl   = useSettingsStore(s => s.includeFundGain)
 
   const summary = useMemo(
@@ -101,6 +103,8 @@ export default function MonthlySummaryPage() {
   }, [budgets, transactions, my, categories])
 
   const catById = useMemo(() => new Map(categories.map(c => [c.id, c])), [categories])
+  const accById = useMemo(() => new Map(accounts.map(a => [a.id, a])), [accounts])
+  const accTotal = summary.accounts.reduce((s, a) => s + a.amount, 0)
   const isFuture = my.year * 12 + my.month > currentMonthYear().year * 12 + currentMonthYear().month
   const { current: cur, previous: prev, lastYear: ly } = summary
   const exceeded = monthBudgets.filter(b => b.status === 'exceeded').length
@@ -211,6 +215,37 @@ export default function MonthlySummaryPage() {
           )}
         </Section>
 
+        {summary.accounts.length > 0 && (
+          <Section title="Hesaplara göre harcama" aside={<span className="text-xs text-muted-foreground">Gider · önceki aya göre</span>}>
+            <ul className="flex flex-col gap-3">
+              {summary.accounts.map(a => {
+                const acc = accById.get(a.accountId)
+                const share = accTotal > 0 ? (a.amount / accTotal) * 100 : 0
+                const change = a.change === null ? null : Math.round(a.change)
+                const name = acc?.name ?? 'Silinmiş hesap'
+                return (
+                  <li key={a.accountId} className="flex flex-col gap-1.5">
+                    <div className="flex items-center gap-2 text-sm min-w-0">
+                      {acc ? <AccountAvatar account={acc} size="xs" /> : <span className="w-5 h-5 rounded-full bg-muted flex-shrink-0" aria-hidden />}
+                      {acc
+                        ? <Link href={`/accounts/${acc.id}`} className="truncate hover:underline">{name}</Link>
+                        : <span className="truncate text-muted-foreground">{name}</span>}
+                      <span className="text-xs text-muted-foreground">%{Math.round(share)}</span>
+                      <span className={`ml-auto text-xs tabular-nums whitespace-nowrap ${change === null || change === 0 ? 'text-muted-foreground' : change > 0 ? 'text-destructive' : 'text-green-600'}`}>
+                        {change === null ? 'yeni' : change === 0 ? '=' : `${change > 0 ? '▲' : '▼'} %${Math.abs(change)}`}
+                      </span>
+                      <span className="w-28 text-right font-semibold tabular-nums whitespace-nowrap">{formatCurrency(a.amount)}</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-foreground/[0.07] overflow-hidden" aria-hidden>
+                      <div className="h-full rounded-full" style={{ width: `${share}%`, background: acc?.color ?? 'var(--muted-foreground)' }} />
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </Section>
+        )}
+
         {monthBudgets.length > 0 && (
           <Section
             title="Bütçeler"
@@ -238,18 +273,28 @@ export default function MonthlySummaryPage() {
         )}
 
         {summary.largestExpenses.length > 0 && (
-          <Section title="En büyük giderler">
+          <Section title="En büyük giderler" aside={<span className="text-xs text-muted-foreground hidden sm:inline">Hesap · tutar</span>}>
             <ul className="flex flex-col">
               {summary.largestExpenses.map(t => {
                 const cat = t.categoryId ? catById.get(t.categoryId) : undefined
+                const acc = accById.get(t.accountId)
                 return (
                   <li key={t.id} className="flex items-center gap-3 py-2 border-t border-border/50 first:border-t-0 text-sm">
                     <CatMark icon={cat?.icon} color={cat?.color} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate">{t.description || cat?.name || 'Gider'}</div>
-                      <div className="text-xs text-muted-foreground">{formatDate(t.date.slice(0, 10), 'd MMMM')}{cat ? ` · ${cat.name}` : ''}</div>
+                      <div className="text-xs text-muted-foreground truncate">
+                        {formatDate(t.date.slice(0, 10), 'd MMMM')}{cat ? ` · ${cat.name}` : ''}
+                        {/* Telefonda hesap sütunu yok: hesap alt satırda */}
+                        {acc && <span className="sm:hidden print:hidden"> · {acc.name}</span>}
+                      </div>
                     </div>
-                    <span className="font-semibold tabular-nums whitespace-nowrap">{formatCurrency(baseAmount(t))}</span>
+                    {/* Hesap sütunu: harcama hangi hesaptan yapıldı */}
+                    <div className="hidden sm:flex print:flex items-center gap-2 w-44 min-w-0 flex-shrink-0 text-muted-foreground">
+                      {acc ? <AccountAvatar account={acc} size="xs" /> : null}
+                      <span className="truncate">{acc?.name ?? 'Silinmiş hesap'}</span>
+                    </div>
+                    <span className="sm:w-28 text-right font-semibold tabular-nums whitespace-nowrap">{formatCurrency(baseAmount(t))}</span>
                   </li>
                 )
               })}
