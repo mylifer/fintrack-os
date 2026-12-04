@@ -98,13 +98,30 @@ function MonthChange({ value, currency }: { value: number; currency: Account['cu
   return (
     <span
       title={flat ? 'Bu ay değişim yok' : `Bu ay ${up ? 'arttı' : 'azaldı'}: ${formatWhole(Math.abs(value), currency)}`}
-      className={`flex flex-shrink-0 items-center gap-0.5 text-xs font-medium tabular-nums transition-opacity group-hover:opacity-0 ${
-        flat ? 'text-muted-foreground/60' : up ? 'text-green-600' : 'text-destructive'
+      className={`flex flex-shrink-0 items-center gap-0.5 rounded-md text-xs font-semibold tabular-nums transition-opacity group-hover:opacity-0 ${
+        flat ? 'px-1 text-muted-foreground/60'
+          : up ? 'px-1.5 py-0.5 bg-green-500/10 text-green-600 dark:text-green-400'
+          : 'px-1.5 py-0.5 bg-destructive/10 text-destructive'
       }`}
     >
       <Icon size={13} strokeWidth={2.2} aria-hidden />
       {!flat && formatWhole(Math.abs(value), currency)}
     </span>
+  )
+}
+
+/* Hesaplar panelinin üstündeki özet kutusu: listede görünen bakiyelerin TL
+   karşılığı toplamı, altında varlık ve borç. */
+function AccountsSummary({ total, assets, debt }: { total: number; assets: number; debt: number }) {
+  return (
+    <div className="mx-1 mb-2 rounded-2xl border border-border bg-card px-3.5 py-3">
+      <p className="text-xs font-medium text-muted-foreground">Hesaplarda toplam</p>
+      <p className={`mt-0.5 text-xl tracking-tight tabular-nums text-foreground ${total < 0 ? 'font-bold' : 'font-semibold'}`}>{formatWhole(total, 'TRY')}</p>
+      <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+        <span>Varlık<b className="mt-0.5 block text-[13px] font-semibold tabular-nums text-foreground">{formatWhole(assets, 'TRY')}</b></span>
+        <span>Borç<b className="mt-0.5 block text-[13px] font-bold tabular-nums text-foreground">{formatWhole(debt, 'TRY')}</b></span>
+      </div>
+    </div>
   )
 }
 
@@ -145,7 +162,7 @@ export function SidebarPanel() {
   // Kısayol ipucu platforma bağlı (Mac'te ⌘K); sunucuda ve ilk karede "Ctrl K".
   const shortcut = useSyncExternalStore(noopSubscribe, shortcutLabel, () => 'Ctrl K')
   const {
-    pathname, accounts, accountMonthChange, budgets, allCategories, dueCount, paymentAlertCount, draftCount,
+    pathname, accounts, accountMonthChange, accountsSummary, budgets, allCategories, dueCount, paymentAlertCount, draftCount,
     totalWealth, animTotalWealth, trendAmount, trendPct,
     isOnAccounts, isOnBudgets,
     handleSignOut,
@@ -292,7 +309,7 @@ export function SidebarPanel() {
   function selfRow(item: NavItem) {
     const label = item.panelLabel ?? item.label
     return (
-      <Link href={item.href} className={`${flyLink(activeHref === item.href)} mb-1 border-b border-border/60 rounded-b-none`}>
+      <Link href={item.href} className={`${flyLink(pathname === item.href)} mb-1 border-b border-border/60 rounded-b-none`}>
         <Ico as={item.panelAction ? Plus : List} />
         <span className="flex-1">{label}</span>
       </Link>
@@ -309,21 +326,29 @@ export function SidebarPanel() {
     if (!item) return null
 
     if (item.expand === 'accounts') {
+      /* Ferah liste: geniş panel (w-72), 32 px logo, iki satır (ad / bakiye),
+         sağda aylık değişim hapı. Üstte toplam özeti. */
       return (
         <>
+          {accounts.length > 0 && <AccountsSummary {...accountsSummary} />}
           {selfRow(item)}
-          {accounts.length > 0 && <div className={sectionTitle}>Hesaplarım</div>}
+          {accounts.length > 0 && (
+            <div className={`${sectionTitle} flex justify-between`}>
+              <span>Hesaplarım</span>
+              <span className="tabular-nums">{accounts.length}</span>
+            </div>
+          )}
           {accounts.map(account => {
             const key = `account:${account.id}` as const
             return (
               <div key={account.id} className="group relative">
-                <Link href={`/accounts/${account.id}`} className={`${flyLink(pathname === `/accounts/${account.id}`)} h-auto min-h-11 py-1.5`}>
+                <Link href={`/accounts/${account.id}`} className={`${flyLink(pathname === `/accounts/${account.id}`)} h-auto min-h-[52px] gap-3 rounded-xl py-2.5 px-3`}>
                   <AccountAvatar account={account} size="sm" />
                   {/* Ad üstte, bakiye altında (iki satır). Eksi bakiye kırmızı değil:
                       kalın mürekkep. Sağda bu ayki değişim (geçen ay sonuna göre). */}
                   <span className="flex-1 min-w-0">
-                    <span className="block truncate leading-tight">{account.name}</span>
-                    <span className={`mt-0.5 block truncate text-xs leading-tight tabular-nums ${account.balance < 0 ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'}`}>
+                    <span className="block truncate text-sm leading-tight text-foreground">{account.name}</span>
+                    <span className={`mt-1 block truncate text-[13px] leading-tight tabular-nums ${account.balance < 0 ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'}`}>
                       {formatWhole(account.balance, account.currency)}
                     </span>
                   </span>
@@ -535,12 +560,12 @@ export function SidebarPanel() {
       className={[
         'hidden lg:block print:hidden h-screen sticky top-0 shrink-0 overflow-hidden',
         'transition-[width] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-        flyout ? 'w-60' : 'w-0',
+        flyout ? (shownItem?.expand === 'accounts' ? 'w-72' : 'w-60') : 'w-0',
       ].join(' ')}
     >
       <div
         className={[
-          'w-60 h-full flex flex-col bg-muted/30 border-r border-border',
+          `${shownItem?.expand === 'accounts' ? 'w-72' : 'w-60'} h-full flex flex-col bg-muted/30 border-r border-border`,
           'transition-[transform,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
           flyout ? 'translate-x-0 opacity-100' : '-translate-x-4 opacity-0',
         ].join(' ')}

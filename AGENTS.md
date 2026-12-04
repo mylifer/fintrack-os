@@ -23,9 +23,13 @@ başlamadan önce o dosya ve `README.md` okunur.
 
 ### Onay ve yayın
 
-- "Yayınla" = dalda commit + PR aç. "Canlıya al" = CI yeşilken merge et ve
-  üretim deploy'unu doğrula. Açık onay olmadan canlıya alınmaz.
-- Değişiklikler ayrı ayrı onaylanır; bir onay sonraki iş için geçerli değil.
+- "Canlıya al" = PR aç, CI yeşilken squash merge et ve üretim deploy'unu
+  doğrula.
+- Kullanıcının kalıcı talimatı (4 Ara 2026): her iş bitince onay beklemeden
+  doğrudan canlıya alınır. Doğrulama adımları (test, lint, typecheck, gerçek
+  uygulamada görsel kontrol) atlanmaz; CI kırmızıysa merge edilmez.
+- İstisna: tasarım seçimi istenen işlerde (HTML örnekleri) önce kullanıcının
+  seçimi beklenir; seçim gelince uygulanıp doğrudan canlıya alınır.
 - Birim testi yeterli değil: değişiklik gerçek uygulamada açılıp görülerek
   doğrulanır (bkz. `verify` skill'i).
 
