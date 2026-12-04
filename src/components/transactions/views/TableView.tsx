@@ -10,7 +10,7 @@ import type { TxViewProps } from './shared'
 export function TableView({
   transactions, account, projectedIds, plannedTxs, sort,
   emptyTitle, emptyDescription, onPersonClick, heightClass,
-  selectable, selectedIds, onToggleSelect, onSelectMany,
+  selectable, selectedIds, onToggleSelect, onSelectMany, tableStyle,
 }: TxViewProps) {
   return (
     <TransactionList
@@ -20,6 +20,7 @@ export function TableView({
       plannedTxs={plannedTxs}
       layout="table"
       framed
+      tableStyle={tableStyle}
       sort={sort}
       showAccount={false}
       primaryAccountId={account.id}

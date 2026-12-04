@@ -11,6 +11,7 @@ import { assetLabel } from '@/store/investment.store'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
 import { awaitsApproval, groupByDate } from '@/lib/utils/calculations'
+import { accountFlowMinor } from '@/lib/utils/accountFlow'
 import { computeRunningBalanceEntries, type RunningBalanceEntry } from '@/lib/utils/runningBalance'
 import { compareByAmount, splitFuture } from '@/components/transactions/views/shared'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -354,6 +355,242 @@ function SectionBanner({ id, count, topClass }: { id: 'future' | 'past'; count: 
   )
 }
 
+// ── Satır başlığı (açıklama + fiş/taksit/İade/Planlandı/Onay bekliyor) ──────
+// Tablo satırı ve hesap detayının alternatif satırları (AltTxRow) ortak kullanır.
+function TxTitle({ tx, projected }: { tx: Transaction; projected?: boolean }) {
+  const isRefund = tx.type === 'expense' && tx.amount < 0
+  return (
+    <div className="text-sm font-medium text-foreground truncate leading-tight">
+      {tx.description}
+      {tx.receipt && <span className="ml-1 text-sm opacity-70" title="Fiş ekli" aria-label="Fiş ekli">📎</span>}
+      {tx.isInstallment && (
+        <span className="ml-1 font-normal text-orange-500/80">
+          ({installmentLabel(tx)})
+        </span>
+      )}
+      {isRefund && (
+        <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-medium text-green-600">
+          İade
+        </span>
+      )}
+      {projected && (
+        <span className="ml-1.5 align-middle rounded-sm bg-sky-500/10 px-1 py-px text-xs font-medium text-sky-500">
+          Planlandı
+        </span>
+      )}
+      {awaitsApproval(tx) && (
+        <span className="ml-1.5 align-middle rounded-sm bg-orange-500/10 px-1 py-px text-xs font-medium text-orange-500">
+          Onay bekliyor
+        </span>
+      )}
+    </div>
+  )
+}
+
+// ── Satır işlemleri (fare üstündeyken görünür): iade, kural, düzenle, sil ────
+function TxRowActions({ tx, projected, openModal, removeTx }: {
+  tx: Transaction
+  projected?: boolean
+  openModal: OpenModal
+  removeTx: (id: string) => void
+}) {
+  return projected ? (
+      <button
+        onClick={() => openModal('edit-transaction', { id: tx.id, plannedTx: tx })}
+        className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+        title="Tarihi Düzenle"
+      >
+        <PencilIcon size={12} />
+      </button>
+    ) : (
+      <>
+        {tx.type === 'expense' && tx.amount > 0 && (
+          <button
+            onClick={() => openModal('refund-transaction', { id: tx.id })}
+            className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-green-600 hover:bg-green-500/10 transition-colors"
+            title="İade İşle"
+          >
+            <RefundIcon size={12} />
+          </button>
+        )}
+        {tx.type !== 'transfer' && tx.description && (
+          <Link
+            href={`/categories/rules?yeni=${encodeURIComponent(suggestPatternFrom(tx.description))}`}
+            className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            title="Bu açıklamadan kural oluştur"
+          >
+            <Wand2 size={12} />
+          </Link>
+        )}
+        <button
+          onClick={() => openModal('edit-transaction', { id: tx.id })}
+          className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+          title="Düzenle"
+        >
+          <PencilIcon size={12} />
+        </button>
+        <DeleteConfirmDialog tx={tx} onDelete={() => removeTx(tx.id)} compact />
+      </>
+    )
+}
+
+// ── Hesap detayının liste stilleri (Aralık 2026) ────────────────────────────
+// Kullanıcı HTML alternatiflerinden ikisini canlıda karşılaştırmak istedi:
+//  • statement — "Banka ekstresi": gün başlığı yok, tarih kendi sütununda;
+//    tutar hesaba göre Çıkan / Giren diye ikiye ayrılır; satırlar sırayla
+//    beyaz / açık gri.
+//  • twoLine — "İki satırlı liste": sütun yok; açıklamanın altında soluk
+//    "kategori · hesap", tutarın altında güncel bakiye; gün başlığında günün
+//    toplamı.
+// Varsayılan (ledger) TableTxRow'dur; bunlar yalnız hesap detayında
+// (primaryAccountId verildiğinde) kullanılır.
+export type TxTableStyle = 'ledger' | 'statement' | 'twoLine'
+
+export const STMT_COLS = '96px minmax(240px,2.4fr) minmax(130px,1fr) minmax(112px,0.9fr) minmax(112px,0.9fr) minmax(120px,1fr) 76px'
+export const STMT_MIN_W = 96 + 240 + 130 + 112 + 112 + 120 + 76 + 24
+const TWO_COLS = '52px minmax(0,1fr) auto 76px'
+
+const AltTxRow = memo(function AltTxRow({
+  variant, tx, cat, account, toAccount, recipient, balanceAfter, balanceCurrency, projected, future,
+  openModal, removeTx, selectable, selected, onToggleSelect, focused, purchaseTotal, primaryAccountId, stripe,
+}: {
+  variant: 'statement' | 'twoLine'
+  tx: Transaction
+  cat?: Category
+  account?: Account
+  toAccount?: Account
+  recipient?: Person
+  balanceAfter?: number
+  balanceCurrency?: Account['currency']
+  projected?: boolean
+  future?: boolean
+  openModal: OpenModal
+  removeTx: (id: string) => void
+  selectable?: boolean
+  selected?: boolean
+  onToggleSelect?: (id: string) => void
+  focused?: boolean
+  purchaseTotal?: number
+  primaryAccountId?: string
+  /** Sıradaki satır (ekstre düzeninde açık gri zemin) */
+  stripe?: boolean
+}) {
+  const flow = accountFlowMinor(tx, primaryAccountId)
+  const abs = formatCurrency(Math.abs(flow) / 100, tx.currency)
+  const isXfer = tx.type === 'transfer'
+  const other = isXfer ? (tx.toAccountId === primaryAccountId ? account : toAccount) : undefined
+  const bg = selected ? 'bg-[var(--batch-accent-soft)]'
+    : future ? 'bg-sky-500/[0.06] hover:bg-sky-500/[0.09]'
+    : stripe ? 'bg-muted/60 hover:bg-accent dark:bg-white/[0.03]'
+    : 'hover:bg-accent/40'
+  const select = selectable ? (
+    <div className="flex items-center justify-center">
+      {!projected && <Checkbox checked={!!selected} onChange={() => onToggleSelect?.(tx.id)} aria-label="İşlemi seç" />}
+    </div>
+  ) : null
+  const balance = balanceAfter !== undefined ? (
+    <span className={`text-sm tabular-nums whitespace-nowrap ${balanceAfter < 0 ? 'text-destructive' : 'text-muted-foreground/60'}`}>
+      {formatCurrency(balanceAfter, balanceCurrency ?? account?.currency)}
+    </span>
+  ) : <span className="text-sm text-muted-foreground/25">—</span>
+  const actions = (
+    <div className="row-actions px-2 py-2 flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+      <TxRowActions tx={tx} projected={projected} openModal={openModal} removeTx={removeTx} />
+    </div>
+  )
+  const purchase = purchaseTotal !== undefined ? (
+    <div className="text-sm tabular-nums text-muted-foreground/70 leading-tight truncate">
+      {installmentLabel(tx)} · Alım {formatCurrency(purchaseTotal, tx.currency)}
+    </div>
+  ) : null
+
+  if (variant === 'statement') {
+    const sameYear = tx.date.slice(0, 4) === today().slice(0, 4)
+    return (
+      <div
+        className={['group grid mx-2 rounded-lg transition-colors', bg, projected ? 'opacity-60' : '', focused ? FOCUS_ROW_CLASS : ''].join(' ')}
+        style={{ gridTemplateColumns: (selectable ? SELECT_COL : '') + STMT_COLS }}
+      >
+        {select}
+        <div className="px-3 py-2 flex items-center">
+          <span className={`text-sm tabular-nums whitespace-nowrap ${future ? 'font-bold text-sky-600 dark:text-sky-400' : 'text-muted-foreground'}`}>
+            {formatDate(tx.date, sameYear ? 'd MMM' : 'd MMM yy')}
+          </span>
+        </div>
+        <div className="px-3 py-2 flex items-center gap-2 min-w-0 overflow-hidden">
+          <TxIcon description={tx.description} recipient={recipient} />
+          <div className="min-w-0 overflow-hidden">
+            <TxTitle tx={tx} projected={projected} />
+            {purchase}
+            {other && <div className="text-sm text-muted-foreground/70 leading-tight truncate">{flow > 0 ? '←' : '→'} {other.name}</div>}
+            <TagBadges tags={tx.tags} className="mt-1" />
+          </div>
+        </div>
+        <div className="px-2 py-2 flex items-center min-w-0 overflow-hidden">
+          {cat ? (
+            <Link
+              href={`/categories/${cat.id}`}
+              className="inline-flex items-center gap-1.5 max-w-full rounded-full border border-border bg-[#f2f2f0] px-2 py-0.5 hover:bg-[#ebebe8] transition-all group/link dark:bg-[#1c1c1c] dark:hover:bg-[#232323] dark:border-[#262626]"
+            >
+              <span className="h-[7px] w-[7px] rounded-full flex-shrink-0" style={{ background: cat.color }} />
+              <span className="text-sm font-medium text-foreground/80 truncate min-w-0 group-hover/link:text-foreground transition-colors">{cat.name}</span>
+              <SplitCountBadge tx={tx} />
+            </Link>
+          ) : <span className="text-sm text-muted-foreground/25">—</span>}
+        </div>
+        <div className="px-3 py-2 flex items-center justify-end">
+          {flow < 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-destructive">{abs}</span>
+            : <span className="text-sm text-muted-foreground/25">—</span>}
+        </div>
+        <div className="px-3 py-2 flex items-center justify-end">
+          {flow > 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-green-600">{abs}</span>
+            : <span className="text-sm text-muted-foreground/25">—</span>}
+        </div>
+        <div className="px-3 py-2 flex items-center justify-end">{balance}</div>
+        {actions}
+      </div>
+    )
+  }
+
+  // twoLine
+  const meta = [
+    cat ? <span key="c" className="inline-flex items-center gap-1.5"><span className="h-[7px] w-[7px] rounded-full flex-shrink-0" style={{ background: cat.color }} />{cat.name}</span> : null,
+    other ? <span key="o">{flow > 0 ? '←' : '→'} {other.name}</span> : account ? <span key="a">{account.name}</span> : null,
+    recipient ? <span key="r">{recipient.name}</span> : null,
+  ].filter(Boolean)
+  return (
+    <div
+      className={['group grid items-center rounded-xl transition-colors', bg, projected ? 'opacity-60' : '', focused ? FOCUS_ROW_CLASS : ''].join(' ')}
+      style={{ gridTemplateColumns: (selectable ? SELECT_COL : '') + TWO_COLS }}
+    >
+      {select}
+      <div className="flex items-center justify-center py-2">
+        <span className="flex size-9 items-center justify-center rounded-xl bg-muted"><TxIcon description={tx.description} recipient={recipient} /></span>
+      </div>
+      <div className="min-w-0 py-2 pl-1 pr-3">
+        <div className="flex items-baseline gap-1.5 min-w-0">
+          {future && <span className="flex-shrink-0 text-sm font-bold tabular-nums text-sky-600 dark:text-sky-400">{formatDate(tx.date, 'd MMM')}</span>}
+          <div className="min-w-0"><TxTitle tx={tx} projected={projected} /></div>
+        </div>
+        {purchase}
+        {meta.length > 0 && (
+          <div className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground truncate">
+            {meta.map((m, i) => <span key={i} className="inline-flex items-center gap-1 whitespace-nowrap">{i > 0 && <span className="opacity-50">·</span>}{m}</span>)}
+          </div>
+        )}
+        <TagBadges tags={tx.tags} className="mt-1" />
+      </div>
+      <div className="flex flex-col items-end py-2 pr-1">
+        <span className={`text-sm font-semibold tabular-nums whitespace-nowrap ${flow > 0 ? 'text-green-600' : isXfer ? 'text-foreground/60' : 'text-foreground'}`}>
+          {flow > 0 ? '+' : '−'}{abs}
+        </span>
+        <span className="mt-0.5 [&>span]:text-xs">{balance}</span>
+      </div>
+      {actions}
+    </div>
+  )
+})
+
 // ── TABLE row ─────────────────────────────────────────────────────────────
 const TableTxRow = memo(function TableTxRow({
   tx, cat, account, toAccount, crossWs, recipient, family, balanceAfter, balanceCurrency, projected, future, openModal, removeTx,
@@ -453,30 +690,7 @@ const TableTxRow = memo(function TableTxRow({
         )}
         <TxIcon description={tx.description} recipient={recipient} />
         <div className="min-w-0 overflow-hidden">
-          <div className="text-sm font-medium text-foreground truncate leading-tight">
-            {tx.description}
-            {tx.receipt && <span className="ml-1 text-sm opacity-70" title="Fiş ekli" aria-label="Fiş ekli">📎</span>}
-            {tx.isInstallment && (
-              <span className="ml-1 font-normal text-orange-500/80">
-                ({installmentLabel(tx)})
-              </span>
-            )}
-            {isRefund && (
-              <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-medium text-green-600">
-                İade
-              </span>
-            )}
-            {projected && (
-              <span className="ml-1.5 align-middle rounded-sm bg-sky-500/10 px-1 py-px text-xs font-medium text-sky-500">
-                Planlandı
-              </span>
-            )}
-            {awaitsApproval(tx) && (
-              <span className="ml-1.5 align-middle rounded-sm bg-orange-500/10 px-1 py-px text-xs font-medium text-orange-500">
-                Onay bekliyor
-              </span>
-            )}
-          </div>
+          <TxTitle tx={tx} projected={projected} />
           {purchaseTotal !== undefined && (
             <div
               className="text-sm tabular-nums text-muted-foreground/70 leading-tight truncate"
@@ -596,44 +810,7 @@ const TableTxRow = memo(function TableTxRow({
           (örn. erken yatan maaş için tarih öne çekilebilir); iade/silme yok, çünkü
           henüz gerçek bir işlem olarak var olmuyorlar. */}
       <div className="row-actions px-2 py-2 flex items-center justify-end gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-        {projected ? (
-          <button
-            onClick={() => openModal('edit-transaction', { id: tx.id, plannedTx: tx })}
-            className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-            title="Tarihi Düzenle"
-          >
-            <PencilIcon size={12} />
-          </button>
-        ) : (
-          <>
-            {tx.type === 'expense' && tx.amount > 0 && (
-              <button
-                onClick={() => openModal('refund-transaction', { id: tx.id })}
-                className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-green-600 hover:bg-green-500/10 transition-colors"
-                title="İade İşle"
-              >
-                <RefundIcon size={12} />
-              </button>
-            )}
-            {tx.type !== 'transfer' && tx.description && (
-              <Link
-                href={`/categories/rules?yeni=${encodeURIComponent(suggestPatternFrom(tx.description))}`}
-                className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-                title="Bu açıklamadan kural oluştur"
-              >
-                <Wand2 size={12} />
-              </Link>
-            )}
-            <button
-              onClick={() => openModal('edit-transaction', { id: tx.id })}
-              className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-              title="Düzenle"
-            >
-              <PencilIcon size={12} />
-            </button>
-            <DeleteConfirmDialog tx={tx} onDelete={() => removeTx(tx.id)} compact />
-          </>
-        )}
+        <TxRowActions tx={tx} projected={projected} openModal={openModal} removeTx={removeTx} />
       </div>
     </div>
   )
@@ -917,6 +1094,8 @@ interface Props {
   /** Liste, yanındaki widget'larla aynı kart çerçevesinde durur (hesap detayı).
    *  Kenar boşluğunu çağıran sayfa verir; çerçeve zemini kart yüzeyidir. */
   framed?: boolean
+  /** Hesap detayında tablo yerine ekstre ya da iki satırlı liste (bkz. AltTxRow). */
+  tableStyle?: TxTableStyle
 }
 
 export function TransactionList({
@@ -937,6 +1116,7 @@ export function TransactionList({
   heightClass = 'h-[calc(100dvh-220px)]',
   focusCategoryIds,
   framed = false,
+  tableStyle = 'ledger',
 }: Props) {
   // Tablo düzeni 9 sütunlu ve en az ~900px geniştir; telefonda tutar sütunu
   // ekranın dışında kalıyordu. Mobilde her zaman kart düzeni gösterilir —
@@ -982,7 +1162,7 @@ export function TransactionList({
         sort === 'date-asc' ? a.localeCompare(b) : b.localeCompare(a),
       )
       for (const date of dates) {
-        out.push({ kind: 'header', date, dateIdx: dateIdx++, future })
+        if (tableStyle !== 'statement') out.push({ kind: 'header', date, dateIdx: dateIdx++, future })
         const day = sortDay(grouped.get(date)!)
         day.forEach((tx, i) => {
           out.push({ kind: 'tx', tx, isFirst: i === 0, isLast: i === day.length - 1, future })
@@ -1039,7 +1219,18 @@ export function TransactionList({
     }
     pushSection(currentTxs, false)
     return out
-  }, [transactions, sort, view])
+  }, [transactions, sort, view, tableStyle])
+
+  // İki satırlı listede gün başlığının sağındaki gün toplamı (hesaba etkisi)
+  const dayFlow = useMemo(() => {
+    const m = new Map<string, number>()
+    if (tableStyle !== 'twoLine') return m
+    for (const t of transactions) {
+      const d = t.date.slice(0, 10)
+      m.set(d, (m.get(d) ?? 0) + accountFlowMinor(t, primaryAccountId))
+    }
+    return m
+  }, [tableStyle, transactions, primaryAccountId])
 
   // Güncel bakiye (yalnızca table layout) — hesaplama computeRunningBalanceEntries'te,
   // gün kartı görünümüyle ORTAK (aynı satır aynı bakiyeyi göstersin diye tek
@@ -1120,7 +1311,10 @@ export function TransactionList({
       <div ref={parentRef} className={`${heightClass} overflow-auto ${framed
         ? 'rounded-3xl border border-border bg-card'
         : 'mx-6 my-3 rounded-xl border border-border/70 bg-background dark:bg-[#101010]'}`}>
-        <div style={{ minWidth: TABLE_MIN_W + (selectable ? SELECT_COL_W : 0) }}>
+        <div
+          className={tableStyle === 'twoLine' ? 'mx-auto max-w-[1000px]' : undefined}
+          style={{ minWidth: tableStyle === 'twoLine' ? undefined : (tableStyle === 'statement' ? STMT_MIN_W : TABLE_MIN_W) + (selectable ? SELECT_COL_W : 0) }}
+        >
 
           {/* Özet şeridi — sütun başlığının hemen üstünde, aynı çerçevenin parçası
               (mockup konumu). Sticky değil: kaydırınca tablo başlığı gibi yukarı akar. */}
@@ -1132,7 +1326,7 @@ export function TransactionList({
               kademe siyah, mockup konumu), gün bloğu inseti (px-2) ile kolon
               hizası korunur. Sticky olduğu için opak zemin şart. */}
           <div className={`sticky top-0 z-10 border-b border-border ${framed ? 'bg-card' : 'bg-background dark:bg-[#101010]'}`}>
-            <div className="grid px-2" style={{ gridTemplateColumns: colsFor(selectable) }}>
+            <div className="grid px-2" style={{ gridTemplateColumns: tableStyle === 'statement' ? (selectable ? SELECT_COL : '') + STMT_COLS : tableStyle === 'twoLine' ? (selectable ? SELECT_COL : '') + TWO_COLS : colsFor(selectable) }}>
               {selectable && (
                 <div className="flex items-center justify-center py-1.5">
                   <Checkbox
@@ -1144,12 +1338,19 @@ export function TransactionList({
                   />
                 </div>
               )}
-              {['Açıklama', 'Hesap', 'Alıcı', 'Aile Üyesi', 'Kategori', 'Miktar', 'Güncel Bakiye', ''].map((h, i) => (
+              {(tableStyle === 'statement'
+                ? ['Tarih', 'Açıklama', 'Kategori', 'Çıkan', 'Giren', 'Bakiye', '']
+                : tableStyle === 'twoLine'
+                ? ['', 'İşlem', 'Tutar · Bakiye', '']
+                : ['Açıklama', 'Hesap', 'Alıcı', 'Aile Üyesi', 'Kategori', 'Miktar', 'Güncel Bakiye', '']
+              ).map((h, i) => (
                 <div
                   key={i}
                   className={[
                     'py-1.5 text-xs font-medium text-muted-foreground/70 select-none',
-                    h === 'Açıklama' ? 'px-3' : h === 'Miktar' || h === 'Güncel Bakiye' ? 'px-3 text-right' : 'px-2',
+                    h === 'Açıklama' || h === 'Tarih' ? 'px-3'
+                      : ['Miktar', 'Güncel Bakiye', 'Çıkan', 'Giren', 'Bakiye'].includes(h) ? 'px-3 text-right'
+                      : h === 'Tutar · Bakiye' ? 'pr-1 text-right' : h === 'İşlem' ? 'pl-1' : 'px-2',
                   ].join(' ')}
                 >
                   {h}
@@ -1172,8 +1373,41 @@ export function TransactionList({
                   >
                     {row.kind === 'section' ? (
                       <div style={{ paddingLeft: contentInsetLeft, paddingRight: 12 }}><SectionBanner id={row.id} count={row.count} topClass={row.first ? 'pt-1' : 'pt-4'} /></div>
+                    ) : row.kind === 'header' && tableStyle === 'twoLine' ? (
+                      <div className={`flex items-baseline justify-between gap-3 px-3 ${row.dateIdx > 0 ? 'pt-5 pb-1.5' : 'pt-2 pb-1.5'}`} style={{ paddingLeft: (selectable ? SELECT_COL_W : 0) + 12 }}>
+                        <DayLabel date={row.date} future={row.future} />
+                        {dayFlow.has(row.date.slice(0, 10)) && (
+                          <span className="text-xs font-medium tabular-nums text-muted-foreground" style={{ marginRight: 76 }}>
+                            {dayFlow.get(row.date.slice(0, 10))! > 0 ? '+' : '−'}{formatCurrency(Math.abs(dayFlow.get(row.date.slice(0, 10))!) / 100, accById.get(primaryAccountId ?? '')?.currency)}
+                          </span>
+                        )}
+                      </div>
                     ) : row.kind === 'header' ? (
                       <div className={row.dateIdx > 0 ? 'pt-5 pb-2' : 'pt-2 pb-2'} style={{ paddingLeft: dayLabelInset, paddingRight: 12 }}><DayLabel date={row.date} future={row.future} /></div>
+                    ) : tableStyle !== 'ledger' ? (
+                      <div className={tableStyle === 'twoLine' ? 'px-2' : undefined}>
+                        <AltTxRow
+                          variant={tableStyle}
+                          tx={row.tx}
+                          stripe={tableStyle === 'statement' && vi.index % 2 === 0}
+                          primaryAccountId={primaryAccountId}
+                          purchaseTotal={row.tx.installGroupId ? purchaseTotals.get(row.tx.installGroupId) : undefined}
+                          future={row.future}
+                          cat={catFor(row.tx)}
+                          account={accById.get(row.tx.accountId)}
+                          toAccount={row.tx.toAccountId ? accById.get(row.tx.toAccountId) : undefined}
+                          focused={focusedTxId === row.tx.id}
+                          recipient={row.tx.recipientId ? personById.get(row.tx.recipientId) : undefined}
+                          balanceAfter={runningBalances.get(row.tx.id)?.balance}
+                          balanceCurrency={accById.get(runningBalances.get(row.tx.id)?.accountId ?? '')?.currency}
+                          projected={projectedIds?.has(row.tx.id)}
+                          openModal={openModal}
+                          removeTx={removeTx}
+                          selectable={selectable}
+                          selected={selectedIds?.has(row.tx.id)}
+                          onToggleSelect={onToggleSelect}
+                        />
+                      </div>
                     ) : (
                       <TableTxRow
                         tx={row.tx}
