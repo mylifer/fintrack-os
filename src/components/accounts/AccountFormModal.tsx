@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { prepareIconFile } from '@/lib/icon-image'
 import { Modal }  from '@/components/ui/Modal'
 import { Button } from '@/components/ui/button'
 import { Input }  from '@/components/ui/Input'
@@ -119,13 +120,9 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
   function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = ev => {
-      const result = ev.target?.result
-      setIcon(typeof result === 'string' ? result : '')
-    }
-    reader.readAsDataURL(file)
     e.target.value = ''
+    // Boş kenarlar kırpılır, kareye ortalanır, 256 px'e küçültülür (bkz. icon-image.ts)
+    void prepareIconFile(file).then(setIcon).catch(err => console.error('[account-icon]', err))
   }
 
   // Gelecek tarihli işlemler güncel bakiyeye dahil değil (store ile aynı kural)
