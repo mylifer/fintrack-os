@@ -10,7 +10,7 @@ import {
   useAccountStore, useInvestmentStore,
   useTransactionStore, useBudgetStore, useCategoryStore, useDebtStore,
 } from '@/store'
-import { calcNetWorth, calcDebtBurden, calcDebtBurdenAsOf, calcPendingInstallments, computeTransactionEffect, isPosted, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
+import { calcNetWorth, calcTotalAssets, calcDebtBurden, calcDebtBurdenAsOf, calcPendingInstallments, computeTransactionEffect, isPosted, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
 import { computeHoldings, getAssetPrice, GOLD_GRAMS } from '@/store/investment.store'
 import { historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
 import { currentMonthYear, prevMonth, monthRange } from '@/lib/utils/date'
@@ -94,6 +94,15 @@ export function useSidebarData() {
     [accounts, transactions],
   )
 
+  // Hesaplar panelinin üstündeki özet: listede görünen bakiyelerle (kartın
+  // gelecek taksitleri dahil) TL karşılığı toplam, varlık ve borç. Kuruş
+  // üzerinden; borç = toplam − varlık.
+  const accountsSummary = useMemo(() => {
+    const total  = calcNetWorth(navAccounts, prices)
+    const assets = calcTotalAssets(navAccounts, prices)
+    return { total, assets, debt: (toMinor(total) - toMinor(assets)) / 100 }
+  }, [navAccounts, prices])
+
   // Hesap başına aylık değişim: bugünkü bakiye − geçen ay sonundaki bakiye
   // (net varlık trendiyle aynı kesim tarihi). Kuruş üzerinden; ham bakiyeyle
   // hesaplanır, kartın gelecek taksitleri değişime girmez. Hesabın para biriminde.
@@ -133,6 +142,7 @@ export function useSidebarData() {
     pathname,
     accounts: navAccounts,
     accountMonthChange,
+    accountsSummary,
     budgets,
     allCategories,
     dueCount,
