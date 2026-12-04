@@ -30,7 +30,11 @@ export interface NWDataPoint {
 interface TooltipProps {
   active?: boolean
   payload?: { payload: NWDataPoint }[]
+  coordinate?: { x: number; y: number }
 }
+
+/** İmleç ile tooltip kutusunun köşesi arasındaki boşluk (px). */
+const GAP = 12
 
 const GROUPS: { key: NWItemGroup; title: string }[] = [
   { key: 'tx',     title: 'İşlemler' },
@@ -119,15 +123,22 @@ function useKeepInViewport() {
   }, [])
 }
 
-function CustomTooltip({ active, payload }: TooltipProps) {
+function CustomTooltip({ active, payload, coordinate }: TooltipProps) {
   const boxRef = useKeepInViewport()
-  if (!active || !payload?.length) return null
+  if (!active || !payload?.length || !coordinate) return null
   const { fullLabel, netWorth, delta, items } = payload[0].payload
+  /* Kutu HER ZAMAN imlecin sol üstünde açılır. Recharts'ın kendi yerleşimi
+     kutu sığmayınca imlecin öbür yanına atlıyordu; sağ kenara yaklaştıkça
+     kutu iki yan arasında sekiyordu. Sarmalayıcı grafiğin köşesine sabit
+     (position 0,0) ve geçişsiz; kutuyu imlece göre burada, saf CSS ile
+     yerleştiriyoruz — ölçüm yok, sekme yok. useKeepInViewport yalnız çok dar
+     ekranda kutunun pencerenin sol/üst kenarından taşmasını engeller. */
   return (
-    /* Genişlik içerikle büyür (w-max): "Portföye giriş: 12,5 Gr Altın (piyasa
+    <div style={{ transform: `translate(calc(${coordinate.x - GAP}px - 100%), calc(${coordinate.y - GAP}px - 100%))` }}>
+    {/* Genişlik içerikle büyür (w-max): "Portföye giriş: 12,5 Gr Altın (piyasa
        değeri)" gibi uzun kalemler 260px'lik sabit kutuda kesiliyordu. Üst sınır
        ekranı aşmasın diye vw'ye bağlı; sınıra dayanan etiketler kesilmek yerine
-       alt satıra sarar. */
+       alt satıra sarar. */}
     <div ref={boxRef} className="rounded-xl border border-border bg-background/95 backdrop-blur px-3.5 py-2.5 shadow-xl text-xs w-max min-w-[120px] max-w-[min(88vw,26rem)]">
       <p className="text-muted-foreground mb-1.5 font-medium">{fullLabel}</p>
       <p className="text-sm font-semibold tabular-nums">{formatCurrency(netWorth)}</p>
@@ -143,7 +154,7 @@ function CustomTooltip({ active, payload }: TooltipProps) {
             if (rows.length === 0) return null
             return (
               <div key={key} className="space-y-0.5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">{title}</p>
+                <p className="text-xs font-medium text-muted-foreground/70">{title}</p>
                 {rows.map((it, i) => (
                   <div key={i} className="flex items-baseline justify-between gap-3">
                     <span className="text-muted-foreground min-w-0 break-words">{it.label}</span>
@@ -157,6 +168,7 @@ function CustomTooltip({ active, payload }: TooltipProps) {
           })}
         </div>
       )}
+    </div>
     </div>
   )
 }
@@ -356,6 +368,8 @@ function NetWorthLineChart({ data }: Props) {
             content={<CustomTooltip />}
             cursor={{ stroke: 'currentColor', strokeOpacity: 0.12, strokeWidth: 1 }}
             allowEscapeViewBox={{ x: true, y: true }}
+            position={{ x: 0, y: 0 }}
+            isAnimationActive={false}
             wrapperStyle={{ zIndex: 60, pointerEvents: 'none' }}
           />
           <Area
