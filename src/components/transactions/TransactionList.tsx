@@ -414,7 +414,9 @@ const TableTxRow = memo(function TableTxRow({
               isFirst ? 'border-t rounded-t-[10px]' : '',
               isLast  ? 'rounded-b-[10px]' : 'border-b-border/40 dark:border-b-white/[0.06]',
               selected ? 'bg-[var(--batch-accent-soft)] hover:bg-[var(--batch-accent-soft)]'
-                : future ? 'bg-sky-500/[0.06] hover:bg-sky-500/[0.09]'
+                // Opak zemin: çerçeve "tepsi" tonundayken yarı saydam mavi
+                // tepsinin grisini alıp bloğu soldurur.
+                : future ? 'bg-sky-50 hover:bg-sky-100/70 dark:bg-sky-500/[0.06] dark:hover:bg-sky-500/[0.09]'
                 : 'bg-card hover:bg-accent/40',
               projected ? 'opacity-60' : '',
               focused ? FOCUS_ROW_CLASS : '',
@@ -919,6 +921,13 @@ interface Props {
   framed?: boolean
 }
 
+/** Çerçeveli liste (hesap detayı): dış kap bir "tepsi" — sayfa zemininden bir
+ *  kademe koyu gri — ve gün blokları onun üstünde beyaz kart olarak durur.
+ *  Kap ile bloklar aynı beyazdayken göz ikisini ayıramıyor, liste tek parça
+ *  bir blok gibi görünüyordu (kullanıcı geri bildirimi, Aralık 2026). Sütun
+ *  başlığı şeridi beyaz kalır: kartın başlığı gibi okunur. */
+const FRAMED_TRAY = 'rounded-3xl border border-border bg-[#ebebe7] dark:bg-[#0c0c0c]'
+
 export function TransactionList({
   transactions,
   layout = 'cards',
@@ -1118,7 +1127,7 @@ export function TransactionList({
       // kart yüzeyinde ada gibi durur. Dark'ta mockup B değeri (#101010) —
       // #0a0a0a'dan bir tık açık, blok kontrastı daha yumuşak.
       <div ref={parentRef} className={`${heightClass} overflow-auto ${framed
-        ? 'rounded-3xl border border-border bg-card'
+        ? FRAMED_TRAY
         : 'mx-6 my-3 rounded-xl border border-border/70 bg-background dark:bg-[#101010]'}`}>
         <div style={{ minWidth: TABLE_MIN_W + (selectable ? SELECT_COL_W : 0) }}>
 

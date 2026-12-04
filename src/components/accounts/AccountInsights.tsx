@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo } from 'react'
-import { useCategoryStore, useUIStore } from '@/store'
+import { useCategoryStore, usePeopleStore, useUIStore } from '@/store'
+import { TxIcon } from '@/components/transactions/TransactionList'
 import { areAmountsHidden, formatCurrency } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
 import { isFlowTx } from '@/lib/utils/calculations'
@@ -25,6 +26,8 @@ import type { Account, Transaction } from '@/types'
      dönemde tek seferde — Raporlar'ın kuralı) + isFlowTx (onay bekleyen,
      gelecek tarihli, mutabakat, anapara hareketi hariç) + ₺ karşılığı
      (baseAmount). Böylece "Nereye gitti?" toplamı GİDER'le birebir tutar.
+   • "En yüksek harcamalar" da aynı tabandan: taksitli alım tek kalem olarak
+     (alımın toplamıyla) sıralanır, ₺ karşılığına göre büyükten küçüğe ilk 5.
    • "Taksitler" ise HAM satırları okur: hangi taksitin ödendiği, hangisinin
      sırada olduğu ancak tek tek taksit satırlarından görülür.
    • Toplamalar kuruş (toMinor) üzerinden yapılır.
@@ -35,6 +38,7 @@ const OTHER_COLOR = '#94a3b8'
 const ACCENT = '#5b4cff'
 const TOP_CATEGORIES = 4
 const MAX_PLANS = 5
+const TOP_EXPENSES = 5
 
 function addDays(iso: string, n: number): string {
   const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n)
@@ -91,6 +95,24 @@ export function AccountInsights({
       : top
   }, [spend, categories])
   const catMinor = cats.reduce((s, c) => s + c.minor, 0)
+
+  // En yüksek 5 harcama (GİDER ile aynı taban; taksitli alım tek kalem)
+  const people = usePeopleStore(s => s.people)
+  const topExpenses = useMemo(() => {
+    const catById = new Map(categories.map(c => [c.id, c]))
+    const personById = new Map(people.map(p => [p.id, p]))
+    return spend
+      .map(t => ({ tx: t, minor: Math.abs(toMinor(baseAmount(t))) }))
+      .filter(x => x.minor > 0)
+      .sort((a, b) => b.minor - a.minor || b.tx.date.localeCompare(a.tx.date))
+      .slice(0, TOP_EXPENSES)
+      .map(x => ({
+        ...x,
+        cat: x.tx.categoryId ? catById.get(x.tx.categoryId) : undefined,
+        person: x.tx.recipientId ? personById.get(x.tx.recipientId) : undefined,
+      }))
+  }, [spend, categories, people])
+  const topMax = topExpenses[0]?.minor ?? 1
 
   // ≤ 62 gün: haftalık sütun; daha uzun dönem: aylık (son 12 ay). Tüm Zamanlar
   // (from boş) için ilk harcamadan başlanır.
@@ -150,7 +172,7 @@ export function AccountInsights({
   const card = 'rounded-3xl border border-border/70 bg-card p-5'
 
   return (
-    <aside className="grid min-w-0 grid-cols-1 items-start gap-4 lg:max-[1759px]:grid-cols-3" aria-label="Hesap içgörüleri">
+    <aside className="grid min-w-0 grid-cols-1 items-start gap-4 lg:max-[1759px]:grid-cols-2" aria-label="Hesap içgörüleri">
       <section className={card} aria-labelledby="ins-cat">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="ins-cat" className="text-base font-bold">Nereye gitti?</h2>
@@ -177,6 +199,43 @@ export function AccountInsights({
           </>
         )}
       </section>
+
+      {topExpenses.length > 0 && (
+        <section className={card} aria-labelledby="ins-top">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="ins-top" className="text-base font-bold">En yüksek harcamalar</h2>
+            <span className="text-xs text-muted-foreground">ilk {topExpenses.length}</span>
+          </div>
+          <ol className="mt-2 flex flex-col">
+            {topExpenses.map(({ tx, minor, cat, person }) => (
+              <li key={tx.id}>
+                <button
+                  type="button"
+                  onClick={() => openModal('edit-transaction', { id: tx.id })}
+                  className="flex w-full items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-accent/60"
+                >
+                  <span className="flex size-9 flex-none items-center justify-center rounded-xl bg-muted"><TxIcon description={tx.description} recipient={person} /></span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-sm font-semibold">{tx.description || cat?.name || 'Harcama'}</span>
+                      <span className="flex-none text-sm font-bold tabular-nums">{formatCurrency(toMajor(minor))}</span>
+                    </span>
+                    {/* Tutarın en büyüğe oranı — sıralamayı bir bakışta okutur */}
+                    <span className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                      <span className="block h-full rounded-full" style={{ width: `${Math.max(4, (minor / topMax) * 100)}%`, background: cat?.color ?? ACCENT }} />
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {formatDate(tx.date.slice(0, 10), 'd MMM')}
+                      {cat ? ` · ${cat.name}` : ''}
+                      {tx.installGroupId && tx.installTotal ? ` · ${tx.installTotal} taksit` : ''}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       {buckets.list.length > 0 && (
         <section className={card} aria-labelledby="ins-time">
