@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useSyncExternalStore } from 'react'
+import { SIDEBAR_FAV_H_COOKIE } from '@/lib/sidebar-fav-height'
 
 /* ── Sade kenar çubuğunun tarayıcıya özgü tercihleri ────────────────────────
    Favoriler ve daraltma durumu bu tarayıcıda (localStorage) tutulur. Sunucuda
@@ -80,4 +81,15 @@ export function useCollapsed() {
   const collapsed = raw === '1'
   const setCollapsed = useCallback((v: boolean) => write(MINI_KEY, v ? '1' : '0'), [])
   return { collapsed, setCollapsed }
+}
+
+/** Favoriler bloğunun ölçülen boyunu hem sayfaya (--sb-fav-h) hem çereze
+ *  yazar; bir sonraki açılışta sunucu yeri baştan bu boyda ayırır. */
+let lastFavH: string | null = null
+export function rememberFavoritesHeight(h: number) {
+  const v = String(Math.round(h))
+  if (v === lastFavH) return
+  lastFavH = v
+  document.documentElement.style.setProperty('--sb-fav-h', `${v}px`)
+  document.cookie = `${SIDEBAR_FAV_H_COOKIE}=${v}; path=/; max-age=31536000; samesite=lax`
 }

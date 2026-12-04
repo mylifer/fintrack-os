@@ -12,6 +12,7 @@ import { InvestmentsViewProvider } from '@/components/layout/InvestmentsViewProv
 import { INVESTMENTS_VIEW_COOKIE, parseInvestmentsView } from '@/lib/investments-view'
 import { PaymentsViewProvider } from '@/components/layout/PaymentsViewProvider'
 import { PAYMENTS_VIEW_COOKIE, parsePaymentsView } from '@/lib/payments-view'
+import { SIDEBAR_FAV_H_COOKIE, parseFavHeight } from '@/lib/sidebar-fav-height'
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-sans' })
 
@@ -59,9 +60,12 @@ export default async function RootLayout({
   const sidebarVariant  = parseSidebarVariant(cookieStore.get(SIDEBAR_VARIANT_COOKIE)?.value)
   const investmentsView = parseInvestmentsView(cookieStore.get(INVESTMENTS_VIEW_COOKIE)?.value)
   const paymentsView    = parsePaymentsView(cookieStore.get(PAYMENTS_VIEW_COOKIE)?.value)
+  // Kenar çubuğundaki Favoriler bloğunun son ölçülen boyu: hesaplar yüklenene
+  // kadar yeri bu boyda ayrılır, menü sonradan aşağı kaymaz (SidebarPanel).
+  const favH = parseFavHeight(cookieStore.get(SIDEBAR_FAV_H_COOKIE)?.value)
 
   return (
-    <html lang="tr" className={cn("h-full", geist.variable, "font-sans")} suppressHydrationWarning>
+    <html lang="tr" className={cn("h-full", geist.variable, "font-sans")} style={{ '--sb-fav-h': `${favH}px` } as React.CSSProperties} suppressHydrationWarning>
       <body className="min-h-full bg-background text-foreground antialiased">
         {/* Anti-FOUC: restore saved theme before first paint */}
         <Script

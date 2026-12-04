@@ -6,7 +6,7 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { PrivacyToggle } from '@/components/layout/PrivacyToggle'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { openCommandPalette, shortcutLabel } from '@/components/layout/command-palette/useCommandPalette'
 import { resolveBudgetCategories } from '@/lib/utils/calculations'
 import { formatCompact, formatWhole } from '@/lib/utils/currency'
@@ -21,7 +21,9 @@ import { NAV_GROUPS, activeNavHref, type NavItem } from './nav'
 import { useSidebarData } from './useSidebarData'
 import { NetWorthTrend } from './NetWorthTrend'
 import type { Account } from '@/types'
-import { useCollapsed, useFavorites, type FavoriteKey } from './useSidebarPrefs'
+import { useCollapsed, rememberFavoritesHeight, useFavorites, type FavoriteKey } from './useSidebarPrefs'
+import { useAccountStore } from '@/store/accounts.store'
+import { useBudgetStore } from '@/store/budgets.store'
 
 /* ── Varyant: SADE ────────────────────────────────────────────────────────
    Beyaz zemin, ince çizgili gri ikonlar, koyu metin. Seçili satır yalnızca
@@ -276,6 +278,20 @@ export function SidebarPanel() {
     const { cats, label } = resolveBudgetCategories(budget, allCategories)
     return [{ key: k, href: `/budgets/${id}`, label, cat: cats[0] }]
   })
+
+  // Favoriler hesap/bütçe verisi gelince çizilir. O ana kadar yerleri son
+  // ölçülen boyda (--sb-fav-h, sayfa çizilmeden önce yazılır) boş tutulur:
+  // altındaki gruplar aşağı kaymaz. Hazır olunca gerçek boy yeniden ölçülür.
+  const accountsReady = useAccountStore(st => st.ready)
+  const budgetsReady = useBudgetStore(st => st.ready)
+  const favsReady = accountsReady && budgetsReady
+  useEffect(() => { if (favsReady && favRows.length === 0) rememberFavoritesHeight(0) }, [favsReady, favRows.length])
+  const measureFavs = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const ro = new ResizeObserver(() => rememberFavoritesHeight(el.getBoundingClientRect().height))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   function badgeFor(item: NavItem) {
     if (item.badge === 'due' && dueCount > 0) return <Badge n={dueCount} tone="warn" title="Vadesi gelen tekrarlayan işlem" />
@@ -540,8 +556,9 @@ export function SidebarPanel() {
             })}
 
             {/* Favoriler ilk grubun hemen ardından */}
-            {gi === 0 && favRows.length > 0 && (
-              <div className="flex flex-col gap-px">
+            {gi === 0 && !favsReady && <div aria-hidden className="h-[var(--sb-fav-h,0px)] shrink-0" />}
+            {gi === 0 && favsReady && favRows.length > 0 && (
+              <div ref={measureFavs} className="flex flex-col gap-px">
                 {groupTitle('Favoriler')}
                 {favRows.map(f => {
                   const active = pathname === f.href
