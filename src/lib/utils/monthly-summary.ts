@@ -42,6 +42,17 @@ export interface CategoryRow {
   change: number | null
 }
 
+/** Hesap bazında gider: hangi hesaptan ne kadar harcandı. Kategori
+ *  dağılımıyla aynı kural (sumExpenseByKey); satırların toplamı kategori
+ *  toplamına eşittir. */
+export interface AccountRow {
+  accountId: string
+  amount: number
+  prevAmount: number
+  /** önceki aya göre % değişim; önceki ay 0 ise null ("yeni") */
+  change: number | null
+}
+
 export interface MonthlySummary {
   current: MonthFlow
   previous: MonthFlow
@@ -54,6 +65,7 @@ export interface MonthlySummary {
   dailyAvgExpense: number
   txCount: number
   categories: CategoryRow[]
+  accounts: AccountRow[]
   /** önceki aya göre en çok artan 3 kategori (tutar farkına göre) */
   increases: CategoryRow[]
   largestExpenses: Transaction[]
@@ -147,6 +159,16 @@ export function buildMonthlySummary(
     .sort((a, b) => (b.amount - b.prevAmount) - (a.amount - a.prevAmount))
     .slice(0, 3)
 
+  const accCur  = sumExpenseByKey(curTxs, t => t.accountId)
+  const accPrev = sumExpenseByKey(ledger.filter(t => inRange(t, prevRange)), t => t.accountId)
+  const accounts: AccountRow[] = [...accCur.entries()]
+    .filter(([, amount]) => amount > 0)
+    .map(([accountId, amount]) => {
+      const prevAmount = accPrev.get(accountId) ?? 0
+      return { accountId, amount, prevAmount, change: pctChange(amount, prevAmount) }
+    })
+    .sort((a, b) => b.amount - a.amount)
+
   const largestExpenses = curTxs
     .filter(t => t.type === 'expense' && !t.icon)
     .sort((a, b) => baseAmount(b) - baseAmount(a))
@@ -157,6 +179,7 @@ export function buildMonthlySummary(
     dailyAvgExpense: daysCounted > 0 ? current.expense / daysCounted : 0,
     txCount: curTxs.filter(t => t.type !== 'transfer').length,
     categories: rows,
+    accounts,
     increases,
     largestExpenses,
   }
