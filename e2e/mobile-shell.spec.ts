@@ -72,7 +72,7 @@ test('telefonda ayarlar: bölüm listesi her kaydırmada elinin altında', async
   // Listeden bir bölüme atla
   await bar.click()
   const sheet = page.getByRole('dialog').filter({ hasText: 'Ayarlar bölümleri' })
-  await expect(sheet.getByRole('link')).toHaveCount(11)
+  await expect(sheet.getByRole('link')).toHaveCount(12)
   await sheet.getByRole('link', { name: 'Yedekleme' }).click()
   await expect(sheet).toBeHidden()
 
