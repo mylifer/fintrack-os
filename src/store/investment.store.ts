@@ -384,7 +384,13 @@ interface InvestmentState {
   fundPrices:        Record<string, TefasFundPrice>
   fundPricesLoading: boolean
   fundPricesError:   string | null
+  /** Hisse/kripto fiyat isteği uçuşta. */
+  marketPricesLoading: boolean
   loading:           boolean
+  /** İşlemler ilk kez yüklendi ve fiyat istekleri başlatıldı (bkz. useChartsReady). */
+  ready:             boolean
+  /** İlk piyasa fiyatı isteği sonuçlandı (başarılı ya da hatalı). */
+  pricesSettled:     boolean
 
   load:                    () => Promise<void>
   addTransaction:          (tx: InvestmentTransaction) => Promise<void>
@@ -405,7 +411,10 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
   fundPrices:        {},
   fundPricesLoading: false,
   fundPricesError:   null,
+  marketPricesLoading: false,
   loading:           false,
+  ready:             false,
+  pricesSettled:     false,
 
   load: async () => {
     set({ loading: true })
@@ -421,6 +430,9 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
     // Fon kodları işlemlerden türediği için fiyatları ancak yükleme sonrası çekebiliriz
     void get().fetchFundPrices()
     void get().fetchMarketPrices()
+    // İstekler yükleniyor bayraklarını eşzamanlı kurar; ready ondan SONRA açılır
+    // ki grafikler "fiyatlar hazır" sanıp eksik veriyle çizmesin.
+    set({ ready: true })
   },
 
   addTransaction: async (tx) => {
@@ -533,7 +545,7 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
     } catch (err) {
       set({ pricesError: err instanceof Error ? err.message : 'Bağlantı hatası' })
     } finally {
-      set({ pricesLoading: false })
+      set({ pricesLoading: false, pricesSettled: true })
     }
     // TEFAS fiyatlarını da tazele — route tarafındaki cache sayesinde 60 sn'lik
     // polling TEFAS'a en fazla ~10 dk'da bir yansır
@@ -600,6 +612,7 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
     if (marketFetch) return marketFetch
     const assets = marketAssetsIn(get().transactions.map(t => t.asset))
     if (!assets.length) return
+    set({ marketPricesLoading: true })
     marketFetch = (async () => {
       const chunks: string[][] = []
       for (let i = 0; i < assets.length; i += MARKET_CHUNK) chunks.push(assets.slice(i, i + MARKET_CHUNK))
@@ -622,7 +635,7 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
       })
     })()
       .catch(() => { /* best-effort; eldeki son fiyat korunur */ })
-      .finally(() => { marketFetch = null })
+      .finally(() => { marketFetch = null; set({ marketPricesLoading: false }) })
     return marketFetch
   },
   getHoldings:       () => computeHoldings(get().transactions, get().prices, get().fundPrices),

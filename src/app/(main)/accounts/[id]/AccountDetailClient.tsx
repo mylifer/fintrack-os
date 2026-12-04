@@ -276,7 +276,7 @@ export default function AccountDetailClient({ id }: { id: string }) {
         </div>
 
         {/* Balance */}
-        <div className={`text-3xl font-normal tabular-nums mb-4 ${account.balance < 0 ? 'text-destructive' : 'text-foreground'}`}>
+        <div className={`text-3xl tabular-nums mb-4 text-foreground ${account.balance < 0 ? 'font-bold' : 'font-normal'}`}>
           {account.balance < 0 ? '−' : ''}{formatCurrency(animBalance, account.currency)}
         </div>
 

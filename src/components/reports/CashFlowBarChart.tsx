@@ -1,23 +1,13 @@
-import dynamic from 'next/dynamic'
-import type { CashFlowPoint, CashFlowChartType } from './_CashFlowBarChart'
+'use client'
 
-const SKELETON_H = [65, 40, 80, 55, 70, 45, 75, 50]
+import dynamic from 'next/dynamic'
+import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
+import { useChartsReady } from '@/lib/hooks/useChartsReady'
+import type { CashFlowPoint, CashFlowChartType } from './_CashFlowBarChart'
 
 const Inner = dynamic(
   () => import('./_CashFlowBarChart').then(m => ({ default: m.CashFlowBarChartInner })),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex items-end gap-2 px-4 pb-2" style={{ height: 252 }}>
-        {SKELETON_H.map((h, i) => (
-          <div key={i} className="flex-1 flex gap-0.5 items-end">
-            <div className="flex-1 bg-muted animate-pulse rounded-t" style={{ height: `${h}%` }} />
-            <div className="flex-1 bg-muted animate-pulse rounded-t" style={{ height: `${h * 0.65}%` }} />
-          </div>
-        ))}
-      </div>
-    ),
-  }
+  { ssr: false, loading: () => <ChartSkeleton variant="bars" height={252} /> },
 )
 
 export function CashFlowBarChart({
@@ -39,6 +29,9 @@ export function CashFlowBarChart({
   barCategoryGap?: string | number
   maxBarSize?: number
 }) {
+  // Tüm veri gelmeden çizme: kısmi veriyle çizilen grafik her parçada zıplıyordu.
+  const ready = useChartsReady()
+  if (!ready) return <ChartSkeleton variant="bars" height={252} />
   return (
     <Inner
       data={data}

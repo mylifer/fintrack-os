@@ -78,7 +78,7 @@ export function GridView({ rows, onEdit }: { rows: AccountRow[]; onEdit: (a: Acc
                 </div>
               </div>
 
-              <div className={`mt-4 text-2xl font-semibold tabular-nums tracking-tight ${account.balance < 0 ? 'text-destructive' : 'text-foreground'}`}>
+              <div className={`mt-4 text-2xl font-semibold tabular-nums tracking-tight ${account.balance < 0 ? 'font-bold text-foreground' : 'text-foreground'}`}>
                 <AnimatedNumber value={account.balance} format={v => formatCurrency(v, account.currency)} />
               </div>
 

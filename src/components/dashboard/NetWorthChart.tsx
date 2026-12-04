@@ -1,6 +1,8 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
+import { useChartsReady } from '@/lib/hooks/useChartsReady'
 import { useEffect, useMemo, useState } from 'react'
 import { useTransactionStore, useAccountStore, useInvestmentStore, useDebtStore } from '@/store'
 import { useShallow } from 'zustand/react/shallow'
@@ -18,7 +20,7 @@ import type { NWDataPoint, NWTxItem } from './_NetWorthChart'
 
 const Chart = dynamic(() => import('./_NetWorthChart'), {
   ssr: false,
-  loading: () => <div className="h-[240px] flex items-center justify-center text-sm text-muted-foreground">Yükleniyor…</div>,
+  loading: () => <ChartSkeleton variant="area" height={240} />,
 })
 
 type Range = 'weekly' | 'monthly' | 'yearly' | 'all'
@@ -65,6 +67,7 @@ function fmtQty(q: number): string {
 // ileri doldurma + canlı fiyat oran-ankrajı kapatır.)
 export function NetWorthChart() {
   const [range, setRange] = useState<Range>('all')
+  const chartsReady = useChartsReady()
 
   const allTransactions = useTransactionStore(s => s.transactions)
   // Bakiye artık gelecek tarihli işlemleri içermiyor — geriye dönük yürüyüş de
@@ -435,8 +438,8 @@ export function NetWorthChart() {
       </CardHeader>
 
       <CardContent className="p-0">
-        {histLoading ? (
-          <div className="h-[240px] flex items-center justify-center text-sm text-muted-foreground">Yükleniyor…</div>
+        {histLoading || !chartsReady ? (
+          <ChartSkeleton variant="area" height={240} />
         ) : (
           <Chart data={data} />
         )}

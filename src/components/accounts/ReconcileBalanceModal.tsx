@@ -116,7 +116,7 @@ export function ReconcileBalanceModal() {
           {/* App-calculated balance (read-only reference) */}
           <div className="flex items-baseline justify-between rounded-lg bg-muted px-4 py-3">
             <span className="text-sm text-muted-foreground">{balLabel}</span>
-            <span className={`text-sm font-semibold tabular-nums ${appBalance < 0 ? 'text-destructive' : 'text-foreground'}`}>
+            <span className={`text-sm tabular-nums ${appBalance < 0 ? 'font-bold text-foreground' : 'font-semibold text-foreground'}`}>
               {appBalance < 0 ? '−' : ''}{formatCurrency(Math.abs(appBalance), currency)}
             </span>
           </div>

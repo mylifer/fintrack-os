@@ -14,6 +14,8 @@ import { useUndoStore, type RemoveOptions } from './undo.store'
 interface DebtState {
   debts: Debt[]
   loading: boolean
+  /** İlk yükleme bitti (grafikler bunu bekler; bkz. useChartsReady). */
+  ready: boolean
   load: () => Promise<void>
   add: (debt: Debt) => Promise<void>
   update: (id: string, patch: Partial<Debt>) => Promise<void>
@@ -43,6 +45,7 @@ interface DebtState {
 export const useDebtStore = create<DebtState>()((set, get) => ({
   debts: [],
   loading: false,
+  ready: false,
 
   load: async () => {
     set({ loading: true })
@@ -50,7 +53,7 @@ export const useDebtStore = create<DebtState>()((set, get) => ({
       'debts', 'debts',
       async () => (await db.debts.toArray()).filter(isLive).filter(rowInActiveWorkspace),
     )
-    set({ debts, loading: false })
+    set({ debts, loading: false, ready: true })
   },
 
   add: async (debt) => {
