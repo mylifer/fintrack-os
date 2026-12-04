@@ -7,3 +7,75 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:fintrack-kurallari -->
+
+## FinTrack OS — kalıcı kurallar
+
+Devam notu: **`DURUM.md`** (nerede kaldık, sıradaki adım, açık sorular). İşe
+başlamadan önce o dosya ve `README.md` okunur.
+
+### İletişim
+
+- Kullanıcının kodlama eğitimi yok. Sade Türkçe, kısa cümleler; kod yerine
+  "ne oldu, neden oldu, ne değişti".
+- Arayüz metinleri Türkçe ve "sen" dilinde.
+
+### Onay ve yayın
+
+- "Yayınla" = dalda commit + PR aç. "Canlıya al" = CI yeşilken merge et ve
+  üretim deploy'unu doğrula. Açık onay olmadan canlıya alınmaz.
+- Değişiklikler ayrı ayrı onaylanır; bir onay sonraki iş için geçerli değil.
+- Birim testi yeterli değil: değişiklik gerçek uygulamada açılıp görülerek
+  doğrulanır (bkz. `verify` skill'i).
+
+### Para ve hesap kuralları
+
+- Tutarlar kuruş (minor) üzerinden hesaplanır: `toMinor` / `toMajor`
+  (`src/lib/utils/money.ts`). `===`, `+`, `-` doğrudan ondalık sayıyla kullanılmaz.
+- `StatementInstallment.total` **her zaman pozitif büyüklüktür**; yön satırın
+  `amount` alanındadır. Türetilen toplamlarda `Math.abs` zorunlu.
+- Bir taksit grubu ya tamamen borç ya tamamen iadedir. İşaretleri karışık grup
+  her zaman bozuktur.
+- Taksitli iadeler taksitlere bölünmez, tek kayıt olarak girilir (banka iadeyi
+  limite tek seferde yükler).
+- Bir ayrıştırıcı/sınıflandırıcı davranışı değişiyorsa `golden.test.ts` ve
+  `__snapshots__/` birlikte güncellenir.
+- Geçmiş verideki bozulma kodu düzeltmekle kendiliğinden geçmez. Ayarlar →
+  Veri Yönetimi altına **tara → önizleme → onar** desenli bir onarım yazılır ve
+  `pushUndo` ile geri alınabilir olur. Örnekler: `InstallmentSplitRepair.tsx`,
+  `RefundSignRepair.tsx`.
+- Tutar yazan her onarım `amountTry` damgasını da (`baseSnapshot`) yeniler.
+- Borca bağlı (`debtId`) ve çoklu kategori payı olan kayıtlara otomatik
+  dokunulmaz; "elle kontrol et" diye listelenir.
+
+### Arayüz
+
+- **12 px'ten küçük yazı kullanılmaz.** Tailwind'de en küçük `text-xs`;
+  `text-[9px]`, `text-[10px]`, `text-[11px]` yazılmaz. Tek istisna: avatar baş
+  harfleri ve sıralama ok karakterleri.
+- İşlem listesindeki tüm yazılar aynı boyutta: `text-sm` (14 px).
+- Grafik tooltip'leri pencere dışına taşmaz. Recharts tooltip'i React'ten
+  bağımsız ve geçiş animasyonuyla konumlandığı için konum düzeltmesi **ref
+  callback + MutationObserver + ResizeObserver + transitionend** ile yapılır
+  (`_NetWorthChart.tsx` içindeki `useKeepInViewport`). `useState`/`useLayoutEffect`
+  ile çözülmeye çalışılmaz; denendi, çalışmıyor.
+
+### Git
+
+- Geliştirme dalında çalışılır, `master`'a doğrudan commit yapılmaz.
+- Force push yapılmaz. PR'lar squash merge edildiği için push reddedilirse:
+  `git fetch origin <dal> && git merge -s ours --no-edit FETCH_HEAD && git push`.
+- GitHub'a yalnız `gh api` (REST) ile erişilir; `gh pr` / `gh issue` çalışmaz.
+
+### Test
+
+- `npm test`, `npm run lint`, `npm run typecheck` merge öncesi temiz olmalı.
+- Test çıktısı boruya verilmez (`| tail` çıkış kodunu gizler); dosyaya yazılıp
+  çıkış kodu okunur.
+- Playwright bu ortamda `executablePath: '/opt/pw-browsers/chromium'` ve
+  `--no-sandbox` ile açılır; `playwright install` çalıştırılmaz.
+- Test verisi üretmek için arayüzden "Demo Veri" aranmaz; `page.evaluate` ile
+  doğrudan IndexedDB'ye yazılır.
+
+<!-- END:fintrack-kurallari -->
