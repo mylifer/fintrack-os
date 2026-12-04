@@ -10,7 +10,7 @@ import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
    buradan alır; tipler (BuyPoint vb.) `import type` ile özgün dosyadan. */
 
 function Loading() {
-  return <ChartSkeleton variant="area" height={260} className="rounded-xl border border-border/60 bg-card" />
+  return <div className="relative rounded-xl border border-border/60 bg-card"><ChartSkeleton variant="area" height={260} /></div>
 }
 
 const PriceHistoryChartLazy = dynamic(

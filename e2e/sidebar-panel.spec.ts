@@ -2,16 +2,16 @@ import { test, expect, openApp, createAccount, iso, addDays } from './helpers'
 
 /* "Sade" kenar çubuğunun yan paneli.
 
-   Paneli olan bir menü öğesine tıklamak bölümün genel sayfasına gider VE
-   paneli açar; panelin başlığı da o sayfaya bağlantıdır. Bu yüzden panelde
-   "Tüm İşlemler / Tüm Hesaplar" gibi menü öğesini tekrar eden bir ilk satır
-   yoktur — panel yalnız bölümün içeriğini (alt sayfalar, hesaplar) listeler.
+   Supabase deseni: paneli olan menü öğesine tıklamak bölümün genel sayfasına
+   gider ve paneli açar; panel açıkken ana menü ikonlara daralır. Panelin en
+   üstünde bölümün adı tıklanmayan bir BAŞLIKTIR — menü öğesi değil. Altında
+   yalnız bölümün içeriği listelenir ("Tüm İşlemler" gibi kopya satır yok).
 
    Net varlık şeridi de geçen aya göre değişimi gösterir (diğer üç varyantta
    zaten vardı, bu varyantta yoktu). */
 
 const openPanel = (page: import('@playwright/test').Page, label: string) =>
-  page.locator('aside').getByRole('link', { name: label, exact: true }).click()
+  page.locator('aside').getByRole('link', { name: label }).first().click()
 
 const panelLinks = (page: import('@playwright/test').Page) => page.evaluate(() => {
   const panel = [...document.querySelectorAll('div')]
@@ -19,30 +19,34 @@ const panelLinks = (page: import('@playwright/test').Page) => page.evaluate(() =
   return panel ? [...panel.querySelectorAll('a')].map(a => (a.textContent ?? '').trim()) : []
 })
 
-test('menü öğesi bölüm sayfasına gider, panel "Tüm …" satırı içermez', async ({ page }) => {
+test('menü öğesi bölüm sayfasına gider, panel başlığı menü öğesi değildir', async ({ page }) => {
   test.setTimeout(180_000)
   await openApp(page)
   const acc = await createAccount(page, 'Garanti Business', { opening: '25000' })
   await acc.getByRole('button', { name: 'Kaydet' }).click()
   await page.goto('/dashboard')
+  const flyout = page.locator('#sidebar-flyout')
+  const rail = page.locator('aside').first()
 
-  // İlk bağlantı panel başlığıdır (bölüm sayfası), ardından yalnız alt sayfalar
   await openPanel(page, 'Ekstre Yükle')
   await expect(page).toHaveURL(/\/ekstre-yukle$/)
-  await expect.poll(() => panelLinks(page)).toEqual(['Ekstre Yükle', 'Yarım Kalanlar', 'Yüklenenler'])
+  await expect(flyout.getByRole('heading', { name: 'Ekstre Yükle' })).toBeVisible()
+  await expect.poll(() => panelLinks(page)).toEqual(['Yarım Kalanlar', 'Yüklenenler'])
+  // Panel açıkken ana menü ikonlara daralır
+  await expect.poll(() => rail.evaluate(e => e.getBoundingClientRect().width)).toBeLessThan(100)
 
   await openPanel(page, 'İşlemler')
   await expect(page).toHaveURL(/\/transactions$/)
-  await expect.poll(() => panelLinks(page)).toEqual(['İşlemler', 'Son Eklenenler'])
+  await expect.poll(() => panelLinks(page)).toEqual(['Son Eklenenler'])
 
   await openPanel(page, 'Hesaplar')
   await expect(page).toHaveURL(/\/accounts$/)
-  await expect.poll(async () => (await panelLinks(page)).slice(0, 2).map(t => t.split('₺')[0])).toEqual(['Hesaplar', 'Garanti Business'])
+  await expect.poll(async () => (await panelLinks(page))[0]?.split('₺')[0]).toBe('Garanti Business')
 
-  // Açık panelin öğesine tekrar tıklamak paneli kapatır, sayfa değişmez
-  await openPanel(page, 'Hesaplar')
-  await expect(page.locator('#sidebar-flyout')).toHaveAttribute('aria-hidden', 'true')
-  await expect(page).toHaveURL(/\/accounts$/)
+  // Esc paneli kapatır, ana menü eski genişliğine döner
+  await page.keyboard.press('Escape')
+  await expect(flyout).toHaveAttribute('aria-hidden', 'true')
+  await expect.poll(() => rail.evaluate(e => e.getBoundingClientRect().width)).toBeGreaterThan(200)
 })
 
 test('net varlık şeridi geçen aya göre değişimi gösterir', async ({ page }) => {
