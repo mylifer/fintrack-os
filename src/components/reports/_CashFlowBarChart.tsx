@@ -137,17 +137,23 @@ export function CashFlowBarChartInner({
             />
           </LineChart>
         ) : (
+          /* Sütun büyüme animasyonu kapalı: Recharts 3.8'de animasyon sürerken
+             grafik kaldırılırsa her sütun söküm sırasında setState çağırıyor ve
+             "Maximum update depth exceeded" döngüsü oluşuyor. Grafik zaten
+             iskeletin yerine opaklıkla açılıyor (globals.css: chart-in). */
           <BarChart data={data} barGap={barGap} barCategoryGap={barCategoryGap}>
             {commonAxes}
             <Bar
               dataKey="income"  name="Gelir" fill={incomeColor} radius={[3, 3, 0, 0]} maxBarSize={maxBarSize}
               onClick={handleClick}
               className={onBarClick ? 'cursor-pointer' : undefined}
+              isAnimationActive={false}
             />
             <Bar
               dataKey="expense" name="Gider" fill={expenseColor} radius={[3, 3, 0, 0]} maxBarSize={maxBarSize}
               onClick={handleClick}
               className={onBarClick ? 'cursor-pointer' : undefined}
+              isAnimationActive={false}
             />
           </BarChart>
         )}
