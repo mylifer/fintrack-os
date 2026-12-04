@@ -32,8 +32,16 @@ import { useCollapsed, useFavorites, type FavoriteKey } from './useSidebarPrefs'
    doğru açılmaz: kenar çubuğunun yanında ikinci bir sütun açılır (Ayarlar
    sütunu gibi içeriği iter). */
 
-const row = 'flex items-center gap-3 w-full rounded-[9px] text-[14px] font-medium transition-colors duration-100'
-const rowPad = (mini: boolean) => (mini ? 'justify-center h-9 w-9 mx-auto' : 'px-2.5 h-9')
+const row = 'flex items-center gap-3 w-full rounded-[9px] text-[14px] font-medium transition-colors duration-100 overflow-hidden whitespace-nowrap'
+/* Satır dolgusu iki durumda da AYNI: ikon her zaman aynı x'te durur, kenar
+   çubuğu daralırken yalnız genişlik küçülür ve yazı kırpılarak söner.
+   (Eskiden daralınca satır ortalanıyordu → ikonlar yana kayıyordu.) */
+const rowPad = 'px-2.5 h-9'
+/* Kenar çubuğu ve yan panel AYNI süre ve eğriyle hareket eder; farklı
+   süreler içeriğin önce bir yöne sonra öbür yöne itilmesine (sekme) yol açıyordu. */
+const EASE = 'duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+/** Daralmış kenar çubuğunun genişliği: ikonların merkezi (12 + 10 + 9 = 31 px) tam ortada. */
+const RAIL_W = 'w-[62px]'
 const rowState = (active: boolean) =>
   active ? 'bg-secondary text-foreground' : 'text-foreground/85 hover:text-foreground hover:bg-secondary/60'
 
@@ -208,6 +216,21 @@ export function SidebarPanel() {
   const { collapsed, setCollapsed } = useCollapsed()
   const mini = collapsed || !!flyout
   const expandRail = () => { setFlyout(null); setCollapsed(false) }
+
+  /* Daralma/genişleme sırasında hiçbir şey sökülüp takılmaz (yükseklik ve
+     konum sabit); yazılar yerinde söner, rozet yerine küçük nokta belirir. */
+  const fade = `transition-opacity ease-out ${mini ? 'opacity-0 duration-150' : 'opacity-100 duration-200 delay-75'}`
+  const appear = `transition-opacity duration-200 ${mini ? 'opacity-100' : 'opacity-0'}`
+  const miniDot = (show: boolean) => show && (
+    <span className={`absolute top-1.5 left-[25px] w-1.5 h-1.5 rounded-full bg-orange-500 ${appear}`} aria-hidden />
+  )
+  // Grup başlığı ve daralmış haldeki ayraç aynı kutuda: yükseklik değişmez.
+  const groupTitle = (text: string) => (
+    <div className="relative h-11 flex items-end px-2.5 pb-1.5">
+      <span className={`text-[13px] font-medium text-muted-foreground whitespace-nowrap ${fade}`}>{text}</span>
+      <span className={`absolute left-2 right-2 top-1/2 h-px bg-border ${appear}`} aria-hidden />
+    </div>
+  )
   const { favorites: savedFavs, setFavorites } = useFavorites()
 
   const activeHref = activeNavHref(pathname)
@@ -251,14 +274,12 @@ export function SidebarPanel() {
         title={mini ? item.label : undefined}
         aria-label={mini ? item.label : undefined}
         aria-current={active ? 'page' : undefined}
-        className={`${row} ${rowPad(mini)} ${rowState(active)} relative`}
+        className={`${row} ${rowPad} ${rowState(active)} relative`}
       >
         <Ico as={NAV_ICONS[item.href] ?? Circle} />
-        {!mini && <span className="flex-1 min-w-0 truncate">{item.label}</span>}
-        {!mini && badgeFor(item)}
-        {mini && hasBadge(item) && (
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-orange-500" aria-hidden />
-        )}
+        <span className={`flex-1 min-w-0 truncate ${fade}`}>{item.label}</span>
+        <span className={`flex-shrink-0 ${fade}`}>{badgeFor(item)}</span>
+        {miniDot(hasBadge(item))}
       </Link>
     )
   }
@@ -298,22 +319,18 @@ export function SidebarPanel() {
         aria-controls="sidebar-flyout"
         title={mini ? item.label : undefined}
         aria-label={mini ? item.label : undefined}
-        className={`${row} ${rowPad(mini)} ${rowState(active)} relative`}
+        className={`${row} ${rowPad} ${rowState(active)} relative`}
       >
         <Ico as={NAV_ICONS[item.href] ?? Circle} />
-        {!mini && <span className="flex-1 min-w-0 truncate text-left">{item.label}</span>}
-        {!mini && childBadge && badgeFor(childBadge)}
-        {!mini && (
-          <ChevronRight
-            size={15}
-            strokeWidth={1.5}
-            className={`text-muted-foreground transition-transform duration-200 ease-out ${open ? 'translate-x-0.5' : ''}`}
-            aria-hidden
-          />
-        )}
-        {mini && childBadge && (
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-orange-500" aria-hidden />
-        )}
+        <span className={`flex-1 min-w-0 truncate text-left ${fade}`}>{item.label}</span>
+        {childBadge && <span className={`flex-shrink-0 ${fade}`}>{badgeFor(childBadge)}</span>}
+        <ChevronRight
+          size={15}
+          strokeWidth={1.5}
+          className={`flex-shrink-0 text-muted-foreground ${fade}`}
+          aria-hidden
+        />
+        {miniDot(!!childBadge)}
       </Link>
     )
   }
@@ -413,59 +430,60 @@ export function SidebarPanel() {
     <aside
       className={[
         'hidden lg:flex print:hidden flex-col h-screen sticky top-0 shrink-0 bg-sidebar border-r border-border',
-        'transition-[width] duration-200 motion-reduce:transition-none',
-        mini ? 'w-[68px]' : 'w-64',
+        `transition-[width] ${EASE} motion-reduce:transition-none overflow-x-clip`,
+        mini ? RAIL_W : 'w-64',
       ].join(' ')}
     >
-      {/* ── Başlık: çalışma alanı + daraltma ── */}
-      <div className={`flex-shrink-0 pt-5 pb-3 ${mini ? 'px-2 flex flex-col items-center gap-2' : 'px-3 flex items-center gap-1'}`}>
-        {mini ? (
+      {/* ── Başlık: çalışma alanı + daraltma ──
+         Logo iki durumda da aynı yerde. Daralmışken logonun üstüne şeffaf bir
+         "genişlet" düğmesi biner; daraltma düğmesi yerinde söner. */}
+      <div className="relative flex-shrink-0 h-[72px] px-3 pt-5 pb-3 flex items-start">
+        <div className="flex-1 min-w-0 pr-9">
+          <WorkspaceSwitcher brand />
+        </div>
+        {mini && (
           <button
             type="button"
             onClick={expandRail}
             title="Kenar çubuğunu genişlet"
             aria-label="Kenar çubuğunu genişlet"
-            className="w-8 h-8 rounded-[8px] bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold"
-          >
-            F
-          </button>
-        ) : (
-          <div className="flex-1 min-w-0">
-            <WorkspaceSwitcher brand />
-          </div>
+            className="absolute left-3 top-5 w-[38px] h-8 rounded-lg"
+          />
         )}
         <button
           type="button"
-          onClick={() => (mini ? expandRail() : setCollapsed(true))}
-          title={mini ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'}
-          aria-label={mini ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'}
-          className="w-8 h-8 rounded-[8px] flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors flex-shrink-0"
+          onClick={() => setCollapsed(true)}
+          tabIndex={mini ? -1 : 0}
+          aria-hidden={mini}
+          title="Kenar çubuğunu daralt"
+          aria-label="Kenar çubuğunu daralt"
+          className={`absolute right-3 top-5 w-8 h-8 rounded-[8px] flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors ${fade} ${mini ? 'pointer-events-none' : ''}`}
         >
           <PanelLeft size={18} strokeWidth={1.5} aria-hidden />
         </button>
       </div>
 
       {/* ── Arama ── */}
-      <div className={`flex-shrink-0 pb-2 ${mini ? 'px-2' : 'px-3'}`}>
+      <div className="flex-shrink-0 pb-2 px-3">
         <button
           type="button"
           onClick={openCommandPalette}
           title={mini ? `Ara (${shortcut})` : undefined}
           aria-label={mini ? 'Ara…' : undefined}
           aria-keyshortcuts="Control+K Meta+K"
-          className={`${row} ${rowPad(mini)} ${rowState(false)} !text-muted-foreground`}
+          className={`${row} ${rowPad} ${rowState(false)} !text-muted-foreground`}
         >
           <Ico as={Search} />
-          {!mini && <span className="flex-1 text-left">Ara…</span>}
-          {!mini && <kbd className="font-sans text-xs text-muted-foreground/80">{shortcut}</kbd>}
+          <span className={`flex-1 text-left ${fade}`}>Ara…</span>
+          <kbd className={`font-sans text-xs text-muted-foreground/80 ${fade}`}>{shortcut}</kbd>
         </button>
       </div>
 
       {/* ── Menü ── */}
-      <nav className={`flex-1 min-h-0 overflow-y-auto pb-3 flex flex-col ${mini ? 'px-2' : 'px-3'}`}>
+      <nav className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-3 flex flex-col px-3">
         {NAV_GROUPS.map((group, gi) => (
           <div key={group.title} className="flex flex-col gap-px">
-            {gi > 0 && (mini ? <div className="h-px bg-border mx-2 my-3" /> : <div className={sectionTitle}>{group.title}</div>)}
+            {gi > 0 && groupTitle(group.title)}
 
             {group.items.map(item => {
               if (item.sub) return null
@@ -476,7 +494,7 @@ export function SidebarPanel() {
             {/* Favoriler ilk grubun hemen ardından */}
             {gi === 0 && favRows.length > 0 && (
               <div className="flex flex-col gap-px">
-                {mini ? <div className="h-px bg-border mx-2 my-3" /> : <div className={sectionTitle}>Favoriler</div>}
+                {groupTitle('Favoriler')}
                 {favRows.map(f => {
                   const active = pathname === f.href
                   return (
@@ -486,7 +504,7 @@ export function SidebarPanel() {
                         title={mini ? f.label : undefined}
                         aria-label={mini ? f.label : undefined}
                         aria-current={active ? 'page' : undefined}
-                        className={`${row} ${rowPad(mini)} ${rowState(active)} ${mini ? '' : 'pr-8'}`}
+                        className={`${row} ${rowPad} ${rowState(active)} pr-8`}
                       >
                         <span className="w-[18px] h-[18px] flex items-center justify-center flex-shrink-0">
                           {f.account
@@ -495,9 +513,9 @@ export function SidebarPanel() {
                               ? <CategoryIcon icon={f.cat.icon} color={f.cat.color} size={10} />
                               : <Ico as={PiggyBank} />}
                         </span>
-                        {!mini && <span className="flex-1 min-w-0 truncate">{f.label}</span>}
+                        <span className={`flex-1 min-w-0 truncate ${fade}`}>{f.label}</span>
                       </Link>
-                      {!mini && <StarButton on hoverOnly onToggle={() => toggleFav(f.key)} label={f.label} />}
+                      {!mini && <span className={fade}><StarButton on hoverOnly onToggle={() => toggleFav(f.key)} label={f.label} /></span>}
                     </div>
                   )
                 })}
@@ -507,46 +525,66 @@ export function SidebarPanel() {
         ))}
       </nav>
 
-      {/* ── Alt şerit: net varlık, ayarlar, tema, gizlilik, çıkış ── */}
-      <div className={`flex-shrink-0 border-t border-border pt-3 pb-4 flex flex-col gap-1 ${mini ? 'px-2 items-center' : 'px-3'}`}>
-        {!mini && (
-          <Link href="/dashboard" className="px-2.5 pb-1 flex flex-col gap-0.5 rounded-[8px]" title="Toplam net varlık (borçlar düşülmüş)">
-            <span className="flex items-baseline justify-between gap-2">
-              <span className="text-[12px] text-muted-foreground">Net varlık</span>
-              <span className={`text-[14px] font-semibold tabular-nums ${totalWealth >= 0 ? 'text-foreground' : 'text-destructive'}`}>
-                {formatCompact(animTotalWealth)}
+      {/* ── Alt şerit: net varlık, ayarlar, tema, gizlilik, çıkış ──
+         Şerit alttan hizalı: Ayarlar ve Çıkış her iki durumda da aynı yerde.
+         Üstlerindeki bloklar (net varlık; daralmışken tema/gizlilik) yükseklikleri
+         yumuşakça açılıp kapanarak yer değiştirir. */}
+      <div className="flex-shrink-0 border-t border-border pt-3 pb-4 flex flex-col px-3">
+        <div className={`grid transition-[grid-template-rows] ${EASE} ${mini ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}`}>
+          <div className="min-h-0 overflow-hidden">
+            <Link href="/dashboard" tabIndex={mini ? -1 : 0} className={`mb-1 px-2.5 pb-1 flex flex-col gap-0.5 rounded-[8px] whitespace-nowrap ${fade}`} title="Toplam net varlık (borçlar düşülmüş)">
+              <span className="flex items-baseline justify-between gap-2">
+                <span className="text-[12px] text-muted-foreground">Net varlık</span>
+                <span className={`text-[14px] font-semibold tabular-nums ${totalWealth >= 0 ? 'text-foreground' : 'text-destructive'}`}>
+                  {formatCompact(animTotalWealth)}
+                </span>
               </span>
-            </span>
-            {/* Geçen aya göre: yüzde VE tutar; değişim yoksa da satır durur
-                (bkz. NetWorthTrend) */}
-            <span className="flex items-baseline justify-between gap-2">
-              <span className="text-xs text-muted-foreground/80">geçen aya göre</span>
-              <NetWorthTrend amount={trendAmount} pct={trendPct} />
-            </span>
-          </Link>
-        )}
-        <div className={mini ? 'flex flex-col items-center gap-1' : 'flex items-center gap-1'}>
+              {/* Geçen aya göre: yüzde VE tutar; değişim yoksa da satır durur
+                  (bkz. NetWorthTrend) */}
+              <span className="flex items-baseline justify-between gap-2">
+                <span className="text-xs text-muted-foreground/80">geçen aya göre</span>
+                <NetWorthTrend amount={trendAmount} pct={trendPct} />
+              </span>
+            </Link>
+          </div>
+        </div>
+        {/* Daralmışken tema ve gizlilik Ayarlar'ın üstünde, ikonlarla aynı hizada */}
+        <div className={`grid transition-[grid-template-rows] ${EASE} ${mini ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+          <div className="min-h-0 overflow-hidden">
+            {mini && (
+              <div className="ml-px mb-1 flex flex-col gap-1 animate-in fade-in-0 duration-200">
+                <ThemeToggle />
+                <PrivacyToggle />
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center gap-1 mb-1">
           <Link
             href="/settings"
             title={mini ? 'Ayarlar' : undefined}
             aria-label={mini ? 'Ayarlar' : undefined}
-            className={`${row} ${rowPad(mini)} ${rowState(pathname === '/settings')} ${mini ? '' : 'flex-1'}`}
+            className={`${row} ${rowPad} ${rowState(pathname === '/settings')} flex-1 min-w-0`}
           >
             <Ico as={Settings} />
-            {!mini && <span>Ayarlar</span>}
+            <span className={fade}>Ayarlar</span>
           </Link>
-          <ThemeToggle />
-          <PrivacyToggle />
+          {!mini && (
+            <div className={`flex items-center gap-1 ${fade}`}>
+              <ThemeToggle />
+              <PrivacyToggle />
+            </div>
+          )}
         </div>
         <button
           type="button"
           onClick={handleSignOut}
           title={mini ? 'Çıkış Yap' : undefined}
           aria-label={mini ? 'Çıkış Yap' : undefined}
-          className={`${row} ${rowPad(mini)} text-muted-foreground hover:text-destructive hover:bg-destructive/5 !text-[13px]`}
+          className={`${row} ${rowPad} text-muted-foreground hover:text-destructive hover:bg-destructive/5 !text-[13px]`}
         >
           <LogOut size={18} strokeWidth={1.5} className="flex-shrink-0" aria-hidden />
-          {!mini && <span>Çıkış Yap</span>}
+          <span className={fade}>Çıkış Yap</span>
         </button>
       </div>
     </aside>
@@ -563,14 +601,14 @@ export function SidebarPanel() {
       inert={!flyout}
       className={[
         'hidden lg:block print:hidden h-screen sticky top-0 shrink-0 overflow-hidden',
-        'transition-[width] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+        `transition-[width] ${EASE} motion-reduce:transition-none`,
         flyout ? (shownItem?.expand === 'accounts' ? 'w-72' : 'w-60') : 'w-0',
       ].join(' ')}
     >
       <div
         className={[
           `${shownItem?.expand === 'accounts' ? 'w-72' : 'w-60'} h-full flex flex-col bg-muted/30 border-r border-border`,
-          'transition-[transform,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+          `transition-[transform,opacity] ${EASE} motion-reduce:transition-none`,
           flyout ? 'translate-x-0 opacity-100' : '-translate-x-4 opacity-0',
         ].join(' ')}
       >
