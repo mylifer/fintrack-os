@@ -112,7 +112,7 @@ function MoreSheetBody({ current, onClose }: { current: string | null; onClose: 
       <nav aria-label="Tüm sayfalar" className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4">
         {NAV_GROUPS.map(group => (
           <section key={group.title} aria-labelledby={`more-${group.title}`}>
-            <h3 id={`more-${group.title}`} className="pt-4 pb-1.5 text-xs font-bold uppercase tracking-[0.13em] text-muted-foreground">
+            <h3 id={`more-${group.title}`} className="pt-4 pb-1.5 text-xs font-bold text-muted-foreground">
               {group.title}
             </h3>
             <ul className="grid grid-cols-2 gap-1.5">

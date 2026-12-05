@@ -40,7 +40,7 @@ export function MonthlyView({ points, events, todayStr, horizonEnd }: ForecastVi
 
       {/* Ay sonu bakiyelerinin seyri — çubukların anlatmadığı birikimli yön */}
       <div className="px-5 pt-4">
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-1">
+        <div className="text-xs font-medium text-muted-foreground mb-1">
           Ay sonu bakiye seyri
         </div>
         <Sparkline buckets={buckets} start={points[0]?.balance ?? 0} />
@@ -48,7 +48,7 @@ export function MonthlyView({ points, events, todayStr, horizonEnd }: ForecastVi
 
       <CardContent className="p-5 pt-3 flex flex-col">
         {/* Kolon başlıkları — çubuk alanı gider | gelir olarak ikiye bölünür */}
-        <div className="flex items-center gap-3 px-2 pb-2 text-xs font-semibold tracking-wide uppercase text-muted-foreground">
+        <div className="flex items-center gap-3 px-2 pb-2 text-xs font-semibold text-muted-foreground">
           <span className="w-24 flex-shrink-0">Ay</span>
           <span className="flex-1 flex items-center justify-between">
             <span>← Gider</span>

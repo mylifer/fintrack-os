@@ -76,7 +76,7 @@ export function ClosedPositions({
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[720px]">
             <thead>
-              <tr className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <tr className="text-xs font-medium text-muted-foreground">
                 <th className="px-5 py-2 text-left font-medium">Varlık</th>
                 <th className="px-3 py-2 text-left font-medium">Dönem</th>
                 <th className="px-3 py-2 text-right font-medium">Alış</th>

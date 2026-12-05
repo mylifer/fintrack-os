@@ -72,7 +72,7 @@ export function ListView({ rows, carryRows, accounts, onEdit, onPay }: Props) {
       <div className="hidden sm:block relative rounded-xl border border-border/60 bg-card overflow-x-auto">
         <table className="w-full min-w-[800px] text-sm">
           <thead>
-            <tr className="text-xs uppercase tracking-wide text-muted-foreground border-b border-border/60">
+            <tr className="text-xs text-muted-foreground border-b border-border/60">
               <th className="text-left font-semibold py-2 pl-4">Ödeme</th>
               <th className="text-left font-semibold py-2">Vade</th>
               <th className="text-left font-semibold py-2">Ödeme hesabı</th>

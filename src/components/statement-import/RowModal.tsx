@@ -68,7 +68,7 @@ function optionType(o: RowOption): TxType | null {
   return creates.length && creates[0].type === 'create' ? creates[0].draft.type : null
 }
 
-const sectionLabel = 'text-xs font-semibold uppercase tracking-wide text-muted-foreground'
+const sectionLabel = 'text-xs font-semibold text-muted-foreground'
 
 /** Tutarın elle düzeltilmesi: yazarken serbest metin, odaktan çıkınca okunur */
 function AmountEdit({ value, onChange }: { value: number; onChange: (v: number) => void }) {
@@ -223,7 +223,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
         <DialogHeader className="px-6 pt-6 pb-4 border-b">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                 <span className={cn('size-2 rounded-full', meta.dot)} />{meta.label}{row.issue ? ` · ${row.issue}` : ''}
               </div>
               <DialogTitle className="mt-1 truncate">{row.status === 'exists' ? 'Sistemdeki Kayıt' : 'İşlem Ekle'}</DialogTitle>

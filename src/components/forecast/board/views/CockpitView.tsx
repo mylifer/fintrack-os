@@ -247,7 +247,7 @@ function Metric({
   return (
     <Card>
       <CardContent className="px-5 py-4">
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-2">{label}</div>
+        <div className="text-xs font-medium text-muted-foreground mb-2">{label}</div>
         <div className={`text-xl font-semibold tabular-nums ${cls}`}>{value}</div>
         <div className="text-xs text-muted-foreground mt-1 truncate">{hint}</div>
       </CardContent>

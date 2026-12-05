@@ -135,12 +135,12 @@ export function InterestTaxSection({
       </div>
       <div className="grid grid-cols-3 rounded-lg border border-input overflow-hidden text-xs">
         <div className="flex flex-col gap-0.5 px-3 py-2 min-w-0">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Brüt faiz</span>
+          <span className="text-xs font-semibold text-muted-foreground">Brüt faiz</span>
           <span className="text-sm font-semibold tabular-nums text-green-600 truncate">{formatCurrency(interestSplit.gross, interestAccount?.currency ?? 'TRY')}</span>
           <span className="text-muted-foreground">Gelir · Faiz</span>
         </div>
         <div className="flex flex-col gap-0.5 px-3 py-2 min-w-0 border-l border-input">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Stopaj</span>
+          <span className="text-xs font-semibold text-muted-foreground">Stopaj</span>
           <span className="text-sm font-semibold tabular-nums text-destructive truncate">−{formatCurrency(interestSplit.tax, interestAccount?.currency ?? 'TRY')}</span>
           <label className="flex items-center gap-1 text-muted-foreground">
             %
@@ -162,7 +162,7 @@ export function InterestTaxSection({
           </label>
         </div>
         <div className="flex flex-col gap-0.5 px-3 py-2 min-w-0 border-l border-input">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hesaba geçen</span>
+          <span className="text-xs font-semibold text-muted-foreground">Hesaba geçen</span>
           <span className="text-sm font-semibold tabular-nums truncate">{formatCurrency(interestSplit.net, interestAccount?.currency ?? 'TRY')}</span>
           <span className="text-muted-foreground">Net</span>
         </div>

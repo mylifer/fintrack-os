@@ -277,7 +277,7 @@ export function PreviewList(props: ListProps) {
      Tarih | Açıklama | Alıcı | Kategori | Karar | Tutar | ⋯ */
   const COLS = 'md:grid-cols-[52px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)_260px_110px_32px]'
   const headerRow = (
-    <div className={cn('hidden md:grid gap-x-3 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground border-b border-border/60', COLS)}>
+    <div className={cn('hidden md:grid gap-x-3 px-4 py-2 text-xs font-semibold text-muted-foreground border-b border-border/60', COLS)}>
       <span>Tarih</span><span>Açıklama</span><span>Alıcı</span><span>Kategori</span><span>Karar</span><span className="text-right">Tutar</span><span />
     </div>
   )

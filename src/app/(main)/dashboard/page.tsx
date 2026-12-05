@@ -55,7 +55,7 @@ function NetWorthPlaceholder() {
   return (
     <Card className="min-w-0">
       <CardHeader className="pb-2">
-        <p className="mb-2 h-6 text-xs font-medium text-muted-foreground uppercase tracking-wide">Net Varlık</p>
+        <p className="mb-2 h-6 text-xs font-medium text-muted-foreground">Net Varlık</p>
         <div className="flex min-h-[54px] items-end"><div className="h-6 w-36 rounded-md bg-muted" /></div>
       </CardHeader>
       <CardContent className="p-0"><ChartSkeleton variant="area" height={240} /></CardContent>
@@ -546,7 +546,7 @@ export default function DashboardPage() {
                           <p className="text-sm font-medium truncate">
                             {tx.description}
                             {isRefund && (
-                              <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-semibold uppercase tracking-wide text-green-600">
+                              <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-semibold text-green-600">
                                 İade
                               </span>
                             )}

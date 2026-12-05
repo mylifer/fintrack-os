@@ -156,7 +156,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           </div>
         ) : sections.map(section => (
           <div key={section.kind} role="group" aria-labelledby={`${baseId}-${section.kind}`}>
-            <div id={`${baseId}-${section.kind}`} className="px-4 pt-2.5 pb-1 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
+            <div id={`${baseId}-${section.kind}`} className="px-4 pt-2.5 pb-1 text-xs font-bold text-muted-foreground">
               {section.title}
             </div>
             {section.hits.map(hit => {

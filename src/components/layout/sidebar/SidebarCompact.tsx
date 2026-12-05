@@ -70,7 +70,7 @@ export function SidebarCompact() {
         {NAV_GROUPS.map(group => (
           <div key={group.title}>
             <div className="flex items-center gap-2 px-3 pt-2.5 pb-1">
-              <span className="text-[9.5px] font-bold uppercase tracking-[0.13em] text-muted-foreground">
+              <span className="text-xs font-bold text-muted-foreground">
                 {group.title}
               </span>
               <span className="flex-1 h-px bg-border/70" />
@@ -198,7 +198,7 @@ export function SidebarCompact() {
 
       {/* ── Net varlık — tek satırlık şerit ── */}
       <div className="flex-shrink-0 border-t border-border px-3 py-2">
-        <div className="text-xs font-bold tracking-[0.12em] uppercase text-muted-foreground">
+        <div className="text-xs font-bold text-muted-foreground">
           Net Varlık
         </div>
         <div className="flex items-baseline gap-2">

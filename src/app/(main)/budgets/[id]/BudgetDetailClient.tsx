@@ -273,7 +273,7 @@ export default function BudgetDetailClient({ id }: { id: string }) {
 
       {/* ── Budget summary ─────────────────────────────────────────────────── */}
       <div className="px-6 py-5 border-b border-border bg-card flex-shrink-0">
-        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-3">
+        <div className="text-xs font-medium text-muted-foreground mb-3">
           {allTime ? 'Tüm Zamanlar' : formatMonthYear(selectedMonth)}
         </div>
 

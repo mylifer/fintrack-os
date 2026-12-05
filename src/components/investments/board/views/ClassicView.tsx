@@ -340,7 +340,7 @@ function SumCard({ label, value, color = 'neutral' }: {
   return (
     <Card>
       <CardContent className="@container px-4 sm:px-5 py-4">
-        <span className="text-xs font-medium tracking-wide uppercase text-muted-foreground block mb-2">
+        <span className="text-xs font-medium text-muted-foreground block mb-2">
           {label}
         </span>
         <div className={`kpi-value font-normal tabular-nums ${colorClass}`}>{value}</div>

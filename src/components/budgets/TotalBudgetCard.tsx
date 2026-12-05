@@ -107,7 +107,7 @@ export function TotalBudgetCard({
     <div className="rounded-xl border border-border bg-card p-5 flex flex-col gap-3" data-testid="total-budget">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground">Toplam aylık bütçe</div>
+          <div className="text-xs font-medium text-muted-foreground">Toplam aylık bütçe</div>
           <div className="flex items-baseline gap-1.5 mt-1">
             <span className={`text-2xl font-medium tabular-nums ${
               s.status === 'exceeded' ? 'text-destructive' : s.status === 'warning' ? 'text-orange-500' : ''

@@ -25,7 +25,7 @@ export function PrivacySettings() {
   return (
     <Card>
       <CardContent>
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-4">Gizlilik</div>
+        <div className="text-xs font-medium text-muted-foreground mb-4">Gizlilik</div>
         <div className="flex flex-col gap-4">
           <ToggleRow
             title="Tutarları gizle"

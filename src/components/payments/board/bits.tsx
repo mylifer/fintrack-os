@@ -148,7 +148,7 @@ export function SumItem({
 }) {
   return (
     <div className="flex flex-col min-w-0">
-      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
       <span className={`tabular-nums truncate ${strong ? 'text-lg font-semibold' : 'text-sm font-semibold'} ${className}`}>
         {value}
       </span>

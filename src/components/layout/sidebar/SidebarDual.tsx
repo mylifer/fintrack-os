@@ -84,7 +84,7 @@ export function SidebarDual() {
                 ].join(' ')}
               >
                 <Icon d={GROUP_ICON[g.title] ?? IC.more} size={19} className={sel ? 'text-primary' : ''} />
-                <span className="text-[9.5px] font-semibold leading-none">{g.title}</span>
+                <span className="text-xs font-semibold leading-none">{g.title}</span>
                 {alert && <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-orange-500 ring-2 ring-background" />}
               </button>
             )
@@ -122,7 +122,7 @@ export function SidebarDual() {
           <NavTree items={group.items} data={data} styles={styles} />
         </nav>
         <div className="m-3 p-3 rounded-xl bg-background border border-border flex-shrink-0">
-          <div className="text-[9.5px] font-bold tracking-[0.12em] uppercase text-muted-foreground">Net Varlık</div>
+          <div className="text-xs font-bold text-muted-foreground">Net Varlık</div>
           <div className="flex items-baseline gap-2 mt-0.5">
             <span className={`text-lg font-semibold tabular-nums ${totalWealth >= 0 ? 'text-foreground' : 'text-destructive'}`}>
               {formatCompact(animTotalWealth)}

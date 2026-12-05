@@ -32,11 +32,11 @@ export function LedgerView({ points, events, todayStr, horizonEnd, shortfallDate
         <table className="w-full min-w-[680px] text-sm border-collapse">
           <thead className="sticky top-0 z-10 bg-card">
             <tr className="text-xs text-muted-foreground border-b border-border/60">
-              <th className="py-2 pl-5 pr-3 text-left font-semibold uppercase tracking-wide w-28">Tarih</th>
-              <th className="py-2 pr-3 text-left font-semibold uppercase tracking-wide">İşlem</th>
-              <th className="py-2 pr-3 text-right font-semibold uppercase tracking-wide w-32">Tutar</th>
-              <th className="py-2 pr-5 text-right font-semibold uppercase tracking-wide w-36">Bakiye</th>
-              <th className="py-2 pr-5 text-left font-semibold uppercase tracking-wide w-40 hidden lg:table-cell">Seyir</th>
+              <th className="py-2 pl-5 pr-3 text-left font-semibold w-28">Tarih</th>
+              <th className="py-2 pr-3 text-left font-semibold">İşlem</th>
+              <th className="py-2 pr-3 text-right font-semibold w-32">Tutar</th>
+              <th className="py-2 pr-5 text-right font-semibold w-36">Bakiye</th>
+              <th className="py-2 pr-5 text-left font-semibold w-40 hidden lg:table-cell">Seyir</th>
             </tr>
           </thead>
           <tbody>
@@ -106,7 +106,7 @@ function FragmentMonth({
   return (
     <>
       <tr className="bg-secondary/50">
-        <td colSpan={2} className="py-1.5 pl-5 pr-3 text-xs font-semibold tracking-wide uppercase text-foreground/70">
+        <td colSpan={2} className="py-1.5 pl-5 pr-3 text-xs font-semibold text-foreground/70">
           {label}
         </td>
         <td className="py-1.5 pr-3 text-right text-xs tabular-nums whitespace-nowrap">

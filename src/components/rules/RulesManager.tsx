@@ -256,7 +256,7 @@ function RuleEditModal({ rule, initialPattern, onClose, onSaved }: {
   return (
     <Modal open onClose={onClose} title={rule ? 'Kuralı düzenle' : 'Yeni kural'} size="lg">
       <div className="flex flex-col gap-4">
-        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Koşullar</div>
+        <div className="text-xs font-medium text-muted-foreground">Koşullar</div>
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px] gap-3">
           <Input
             label="Açıklama"
@@ -295,7 +295,7 @@ function RuleEditModal({ rule, initialPattern, onClose, onSaved }: {
           <Input label="En çok tutar (isteğe bağlı)" inputMode="decimal" value={f.maxAmount} onChange={e => set({ maxAmount: e.target.value })} placeholder="∞" error={errors.amount} />
         </div>
 
-        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground pt-2">Eylemler</div>
+        <div className="text-xs font-medium text-muted-foreground pt-2">Eylemler</div>
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-muted-foreground">Kategori ata</span>
           <div className="flex items-center gap-2">

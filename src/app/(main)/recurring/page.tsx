@@ -99,7 +99,7 @@ export default function RecurringPage() {
         {/* ── Pending (due) ─────────────────────────────────────────── */}
         {due.length > 0 && (
           <section>
-            <div className="text-xs font-medium tracking-wide uppercase text-orange-500 font-semibold mb-2 flex items-center gap-2">
+            <div className="text-xs font-medium text-orange-500 font-semibold mb-2 flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-orange-500 inline-block" />
               Bekleyen — {due.length} işlem
             </div>
@@ -124,7 +124,7 @@ export default function RecurringPage() {
         {/* ── Suggestions (geçmişten) ───────────────────────────────── */}
         {suggestions.length > 0 && (
           <section>
-            <div className="text-xs font-medium tracking-wide uppercase text-primary font-semibold mb-2">
+            <div className="text-xs font-medium text-primary font-semibold mb-2">
               Önerilen — geçmişinizde her ay tekrarlayan {suggestions.length} işlem
             </div>
             <Card className="gap-0 py-0">
@@ -147,7 +147,7 @@ export default function RecurringPage() {
 
         {/* ── Active ────────────────────────────────────────────────── */}
         <section>
-          <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground font-semibold mb-2">
+          <div className="text-xs font-medium text-muted-foreground font-semibold mb-2">
             Aktif — {active.length}
           </div>
           {recurring.filter(r => r.isActive).length === 0 && due.length === 0 ? (
@@ -182,7 +182,7 @@ export default function RecurringPage() {
         {/* ── Paused ────────────────────────────────────────────────── */}
         {paused.length > 0 && (
           <section>
-            <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground font-semibold mb-2">
+            <div className="text-xs font-medium text-muted-foreground font-semibold mb-2">
               Duraklatıldı — {paused.length}
             </div>
             <Card className="gap-0 py-0 opacity-60">

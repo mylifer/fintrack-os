@@ -71,7 +71,7 @@ export default function AccountsPage() {
         <span className={`text-3xl tabular-nums text-foreground ${netTotal >= 0 ? 'font-normal' : 'font-bold'}`}>
           {formatCurrency(animTotal)}
         </span>
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">toplam net varlık</span>
+        <span className="text-xs font-medium text-muted-foreground">toplam net varlık</span>
         <span className="ml-auto flex items-baseline gap-3">
           {investValue > 0 && (
             <span className="text-xs text-muted-foreground">

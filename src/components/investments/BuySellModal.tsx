@@ -518,7 +518,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
 
           {/* Asset */}
           <div>
-            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground block mb-1.5">Varlık</label>
+            <label className="text-xs font-medium text-muted-foreground block mb-1.5">Varlık</label>
             <SelectField
               value={asset}
               onChange={e => {
@@ -538,7 +538,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
           {/* Yeni fon / hisse / kripto kodu */}
           {newKind && (
             <div>
-              <label htmlFor="new-asset-code" className="text-xs font-medium uppercase tracking-wide text-muted-foreground block mb-1.5">
+              <label htmlFor="new-asset-code" className="text-xs font-medium text-muted-foreground block mb-1.5">
                 {LOOKUP_TEXT[newKind].label}
               </label>
               <input
@@ -574,7 +574,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
           {/* Quantity */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <label className="text-xs font-medium text-muted-foreground">
                 Miktar ({assetMeta.unit})
               </label>
               {txType === 'sell' && maxSell > 0 && maxSell < Infinity && (
@@ -615,7 +615,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
           {/* Price per unit */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <label className="text-xs font-medium text-muted-foreground">
                 Birim Fiyat (₺)
               </label>
               {fetchingPrice ? (
@@ -652,7 +652,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
           {/* Source account (buy only) */}
           {txType === 'buy' && (
             <div>
-              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground block mb-1.5">
+              <label className="text-xs font-medium text-muted-foreground block mb-1.5">
                 Hangi hesaptan? (isteğe bağlı)
               </label>
               <SelectField
@@ -675,7 +675,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
           {/* Target account (sell only) */}
           {txType === 'sell' && (
             <div>
-              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground block mb-1.5">
+              <label className="text-xs font-medium text-muted-foreground block mb-1.5">
                 Nakit hangi hesaba? (isteğe bağlı)
               </label>
               <SelectField
@@ -697,7 +697,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
 
           {/* Date */}
           <div>
-            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground block mb-1.5">Tarih</label>
+            <label className="text-xs font-medium text-muted-foreground block mb-1.5">Tarih</label>
             <input
               type="date"
               value={date}
@@ -708,7 +708,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
 
           {/* Note */}
           <div>
-            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground block mb-1.5">Not (isteğe bağlı)</label>
+            <label className="text-xs font-medium text-muted-foreground block mb-1.5">Not (isteğe bağlı)</label>
             <input
               type="text"
               value={note}

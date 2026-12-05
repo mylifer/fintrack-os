@@ -189,7 +189,7 @@ export default function SettingsPage() {
           {/* App info */}
           <Card>
             <CardContent>
-              <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-3">Uygulama</div>
+              <div className="text-xs font-medium text-muted-foreground mb-3">Uygulama</div>
               <div className="text-2xl font-semibold mb-1">
                 FINTRACK<span className="text-primary">.</span>OS
               </div>
@@ -223,7 +223,7 @@ export default function SettingsPage() {
             <CardContent>
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-2">İşlem Kuralları</div>
+                  <div className="text-xs font-medium text-muted-foreground mb-2">İşlem Kuralları</div>
                   <div className="text-xs text-muted-foreground">
                     Açıklamaya (ve isteğe bağlı hesap/tutara) göre işlemlere otomatik kategori, etiket ve alıcı önerir —
                     işlem formunda ve ekstre içe aktarmada.
@@ -255,7 +255,7 @@ export default function SettingsPage() {
           {/* Data Management */}
           <Card>
             <CardContent>
-              <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-4">Veri Yönetimi</div>
+              <div className="text-xs font-medium text-muted-foreground mb-4">Veri Yönetimi</div>
 
               <div className="flex flex-col gap-4">
                 {/* Export — tüm işlemler ya da tek hesap */}
@@ -403,7 +403,7 @@ export default function SettingsPage() {
           {/* Demo & Reset */}
           <Card>
             <CardContent>
-              <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-4">Demo & Sıfırlama</div>
+              <div className="text-xs font-medium text-muted-foreground mb-4">Demo & Sıfırlama</div>
 
               <div className="flex flex-col gap-4">
                 {/* Load demo */}

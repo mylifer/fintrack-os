@@ -57,7 +57,7 @@ export function AdvancedAnalysisCard({
 
             {/* Period comparison table */}
             <div className="p-5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+              <div className="text-xs font-semibold text-muted-foreground mb-3">
                 Dönem Karşılaştırması
               </div>
               {comparisonData.length === 0 ? (
@@ -105,7 +105,7 @@ export function AdvancedAnalysisCard({
                       className="w-2 h-2 rounded-sm flex-shrink-0"
                       style={{ background: activeTrendCat.color }}
                     />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Son 6 Ay — {activeTrendCat.name}
                     </span>
                   </div>

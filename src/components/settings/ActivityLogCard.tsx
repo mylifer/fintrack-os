@@ -241,7 +241,7 @@ export function ActivityLogCard() {
   return (
     <Card>
       <CardContent>
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-2">İşlem Kaydı</div>
+        <div className="text-xs font-medium text-muted-foreground mb-2">İşlem Kaydı</div>
         <div className="text-xs text-muted-foreground mb-3">
           Son {ACTIVITY_RETENTION_DAYS} günde yaptığın her ekleme, düzenleme ve silme. Bir eylemi buradan geri
           alabilirsin; aynı anda yapılan toplu değişiklikler birlikte geri alınır.

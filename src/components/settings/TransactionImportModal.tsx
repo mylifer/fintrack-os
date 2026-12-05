@@ -386,7 +386,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
           {/* Preview row */}
           {parsed.rows[0] && (
             <div className="rounded-xl bg-muted/40 p-3 flex flex-col gap-1">
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">İlk Satır</div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1">İlk Satır</div>
               {ALL_FIELDS.filter(f => mapping[f]).map(f => (
                 <div key={f} className="flex gap-2 text-xs">
                   <span className="text-muted-foreground w-32 flex-shrink-0">{APP_FIELD_LABELS[f].replace(' (opsiyonel)', '')}:</span>

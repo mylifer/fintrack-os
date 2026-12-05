@@ -61,7 +61,7 @@ export function ProjectionView({
               return (
                 <div key={i}>
                   {newMonth && (
-                    <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mt-3 mb-1.5 first:mt-0">
+                    <div className="text-xs font-medium text-muted-foreground mt-3 mb-1.5 first:mt-0">
                       {formatDate(e.date, 'MMMM yyyy')}
                     </div>
                   )}

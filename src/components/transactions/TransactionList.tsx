@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { GripVertical, RotateCcw, Wand2 } from 'lucide-react'
+import { ArrowLeftRight, GripVertical, RotateCcw, Wand2 } from 'lucide-react'
 import { suggestPatternFrom } from '@/lib/utils/transaction-rules'
 import { AlertDialog } from 'radix-ui'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -524,6 +524,17 @@ const AltTxRow = memo(function AltTxRow({
   const abs = formatCurrency(Math.abs(flow) / 100, tx.currency)
   const isXfer = tx.type === 'transfer'
   const other = isXfer ? (tx.toAccountId === primaryAccountId ? account : toAccount) : undefined
+  // Çok hesaplı listede (İşlemler) transfer harcama değildir: para bir
+  // hesabından ötekine geçer. Çıkan/kırmızı yerine nötr (gri, ⇄) gösterilir;
+  // hesap sütununda kaynak → hedef. Tek hesabın defterinde (primaryAccountId)
+  // ise o hesap açısından gerçekten çıkış/giriş olduğu için yönlü kalır.
+  const neutralXfer = isXfer && !primaryAccountId
+  const showAccountCol = cols.includes('acc')
+  const xferAmount = (
+    <span className="inline-flex items-center gap-1.5 text-sm font-medium tabular-nums whitespace-nowrap text-muted-foreground" title="Hesaplar arası transfer — harcama ya da gelir değil">
+      <ArrowLeftRight className="size-3.5" aria-hidden />{abs}
+    </span>
+  )
   // Her satır kendi yüzeyi olan bir karo: çerçeveden bir kademe ayrışır, satırlar
   // arasında 4 px boşluk kalır (sarmalayıcıdaki py-0.5). Köşe 16 px = çerçeve
   // köşesi 24 px − 8 px iç boşluk, yani çerçeveyle eş merkezli. Seçili satırda
@@ -564,7 +575,7 @@ const AltTxRow = memo(function AltTxRow({
           <div className="min-w-0 overflow-hidden">
             <TxTitle tx={tx} projected={projected} />
             {purchase}
-            {other && <div className="text-sm text-muted-foreground/70 leading-tight truncate">{flow > 0 ? '←' : '→'} {other.name}</div>}
+            {other && !(neutralXfer && showAccountCol) && <div className="text-sm text-muted-foreground/70 leading-tight truncate">{flow > 0 ? '←' : '→'} {other.name}</div>}
             <TagBadges tags={tx.tags} className="mt-1" />
           </div>
         </div>
@@ -580,7 +591,7 @@ const AltTxRow = memo(function AltTxRow({
               <div className="min-w-0"><TxTitle tx={tx} projected={projected} /></div>
             </div>
             {purchase}
-            {other && <div className="mt-0.5 text-xs text-muted-foreground truncate">{flow > 0 ? '←' : '→'} {other.name}</div>}
+            {other && !(neutralXfer && showAccountCol) && <div className="mt-0.5 text-xs text-muted-foreground truncate">{flow > 0 ? '←' : '→'} {other.name}</div>}
             <TagBadges tags={tx.tags} className="mt-1" />
           </div>
         </div>
@@ -588,29 +599,39 @@ const AltTxRow = memo(function AltTxRow({
       case 'acc': return (
         <div key={c} className="px-2 py-2 flex items-center min-w-0 overflow-hidden">
           {account ? (
-            <Link href={`/accounts/${account.id}`} className="inline-flex items-center gap-2 min-w-0 max-w-full text-sm text-foreground/80 hover:text-foreground transition-colors">
-              <AccountAvatar account={account} size="xs" />
-              <span className="truncate">{account.name}</span>
-            </Link>
+            <div className="flex flex-col min-w-0 max-w-full text-sm text-foreground/80">
+              <Link href={`/accounts/${account.id}`} className="inline-flex items-center gap-2 min-w-0 hover:text-foreground transition-colors">
+                <AccountAvatar account={account} size="xs" />
+                <span className="truncate">{account.name}</span>
+              </Link>
+              {/* Transferde hedef hesap alt satırda: dar sütunda iki ad yan yana kesiliyordu */}
+              {neutralXfer && toAccount && (
+                <Link href={`/accounts/${toAccount.id}`} className="pl-7 truncate leading-tight text-muted-foreground hover:text-foreground transition-colors">
+                  <span aria-label="hesabına">→</span> {toAccount.name}
+                </Link>
+              )}
+            </div>
           ) : dash}
         </div>
       )
       case 'cat': return <div key={c} className="px-2 py-2 flex items-center min-w-0 overflow-hidden">{catPill}</div>
       case 'out': return (
         <div key={c} className="px-3 py-2 flex items-center justify-end">
-          {flow < 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-destructive">{abs}</span> : dash}
+          {neutralXfer ? xferAmount : flow < 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-destructive">{abs}</span> : dash}
         </div>
       )
       case 'in': return (
         <div key={c} className="px-3 py-2 flex items-center justify-end">
-          {flow > 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-green-600">{abs}</span> : dash}
+          {!neutralXfer && flow > 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-green-600">{abs}</span> : dash}
         </div>
       )
       case 'amount': return (
         <div key={c} className="px-3 py-2 flex items-center justify-end">
-          <span className={`text-sm font-semibold tabular-nums whitespace-nowrap ${flow > 0 ? 'text-green-600' : isXfer ? 'text-foreground/60' : 'text-foreground'}`}>
-            {flow > 0 ? '+' : '−'}{abs}
-          </span>
+          {neutralXfer ? xferAmount : (
+            <span className={`text-sm font-semibold tabular-nums whitespace-nowrap ${flow > 0 ? 'text-green-600' : isXfer ? 'text-foreground/60' : 'text-foreground'}`}>
+              {flow > 0 ? '+' : '−'}{abs}
+            </span>
+          )}
         </div>
       )
       case 'bal': return (
@@ -1339,6 +1360,9 @@ export function TransactionList({
     const m = new Map<string, number>()
     if (tableStyle !== 'twoLine') return m
     for (const t of transactions) {
+      // Çok hesaplı listede transfer günün harcamasına sayılmaz (para hesaplar
+      // arasında yer değiştirir); hesap defterinde o hesabın çıkışı/girişidir.
+      if (!primaryAccountId && t.type === 'transfer') continue
       const d = t.date.slice(0, 10)
       m.set(d, (m.get(d) ?? 0) + accountFlowMinor(t, primaryAccountId))
     }
