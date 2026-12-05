@@ -311,7 +311,6 @@ function StatementDetail({ draft }: { draft: StatementDraft }) {
 
       <TransactionList
         transactions={shown}
-        layout="table"
         showAccount={scope === 'created' || !account}
         primaryAccountId={scope === 'period' ? draft.accountId : undefined}
         emptyTitle="İşlem bulunamadı"

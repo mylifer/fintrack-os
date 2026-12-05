@@ -417,10 +417,11 @@ export default function BudgetDetailClient({ id }: { id: string }) {
       )}
 
       {/* ── Transaction list ───────────────────────────────────────────────── */}
-      <div className="flex-1 overflow-auto">
+      {/* Standart işlem tablosu (İşlemler sayfasıyla aynı: çerçeve + Ekstre/Liste) */}
+      <div className="flex-1 px-4 pt-4 pb-28 lg:px-6 lg:pb-6">
         <TransactionList
+          heightClass="h-[calc(100dvh-160px)]"
           transactions={filtered}
-          layout="table"
           emptyTitle="İşlem bulunamadı"
           emptyDescription={
             search

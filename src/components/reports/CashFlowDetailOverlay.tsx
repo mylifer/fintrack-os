@@ -110,7 +110,7 @@ export function CashFlowDetailOverlay({ open, from, to, label, transactions, onC
       {/* Panel — sağdan kayar */}
       <div
         ref={panelRef}
-        className={`absolute right-0 top-0 h-full w-full max-w-md bg-card shadow-2xl flex flex-col border-l border-border transition-transform duration-300 ease-out ${show ? 'translate-x-0' : 'translate-x-full'}`}
+        className={`absolute right-0 top-0 h-full w-full max-w-4xl bg-card shadow-2xl flex flex-col border-l border-border transition-transform duration-300 ease-out ${show ? 'translate-x-0' : 'translate-x-full'}`}
         role="dialog"
         aria-modal="true"
       >
@@ -180,8 +180,9 @@ export function CashFlowDetailOverlay({ open, from, to, label, transactions, onC
         </div>
 
         {/* İşlem listesi */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 min-h-0 p-3 lg:p-4">
           <TransactionList
+            heightClass="h-full"
             transactions={shown}
             showAccount
             emptyTitle="İşlem bulunamadı"

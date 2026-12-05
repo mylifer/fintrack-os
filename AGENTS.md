@@ -65,6 +65,9 @@ başlamadan önce o dosya ve `README.md` okunur.
   yok). 12 px büyük harf, 14 px küçük harfle aynı yükseklikte görünür ve
   başlıklar satırlarla yarışır; kullanıcı bunu iki kez görsel hiyerarşi sorunu
   olarak bildirdi.
+- İşlem listeleri her yerde `TransactionList` ile, varsayılanlarıyla
+  (tablo, çerçeve, kullanıcının liste stili) gösterilir; sayfaya özel eski
+  liste/`layout` ayarı yazılmaz (kullanıcı talebi, 5 Ara 2026).
 - Grafik tooltip'leri pencere dışına taşmaz. Recharts tooltip'i React'ten
   bağımsız ve geçiş animasyonuyla konumlandığı için konum düzeltmesi **ref
   callback + MutationObserver + ResizeObserver + transitionend** ile yapılır

@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #143, hepsi canlıda)
+### Son oturumlar (PR #101 – #144, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -142,6 +142,13 @@ altında ayrı kutu (`InstallmentsCard.tsx`, hesap `forecast-installments.ts`):
 bugünden sonra, ufuk sonuna kadar tarihli taksitli gider satırları alım alım
 toplanır; ay ay yük şeridi, aralık sonrasına kalan taksitler. "Sadece Nakit"
 kapsamında kart taksitlerinin bakiyeye ayrıca eklenmediği notu çıkar.
+
+**#144 — Standart işlem listesi + etiket özeti** — `TransactionList`
+varsayılanı artık tablo + çerçeve + kullanıcının hesap listesi stili
+(`useAccountListStyle`). Kişi, kategori, bütçe, etiket, abonelik detayları,
+ekstre geçmişi, nakit akışı paneli ve rapor kırılımları aynı tabloyu kullanır
+(mobilde kart). Etiket detayına büyük özet kartı: işlem / gelir / gider / net,
+gelir-gider dengesi çubuğu, son 12 ay gider grafiği.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
