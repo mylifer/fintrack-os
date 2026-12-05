@@ -165,7 +165,8 @@ Safari/Firefox'ta işlemedi. Tablo artık üç parça: özet şeridi, sütun ba�
 (kaydırmanın dışında, yatayda satır alanının scrollLeft'iyle eşlenir, çubuk
 oluğu kadar sağ boşluk), kaydırılan satır alanı (`parentRef`). Özet şeridi
 (İşlemler) artık kaydırınca yukarı akmıyor, sabit duruyor. Abonelik
-detayında sıkı tabloda marka ikonu görünür (`denseIcons`).
+detayında sıkı tabloda marka ikonu görünür. #149: ikon tüm sıkı listelerde
+(etiket, kişi, kategori, bütçe) — `denseIcons` kalktı.
 
 **#148 — Etiket özeti dökümü** — kullanıcı tek cümlelik özette gelir ve
 gideri ayırt edemedi. Büyük rakamın altında 3×2 döküm (`Fact`): Gelir, Gider,
