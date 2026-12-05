@@ -4,7 +4,8 @@ import type { Page } from '@playwright/test'
 /* Hesaplar listesinin dönemi sayfaya ÖZEL ve her açılışta "Tüm Zamanlar":
    listedeki gelir/gider sütunları hesabın tamamını özetlesin, hareketsiz bir
    ayda hesap boş görünmesin. Diğer sayfalar global dönemi kullanmaya devam
-   eder; Hesaplar'daki seçim onları bozmamalı.
+   eder; Hesaplar'daki seçim onları bozmamalı. İşlemler de (Ara 2026) her
+   açılışta Tüm Zamanlar'la başlar; global dönemi Ana Sayfa taşır.
 
    Gezinme komut paletiyle yapılır: `page.goto` tam sayfa yeniden yüklemesidir
    ve bellekteki global dönemi zaten sıfırlar — sayfalar arası taşımayı ancak
@@ -31,8 +32,15 @@ test('Hesaplar her açılışta Tüm Zamanlar, seçim global dönemi bozmaz', as
   const acc = await createAccount(page, 'Garanti Business')
   await acc.getByRole('button', { name: 'Kaydet' }).click()
 
-  // Global dönemi İşlemler'de Yıllık yap
+  // İşlemler her açılışta Tüm Zamanlar
   await goTo(page, 'işlemler', /\/transactions$/)
+  await expect.poll(() => selected(page)).toBe('Tüm Zamanlar')
+  await page.getByRole('button', { name: 'Yıllık', exact: true }).click()
+  await expect.poll(() => selected(page)).toBe('Yıllık')
+
+  // Global dönemi Ana Sayfa'da Yıllık yap (İşlemler'deki seçim ona yazılmaz)
+  await goTo(page, 'ana sayfa', /\/dashboard$/)
+  await expect.poll(() => selected(page)).toBe('Aylık')
   await page.getByRole('button', { name: 'Yıllık', exact: true }).click()
   await expect.poll(() => selected(page)).toBe('Yıllık')
 
@@ -43,8 +51,11 @@ test('Hesaplar her açılışta Tüm Zamanlar, seçim global dönemi bozmaz', as
   // Hesaplar'da başka bir dönem seçmek global dönemi değiştirmez
   await page.getByRole('button', { name: 'Aylık', exact: true }).click()
   await expect.poll(() => selected(page)).toBe('Aylık')
-  await goTo(page, 'işlemler', /\/transactions$/)
+  await goTo(page, 'ana sayfa', /\/dashboard$/)
   await expect.poll(() => selected(page)).toBe('Yıllık')
+  // İşlemler yeniden açılınca yine Tüm Zamanlar
+  await goTo(page, 'işlemler', /\/transactions$/)
+  await expect.poll(() => selected(page)).toBe('Tüm Zamanlar')
 
   // Hesaplara dönünce yeniden Tüm Zamanlar
   await goTo(page, 'hesaplar', /\/accounts$/)
