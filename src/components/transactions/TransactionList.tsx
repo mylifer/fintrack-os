@@ -33,6 +33,7 @@ import { CrossWsLink, crossWsLabel } from '@/components/transactions/CrossWsLink
 import { useFocusTxRow, FOCUS_ROW_CLASS } from '@/lib/hooks/useFocusTxRow'
 import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { useInstallmentPurchaseTotals } from '@/lib/hooks/useInstallmentPurchaseTotals'
+import { useAccountListStyle } from '@/lib/hooks/useAccountListStyle'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
 type OpenModal = (type: NonNullable<ModalType>, payload?: ModalPayload) => void
@@ -1234,7 +1235,7 @@ interface Props {
 
 export function TransactionList({
   transactions,
-  layout = 'cards',
+  layout = 'table',
   showAccount = true,
   emptyTitle = 'İşlem bulunamadı',
   emptyDescription = 'Filtrelerinizi değiştirin veya yeni işlem ekleyin.',
@@ -1249,9 +1250,14 @@ export function TransactionList({
   summary,
   heightClass = 'h-[calc(100dvh-220px)]',
   focusCategoryIds,
-  framed = false,
-  tableStyle = 'ledger',
+  framed = true,
+  tableStyle: tableStyleProp,
 }: Props) {
+  // Uygulama genelinde TEK işlem listesi: masaüstünde çerçeveli tablo, stil
+  // kullanıcının seçtiği Ekstre / Liste (İşlemler ve hesap detayıyla aynı).
+  // Çağıran yalnız istisna için layout / framed / tableStyle verir.
+  const [userTableStyle] = useAccountListStyle()
+  const tableStyle: TxTableStyle = tableStyleProp ?? userTableStyle
   // Tablo düzeni 9 sütunlu ve en az ~900px geniştir; telefonda tutar sütunu
   // ekranın dışında kalıyordu. Mobilde her zaman kart düzeni gösterilir —
   // çağıran sayfa "table" dese bile (bkz. useIsMobile).

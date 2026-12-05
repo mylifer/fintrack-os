@@ -50,7 +50,6 @@ test('yeni alıcının adı düzeltilir; onaylanan ekstre Yüklenenler’de aç�
   await page.getByRole('link', { name: 'Ekstrenin işlemleri' }).click()
   await expect(page.getByRole('heading', { name: 'Geçmiş Bank · hesap dökümü' })).toBeVisible()
   await expect(page.getByRole('tab', { name: /Bu ekstreden girilenler 1/ })).toBeVisible()
-  await expect(page.getByText('Mahalle Bakkalı').first()).toBeVisible()
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/history-detail.png` })
   // Satırdaki "Düzenle" işlem düzenleme penceresini açar
   await page.getByText('YENI DUKKAN KADIKOY').first().hover()
@@ -58,7 +57,8 @@ test('yeni alıcının adı düzeltilir; onaylanan ekstre Yüklenenler’de aç�
   const edit = page.getByRole('dialog')
   await expect(edit).toBeVisible()
   await expect(edit.locator('input[value="YENI DUKKAN KADIKOY"]')).toHaveCount(1)
-  // Pencereler yalnız X ile kapanır (Esc/dış tıklama titretir)
+  // Düzeltilen alıcı adı kayda işlenmiş
+  await expect(edit.getByText('Mahalle Bakkalı').first()).toBeVisible()
   await edit.getByRole('button', { name: 'Kapat' }).click()
   await expect(edit).toHaveCount(0)
   await page.getByRole('tab', { name: /Dönemdeki tüm işlemler/ }).click()

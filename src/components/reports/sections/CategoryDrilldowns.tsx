@@ -47,8 +47,9 @@ export function CategoryDrilldowns({
             >✕</button>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-auto" style={{ maxHeight: 440 }}>
+            <div className="p-3">
               <TransactionList
+                heightClass="max-h-[440px]"
                 transactions={catFilteredTxs}
                 focusCategoryIds={expenseFocus}
                 showAccount
@@ -78,8 +79,9 @@ export function CategoryDrilldowns({
             >✕</button>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-auto" style={{ maxHeight: 440 }}>
+            <div className="p-3">
               <TransactionList
+                heightClass="max-h-[440px]"
                 transactions={incomeCatFilteredTxs}
                 focusCategoryIds={incomeFocus}
                 showAccount
