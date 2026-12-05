@@ -501,7 +501,7 @@ export function altMinWidth(variant: 'statement' | 'twoLine', cols: readonly Alt
 
 const AltTxRow = memo(function AltTxRow({
   variant, cols, tx, cat, account, toAccount, recipient, balanceAfter, balanceCurrency, projected, future,
-  openModal, removeTx, selectable, selected, onToggleSelect, focused, purchaseTotal, primaryAccountId, dense, showIcon,
+  openModal, removeTx, selectable, selected, onToggleSelect, focused, purchaseTotal, primaryAccountId, dense,
 }: {
   variant: 'statement' | 'twoLine'
   cols: readonly AltCol[]
@@ -522,11 +522,9 @@ const AltTxRow = memo(function AltTxRow({
   focused?: boolean
   purchaseTotal?: number
   primaryAccountId?: string
-  /** Sıkı tablo (detay sayfaları): 36 px tek satır, ikon/rozet/alt satır yok,
-   *  karo yerine ince ayırıcı çizgi. */
+  /** Sıkı tablo (detay sayfaları): 36 px tek satır, rozet/alt satır yok,
+   *  karo yerine ince ayırıcı çizgi. Marka/alıcı ikonu kalır (20 px). */
   dense?: boolean
-  /** Sıkı tabloda da marka/alıcı ikonu (abonelik detayı). */
-  showIcon?: boolean
 }) {
   const flow = accountFlowMinor(tx, primaryAccountId)
   const abs = formatCurrency(Math.abs(flow) / 100, tx.currency)
@@ -587,7 +585,7 @@ const AltTxRow = memo(function AltTxRow({
       )
       case 'desc': return (
         <div key={c} className={`px-3 ${py} flex items-center gap-2 min-w-0 overflow-hidden`}>
-          {(!dense || showIcon) && <TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} />}
+          <TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} />
           <div className="min-w-0 overflow-hidden">
             <TxTitle tx={tx} projected={projected} />
             {purchase}
@@ -1253,11 +1251,9 @@ interface Props {
   tableStyle?: TxTableStyle
   /** Sıkı tablo — etiket, kişi, kategori, bütçe, abonelik detayları (kullanıcı
    *  seçimi B1, Ara 2026). Masaüstünde 36 px tek satır; sütunlar sabit: Tarih,
-   *  Açıklama, Hesap, Kategori, Tutar. İkon, etiket rozeti, alt satır ve gün
-   *  başlığı yok. Mobilde kart düzeni değişmez. */
+   *  Açıklama, Hesap, Kategori, Tutar. Marka/alıcı ikonu var; etiket rozeti,
+   *  alt satır ve gün başlığı yok. Mobilde kart düzeni değişmez. */
   dense?: boolean
-  /** Sıkı tabloda satır başında marka/alıcı ikonu (abonelik detayı). */
-  denseIcons?: boolean
 }
 
 export function TransactionList({
@@ -1280,7 +1276,6 @@ export function TransactionList({
   framed = true,
   tableStyle: tableStyleProp,
   dense = false,
-  denseIcons = false,
 }: Props) {
   // Uygulama genelinde TEK işlem listesi: masaüstünde çerçeveli tablo, stil
   // kullanıcının seçtiği Ekstre / Liste (İşlemler ve hesap detayıyla aynı).
@@ -1622,7 +1617,6 @@ export function TransactionList({
                       <div className={dense ? 'pl-2 border-b border-border/50' : 'pl-2 py-0.5'} style={{ paddingRight: padR }}>
                         <AltTxRow
                           dense={dense}
-                          showIcon={denseIcons}
                           variant={tableStyle}
                           cols={altCols}
                           tx={row.tx}
