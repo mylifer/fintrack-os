@@ -74,7 +74,7 @@ başlamadan önce o dosya ve `README.md` okunur.
 - Grafik tooltip'leri pencere dışına taşmaz. Recharts tooltip'i React'ten
   bağımsız ve geçiş animasyonuyla konumlandığı için konum düzeltmesi **ref
   callback + MutationObserver + ResizeObserver + transitionend** ile yapılır
-  (`_NetWorthChart.tsx` içindeki `useKeepInViewport`). `useState`/`useLayoutEffect`
+  (`src/components/charts/useKeepInViewport.ts`; net varlık ve özet grafikleri kullanır). `useState`/`useLayoutEffect`
   ile çözülmeye çalışılmaz; denendi, çalışmıyor.
 
 - **Her pencere, panel ve açılır menü klavyede Esc ile kapanır** (kullanıcı

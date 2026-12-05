@@ -8,13 +8,21 @@ import { baseAmount } from '@/lib/utils/fx'
 import { sumByType } from '@/lib/utils/calculations'
 import { toMajor, toMinor, subMoney } from '@/lib/utils/money'
 import { cn } from '@/lib/utils'
+import dynamic from 'next/dynamic'
+import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
 import type { Transaction } from '@/types'
+
+const FlowAreaChart = dynamic(() => import('./_FlowAreaChart'), {
+  ssr: false,
+  loading: () => <ChartSkeleton variant="area" height={140} />,
+})
 
 /* ── Detay sayfası özeti (etiket, kategori) ─────────────────────────────────
    Kullanıcı seçimi A3 + döküm (Ara 2026): solda başlık, tarih aralığı ve tek
    büyük rakam (toplam harcama; yalnız gelir varsa toplam gelir), altında 3×2
    döküm — Gelir, Gider, Net / İşlem, Ortalama harcama, En büyük harcama.
-   Sağda son 12 ayın gri çubukları (bu ay koyu).
+   Sağda son 12 ayın dolgulu çizgi grafiği (Ana Sayfa'daki net varlık
+   grafiğiyle aynı tarz; kullanıcı talebi Ara 2026).
 
    `txs`: akış kuralından (isFlowTx) geçmiş, gerekirse kategori paylarına
    bölünmüş (expandByCategory) satırlar. Bölünmüş bir işlemin iki payı aynı
@@ -68,7 +76,6 @@ export function FlowOverview({ heading, txs, testId }: {
     }
     return keys.map(k => ({ month: k, value: Math.max(0, toMajor(minor.get(k)!)) }))
   }, [txs, barType])
-  const maxMonth = Math.max(0, ...months.map(m => m.value))
 
   return (
     <div className="grid gap-6 px-6 pt-5 pb-6 border-b border-border flex-shrink-0 lg:grid-cols-2 lg:gap-10 lg:items-end">
@@ -101,23 +108,8 @@ export function FlowOverview({ heading, txs, testId }: {
 
       <div className="min-w-0">
         <div className="mb-2 text-xs font-medium text-muted-foreground">{incomeOnly ? 'Aylık gelir' : 'Aylık gider'}</div>
-        <div className="flex h-24 items-end gap-1.5" aria-label={incomeOnly ? 'Son 12 ay gelir grafiği' : 'Son 12 ay gider grafiği'}>
-          {months.map((m, i) => (
-            <div key={m.month} className="flex flex-1 h-full items-end"
-              title={`${formatDate(`${m.month}-01`, 'MMMM yyyy')}: ${formatCurrency(m.value)}`}>
-              <div
-                className={cn('w-full rounded-t-[3px]', i === months.length - 1 ? 'bg-foreground/70' : 'bg-muted-foreground/25')}
-                style={{ height: `${maxMonth > 0 && m.value > 0 ? Math.max(4, (m.value / maxMonth) * 100) : 2}%` }}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="mt-1.5 flex gap-1.5">
-          {months.map(m => (
-            <span key={m.month} className="flex-1 text-center text-xs text-muted-foreground/70 capitalize">
-              {formatDate(`${m.month}-01`, 'MMM').slice(0, 1)}
-            </span>
-          ))}
+        <div className="-mx-1" role="img" aria-label={incomeOnly ? 'Son 12 ay gelir grafiği' : 'Son 12 ay gider grafiği'}>
+          <FlowAreaChart data={months} />
         </div>
       </div>
     </div>
