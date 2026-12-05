@@ -32,6 +32,8 @@ test('etiket detayı: özet kartı ve standart işlem tablosu', async ({ page })
   // Sıkı tablo: sabit sütunlar, tek Tutar sütunu, 36 px tek satır, etiket rozeti yok
   await expect(page.getByText('Açıklama', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Tutar', { exact: true }).first()).toBeVisible()
+  // Sütun başlığı kaydırma alanının dışında: kaydırma çubuğu başlığa taşamaz
+  await expect(page.locator('.frame-scroll').getByText('Tutar', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Masraf iadesi')).toBeVisible()
   const row = page.locator('.frame-scroll .group.grid').first()
   expect((await row.boundingBox())!.height).toBeLessThanOrEqual(37)
