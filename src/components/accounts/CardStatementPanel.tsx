@@ -104,7 +104,7 @@ export function CardStatementButton({ account }: { account: Account }) {
                 {resolved.days.gapDays
                   ? ` · son ödeme kesimden ${resolved.days.gapDays} gün sonra`
                   : plan?.dayOfMonth ? ` · son ödeme ${plan.dayOfMonth}'i` : ''}
-                {' · '}<Link href="/kart-takvimi" className="text-primary hover:underline">Kart Takvimi</Link>
+                {' · '}<Link href="/payments" className="text-primary hover:underline">Ödeme Takibi</Link>
               </DialogDescription>
             </div>
             <DialogClose

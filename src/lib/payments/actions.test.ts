@@ -50,7 +50,7 @@ vi.mock('@/store/debts.store', () => ({
   useDebtStore: { getState: () => ({}) },
 }))
 
-const { saveRowEdit, savePlanSettings } = await import('./actions')
+const { saveRowEdit, savePlanSettings, resetRowOverrides } = await import('./actions')
 
 function card(p: Partial<Account> = {}): Account {
   return {
@@ -105,6 +105,40 @@ describe('saveRowEdit — kart son ödeme tarihi', () => {
     await saveRowEdit(octoberRow(), values('2026-10-20'), 'forward')
     expect(calls.savePlan[0].patch.dayOfMonth).toBe(20)
     expect(calls.updateAccount).toEqual([{ id: 'card1', patch: { dueGapDays: null } }])
+  })
+})
+
+describe('aya özel kesim tarihi (eski Kart Takvimi hücresi)', () => {
+  const withClosing = (): PaymentRow => {
+    const row = octoberRow()
+    return { ...row, occurrence: {
+      id: row.id, targetKind: 'card', targetId: 'card1', month: '2026-10', statementDate: '2026-10-14',
+      createdAt: '2026-10-01', updatedAt: '2026-10-01',
+    } }
+  }
+
+  it('"yalnız bu ay"da kesim tarihi o aya yazılır; varsayılana eşitse temizlenir', async () => {
+    await saveRowEdit(octoberRow(), { ...values('2026-10-26'), statementDate: '2026-10-14' }, 'month')
+    expect(calls.saveOccurrence).toEqual([{ month: '2026-10', patch: {
+      amount: null, dueDate: null, fromAccountId: null, note: null, statementDate: '2026-10-14',
+    } }])
+    calls.saveOccurrence.length = 0
+    await saveRowEdit(withClosing(), { ...values('2026-10-26'), statementDate: null }, 'month')
+    expect(calls.saveOccurrence).toEqual([])
+    expect(calls.resetOccurrence).toEqual(['2026-10'])
+  })
+
+  it('başka bir alan kaydedilince ya da "varsayılana dön"de kesim tarihi silinmez', async () => {
+    await saveRowEdit(withClosing(), values('2026-10-26'), 'month')
+    expect(calls.resetOccurrence).toEqual([])
+    await resetRowOverrides(withClosing())
+    expect(calls.resetOccurrence).toEqual([])
+    expect(calls.saveOccurrence.at(-1)?.patch).not.toHaveProperty('statementDate')
+  })
+
+  it('"bu ve sonraki aylar"da kesim tarihi yine yalnız bu aya yazılır', async () => {
+    await saveRowEdit(octoberRow(), { ...values('2026-10-26'), statementDate: '2026-10-14' }, 'forward')
+    expect(calls.saveOccurrence).toEqual([{ month: '2026-10', patch: { note: null, statementDate: '2026-10-14' } }])
   })
 })
 

@@ -37,7 +37,7 @@ test('telefonda üst çubuk: arama, bildirim ve gizlilik her sayfada birer kez',
 const ROUTES = [
   '/dashboard', '/transactions', '/accounts', '/categories', '/tags', '/investments',
   '/reports', '/statistics', '/forecast', '/budgets', '/goals', '/debts', '/payments',
-  '/kart-takvimi', '/recurring', '/subscriptions', '/aile-uyeleri', '/alicilar',
+  '/recurring', '/subscriptions', '/aile-uyeleri', '/alicilar',
   '/ekstre-yukle', '/settings',
 ]
 

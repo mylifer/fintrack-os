@@ -12,7 +12,7 @@ import { resolveBudgetCategories } from '@/lib/utils/calculations'
 import { formatCompact, formatWhole } from '@/lib/utils/currency'
 import {
   House, WalletCards, ArrowLeftRight, Upload, Tag, Hash, TrendingUp, ChartColumn, ChartPie,
-  ChartSpline, PiggyBank, Target, HandCoins, CalendarCheck, CalendarDays, Repeat, Layers,
+  ChartSpline, PiggyBank, Target, HandCoins, CalendarCheck, Repeat, Layers,
   Users, UserRound, Settings, LogOut, Search, PanelLeft, ChevronRight, Star, Circle, X,
   History, FilePen, FileCheck, FileUp, List, LayoutGrid, ArrowUpRight, ArrowDownRight, Minus,
   type LucideIcon,
@@ -66,7 +66,6 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/goals': Target,
   '/debts': HandCoins,
   '/payments': CalendarCheck,
-  '/kart-takvimi': CalendarDays,
   '/recurring': Repeat,
   '/subscriptions': Layers,
   '/aile-uyeleri': Users,

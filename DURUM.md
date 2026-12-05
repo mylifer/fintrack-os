@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #139, hepsi canlıda)
+### Son oturumlar (PR #101 – #140, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -93,8 +93,8 @@ toplamı kategori tutarına eşit, testli).
   1. taksidine. Aday yoksa bağ yok. Kullanıcı satırda değiştirebilir.
 - Önizlemede "Girme" seçilen satır artık turuncu "Seçin" göstermiyor.
 - Telefonda Tahmin'in üç toplam kartı tek satırlık oldu; Ödeme Takibi'ndeki
-  "ödeme gününü gir" düğmesi kelime kelime kırılmıyor. Kart Takvimi ve
-  Ödeme Takibi telefonda gezildi, başka sorun görülmedi.
+  "ödeme gününü gir" düğmesi kelime kelime kırılmıyor. Ödeme Takibi
+  telefonda gezildi, başka sorun görülmedi.
 
 **#139 — bütçe gidişatı, ay özeti, kategorisiz kayıtlar**
 - Bütçe gidişatı (`src/lib/utils/budget-pace.ts`): eşik geçilmeden "bu hızla
@@ -109,6 +109,19 @@ toplamı kategori tutarına eşit, testli).
   Kategoriler sayfasında şerit → alıcıya/açıklamaya göre gruplu pencere → tek
   seçimle toplu kategori (`updateMany`, geri alınabilir; "Geri al" pencerenin
   içinde de var, köşedeki bildirim açık pencerenin arkasında kalıyor).
+
+**#140 — Kart Takvimi Ödeme Takibi'ne katıldı**
+- Ayrı sayfa ve menü girişi kalktı; `/kart-takvimi` → `/payments` yönlenir.
+- Kartın ekstre günleri (kesim günü, fark, son ödeme günü, tatil kuralı,
+  asgari %) Ödeme Takibi → kartın "takip ayarları" penceresinde
+  (`PlanSettingsModal.tsx`). Fark girilmişse son ödeme kendiliğinden; son
+  ödeme elle yazılınca fark silinir. Hesap alanları plan kaydından **sonra**
+  yazılır (geçmiş aylar eski günlerle sabitlensin).
+- Aya özel kesim tarihi o ayın ödeme penceresinde ("Ekstre kesim tarihi",
+  `PaymentEditModal.tsx`); kapsamdan bağımsız hep yalnız o aya yazılır.
+  Asgari % girilmişse tutar kısayollarında "Asgari ödeme" çıkar.
+- Düzeltilen eski hata: ayın diğer alanları varsayılana dönünce ay kaydı
+  silinip aya özel kesim tarihi de gidiyordu (`actions.ts`).
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

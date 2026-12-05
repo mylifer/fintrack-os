@@ -143,7 +143,8 @@ export async function resetRowOverrides(row: PaymentRow): Promise<void> {
   const store = usePaymentsStore.getState()
   const occ = row.occurrence
   if (!occ) return
-  if (!occ.status && !occ.note) {
+  // Aya özel kesim tarihi de ayın kaydında durur: kayıt silinirse o da gider.
+  if (!occ.status && !occ.note && !occ.statementDate) {
     await store.resetOccurrence(row.target.kind, row.target.id, row.month)
     return
   }
@@ -205,6 +206,9 @@ export interface RowEditValues {
   fromAccountId: string | null
   dueDate: string
   note: string | null
+  /** Kart: bu ayın ekstre kesim tarihi; null = varsayılan (kesim günü + kurallar).
+   *  Verilmezse dokunulmaz. Kapsamdan bağımsız, hep yalnız bu aya yazılır. */
+  statementDate?: string | null
 }
 
 /** scope 'month' → yalnız bu ayın kaydı. scope 'forward' → planın varsayılanı
@@ -222,9 +226,11 @@ export async function saveRowEdit(row: PaymentRow, values: RowEditValues, scope:
       dueDate: values.dueDate === defaultDue ? null : values.dueDate,
       fromAccountId: values.fromAccountId === target.defaultFromAccountId ? null : values.fromAccountId,
       note: values.note,
+      ...(values.statementDate !== undefined ? { statementDate: values.statementDate } : {}),
     }
     const occ = row.occurrence
-    const empty = patch.amount == null && patch.dueDate == null && patch.fromAccountId == null && !patch.note
+    const closing = values.statementDate !== undefined ? values.statementDate : occ?.statementDate ?? null
+    const empty = patch.amount == null && patch.dueDate == null && patch.fromAccountId == null && !patch.note && !closing
     if (empty && !occ?.status) {
       // Hiçbir özel değer kalmadı — kayıt tutmaya gerek yok.
       if (occ) await store.resetOccurrence(target.kind, target.id, row.month)
@@ -251,15 +257,16 @@ export async function saveRowEdit(row: PaymentRow, values: RowEditValues, scope:
   })
 
   const occ = row.occurrence
+  const closing: OccurrencePatch = values.statementDate !== undefined ? { statementDate: values.statementDate } : {}
   if (occ?.status === 'paid') {
-    // Elle ödenmiş ayın donuk değerlerine dokunma; yalnız not.
-    await store.saveOccurrence(target.kind, target.id, row.month, { note: values.note })
+    // Elle ödenmiş ayın donuk değerlerine dokunma; yalnız not (ve aya özel kesim).
+    await store.saveOccurrence(target.kind, target.id, row.month, { note: values.note, ...closing })
   } else if (occ) {
     await store.saveOccurrence(target.kind, target.id, row.month, {
-      amount: null, dueDate: null, fromAccountId: null, note: values.note,
+      amount: null, dueDate: null, fromAccountId: null, note: values.note, ...closing,
     })
-  } else if (values.note) {
-    await store.saveOccurrence(target.kind, target.id, row.month, { note: values.note })
+  } else if (values.note || values.statementDate) {
+    await store.saveOccurrence(target.kind, target.id, row.month, { note: values.note, ...closing })
   }
 }
 

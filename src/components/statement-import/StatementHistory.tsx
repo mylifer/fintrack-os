@@ -200,7 +200,7 @@ function StatementIndex({ list: all, kind, missing }: { list: StatementDraft[]; 
                 <div className="w-full flex flex-wrap items-center gap-2 rounded-lg bg-destructive/5 px-3 py-2">
                   <span className="text-xs text-muted-foreground flex-1 min-w-[12rem]">
                     {stillLive
-                      ? <>Bu ekstreden girilen <span className="font-semibold text-foreground tabular-nums">{stillLive}</span> kayıt silinecek; ekstre kararlarıyla yarım kalan taslağa döner, hesabı değiştirip yeniden onaylayabilirsin. Mevcut kayıtlarda yaptığı güncellemeler (onay, karşı taraf adı) ve Kart Takvimi değişiklikleri geri alınmaz.</>
+                      ? <>Bu ekstreden girilen <span className="font-semibold text-foreground tabular-nums">{stillLive}</span> kayıt silinecek; ekstre kararlarıyla yarım kalan taslağa döner, hesabı değiştirip yeniden onaylayabilirsin. Mevcut kayıtlarda yaptığı güncellemeler (onay, karşı taraf adı) ve kartın ekstre tarihlerinde yaptığı değişiklikler geri alınmaz.</>
                       : 'Bu ekstreden girilen kayıtların hepsi zaten silinmiş. Ekstre yarım kalan taslağa döner.'}
                   </span>
                   <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => setConfirm(null)} disabled={undoing === d.id}>Vazgeç</Button>

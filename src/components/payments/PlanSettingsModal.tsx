@@ -9,13 +9,19 @@ import { SelectField as Select } from '@/components/ui/Select'
 import { formatCurrency, formatNumberForInput, parseCurrencyInput } from '@/lib/utils/currency'
 import { roundMoney } from '@/lib/utils/money'
 import { savePlanSettings } from '@/lib/payments/actions'
+import { MAX_GAP, MIN_GAP, nominalDueDay, resolveCardDays } from '@/lib/payments/bank-rules'
+import { useAccountStore } from '@/store'
 import type { PaymentTarget } from '@/lib/payments/schedule'
 import type { Account } from '@/types'
 import { TargetMark, Toggle, kindLabel, monthTitle } from './board/bits'
 
 /* ── Kart / borç takip ayarları ──────────────────────────────────────────────
    Hedefin varsayılanları: ödeme günü, ödeme hesabı, aylık tutar, takip
-   başlangıcı. Kartta ödeme günü ZORUNLU — girilene kadar kart takvime ve
+   başlangıcı. Kartta ayrıca ekstre günleri (eski Kart Takvimi): kesim günü,
+   kesimden son ödemeye fark, tatil kuralı ve asgari ödeme yüzdesi — bunlar
+   hesap kaydında durur (statementDay, dueGapDays, holidayRule, minPayPct).
+   Fark girilmişse son ödeme günü her ay kesim + farktan hesaplanır; son ödeme
+   günü elle yazılırsa fark silinir (sabit gün). Kartta ödeme günü ZORUNLU — girilene kadar kart takvime ve
    toplamlara katılmaz (varsayım yapılmaz). Ay bazındaki özel değerler ve
    ödenmiş aylar korunur; bu aydan önceki aylar eski değerleriyle sabitlenir
    (bkz. actions.freezeBefore). */
@@ -40,7 +46,17 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
   const isCard = target.kind === 'card'
   const payable = accounts.filter(a => !a.isArchived && a.id !== target.id)
 
+  const account = target.account
+  const resolved = account ? resolveCardDays(account, plan) : null
   const [dayStr, setDayStr] = useState(target.dayOfMonth !== null ? String(target.dayOfMonth) : '')
+  // Kurulmamış kartta kesim 1, hesap formunun varsayılanıdır (girilmemiş sayılır);
+  // fark banka kuralıyla hazır gelir — kesim girilince son ödeme kendiliğinden çıkar.
+  const unsetStmt = target.needsSetup && account?.statementDay === 1
+  const [stmtStr, setStmtStr] = useState(account?.statementDay && !unsetStmt ? String(account.statementDay) : '')
+  const [gapStr, setGapStr] = useState(resolved?.days.gapDays != null ? String(resolved.days.gapDays) : '')
+  const [holiday, setHoliday] = useState<'due' | 'both'>(resolved?.days.holidayRule === 'both' ? 'both' : 'due')
+  // %3 eski formun her karta yazdığı değerdi — girilmemiş sayılır
+  const [pctStr, setPctStr] = useState(account?.minPayPct && account.minPayPct !== 3 ? String(account.minPayPct).replace('.', ',') : '')
   const [fromAccountId, setFromAccountId] = useState(target.defaultFromAccountId ?? '')
   const [amountStr, setAmountStr] = useState(plan?.amount != null ? formatNumberForInput(plan.amount) : '')
   const [startMonth, setStartMonth] = useState(target.startMonth)
@@ -55,11 +71,26 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
       ? `Boş bırakırsan borcun aylık taksiti kullanılır (${formatCurrency(target.debt.monthlyPayment)}).`
       : 'Borçta aylık taksit tanımlı değil; tutar girmezsen aylar "tutar girilmedi" görünür.'
 
+  // Kart: kesim + fark girilmişse son ödeme günü kendiliğinden
+  const stmt = parseDay(stmtStr, 1, 31)
+  const gap = parseDay(gapStr, MIN_GAP, MAX_GAP)
+  const autoDue = isCard && stmt !== null && gap !== null
+  const shownDay = autoDue ? String(nominalDueDay(stmt, gap)) : dayStr
+  const draftCheck = isCard && account && stmt !== null && !autoDue && parseDay(dayStr, 1, 31) !== null
+    ? resolveCardDays({ ...account, statementDay: stmt, dueGapDays: null }, { dayOfMonth: Number(dayStr) }) : null
+  const inconsistent = draftCheck?.inconsistent ?? null
+  const rule = resolved?.rule ?? null
+
   async function save() {
     const raw = amountStr.trim()
     const amount = raw ? parseCurrencyInput(raw) : null
-    const day = Number(dayStr)
-    if (!dayStr.trim() || !Number.isInteger(day) || day < 1 || day > 31) {
+    const day = Number(shownDay)
+    if (isCard) {
+      if (stmtStr.trim() && stmt === null) { setError('Kesim günü 1 ile 31 arasında olmalı.'); return }
+      if (gapStr.trim() && gap === null) { setError(`Fark ${MIN_GAP} ile ${MAX_GAP} gün arasında olmalı.`); return }
+      if (pctStr.trim() && parsePct(pctStr) === null) { setError('Asgari ödeme yüzdesi 0 ile 100 arasında olmalı.'); return }
+    }
+    if (!shownDay.trim() || !Number.isInteger(day) || day < 1 || day > 31) {
       setError(isCard ? 'Kartın son ödeme gününü 1 ile 31 arasında girin.' : 'Ödeme günü 1 ile 31 arasında olmalı.')
       return
     }
@@ -76,6 +107,16 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
         isActive,
         notes: notes.trim() || null,
       })
+      // Kart günleri plandan SONRA yazılır: savePlanSettings geçmiş ayları eski
+      // değerlerle sabitler (önce hesabın eski günleriyle çalışmalı).
+      if (isCard && account) {
+        await useAccountStore.getState().update(account.id, {
+          statementDay: stmt ?? undefined,
+          dueGapDays: autoDue ? gap : null,
+          holidayRule: holiday,
+          minPayPct: pctStr.trim() ? parsePct(pctStr) ?? undefined : undefined,
+        })
+      }
       onClose()
     } catch (err) {
       console.error('[payments:plan]', err)
@@ -116,9 +157,73 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
         </p>
       )}
 
+      {isCard && (
+        <div className="flex flex-col gap-3 rounded-xl border border-border px-3 py-3">
+          <div className="text-xs font-medium text-muted-foreground">Ekstre günleri</div>
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Kesim günü"
+              inputMode="numeric"
+              value={stmtStr}
+              onChange={e => { setStmtStr(digits(e.target.value)); if (error) setError('') }}
+              placeholder="Örn. 24"
+              autoFocus={target.needsSetup}
+            />
+            <Input
+              label="Fark (gün)"
+              inputMode="numeric"
+              value={gapStr}
+              onChange={e => { setGapStr(digits(e.target.value)); if (error) setError('') }}
+              placeholder="Sabit gün"
+              hint={`Kesimden son ödemeye; bankalarda ${rule?.gapDays ?? 10}.`}
+            />
+            <Input
+              label="Son ödeme günü"
+              inputMode="numeric"
+              value={shownDay}
+              // Elle yazılan gün sabit gün demektir: fark silinir
+              onChange={e => { setDayStr(digits(e.target.value)); setGapStr(''); if (error) setError('') }}
+              placeholder="Örn. 4"
+              hint={autoDue ? 'Kesim + farktan kendiliğinden.' : 'Kısa aylarda ayın son günü kullanılır.'}
+            />
+            <Input
+              label="Asgari ödeme %"
+              inputMode="decimal"
+              value={pctStr}
+              onChange={e => { setPctStr(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 5)); if (error) setError('') }}
+              placeholder="Örn. 40"
+            />
+          </div>
+          <Select
+            label="Hafta sonu / tatil"
+            value={holiday}
+            onChange={e => setHoliday(e.target.value as 'due' | 'both')}
+            options={[
+              { value: 'due', label: 'Son ödeme ilk iş gününe kayar' },
+              { value: 'both', label: 'Kesim de kayar (fark sabit)' },
+            ]}
+          />
+          {rule && <p className="text-xs text-muted-foreground">{rule.label} kuralı: {rule.note}</p>}
+          {inconsistent && stmt !== null && (
+            <div className="text-xs text-amber-700 dark:text-amber-400" role="status">
+              Son ödeme kesimden {inconsistent.gap} gün sonra görünüyor. Yasal en az {MIN_GAP} gün, bankanda {rule?.gapDays ?? 10}.
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => setGapStr(String(rule?.gapDays ?? 10))}
+                  className="px-2 h-7 rounded-md border border-amber-500/40 hover:bg-amber-500/10">Son ödeme {inconsistent.suggestDue} olsun</button>
+                <button type="button" onClick={() => setStmtStr(String(inconsistent.suggestClosing))}
+                  className="px-2 h-7 rounded-md border border-amber-500/40 hover:bg-amber-500/10">Kesim {inconsistent.suggestClosing} olsun</button>
+              </div>
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Banka bir ay tarihi kaydırdıysa o ayın ödemesine tıklayıp kesim ya da son ödeme tarihini yalnız o ay için değiştirebilirsin.
+          </p>
+        </div>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2">
-        <Input
-          label={isCard ? 'Son ödeme günü' : 'Ödeme günü'}
+        {!isCard && <Input
+          label="Ödeme günü"
           type="number"
           inputMode="numeric"
           min={1}
@@ -128,7 +233,7 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
           placeholder="Örn. 15"
           hint="Kısa aylarda ayın son günü kullanılır."
           autoFocus={target.needsSetup}
-        />
+        />}
         {/* '' seçeneği şart: Radix değer eşleşmeyince placeholder yerine boş çizer. */}
         <Select
           label="Varsayılan ödeme hesabı"
@@ -170,4 +275,18 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
       </div>
     </div>
   )
+}
+
+const digits = (v: string) => v.replace(/[^0-9]/g, '').slice(0, 2)
+
+/** Boş ya da aralık dışı → null */
+function parseDay(v: string, min: number, max: number): number | null {
+  if (!v.trim()) return null
+  const n = Number(v)
+  return Number.isInteger(n) && n >= min && n <= max ? n : null
+}
+
+function parsePct(v: string): number | null {
+  const n = Number(v.trim().replace(',', '.'))
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null
 }
