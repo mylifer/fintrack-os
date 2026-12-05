@@ -145,6 +145,7 @@ export default function ForecastPage() {
   const up           = delta >= 0
 
   const horizonLabel = `${horizonMonths} Ay`
+  const installments = <InstallmentsCard transactions={transactions} todayStr={todayStr} horizonEnd={horizonEnd} mode={mode} />
   const ActiveView   = (FORECAST_VIEWS.find(v => v.id === view) ?? FORECAST_VIEWS[0]).Comp
 
   return (
@@ -240,28 +241,37 @@ export default function ForecastPage() {
           />
         ) : (
           <>
-            {/* ── Projected end balance ─────────────────────────────── */}
-            <Card>
-              <CardContent className="px-5 py-4">
-                <div className="text-xs font-medium text-muted-foreground mb-2">
-                  {horizonLabel} sonra tahmini {mode === 'cash' ? 'nakit ' : ''}bakiye
-                </div>
-                <div className="flex items-end justify-between gap-3">
-                  <div className={`text-3xl font-semibold tabular-nums ${endBalance < 0 ? 'text-destructive' : 'text-foreground'}`}>
-                    {formatCurrency(endBalance)}
+            {/* ── Özet şeridi: tahmini bakiye + ufuk toplamları tek kartta ─── */}
+            {/* Eskiden bakiye kartı ve üç ayrı toplam kartı alt alta duruyordu;
+                sayfa gereksiz uzuyordu (kullanıcı, Ara 2026). Kokpit kendi
+                ölçü şeridini taşır — toplamlar orada tekrarlanmaz. */}
+            <Card className="py-0" data-testid="forecast-summary">
+              <CardContent className="px-5 py-4 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)] lg:items-end">
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-muted-foreground">
+                    {horizonLabel} sonra tahmini {mode === 'cash' ? 'nakit ' : ''}bakiye
                   </div>
-                  {delta !== 0 && (
-                    <div className={`text-right shrink-0 ${up ? 'text-green-600' : 'text-destructive'}`}>
-                      <div className="text-sm font-semibold tabular-nums">
+                  <div className="mt-1 flex items-baseline gap-3 flex-wrap">
+                    <span className={`text-3xl font-semibold tabular-nums ${endBalance < 0 ? 'text-destructive' : 'text-foreground'}`}>
+                      {formatCurrency(endBalance)}
+                    </span>
+                    {delta !== 0 && (
+                      <span className={`text-sm font-semibold tabular-nums ${up ? 'text-green-600' : 'text-destructive'}`}>
                         {up ? '+' : '−'}{formatCompact(Math.abs(delta))}
-                      </div>
-                      <div className="text-xs text-muted-foreground mt-0.5">bugüne göre</div>
-                    </div>
-                  )}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1 font-medium tabular-nums">
+                    Bugün: {formatCurrency(startBalance)}
+                  </div>
                 </div>
-                <div className="text-xs text-muted-foreground mt-1.5 font-medium tabular-nums">
-                  Bugün: {formatCurrency(startBalance)}
-                </div>
+                {view !== 'cockpit' && (
+                  <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 sm:gap-4 border-t border-border pt-3 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-6">
+                    <SummaryFact label="Toplam gelir" value={`+${formatCurrency(totalIncome)}`} color="ok" />
+                    <SummaryFact label="Toplam gider" value={`${totalExpense > 0 ? '−' : ''}${formatCurrency(totalExpense)}`} color="danger" />
+                    <SummaryFact label="Net" value={`${net >= 0 ? '+' : '−'}${formatCurrency(Math.abs(net))}`} color={net >= 0 ? 'ok' : 'danger'} />
+                  </dl>
+                )}
               </CardContent>
             </Card>
 
@@ -279,21 +289,6 @@ export default function ForecastPage() {
               </div>
             )}
 
-            {/* ── Ufuk toplamları ────────────────────────────────────── */}
-            {/* Kokpit kendi ölçü şeridini taşır — üç kartı orada tekrarlamıyoruz. */}
-            {view !== 'cockpit' && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-5">
-                <SummaryCard label="Toplam Gelir"  value={formatCurrency(totalIncome)}  color="ok" />
-                <SummaryCard label="Toplam Gider"  value={formatCurrency(totalExpense)} color="danger" prefix={totalExpense > 0 ? '−' : ''} />
-                <SummaryCard
-                  label="Net"
-                  value={formatCurrency(Math.abs(net))}
-                  color={net >= 0 ? 'ok' : 'danger'}
-                  prefix={net >= 0 ? '+' : '−'}
-                />
-              </div>
-            )}
-
             {/* ── Seçili düzen ───────────────────────────────────────── */}
             <ActiveView
               points={points}
@@ -305,10 +300,11 @@ export default function ForecastPage() {
               horizonEnd={horizonEnd}
               todayStr={todayStr}
               mode={mode}
+              aside={installments}
             />
 
-            {/* ── Aralıktaki taksitler (her görünümde) ──────────────── */}
-            <InstallmentsCard transactions={transactions} todayStr={todayStr} horizonEnd={horizonEnd} mode={mode} />
+            {/* ── Aralıktaki taksitler: Projeksiyon kendi sağ sütununa koyar ── */}
+            {view !== 'projection' && installments}
           </>
         )}
       </div>
@@ -318,23 +314,18 @@ export default function ForecastPage() {
 
 /* ── Sub-components ─────────────────────────────────────────────────── */
 
-function SummaryCard({
-  label, value, color, prefix = '',
+function SummaryFact({
+  label, value, color,
 }: {
   label: string
   value: string
-  color: 'ok' | 'danger' | 'neutral'
-  prefix?: string
+  color: 'ok' | 'danger'
 }) {
-  const cls = color === 'ok' ? 'text-green-600' : color === 'danger' ? 'text-destructive' : 'text-foreground'
   return (
-    // Telefonda tek satır (etiket solda, tutar sağda): üç ayrı büyük kart
-    // ekranın yarısını kaplıyor, grafiği ve yaklaşan işlemleri aşağı itiyordu.
-    <Card className="py-0 sm:py-6">
-      <CardContent className="px-5 py-3 sm:py-4 flex items-baseline justify-between gap-3 sm:block">
-        <div className="text-xs font-medium text-muted-foreground sm:mb-2">{label}</div>
-        <div className={`text-lg sm:text-2xl font-semibold tabular-nums ${cls}`}>{prefix}{value}</div>
-      </CardContent>
-    </Card>
+    // Telefonda tek satır (etiket solda, tutar sağda); geniş ekranda üst üste
+    <div className="min-w-0 flex items-baseline justify-between gap-3 sm:block">
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className={`sm:mt-0.5 text-base sm:text-xl font-semibold tabular-nums truncate ${color === 'ok' ? 'text-green-600' : 'text-destructive'}`}>{value}</dd>
+    </div>
   )
 }

@@ -24,6 +24,8 @@ export interface ForecastViewProps {
   horizonEnd: string
   todayStr: string
   mode: ForecastMode
+  /** Görünümün yan sütununa konabilecek ek kart (Aralıktaki taksitler). */
+  aside?: import('react').ReactNode
 }
 
 /** Gün gün bakiye haritası: seyrek noktalar sessiz günlerde taşınarak doldurulur.
