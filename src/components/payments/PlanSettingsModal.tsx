@@ -160,7 +160,7 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
       {isCard && (
         <div className="flex flex-col gap-3 rounded-xl border border-border px-3 py-3">
           <div className="text-xs font-medium text-muted-foreground">Ekstre günleri</div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Input
               label="Kesim günü"
               inputMode="numeric"
@@ -175,7 +175,7 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
               value={gapStr}
               onChange={e => { setGapStr(digits(e.target.value)); if (error) setError('') }}
               placeholder="Sabit gün"
-              hint={`Kesimden son ödemeye; bankalarda ${rule?.gapDays ?? 10}.`}
+              hint={`Bankalarda ${rule?.gapDays ?? 10}.`}
             />
             <Input
               label="Son ödeme günü"
@@ -184,7 +184,7 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
               // Elle yazılan gün sabit gün demektir: fark silinir
               onChange={e => { setDayStr(digits(e.target.value)); setGapStr(''); if (error) setError('') }}
               placeholder="Örn. 4"
-              hint={autoDue ? 'Kesim + farktan kendiliğinden.' : 'Kısa aylarda ayın son günü kullanılır.'}
+              hint={autoDue ? 'Kesim + farktan.' : 'Kısa ayda ay sonu.'}
             />
             <Input
               label="Asgari ödeme %"
@@ -194,6 +194,7 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
               placeholder="Örn. 40"
             />
           </div>
+          <div className="grid gap-3 lg:grid-cols-2 lg:items-end">
           <Select
             label="Hafta sonu / tatil"
             value={holiday}
@@ -203,7 +204,8 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
               { value: 'both', label: 'Kesim de kayar (fark sabit)' },
             ]}
           />
-          {rule && <p className="text-xs text-muted-foreground">{rule.label} kuralı: {rule.note}</p>}
+          {rule && <p className="text-xs text-muted-foreground lg:pb-1">{rule.label} kuralı: {rule.note}</p>}
+          </div>
           {inconsistent && stmt !== null && (
             <div className="text-xs text-amber-700 dark:text-amber-400" role="status">
               Son ödeme kesimden {inconsistent.gap} gün sonra görünüyor. Yasal en az {MIN_GAP} gün, bankanda {rule?.gapDays ?? 10}.
@@ -221,7 +223,7 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className={`grid gap-3 sm:grid-cols-2 ${isCard ? '' : 'lg:grid-cols-3'}`}>
         {!isCard && <Input
           label="Ödeme günü"
           type="number"
@@ -244,23 +246,23 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
             ...payable.map(a => ({ value: a.id, label: `${a.name} (${a.currency})` })),
           ]}
         />
+        <Input
+          label="Takip başlangıcı"
+          type="month"
+          value={startMonth}
+          onChange={e => setStartMonth(e.target.value)}
+          placeholder="2026-09"
+          hint={`${/^\d{4}-\d{2}$/.test(startMonth) ? monthTitle(startMonth) : 'Bu ay'}dan önceki ödenmemiş aylar gecikmiş sayılmaz.`}
+        />
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <CurrencyInput label="Aylık sabit tutar (isteğe bağlı)" value={amountStr} currency={cur} onChange={setAmountStr} placeholder="Boş = her ay girilir" />
-        <p className="text-xs text-muted-foreground">{amountHint}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1.5">
+          <CurrencyInput label="Aylık sabit tutar (isteğe bağlı)" value={amountStr} currency={cur} onChange={setAmountStr} placeholder="Boş = her ay girilir" />
+          <p className="text-xs text-muted-foreground">{amountHint}</p>
+        </div>
+        <Input label="Not" value={notes} onChange={e => setNotes(e.target.value)} placeholder="İsteğe bağlı" />
       </div>
-
-      <Input
-        label="Takip başlangıcı"
-        type="month"
-        value={startMonth}
-        onChange={e => setStartMonth(e.target.value)}
-        placeholder="2026-09"
-        hint={`${/^\d{4}-\d{2}$/.test(startMonth) ? monthTitle(startMonth) : 'Bu ay'}dan önceki ödenmemiş aylar gecikmiş sayılmaz.`}
-      />
-
-      <Input label="Not" value={notes} onChange={e => setNotes(e.target.value)} placeholder="İsteğe bağlı" />
 
       <p className="text-xs text-muted-foreground rounded-lg bg-secondary/40 px-3 py-2">
         Varsayılanlar bu aydan itibaren geçerli olur. Önceki aylar şimdiki değerleriyle korunur; ödenmiş aylar ve

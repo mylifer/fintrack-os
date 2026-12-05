@@ -213,7 +213,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
   return (
     <Dialog open onOpenChange={v => !v && onClose()}>
       <DialogContent
-        className="sm:max-w-lg gap-0 p-0 overflow-hidden"
+        className="sm:max-w-2xl lg:max-w-3xl gap-0 p-0 overflow-hidden"
         showCloseButton={false}
         aria-describedby={undefined}
         onInteractOutside={e => { if (selectWasOpenRef.current) { selectWasOpenRef.current = false; e.preventDefault() } }}

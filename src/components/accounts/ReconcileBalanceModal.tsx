@@ -93,7 +93,7 @@ export function ReconcileBalanceModal() {
 
   return (
     <Dialog open={open} onOpenChange={v => !v && closeModal()}>
-      <DialogContent className="sm:max-w-md gap-0 p-0 overflow-hidden" showCloseButton={false}>
+      <DialogContent className="sm:max-w-xl lg:max-w-2xl gap-0 p-0 overflow-hidden" showCloseButton={false}>
 
         {/* Header */}
         <DialogHeader className="px-6 pt-6 pb-4 border-b">

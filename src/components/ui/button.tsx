@@ -80,7 +80,7 @@ function Button({
       data-variant={variant}
       data-size={size}
       disabled={disabled || loading}
-      className={cn(buttonVariants({ variant, size }), fullWidth && "w-full", className)}
+      className={cn(buttonVariants({ variant, size }), fullWidth && "w-full shrink", className)}
       {...props}
     >
       {loading
