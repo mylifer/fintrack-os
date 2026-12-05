@@ -445,13 +445,16 @@ function outflow(t: Transaction, accountId: string): number {
   return t.type === 'income' ? -a : a
 }
 
-/** Hesaba net etki (önizleme özeti için): + çıkış (kartta borç artışı), − giriş. */
-export function commitEffect(ops: readonly BatchOp[], accountId: string, existing: ReadonlyMap<string, Transaction>): number {
+/** Hesaba net etki (önizleme özeti için): + çıkış (kartta borç artışı), − giriş.
+ *  `upTo` verilirse yalnız o tarihe kadarki kayıtlar sayılır (bankayla kıyasta
+ *  ileri ayların taksitleri kesim tarihindeki borca girmez). */
+export function commitEffect(ops: readonly BatchOp[], accountId: string, existing: ReadonlyMap<string, Transaction>, upTo?: string): number {
+  const inRange = (t: Transaction) => !upTo || t.date <= upTo
   let m = 0
   for (const op of ops) {
-    if (op.kind === 'upsert' && op.table === 'transactions') m += outflow(op.entity as Transaction, accountId)
+    if (op.kind === 'upsert' && op.table === 'transactions' && inRange(op.entity as Transaction)) m += outflow(op.entity as Transaction, accountId)
     if (op.kind === 'patchMany' && op.table === 'transactions' && op.patch.deleted_at) {
-      for (const id of op.ids) { const t = existing.get(id); if (t) m -= outflow(t, accountId) }
+      for (const id of op.ids) { const t = existing.get(id); if (t && inRange(t)) m -= outflow(t, accountId) }
     }
   }
   return toMajor(m)

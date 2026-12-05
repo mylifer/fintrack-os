@@ -1383,7 +1383,21 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     if (inst && inst.count > 1 && allCredits && !out.options.some(o => o.key === 'refund-whole')) {
       // Yön burada verilir (bkz. StatementInstallment: total yönsüz büyüklüktür)
       const wholeTotal = Math.abs(inst.total)
-      const whole = draftFor(head, rule, { ...refundBits, amount: -wholeTotal, date: purchaseDateOf(head, st.statementDate) })
+      const wholeBase = draftFor(head, rule, { ...refundBits, amount: -wholeTotal, date: purchaseDateOf(head, st.statementDate) })
+      // Asıl alım önceden seçili gelir: aynı işyerinin adayları arasında tutarı
+      // tutan, yoksa iadeye en yakın tarihli olan (candidates bu sırada). Taksitli
+      // iadenin tutarı alımınkiyle çoğu zaman birebir tutmaz (kısmi iade, kuruş
+      // farkı), bu yüzden eskiden hiç bağlanmıyordu. Sistemdeki taksitli alımda
+      // bağ grubun 1. taksidine yazılır. Kullanıcı satırda değiştirebilir.
+      const wholeCand = link.candidates[0]
+      const wholeLinkId = (() => {
+        if (!wholeCand) return undefined
+        const t = byId.get(wholeCand.txId)
+        if (!t?.installGroupId) return wholeCand.txId
+        const first = live.find(x => x.installGroupId === t.installGroupId && x.installIndex === 1)
+        return first?.id ?? wholeCand.txId
+      })()
+      const whole = wholeCand ? { ...wholeBase, ...link.linkFields(wholeCand), refundOfId: wholeLinkId } : wholeBase
       const label = `Tek iade olarak gir (toplam ${fmtTr(wholeTotal)} ₺)`
       if (!matched.length) {
         placeWholeRefund(out, { key: 'refund-whole', label, actions: [{ type: 'create', draft: whole }] })

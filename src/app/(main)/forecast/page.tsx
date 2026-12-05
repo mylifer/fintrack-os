@@ -281,7 +281,7 @@ export default function ForecastPage() {
             {/* ── Ufuk toplamları ────────────────────────────────────── */}
             {/* Kokpit kendi ölçü şeridini taşır — üç kartı orada tekrarlamıyoruz. */}
             {view !== 'cockpit' && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-5">
                 <SummaryCard label="Toplam Gelir"  value={formatCurrency(totalIncome)}  color="ok" />
                 <SummaryCard label="Toplam Gider"  value={formatCurrency(totalExpense)} color="danger" prefix={totalExpense > 0 ? '−' : ''} />
                 <SummaryCard
@@ -324,10 +324,12 @@ function SummaryCard({
 }) {
   const cls = color === 'ok' ? 'text-green-600' : color === 'danger' ? 'text-destructive' : 'text-foreground'
   return (
-    <Card>
-      <CardContent className="px-5 py-4">
-        <div className="text-xs font-medium text-muted-foreground mb-2">{label}</div>
-        <div className={`text-2xl font-semibold tabular-nums ${cls}`}>{prefix}{value}</div>
+    // Telefonda tek satır (etiket solda, tutar sağda): üç ayrı büyük kart
+    // ekranın yarısını kaplıyor, grafiği ve yaklaşan işlemleri aşağı itiyordu.
+    <Card className="py-0 sm:py-6">
+      <CardContent className="px-5 py-3 sm:py-4 flex items-baseline justify-between gap-3 sm:block">
+        <div className="text-xs font-medium text-muted-foreground sm:mb-2">{label}</div>
+        <div className={`text-lg sm:text-2xl font-semibold tabular-nums ${cls}`}>{prefix}{value}</div>
       </CardContent>
     </Card>
   )

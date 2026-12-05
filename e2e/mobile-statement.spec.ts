@@ -84,15 +84,21 @@ test('telefonda ekstre yükle: eşleme → önizleme → karar → onay → işl
 
   // Diğer satır girilmez
   await pickDecision(page, 'ATM para çekme', 'Girme')
+  // Girilmeyecek satır kategori istemez: turuncu "Seçin" kalmamalı
+  await expect(page.getByText('ATM para çekme', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /ATM para çekme/ }).filter({ hasText: 'Seçin' })).toHaveCount(0)
 
   const offline = page.getByText(/Buluttaki en güncel kayıtlar alınamadı/)
   if (await offline.isVisible()) await offline.click()
   const confirm = page.getByRole('button', { name: /Onayla ve gir · 1 kayıt/ })
   await expectInsideViewport(page, confirm, 'Onayla düğmesi')
+  // Hesap açılış bakiyesi 0, banka 9.500 diyor: fark açıkça uyarılır
+  await expect(page.getByRole('status').filter({ hasText: 'Hesap bakiyen onaydan sonra da bankayla tutmuyor: fark ₺9.500,00' })).toBeVisible()
   await expectNoHorizontalOverflow(page, 'karar sonrası önizleme')
   await shot(page, '5-ready')
   await confirm.click()
   await expect(page.getByText('Ekstre işlendi')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Hesap bakiyen bankayla tutmuyor: fark ₺9.500,00' })).toBeVisible()
   await expectNoHorizontalOverflow(page, 'sonuç ekranı')
   await shot(page, '6-done')
 

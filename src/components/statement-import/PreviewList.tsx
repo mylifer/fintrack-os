@@ -205,7 +205,13 @@ export function PreviewList(props: ListProps) {
     if (noParty(r)) return null
     const edit = edits[r.key]
     const cat = catById.get(edit?.categoryId ?? r.categoryId ?? '')
-    if (!cat) return r.status === 'review' || r.status === 'new' ? <span className="text-orange-600">Seçin</span> : null
+    if (!cat) {
+      // "Girme" gibi kayıt oluşturmayan bir karar seçildiyse kategori gerekmez;
+      // turuncu "Seçin" eksik iş varmış gibi gösteriyordu.
+      const si = selectedOption(r, choices)
+      if (si !== null && !r.options[si]?.actions.some(a => a.type === 'create')) return null
+      return r.status === 'review' || r.status === 'new' ? <span className="text-orange-600">Seçin</span> : null
+    }
     const guess = r.categoryGuess && !edit?.categoryId
     return (
       <span className="inline-flex items-center gap-1.5 min-w-0" title={guess ? `${catPath(cat.id)} — tahmin; gerekçesi satırın ayrıntısında` : catPath(cat.id)}>

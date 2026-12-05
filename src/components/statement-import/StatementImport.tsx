@@ -25,7 +25,8 @@ import { decodeCsvBytes, parseCsvRecords } from '@/lib/utils/csv'
 import { isLegacyXls, isZip, readXlsxRows } from '@/lib/utils/xlsx'
 import { useRulesStore } from '@/store/rules.store'
 import { buildImportPlan, type ImportPlan, type PlanRow, type RowOption } from '@/lib/statement-import/classify'
-import { buildAccountPlan, systemBalance } from '@/lib/statement-import/classify-account'
+import { buildAccountPlan } from '@/lib/statement-import/classify-account'
+import { bankDiff, type BankDiff } from '@/lib/statement-import/bank-diff'
 import { sortNewestFirst, withManualOptions } from '@/lib/statement-import/manual-options'
 import { StatementBankIcon } from './StatementCardHeader'
 import { db } from '@/lib/db'
@@ -609,6 +610,8 @@ export function StatementImport() {
   }
 
   if (step === 'done' && done) {
+    // Onaydan sonra kayıtlar store'da: kıyas doğrudan güncel kayıtlarla yapılır
+    const doneDiff = !done.undone && statement ? bankDiff(statement, account, transactions, 0) : null
     return (
       <div className="max-w-lg mx-auto w-full flex flex-col items-center gap-5 py-10 text-center">
         {done.undone ? <IconArrowBackUp className="size-12 text-muted-foreground" /> : <IconCircleCheck className="size-12 text-green-600" />}
@@ -620,6 +623,7 @@ export function StatementImport() {
               : <>{done.created} kayıt eklendi{done.people ? `, ${done.people} yeni alıcı` : ''}{done.deleted ? `, ${done.deleted} kayıt silindi` : ''}{done.patched ? `, ${done.patched} kayıt güncellendi (onay / karşı taraf adı)` : ''}{done.calendar ? '; Kart Takvimi güncellendi' : ''}.</>}
           </div>
         </div>
+        {doneDiff && doneDiff.diff !== 0 && <BankDiffWarning diff={doneDiff} />}
         <div className="flex gap-2 flex-wrap justify-center">
           {!done.undone && <Button variant="secondary" onClick={handleUndo} loading={undoing} className="rounded-xl">Geri al</Button>}
           <Button variant="outline" onClick={reset} className="rounded-xl">Başka ekstre yükle</Button>
@@ -644,15 +648,12 @@ export function StatementImport() {
   const needsOfflineAck = !authoritative && !offlineOk
   const problems = (preview?.problems ?? []).filter(p => p.message !== 'Karar verilmedi')
   const effect = preview ? commitEffect(preview.ops, accountId, existing) : 0
+  const diffDate = statement.type === 'credit_card' ? statement.statementDate : statement.account?.periodEnd
   const s = statement.summary
   // Elle eşlenen vadesiz dökümde bakiye sütunu yoksa bakiye bilinmez: kıyas gösterilmez
   const accountInfo = statement.account && (!statement.mapped || statement.mapped.hasBalance) ? statement.account : null
-  // Vadesiz hesap: sistemdeki bakiye (dönem sonu) ve onaydan sonraki hali, bankayla fark
-  const balance = accountInfo && account && account.type !== 'credit_card' ? (() => {
-    const before = systemBalance(account, transactions, accountInfo.periodEnd)
-    const after = Math.round((before - effect) * 100) / 100
-    return { before, after, diff: Math.round((accountInfo.closingBalance - after) * 100) / 100 }
-  })() : null
+  // Sistemdeki bakiye/borç (kesim tarihi ya da dönem sonu), onaydan sonraki hali ve bankayla fark
+  const balance = bankDiff(statement, account, transactions, preview && diffDate ? commitEffect(preview.ops, accountId, existing, diffDate) : 0)
   const calChanges = calendar?.changes ?? []
   const calValue = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(v, 'd MMM yyyy') : v ?? '—')
 
@@ -788,9 +789,9 @@ export function StatementImport() {
         )}
         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs">
           {balance && (
-            <span className="text-muted-foreground tabular-nums" title="Sistemdeki bakiye dönem sonu itibarıyla; takip dışı hareketler (fon alımı, takip edilmeyen hesaplar) farkı açıklayabilir.">
-              Sistemde dönem sonu bakiyesi {formatCurrency(balance.before)}{balance.after !== balance.before && <> → onaydan sonra {formatCurrency(balance.after)}</>} · bankayla fark{' '}
-              <b className={cn('font-semibold', balance.diff === 0 ? 'text-green-600' : 'text-foreground')}>{formatCurrency(balance.diff)}</b>
+            <span className="text-muted-foreground tabular-nums" title="Sistemdeki rakam kesim tarihi / dönem sonu itibarıyla; ileri tarihli taksitler dahil değil.">
+              {balance.kind === 'card' ? 'Sistemde kesim tarihindeki borç' : 'Sistemde dönem sonu bakiyesi'} {formatCurrency(balance.before)}{balance.after !== balance.before && <> → onaydan sonra {formatCurrency(balance.after)}</>} · bankayla fark{' '}
+              <b className={cn('font-semibold', balance.diff === 0 ? 'text-green-600' : 'text-amber-700 dark:text-amber-400')}>{formatCurrency(balance.diff)}</b>
             </span>
           )}
           {plan && (
@@ -820,6 +821,7 @@ export function StatementImport() {
         )}
       </section>
 
+      {balance && balance.diff !== 0 && !pending && <BankDiffWarning diff={balance} after />}
       {!authoritative && (
         <label className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs">
           <input type="checkbox" checked={offlineOk} onChange={e => setOfflineOk(e.target.checked)} className="mt-0.5 accent-amber-600" />
@@ -946,3 +948,32 @@ export function StatementImport() {
 
 export { STATUS_META }
 export type { PlanRow }
+
+/** Bakiye bankayla tutmuyor: rakamı ve olası nedenleri açıkça söyler.
+ *  Küçük bir fark (ör. 3,25 ₺) bile çoğu zaman eksik bir faiz/vergi satırı ya
+ *  da yanlış girilmiş bir taksittir; sessiz kalırsa aylar sonra limit kayar. */
+function BankDiffWarning({ diff, after }: { diff: BankDiff; after?: boolean }) {
+  const card = diff.kind === 'card'
+  const more = diff.diff > 0
+  return (
+    <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-left text-sm text-amber-800 dark:text-amber-300">
+      <IconAlertTriangle className="size-4 mt-0.5 shrink-0" />
+      <div className="flex flex-col gap-1">
+        <span className="font-semibold tabular-nums">
+          {card ? 'Kart borcun' : 'Hesap bakiyen'} {after ? 'onaydan sonra da ' : ''}bankayla tutmuyor: fark {formatCurrency(Math.abs(diff.diff))}
+        </span>
+        <span className="text-xs tabular-nums">
+          {formatDate(diff.date)} itibarıyla banka {formatCurrency(diff.bank)}, sistem {formatCurrency(diff.after)} diyor.{' '}
+          {card
+            ? more
+              ? 'Sistemde eksik bir harcama, faiz/vergi satırı ya da taksit olabilir.'
+              : 'Sistemde fazladan ya da iki kez girilmiş bir kayıt, girilmemiş bir ödeme/iade olabilir.'
+            : more
+              ? 'Sistemde eksik bir giriş ya da fazla bir çıkış olabilir.'
+              : 'Sistemde eksik bir çıkış ya da fazla bir giriş olabilir.'}
+          {' '}{'Taksitli bir iade varsa Ayarlar → Veri Yönetimi’ndeki onarımlara da bak.'}
+        </span>
+      </div>
+    </div>
+  )
+}
