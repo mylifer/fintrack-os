@@ -702,6 +702,31 @@ describe('taksitli iadeyi tek iadeye çevirme ve tutarı düzeltme', () => {
     expect([next.status, next.kind]).toEqual(['exists', 'lump'])
   })
 
+  it('tek iade, kullanıcı seçmeden asıl alıma bağlı gelir (tutar birebir tutmasa da)', () => {
+    const p = plan([back(1, '2026-10-08')], hist)
+    const r = p.rows[0]
+    const c = commit(p, hist, { [r.key]: r.recommended! })
+    expect(c.problems).toEqual([])
+    expect(created(c.ops).map(t => [t.amount, t.refundOfId, t.categoryId, t.description])).toEqual([[-3658, 'a1', 'c-ev', '[İade] Amazon']])
+  })
+
+  it('sistemdeki taksitli alımın iadesi grubun 1. taksidine bağlanır', () => {
+    const buy = [1, 2, 3].map(k => tx({ id: `b${k}`, amount: 1500, date: addMonthsIso('2026-08-18', k - 1), isInstallment: true, installIndex: k, installTotal: 3, installGroupId: 'B', merchant: 'IYZICO *AMAZON.COM.T', categoryId: 'c-ev', description: 'Amazon' }))
+    const p = plan([back(1, '2026-10-08')], buy)
+    const r = p.rows[0]
+    const c = commit(p, buy, { [r.key]: r.recommended! })
+    expect(c.problems).toEqual([])
+    expect(created(c.ops).map(t => t.refundOfId)).toEqual(['b1'])
+  })
+
+  it('aynı işyerinden alım yoksa bağ önerilmez', () => {
+    const other = [tx({ id: 'o1', amount: 5000, date: '2026-09-18', merchant: 'MIGROS KADIKOY', description: 'Migros' })]
+    const p = plan([back(1, '2026-10-08')], other)
+    const r = p.rows[0]
+    const c = commit(p, other, { [r.key]: r.recommended! }, { [r.key]: { categoryId: 'c-ev' } })
+    expect(created(c.ops).map(t => t.refundOfId)).toEqual([undefined])
+  })
+
   it('sistemde taksitli duran iade, taksitleri silinip tek iadeye çevrilir', () => {
     const group = [1, 2, 3].map(k => tx({ id: `g${k}`, amount: -1219.34, date: addMonthsIso('2026-10-08', k - 1), isInstallment: true, installIndex: k, installTotal: 3, installGroupId: 'G', categoryId: 'c-ev', description: '[İade] Amazon', refundOfId: k === 1 ? 'a1' : undefined }))
     const all = [...hist, ...group]

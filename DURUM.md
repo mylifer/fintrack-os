@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #136, hepsi canlıda)
+### Son oturumlar (PR #101 – #138, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -81,6 +81,20 @@ toplamı kategori tutarına eşit, testli).
 - Ekstre yükleme telefonda uçtan uca test edildi (`e2e/mobile-statement.spec.ts`).
   Bulunan tek sorun: yuvarlak "+" düğmesi onay çubuğunun üstüne biniyordu;
   `/ekstre-yukle`'de gizlendi.
+
+**#138 — ekstre kıyası, iade bağı, mobil düzeltmeler**
+- Ekstre Yükle bankayla kıyas: kartta da (kesim tarihindeki borç ↔ dönem
+  borcu) yapılıyor; fark varsa önizlemede (kararlar bitince) ve sonuç
+  ekranında turuncu uyarı (`src/lib/statement-import/bank-diff.ts`,
+  `BankDiffWarning`). Kıyasa yalnız kesim tarihine kadarki kayıtlar girer
+  (`commitEffect(..., upTo)`); ileri taksitler hariç.
+- "Tek iade olarak gir" asıl alıma bağlı gelir: aynı işyerinin adaylarından
+  ilki (tutarı tutan, yoksa en yakın tarihli); sistemdeki taksitli alımda grubun
+  1. taksidine. Aday yoksa bağ yok. Kullanıcı satırda değiştirebilir.
+- Önizlemede "Girme" seçilen satır artık turuncu "Seçin" göstermiyor.
+- Telefonda Tahmin'in üç toplam kartı tek satırlık oldu; Ödeme Takibi'ndeki
+  "ödeme gününü gir" düğmesi kelime kelime kırılmıyor. Kart Takvimi ve
+  Ödeme Takibi telefonda gezildi, başka sorun görülmedi.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
@@ -240,7 +254,9 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 
 - Onarım, işaretleri karışık grupları yakalar. Hepsi aynı yönde ama **tutarı**
   yanlış olan bir grup varsa yakalamaz.
-- "Tek iade olarak gir" seçeneği, iadeyi asıl alıma otomatik bağlamıyor (tutarlar
-  birebir eşleşmediği için); kullanıcı aday listesinden seçmeli.
+- "Tek iade olarak gir" aynı işyerinden alım bulamazsa bağ önermez; o zaman
+  kullanıcı "Diğer…" listesinden seçer.
+- Kart kıyası, açılış bakiyesi gelecek taksitleri de içeren bir kartta sahte
+  fark gösterebilir (gerçek veride denenmedi).
 - Bu geliştirme ortamından uygulamanın canlı adresine erişilemiyor (ağ politikası).
   Üretim deploy'u yalnız Vercel'in GitHub'a bildirdiği durumla doğrulanıyor.

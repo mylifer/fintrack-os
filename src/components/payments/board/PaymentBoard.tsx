@@ -237,12 +237,12 @@ export function PaymentBoard() {
                         key={t.key}
                         type="button"
                         onClick={() => openSettings(t)}
-                        className="inline-flex items-center gap-2 h-8 pl-1.5 pr-3 rounded-lg border border-border bg-background text-[12.5px] font-medium hover:bg-secondary transition-colors"
+                        className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 min-h-8 max-w-full py-1 pl-1.5 pr-3 rounded-lg border border-border bg-background text-left text-[12.5px] font-medium hover:bg-secondary transition-colors"
                       >
-                        <TargetMark target={t} size="xs" />
-                        {t.name}
-                        {found > 0 && <span className="text-muted-foreground">· {found} ödeme bulundu</span>}
-                        <span className="text-amber-600">· ödeme gününü gir</span>
+                        {/* Dar ekranda parçalar kelime kelime kırılmasın: her biri tek satır, gerekirse alt satıra geçer */}
+                        <span className="inline-flex items-center gap-2 whitespace-nowrap"><TargetMark target={t} size="xs" />{t.name}</span>
+                        {found > 0 && <span className="text-muted-foreground whitespace-nowrap">· {found} ödeme bulundu</span>}
+                        <span className="text-amber-600 whitespace-nowrap">· ödeme gününü gir</span>
                       </button>
                     )
                   })}
