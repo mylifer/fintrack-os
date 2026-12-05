@@ -10,6 +10,7 @@ import { collapseInstallments } from '@/lib/utils/installments'
 import { expandByCategory } from '@/lib/utils/categorySplits'
 import { baseAmount } from '@/lib/utils/fx'
 import { toMajor, toMinor } from '@/lib/utils/money'
+import { useAccountPalette } from '@/lib/hooks/useAccountPalette'
 import type { Account, Transaction } from '@/types'
 
 /* ── Hesap detayının içgörü sütunu ──────────────────────────────────────────
@@ -34,8 +35,10 @@ import type { Account, Transaction } from '@/types'
    • Tutarlar formatCurrency ile basılır → "Tutarları gizle" açıkken maskelenir;
      grafiğin kısa etiketleri de areAmountsHidden ile gizlenir. */
 
+/* Renkler hesabın banka logosundan gelir (useAccountPalette, kullanıcı talebi
+   Ara 2026): palet[0] ana renk (aylık grafik, taksit halkası), kategoriler
+   sırayla paletin renklerini alır. "Diğer" nötr gri kalır: bir kategori değil. */
 const OTHER_COLOR = '#94a3b8'
-const ACCENT = '#5b4cff'
 const TOP_CATEGORIES = 4
 const MAX_PLANS = 5
 const TOP_EXPENSES = 5
@@ -65,6 +68,8 @@ export function AccountInsights({
   const categories = useCategoryStore(s => s.categories)
   const openModal  = useUIStore(s => s.openModal)
   const todayStr = today()
+  const palette  = useAccountPalette(account)
+  const accent   = palette[0]
 
   // GİDER ile aynı taban (bkz. AccountDetailClient → calcPeriodFlow(reportAccountTxs))
   const spend = useMemo(
@@ -84,16 +89,16 @@ export function AccountInsights({
       minorById.set(key, (minorById.get(key) ?? 0) + toMinor(baseAmount(t)))
     }
     const list = [...minorById.entries()].filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1])
-    const top = list.slice(0, TOP_CATEGORIES).map(([id, m]) => ({
+    const top = list.slice(0, TOP_CATEGORIES).map(([id, m], i) => ({
       id, minor: m,
       name:  byId.get(id)?.name ?? 'Kategorisiz',
-      color: byId.get(id)?.color ?? OTHER_COLOR,
+      color: palette[i % palette.length],
     }))
     const restMinor = list.slice(TOP_CATEGORIES).reduce((s, [, m]) => s + m, 0)
     return restMinor > 0
       ? [...top, { id: '_other', minor: restMinor, name: 'Diğer', color: OTHER_COLOR }]
       : top
-  }, [spend, categories])
+  }, [spend, categories, palette])
   const catMinor = cats.reduce((s, c) => s + c.minor, 0)
 
   // En yüksek 5 harcama (GİDER ile aynı taban; taksitli alım tek kalem)
@@ -222,7 +227,7 @@ export function AccountInsights({
                     </span>
                     {/* Tutarın en büyüğe oranı — sıralamayı bir bakışta okutur */}
                     <span className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                      <span className="block h-full rounded-full" style={{ width: `${Math.max(4, (minor / topMax) * 100)}%`, background: cat?.color ?? ACCENT }} />
+                      <span className="block h-full rounded-full" style={{ width: `${Math.max(4, (minor / topMax) * 100)}%`, background: (cat && cats.find(c => c.id === cat.id)?.color) || accent }} />
                     </span>
                     <span className="truncate text-xs text-muted-foreground">
                       {formatDate(tx.date.slice(0, 10), 'd MMM')}
@@ -248,7 +253,7 @@ export function AccountInsights({
                   <span className="text-xs font-semibold tabular-nums text-muted-foreground">{shortAmount(v)}</span>
                   <span
                     className="w-full max-w-12 rounded-lg"
-                    style={{ height: `${Math.max(4, Math.round((b.minor / maxBucket) * 90))}px`, background: ACCENT, opacity: b.minor === maxBucket ? 1 : 0.45 }}
+                    style={{ height: `${Math.max(4, Math.round((b.minor / maxBucket) * 90))}px`, background: accent, opacity: b.minor === maxBucket ? 1 : 0.45 }}
                     aria-label={`${b.title}: ${formatCurrency(v)}`}
                     role="img"
                   />
@@ -281,7 +286,7 @@ export function AccountInsights({
                   >
                     <svg width={46} height={46} viewBox="0 0 46 46" className="flex-none" aria-hidden="true">
                       <circle cx="23" cy="23" r={r} fill="none" stroke="currentColor" strokeOpacity=".15" strokeWidth="5" />
-                      <circle cx="23" cy="23" r={r} fill="none" stroke={ACCENT} strokeWidth="5" strokeLinecap="round"
+                      <circle cx="23" cy="23" r={r} fill="none" stroke={accent} strokeWidth="5" strokeLinecap="round"
                         strokeDasharray={`${(p.done / p.n) * c} ${c}`} transform="rotate(-90 23 23)" />
                       <text x="23" y="27" textAnchor="middle" fontSize="12" fontWeight="700" fill="currentColor">{p.done}/{p.n}</text>
                     </svg>

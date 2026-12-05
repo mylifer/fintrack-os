@@ -49,6 +49,23 @@ export function getBankDomain(name: string): string | null {
   return getBankBrand(name)?.domain ?? null
 }
 
+/** Hesabın gösterilen ikonu: kendi ikonu → uygulamayla gelen banka logosu →
+ *  (çevrimiçi logolar açıksa) banka favicon'u. Avatar ve hesap paleti
+ *  (useAccountPalette) aynı görseli okusun diye tek yerde. */
+export function resolveAccountIcon(
+  account: { name: string; icon?: string }, onlineLogos: boolean,
+): { src: string | null; ownIcon: string | null; bundled: string | null } {
+  // Emoji (eski sürümlerin 🏦 / 💳 varsayılanı) görsel adresi değildir; yok sayılır.
+  const icon = account.icon && isImageSrc(account.icon) ? account.icon : null
+  const ownIcon = icon && (onlineLogos || icon.startsWith('data:')) ? icon : null
+  const brand = getBankBrand(account.name)
+  const bundled = brand?.logo ?? null
+  const src = ownIcon
+    ?? bundled
+    ?? (onlineLogos && brand ? `https://www.google.com/s2/favicons?domain=${brand.domain}&sz=128` : null)
+  return { src, ownIcon, bundled }
+}
+
 const SIZES = {
   xs: { box: 'w-5 h-5',    text: 'text-[8px]',  pad: 'p-[2px]' },
   sm: { box: 'w-8 h-8',    text: 'text-[10px]', pad: 'p-1.5' },
@@ -69,14 +86,7 @@ export function AccountAvatar({ account, size = 'md', className = '' }: Props) {
   // Gizlilik tercihi kapalıyken dış adres yüklenmez: yalnız cihazda gömülü
   // (data:) ikon kalır; banka favicon'u ve kullanıcının girdiği URL atlanır.
   const onlineLogos = usePrivacyStore(s => s.onlineLogos)
-  // Emoji (eski sürümlerin 🏦 / 💳 varsayılanı) görsel adresi değildir; yok sayılır.
-  const icon = account.icon && isImageSrc(account.icon) ? account.icon : null
-  const ownIcon = icon && (onlineLogos || icon.startsWith('data:')) ? icon : null
-  const brand = getBankBrand(account.name)
-  const bundled = brand?.logo ?? null
-  const iconSrc = ownIcon
-    ?? bundled
-    ?? (onlineLogos && brand ? `https://www.google.com/s2/favicons?domain=${brand.domain}&sz=128` : null)
+  const { src: iconSrc, ownIcon, bundled } = resolveAccountIcon(account, onlineLogos)
 
   return (
     <LogoTile
