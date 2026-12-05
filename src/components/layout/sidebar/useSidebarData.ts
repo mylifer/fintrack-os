@@ -12,7 +12,8 @@ import {
 } from '@/store'
 import { calcNetWorth, calcTotalAssets, calcDebtBurden, calcDebtBurdenAsOf, calcPendingInstallments, computeTransactionEffect, isPosted, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
 import { computeHoldings, getAssetPrice, GOLD_GRAMS } from '@/store/investment.store'
-import { historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
+import { fxPricesAt, historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
+import { useFxHistories } from '@/lib/hooks/useFxHistories'
 import { currentMonthYear, prevMonth, monthRange } from '@/lib/utils/date'
 import { useCountUp } from '@/lib/hooks/useCountUp'
 import { toMinor } from '@/lib/utils/money'
@@ -42,6 +43,10 @@ export function useSidebarData() {
   const totalWealth     = calcNetWorth(accounts, prices) + investValue - debtBurden
   const animTotalWealth = useCountUp(totalWealth)
 
+  // Yabancı paralı hesapların geçen ay sonundaki kuru için seri (bkz. fxPricesAt)
+  const prevMonthRange = monthRange(prevMonth(currentMonthYear()))
+  const histories = useFxHistories(accounts.map(a => a.currency), prevMonthRange.from)
+
   const trendAmount = useMemo(() => {
     const cutoff = monthRange(prevMonth(currentMonthYear())).to
     const prevTxs = transactions.filter(t => isPosted(t, cutoff))
@@ -49,7 +54,6 @@ export function useSidebarData() {
       ...a,
       balance: a.initialBalance + computeTransactionEffect(a, prevTxs),
     }))
-    const prevAccountNetWorth = calcNetWorth(prevAccounts, prices)
     const prevInvestTxs = investTxs.filter(t => t.date <= cutoff)
     // investValue ile AYNI kapı: fiyatlar yokken bugünkü değer 0 sayılıyor;
     // geçen ay fundPrices'la fiyatlanırsa trend sahte bir düşüş gösterirdi.
@@ -66,8 +70,13 @@ export function useSidebarData() {
     const priceAtCutoff = makePriceAt({
       goldGrams: GOLD_GRAMS,
       liveOf: asset => (prices ? getAssetPrice(asset, prices, fundPrices) : 0),
-      histories: historiesFromCache(),
+      // Önbellek her hesapta taze okunur (grafik sonradan seri yazmış olabilir);
+      // `histories` yeni bir kur serisi düşünce yeniden hesaplatır.
+      histories: { ...histories, ...historiesFromCache() },
     })
+    // Hesaplar da geçen ay sonundaki KURLA: dolar hesabındaki 1.000 $ kur
+    // 34 → 36 olunca bugün 2.000 ₺ fazla eder; bu fark kıyasta görünmeli.
+    const prevAccountNetWorth = calcNetWorth(prevAccounts, prices && fxPricesAt(prices, priceAtCutoff, cutoff))
     const prevInvestValue = prices
       ? computeHoldings(prevInvestTxs, prices, fundPrices)
           .reduce((s, h) => s + h.quantity * priceAtCutoff(h.asset, cutoff), 0)
@@ -75,7 +84,7 @@ export function useSidebarData() {
     // Geçen ayın yükümlülüğü de o tarihe göre (bkz. calcDebtBurdenAsOf).
     const prevBurden = calcDebtBurdenAsOf(debts, prevTxs, cutoff)
     return totalWealth - (prevAccountNetWorth + prevInvestValue - prevBurden)
-  }, [accounts, transactions, investTxs, prices, fundPrices, totalWealth, debts])
+  }, [accounts, transactions, investTxs, prices, fundPrices, totalWealth, debts, histories])
 
   // Geçen ay sıfır (veya yoksa) yüzde tanımsız — oran yerine yalnızca tutar gösterilir.
   const prevWealth = totalWealth - trendAmount

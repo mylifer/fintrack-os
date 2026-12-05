@@ -100,3 +100,21 @@ export function makePriceAt({ goldGrams, liveOf, histories }: PriceAtOptions) {
     return rawPriceAt(points, date) * mult * scale
   }
 }
+
+/** Kurları (USD/EUR/GBP) `date` günündeki değerle değiştirilmiş fiyat seti.
+ *  "Geçen aya göre" kıyasında yabancı paralı hesapların geçen ayki bakiyesi
+ *  GEÇEN AYIN kuruyla TL'ye çevrilir; aksi halde bugünkü kurla çevrilen iki
+ *  bakiye arasında kur farkı hiç görünmüyordu (dolar %5 yükselse bile kıyas
+ *  sıfır). Seri yoksa canlı kur kalır (makePriceAt'in yedeği). */
+export function fxPricesAt<P extends { usdTry: number; eurTry: number; gbpTry: number }>(
+  prices: P,
+  priceAt: (asset: InvestmentAsset, date: string) => number,
+  date: string,
+): P {
+  return {
+    ...prices,
+    usdTry: priceAt('USD', date) || prices.usdTry,
+    eurTry: priceAt('EUR', date) || prices.eurTry,
+    gbpTry: priceAt('GBP', date) || prices.gbpTry,
+  }
+}

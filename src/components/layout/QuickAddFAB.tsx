@@ -1,12 +1,18 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useUIStore, useWorkspaceStore, selectActiveReadOnly } from '@/store'
 
 export function QuickAddFAB() {
   const openModal = useUIStore(s => s.openModal)
   // Salt okuma alanında (0028) gizli — kilit yine engine'de
   const readOnly  = useWorkspaceStore(selectActiveReadOnly)
+  const pathname  = usePathname()
   if (readOnly) return null
+  // Ekstre Yükle'nin kendi alt onay çubuğu var (Devam et, Onayla ve gir,
+  // Sıradaki); telefonda yuvarlak düğme onların üstüne biniyordu. Başlıktaki
+  // "+ İşlem" düğmesi orada zaten duruyor.
+  if (pathname.startsWith('/ekstre-yukle')) return null
 
   return (
     <button

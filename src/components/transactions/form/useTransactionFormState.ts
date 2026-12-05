@@ -53,13 +53,12 @@ export function useTransactionFormState({
   // Sign of the amount. Always +1 except when editing a refund (negative
   // expense), where we preserve the negative so a save doesn't flip it positive.
   const [amountSign, setAmountSign] = useState(() => isEdit && editingTx && editingTx.amount < 0 ? -1 : 1)
-  // Faiz stopajı: girilen tutar net (bankanın yatırdığı) mı brüt mü; oran
-  // null = hesabın mevduat stopajı / varsayılan. Düzenlemede kayıtlı satır
-  // brüttür ve oran kayıtlı stopajdan geri çıkarılır.
-  const [interestMode, setInterestMode] = useState<'net' | 'gross'>(() => {
-    if (!isEdit || !editingTx) return 'net'
-    return 'gross'
-  })
+  // Faiz stopajı: girilen tutar brüt faiz mi, bankanın yatırdığı net mi; oran
+  // null = hesabın mevduat stopajı / varsayılan. Varsayılan BRÜT: bankalar
+  // kazanılan faizi brüt gösterip stopajı ayrı keser (22,27 brüt → 3,90
+  // stopaj). Net varsayılanı brütü net sanıp stopajı fazla çıkarıyordu (4,72).
+  // Düzenlemede kayıtlı satır zaten brüttür.
+  const [interestMode, setInterestMode] = useState<'net' | 'gross'>('gross')
   const [interestRateStr, setInterestRateStr] = useState<string | null>(() => {
     if (!isEdit || !editingTx) return null
     const tax = useTransactionStore.getState().transactions.find(t => t.id === interestTaxId(editingTx.id))

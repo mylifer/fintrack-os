@@ -11,7 +11,9 @@ import {
 import { format, parseISO, startOfMonth, subDays, differenceInDays } from 'date-fns'
 import { calcNetWorth, calcTotalAssets, calcPeriodFlow, calcDebtBurden, calcDebtBurdenAsOf, computeTransactionEffect, isPosted, isRealizedInvestmentPnlTx, resolveBudgetCategories } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
-import { computeHoldings } from '@/store/investment.store'
+import { computeHoldings, getAssetPrice, GOLD_GRAMS } from '@/store/investment.store'
+import { fxPricesAt, historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
+import { useFxHistories } from '@/lib/hooks/useFxHistories'
 import { tefasCodesIn } from '@/lib/tefas'
 import { calcFundPeriodGain, type FundPricePoint } from '@/lib/utils/fund-period-gain'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
@@ -283,6 +285,7 @@ export default function DashboardPage() {
     // ('önceki dönemden') farkı aynı temele göre hesaplanır.
     return calcPeriodFlow(flowTxs, prevRange.from, prevRange.to)
   }, [flowTxs, prevRange])
+  const fxHistories = useFxHistories(accounts.map(a => a.currency), prevRange?.from ?? null)
   const prevWorth = useMemo(() => {
     if (!prevRange) return null
     const prevTxs = transactions.filter(t => isPosted(t, prevRange.to))
@@ -291,15 +294,27 @@ export default function DashboardPage() {
       balance: a.initialBalance + computeTransactionEffect(a, prevTxs),
     }))
     const prevInvestTxs = investTxs.filter(t => t.date <= prevRange.to)
-    const prevInvestValue = computeHoldings(prevInvestTxs, prices, fundPrices).reduce((s, h) => s + h.currentValue, 0)
+    // Önceki dönem, kenar çubuğundaki "geçen aya göre" ile AYNI kuralla
+    // değerlenir: portföy ve yabancı paralı hesaplar o tarihteki fiyat/kurla
+    // (seri yoksa canlı fiyat). Bugünkü fiyatla değerleme fiyat ve kur
+    // hareketini kıyastan tamamen düşürüyordu.
+    const priceAt = makePriceAt({
+      goldGrams: GOLD_GRAMS,
+      liveOf: asset => (prices ? getAssetPrice(asset, prices, fundPrices) : 0),
+      histories: { ...fxHistories, ...historiesFromCache() },
+    })
+    const prevInvestValue = prices
+      ? computeHoldings(prevInvestTxs, prices, fundPrices).reduce((s, h) => s + h.quantity * priceAt(h.asset, prevRange.to), 0)
+      : 0
+    const prevPrices = prices && fxPricesAt(prices, priceAt, prevRange.to)
     // Önceki dönemin yükümlülüğü de O TARİHE göre: bugünden geriye yürünür,
     // yoksa trend oku borcu iki kez saymış olur.
     const prevBurden = calcDebtBurdenAsOf(allDebts, prevTxs, prevRange.to)
     return {
-      netWorth: calcNetWorth(prevAccounts, prices) + prevInvestValue - prevBurden,
-      totalAssets: calcTotalAssets(prevAccounts, prices) + prevInvestValue,
+      netWorth: calcNetWorth(prevAccounts, prevPrices) + prevInvestValue - prevBurden,
+      totalAssets: calcTotalAssets(prevAccounts, prevPrices) + prevInvestValue,
     }
-  }, [accounts, transactions, investTxs, prices, fundPrices, prevRange, allDebts])
+  }, [accounts, transactions, investTxs, prices, fundPrices, prevRange, allDebts, fxHistories])
 
   // Son eklenenler: işlem tarihinden bağımsız, ekleme zamanına (createdAt) göre
   const recent  = useMemo(
