@@ -479,6 +479,8 @@ export const COL_DEFS: Record<'statement' | 'twoLine', Partial<Record<AltCol, Co
     out:  { label: 'Çıkan',         width: 'minmax(112px,0.9fr)', minW: 112, align: 'right', headPad: 'px-3' },
     in:   { label: 'Giren',         width: 'minmax(112px,0.9fr)', minW: 112, align: 'right', headPad: 'px-3' },
     bal:  { label: 'Güncel Bakiye', width: 'minmax(130px,1fr)',   minW: 130, align: 'right', headPad: 'px-3' },
+    // Yalnız sıkı (dense) tabloda: Çıkan/Giren yerine tek Tutar sütunu
+    amount: { label: 'Tutar',       width: 'minmax(120px,0.8fr)', minW: 120, align: 'right', headPad: 'px-3' },
   },
   twoLine: {
     // İşlem hücresi: 52 px ikon alanı + metin; başlık metinle hizalı (52 + 4).
@@ -499,7 +501,7 @@ export function altMinWidth(variant: 'statement' | 'twoLine', cols: readonly Alt
 
 const AltTxRow = memo(function AltTxRow({
   variant, cols, tx, cat, account, toAccount, recipient, balanceAfter, balanceCurrency, projected, future,
-  openModal, removeTx, selectable, selected, onToggleSelect, focused, purchaseTotal, primaryAccountId,
+  openModal, removeTx, selectable, selected, onToggleSelect, focused, purchaseTotal, primaryAccountId, dense,
 }: {
   variant: 'statement' | 'twoLine'
   cols: readonly AltCol[]
@@ -520,6 +522,9 @@ const AltTxRow = memo(function AltTxRow({
   focused?: boolean
   purchaseTotal?: number
   primaryAccountId?: string
+  /** Sıkı tablo (detay sayfaları): 36 px tek satır, ikon/rozet/alt satır yok,
+   *  karo yerine ince ayırıcı çizgi. */
+  dense?: boolean
 }) {
   const flow = accountFlowMinor(tx, primaryAccountId)
   const abs = formatCurrency(Math.abs(flow) / 100, tx.currency)
@@ -542,14 +547,22 @@ const AltTxRow = memo(function AltTxRow({
   // ince aksan halkası; bitişik seçimler boşluk sayesinde tek blokta erimez.
   const bg = selected ? 'bg-[var(--batch-accent-soft)] ring-1 ring-inset ring-[var(--batch-accent)]/40'
     : future ? 'bg-sky-500/[0.07] hover:bg-sky-500/[0.11] dark:bg-sky-400/[0.07] dark:hover:bg-sky-400/[0.11]'
+    : dense ? 'hover:bg-muted/60 dark:hover:bg-white/[0.05]'
     : 'bg-muted/50 hover:bg-muted dark:bg-white/[0.035] dark:hover:bg-white/[0.06]'
+  const py = dense ? 'py-0' : 'py-2'
   const dash = <span className="text-sm text-muted-foreground/25">—</span>
-  const purchase = purchaseTotal !== undefined ? (
+  const purchase = !dense && purchaseTotal !== undefined ? (
     <div className="text-sm tabular-nums text-muted-foreground/70 leading-tight truncate">
       {installmentLabel(tx)} · Alım {formatCurrency(purchaseTotal, tx.currency)}
     </div>
   ) : null
-  const catPill = cat ? (
+  const catPill = cat && dense ? (
+    <Link href={`/categories/${cat.id}`} className="inline-flex items-center gap-1.5 min-w-0 max-w-full text-sm text-muted-foreground hover:text-foreground transition-colors">
+      <span className="h-[7px] w-[7px] rounded-full flex-shrink-0" style={{ background: cat.color }} />
+      <span className="truncate">{cat.name}</span>
+      <SplitCountBadge tx={tx} />
+    </Link>
+  ) : cat ? (
     <Link
       href={`/categories/${cat.id}`}
       className="inline-flex items-center gap-1.5 max-w-full rounded-full border border-border bg-[#f2f2f0] px-2 py-0.5 hover:bg-[#ebebe8] transition-all group/link dark:bg-[#1c1c1c] dark:hover:bg-[#232323] dark:border-[#262626]"
@@ -564,29 +577,29 @@ const AltTxRow = memo(function AltTxRow({
   const cell = (c: AltCol): ReactNode => {
     switch (c) {
       case 'date': return (
-        <div key={c} className="px-3 py-2 flex items-center">
+        <div key={c} className={`px-3 ${py} flex items-center`}>
           <span className={`text-sm tabular-nums whitespace-nowrap ${future ? 'font-bold text-sky-600 dark:text-sky-400' : 'text-muted-foreground'}`}>
             {formatDate(tx.date, sameYear ? 'd MMM' : 'd MMM yy')}
           </span>
         </div>
       )
       case 'desc': return (
-        <div key={c} className="px-3 py-2 flex items-center gap-2 min-w-0 overflow-hidden">
-          <TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} />
+        <div key={c} className={`px-3 ${py} flex items-center gap-2 min-w-0 overflow-hidden`}>
+          {!dense && <TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} />}
           <div className="min-w-0 overflow-hidden">
             <TxTitle tx={tx} projected={projected} />
             {purchase}
-            {other && !(neutralXfer && showAccountCol) && <div className="text-sm text-muted-foreground/70 leading-tight truncate">{flow > 0 ? '←' : '→'} {other.name}</div>}
-            <TagBadges tags={tx.tags} className="mt-1" />
+            {!dense && other && !(neutralXfer && showAccountCol) && <div className="text-sm text-muted-foreground/70 leading-tight truncate">{flow > 0 ? '←' : '→'} {other.name}</div>}
+            {!dense && <TagBadges tags={tx.tags} className="mt-1" />}
           </div>
         </div>
       )
       case 'tx': return (
         <div key={c} className="flex items-center min-w-0">
-          <div className="flex w-[52px] flex-shrink-0 items-center justify-center py-2">
+          <div className={`flex w-[52px] flex-shrink-0 items-center justify-center ${py}`}>
             <span className="flex size-9 items-center justify-center rounded-xl bg-muted"><TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} /></span>
           </div>
-          <div className="min-w-0 py-2 pl-1 pr-3">
+          <div className={`min-w-0 ${py} pl-1 pr-3`}>
             <div className="flex items-baseline gap-1.5 min-w-0">
               {future && <span className="flex-shrink-0 text-sm font-bold tabular-nums text-sky-600 dark:text-sky-400">{formatDate(tx.date, 'd MMM')}</span>}
               <div className="min-w-0"><TxTitle tx={tx} projected={projected} /></div>
@@ -598,7 +611,7 @@ const AltTxRow = memo(function AltTxRow({
         </div>
       )
       case 'acc': return (
-        <div key={c} className="px-2 py-2 flex items-center min-w-0 overflow-hidden">
+        <div key={c} className={`px-2 ${py} flex items-center min-w-0 overflow-hidden`}>
           {account ? (
             <div className="flex flex-col min-w-0 max-w-full text-sm text-foreground/80">
               <Link href={`/accounts/${account.id}`} className="inline-flex items-center gap-2 min-w-0 hover:text-foreground transition-colors">
@@ -606,7 +619,7 @@ const AltTxRow = memo(function AltTxRow({
                 <span className="truncate">{account.name}</span>
               </Link>
               {/* Transferde hedef hesap alt satırda: dar sütunda iki ad yan yana kesiliyordu */}
-              {neutralXfer && toAccount && (
+              {!dense && neutralXfer && toAccount && (
                 <Link href={`/accounts/${toAccount.id}`} className="pl-7 truncate leading-tight text-muted-foreground hover:text-foreground transition-colors">
                   <span aria-label="hesabına">→</span> {toAccount.name}
                 </Link>
@@ -615,19 +628,19 @@ const AltTxRow = memo(function AltTxRow({
           ) : dash}
         </div>
       )
-      case 'cat': return <div key={c} className="px-2 py-2 flex items-center min-w-0 overflow-hidden">{catPill}</div>
+      case 'cat': return <div key={c} className={`px-2 ${py} flex items-center min-w-0 overflow-hidden`}>{catPill}</div>
       case 'out': return (
-        <div key={c} className="px-3 py-2 flex items-center justify-end">
+        <div key={c} className={`px-3 ${py} flex items-center justify-end`}>
           {neutralXfer ? xferAmount : flow < 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-destructive">{abs}</span> : dash}
         </div>
       )
       case 'in': return (
-        <div key={c} className="px-3 py-2 flex items-center justify-end">
+        <div key={c} className={`px-3 ${py} flex items-center justify-end`}>
           {!neutralXfer && flow > 0 ? <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-green-600">{abs}</span> : dash}
         </div>
       )
       case 'amount': return (
-        <div key={c} className="px-3 py-2 flex items-center justify-end">
+        <div key={c} className={`px-3 ${py} flex items-center justify-end`}>
           {neutralXfer ? xferAmount : (
             <span className={`text-sm font-semibold tabular-nums whitespace-nowrap ${flow > 0 ? 'text-green-600' : isXfer ? 'text-foreground/60' : 'text-foreground'}`}>
               {flow > 0 ? '+' : '−'}{abs}
@@ -636,7 +649,7 @@ const AltTxRow = memo(function AltTxRow({
         </div>
       )
       case 'bal': return (
-        <div key={c} className="px-3 py-2 flex items-center justify-end">
+        <div key={c} className={`px-3 ${py} flex items-center justify-end`}>
           {balanceAfter !== undefined ? (
             <span className={`text-sm tabular-nums whitespace-nowrap ${balanceAfter < 0 ? 'font-bold text-foreground' : 'text-muted-foreground'}`}>
               {formatCurrency(balanceAfter, balanceCurrency ?? account?.currency)}
@@ -649,7 +662,7 @@ const AltTxRow = memo(function AltTxRow({
 
   return (
     <div
-      className={['group grid items-center rounded-2xl transition-colors', bg, projected ? 'opacity-60' : '', focused ? FOCUS_ROW_CLASS : ''].join(' ')}
+      className={['group grid items-center transition-colors', dense ? 'h-9 rounded-lg' : 'rounded-2xl', bg, projected ? 'opacity-60' : '', focused ? FOCUS_ROW_CLASS : ''].join(' ')}
       style={{ gridTemplateColumns: altGridTemplate(variant, cols, selectable) }}
     >
       {selectable && (
@@ -658,7 +671,7 @@ const AltTxRow = memo(function AltTxRow({
         </div>
       )}
       {cols.map(cell)}
-      <div className="row-actions px-2 py-2 flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className={`row-actions px-2 ${py} flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity`}>
         <TxRowActions tx={tx} projected={projected} openModal={openModal} removeTx={removeTx} />
       </div>
     </div>
@@ -666,7 +679,9 @@ const AltTxRow = memo(function AltTxRow({
 })
 
 // ── Sürüklenebilir sütun başlıkları (ekstre / liste düzeni) ─────────────────
-function AltHeader({ variant, cols, onReorder, onReset, isDefault, selectAll }: {
+function AltHeader({ variant, cols, onReorder, onReset, isDefault, selectAll, locked }: {
+  /** Sütun sırası sabit (sıkı tablo): sürükle-bırak ve sıfırlama yok. */
+  locked?: boolean
   variant: 'statement' | 'twoLine'
   cols: readonly AltCol[]
   onReorder: (from: AltCol, to: AltCol, after: boolean) => void
@@ -686,9 +701,9 @@ function AltHeader({ variant, cols, onReorder, onReset, isDefault, selectAll }: 
         return (
           <div
             key={c}
-            draggable
-            title="Sürükleyerek taşı"
-            onDragStart={e => { setDrag(c); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c) }}
+            draggable={!locked}
+            title={locked ? undefined : 'Sürükleyerek taşı'}
+            onDragStart={e => { if (locked) return; setDrag(c); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c) }}
             onDragOver={e => {
               if (!drag) return
               e.preventDefault()
@@ -699,18 +714,19 @@ function AltHeader({ variant, cols, onReorder, onReset, isDefault, selectAll }: 
             onDrop={e => { e.preventDefault(); if (drag && over) onReorder(drag, over.id, over.after); end() }}
             onDragEnd={end}
             className={[
-              'group/h relative flex h-full items-center gap-1 cursor-grab active:cursor-grabbing select-none text-xs font-medium text-muted-foreground/70 hover:text-foreground transition-colors',
+              'group/h relative flex h-full items-center gap-1 select-none text-xs font-medium text-muted-foreground/70',
+              locked ? '' : 'cursor-grab active:cursor-grabbing hover:text-foreground transition-colors',
               d.align === 'right' ? 'justify-end' : '', d.headPad, drag === c ? 'opacity-40' : '',
             ].join(' ')}
           >
-            <GripVertical aria-hidden className={`size-3 flex-shrink-0 opacity-0 group-hover/h:opacity-60 transition-opacity ${d.align === 'right' ? '' : '-ml-4'}`} />
+            {!locked && <GripVertical aria-hidden className={`size-3 flex-shrink-0 opacity-0 group-hover/h:opacity-60 transition-opacity ${d.align === 'right' ? '' : '-ml-4'}`} />}
             {d.label}
             {mark && <span aria-hidden className={`pointer-events-none absolute inset-y-2.5 w-0.5 rounded-full bg-foreground ${mark === 'left' ? '-left-px' : '-right-px'}`} />}
           </div>
         )
       })}
       <div className="flex items-center justify-end pr-2">
-        {!isDefault && (
+        {!locked && !isDefault && (
           <button
             type="button"
             onClick={onReset}
@@ -1011,8 +1027,10 @@ function MobileRowActions({ tx, projected, openModal, removeTx }: {
 
 // ── CARDS row (compact minimal) ───────────────────────────────────────────
 const CardTxRow = memo(function CardTxRow({
-  tx, cat, account, crossWs, recipient, family, showAccount, projected, future, openModal, removeTx, focusCategoryIds, focused, mobile, purchaseTotal,
+  tx, cat, account, crossWs, recipient, family, showAccount, projected, future, openModal, removeTx, focusCategoryIds, focused, mobile, purchaseTotal, hideTags,
 }: {
+  /** Sıkı liste (detay sayfaları): etiket rozetleri gösterilmez. */
+  hideTags?: boolean
   tx: Transaction
   cat?: Category
   account?: Account
@@ -1121,7 +1139,7 @@ const CardTxRow = memo(function CardTxRow({
             ))}
           </div>
         )}
-        <TagBadges tags={tx.tags} className="mt-1" />
+        {!hideTags && <TagBadges tags={tx.tags} className="mt-1" />}
       </div>
 
       {/* Amount */}
@@ -1231,6 +1249,11 @@ interface Props {
   framed?: boolean
   /** Hesap detayında tablo yerine ekstre ya da iki satırlı liste (bkz. AltTxRow). */
   tableStyle?: TxTableStyle
+  /** Sıkı tablo — etiket, kişi, kategori, bütçe, abonelik detayları (kullanıcı
+   *  seçimi B1, Ara 2026). Masaüstünde 36 px tek satır; sütunlar sabit: Tarih,
+   *  Açıklama, Hesap, Kategori, Tutar. İkon, etiket rozeti, alt satır ve gün
+   *  başlığı yok. Mobilde kart düzeni değişmez. */
+  dense?: boolean
 }
 
 export function TransactionList({
@@ -1252,12 +1275,13 @@ export function TransactionList({
   focusCategoryIds,
   framed = true,
   tableStyle: tableStyleProp,
+  dense = false,
 }: Props) {
   // Uygulama genelinde TEK işlem listesi: masaüstünde çerçeveli tablo, stil
   // kullanıcının seçtiği Ekstre / Liste (İşlemler ve hesap detayıyla aynı).
   // Çağıran yalnız istisna için layout / framed / tableStyle verir.
   const [userTableStyle] = useAccountListStyle()
-  const tableStyle: TxTableStyle = tableStyleProp ?? userTableStyle
+  const tableStyle: TxTableStyle = dense ? 'statement' : (tableStyleProp ?? userTableStyle)
   // Tablo düzeni 9 sütunlu ve en az ~900px geniştir; telefonda tutar sütunu
   // ekranın dışında kalıyordu. Mobilde her zaman kart düzeni gösterilir —
   // çağıran sayfa "table" dese bile (bkz. useIsMobile).
@@ -1428,8 +1452,10 @@ export function TransactionList({
   const altVariant = tableStyle === 'twoLine' ? 'twoLine' : 'statement'
   const altOrder: readonly AltCol[] = altVariant === 'twoLine' ? twoCols : stmtCols
   const altCols: readonly AltCol[] = useMemo(
-    () => visibleAltCols(altOrder, { showAccount, showBalance: !!primaryAccountId }),
-    [altOrder, showAccount, primaryAccountId],
+    () => dense
+      ? (['date', 'desc', ...(showAccount ? ['acc'] as const : []), 'cat', 'amount'] as AltCol[])
+      : visibleAltCols(altOrder, { showAccount, showBalance: !!primaryAccountId }),
+    [dense, altOrder, showAccount, primaryAccountId],
   )
   const altIsDefault = altOrder.join() === (altVariant === 'twoLine' ? TWO_DEFAULT : STMT_DEFAULT).join()
   const reorderAlt = useCallback((from: AltCol, to: AltCol, after: boolean) => {
@@ -1446,6 +1472,7 @@ export function TransactionList({
       if (r.kind === 'section') return 44
       if (r.kind === 'header')  return 52
       if (r.compact)            return 34
+      if (dense && view === 'table') return 37
       return view === 'table' ? 64 : isMobile ? 64 : 60
     },
     overscan: 12,
@@ -1516,7 +1543,7 @@ export function TransactionList({
                   </div>
                 ) : null
                 if (tableStyle !== 'ledger') {
-                  return <AltHeader variant={altVariant} cols={altCols} onReorder={reorderAlt} onReset={resetAlt} isDefault={altIsDefault} selectAll={selectAll} />
+                  return <AltHeader variant={altVariant} cols={altCols} onReorder={reorderAlt} onReset={resetAlt} isDefault={altIsDefault} selectAll={selectAll} locked={dense} />
                 }
                 return (
                   <>
@@ -1579,8 +1606,9 @@ export function TransactionList({
                     ) : row.kind === 'header' ? (
                       <div className={row.dateIdx > 0 ? 'pt-5 pb-2' : 'pt-2 pb-2'} style={{ paddingLeft: dayLabelInset, paddingRight: 12 }}><DayLabel date={row.date} future={row.future} /></div>
                     ) : tableStyle !== 'ledger' ? (
-                      <div className="pl-2 py-0.5" style={{ paddingRight: padR }}>
+                      <div className={dense ? 'pl-2 border-b border-border/50' : 'pl-2 py-0.5'} style={{ paddingRight: padR }}>
                         <AltTxRow
+                          dense={dense}
                           variant={tableStyle}
                           cols={altCols}
                           tx={row.tx}
@@ -1680,6 +1708,7 @@ export function TransactionList({
                     removeTx={removeTx}
                     focusCategoryIds={focusCategoryIds}
                     mobile={isMobile}
+                    hideTags={dense}
                   />
                 )}
               </div>

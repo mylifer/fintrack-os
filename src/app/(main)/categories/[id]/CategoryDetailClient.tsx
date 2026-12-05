@@ -373,6 +373,7 @@ export default function CategoryDetailClient({ id }: Props) {
       {/* Standart işlem tablosu (İşlemler sayfasıyla aynı: çerçeve + Ekstre/Liste) */}
       <div className="flex-1 px-4 pt-4 pb-28 lg:px-6 lg:pb-6">
         <TransactionList
+          dense
           heightClass="h-[calc(100dvh-160px)]"
           transactions={catTxs}
           focusCategoryIds={descendantIds}
