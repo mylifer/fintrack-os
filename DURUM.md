@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #147, hepsi canlıda)
+### Son oturumlar (PR #101 – #148, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -166,6 +166,10 @@ Safari/Firefox'ta işlemedi. Tablo artık üç parça: özet şeridi, sütun ba�
 oluğu kadar sağ boşluk), kaydırılan satır alanı (`parentRef`). Özet şeridi
 (İşlemler) artık kaydırınca yukarı akmıyor, sabit duruyor. Abonelik
 detayında sıkı tabloda marka ikonu görünür (`denseIcons`).
+
+**#148 — Etiket özeti dökümü** — kullanıcı tek cümlelik özette gelir ve
+gideri ayırt edemedi. Büyük rakamın altında 3×2 döküm (`Fact`): Gelir, Gider,
+Net / İşlem, Ortalama harcama, En büyük harcama. Tarih aralığı başlığın altında.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

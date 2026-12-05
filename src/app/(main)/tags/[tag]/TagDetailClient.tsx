@@ -192,24 +192,28 @@ export default function TagDetailClient({ tag }: Props) {
             </div>
           )}
 
+          {span && !editing && (
+            <div className="mt-1 text-xs text-muted-foreground tabular-nums">
+              {formatDate(span.first, 'd MMM yyyy')} – {formatDate(span.last, 'd MMM yyyy')}
+            </div>
+          )}
+
           <div className="mt-4 text-xs font-medium text-muted-foreground">{incomeOnly ? 'Toplam gelir' : 'Toplam harcama'}</div>
           <div className="mt-1 text-4xl lg:text-5xl font-bold tabular-nums leading-none text-foreground">
             {formatCurrency(incomeOnly ? totalIncome : totalExpense)}
           </div>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            {span && <>{formatDate(span.first, 'd MMM yyyy')} – {formatDate(span.last, 'd MMM yyyy')} arasında </>}
-            <b className="font-semibold text-foreground">{flowTagTxs.length} işlem</b>
-            {counts.income > 0 && counts.expense > 0 && <> ({counts.income} gelir, {counts.expense} gider)</>}.
-            {!incomeOnly && counts.expense > 0 && <>
-              {' '}Ortalama harcama <b className="font-semibold text-foreground tabular-nums">{formatCurrency(avgExpense)}</b>
-              {biggest && <>, en büyüğü <b className="font-semibold text-foreground">{biggest.desc}</b>{' '}
-                <b className="font-semibold text-foreground tabular-nums">{formatCurrency(toMajor(biggest.minor))}</b></>}.
-            </>}
-            {!incomeOnly && totalIncome > 0 && <>
-              <br />Bu etikette <b className="font-semibold text-foreground tabular-nums">{formatCurrency(totalIncome)}</b> gelir de var;
-              net <b className={cn('font-semibold tabular-nums', net >= 0 ? 'text-green-600' : 'text-foreground')}>{net >= 0 ? '+' : '−'}{formatCurrency(Math.abs(net))}</b>.
-            </>}
-          </p>
+
+          {/* Döküm: gelir, gider, net yan yana; altında sayı ve ortalamalar */}
+          <dl className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4 border-t border-border pt-4">
+            <Fact label="Gelir" value={`+${formatCurrency(totalIncome)}`} sub={`${counts.income} işlem`}
+              cls={totalIncome > 0 ? 'text-green-600' : undefined} />
+            <Fact label="Gider" value={`−${formatCurrency(totalExpense)}`} sub={`${counts.expense} işlem`} />
+            <Fact label="Net" value={`${net >= 0 ? '+' : '−'}${formatCurrency(Math.abs(net))}`} sub="gelir − gider"
+              cls={net > 0 ? 'text-green-600' : undefined} />
+            <Fact label="İşlem" value={String(flowTagTxs.length)} sub={`${counts.income} gelir · ${counts.expense} gider`} />
+            <Fact label="Ortalama harcama" value={counts.expense > 0 ? formatCurrency(avgExpense) : '—'} sub="işlem başına" />
+            <Fact label="En büyük harcama" value={biggest ? formatCurrency(toMajor(biggest.minor)) : '—'} sub={biggest?.desc ?? ''} />
+          </dl>
         </div>
 
         <div className="min-w-0">
@@ -279,6 +283,16 @@ export default function TagDetailClient({ tag }: Props) {
       </div>
 
       <BatchEditDrawer selectedIds={sel.list} onClose={sel.clear} />
+    </div>
+  )
+}
+
+function Fact({ label, value, sub, cls }: { label: string; value: string; sub: string; cls?: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className={cn('mt-0.5 text-base font-semibold tabular-nums truncate', cls ?? 'text-foreground')}>{value}</dd>
+      {sub && <dd className="text-xs text-muted-foreground truncate">{sub}</dd>}
     </div>
   )
 }
