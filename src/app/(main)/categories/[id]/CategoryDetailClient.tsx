@@ -6,17 +6,16 @@ import { useCategoryStore, useTransactionStore } from '@/store'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import dynamic from 'next/dynamic'
 import { TransactionList } from '@/components/transactions/TransactionList'
+import { FlowOverview } from '@/components/overview/FlowOverview'
 import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
 import { useTxSelection } from '@/lib/hooks/useTxSelection'
 import { useWorkspaceSwitchFallback } from '@/lib/hooks/useWorkspaceSwitchFallback'
 import { SelectField } from '@/components/ui/Select'
-import { formatCurrency } from '@/lib/utils/currency'
 import { compareCategoriesByName, categorySubtreeHeight } from '@/lib/utils/categories'
 import { suggestCategoryIcon, isPlaceholderIcon } from '@/lib/category-icon-suggest'
 import { DEFAULT_COLOR } from '@/lib/category-palette'
-import { sumByType, isFlowTx } from '@/lib/utils/calculations'
+import { isFlowTx } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
-import { subMoney } from '@/lib/utils/money'
 import { expandByCategory, txCategoryIds } from '@/lib/utils/categorySplits'
 
 // Tabler'ın tüm ikon seti (~500 KB gzip) yalnız seçici açıldığında yüklenir
@@ -104,14 +103,6 @@ export default function CategoryDetailClient({ id }: Props) {
       .filter(t => t.categoryId && descendantIds.has(t.categoryId) && isFlowTx(t)),
     [transactions, descendantIds],
   )
-  // Net (gelir − gider), TRY-normalize (baseAmount) + kuruş-exact — ham `amount`
-  // karışık para birimini ₺ gibi sayıyordu; calcCategorySpend ile aynı kural.
-  const totalAmount = useMemo(() => {
-    const { income, expense } = sumByType(flowCatTxs)
-    return subMoney(income, expense)
-  }, [flowCatTxs])
-  const flowCatTxCount = useMemo(() => new Set(flowCatTxs.map(t => t.id)).size, [flowCatTxs])
-
   /* ── Parent options for the two-dropdown edit form ── */
   // Derinlik koruması (CategoryEditModal ile aynı kural): en fazla 3 seviye
   // (0,1,2). Alt kategorisi olan bir kategoriyi daha derine taşımak torunları
@@ -250,15 +241,6 @@ export default function CategoryDetailClient({ id }: Props) {
           {cat.isSystem && <span className="text-xs text-muted-foreground/50">sistem</span>}
         </div>
 
-        {!editing && (
-          <button onClick={startEdit}
-            className="flex items-center gap-1.5 px-3 py-1.5 border border-border rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex-shrink-0">
-            <svg fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24" width={12} height={12}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
-            </svg>
-            Düzenle
-          </button>
-        )}
       </div>
 
       {/* ── Edit form ── */}
@@ -309,32 +291,38 @@ export default function CategoryDetailClient({ id }: Props) {
         </div>
       )}
 
-      {/* ── Stats ── */}
-      <div className="flex items-center gap-6 px-6 py-3 border-b border-border bg-muted/20 flex-shrink-0">
-        <div>
-          <div className="text-xs text-muted-foreground mb-0.5">İşlem</div>
-          {/* Dilimler değil GERÇEK işlemler sayılır: bölünmüş bir satırın iki
-              payı aynı alt ağaca düşse bile tek işlemdir. */}
-          <div className="text-sm font-semibold text-foreground tabular-nums">{flowCatTxCount}</div>
-        </div>
-        <div>
-          <div className="text-xs text-muted-foreground mb-0.5">Toplam</div>
-          <div className={`text-sm font-semibold tabular-nums ${totalAmount >= 0 ? 'text-green-600 dark:text-green-400' : 'text-destructive'}`}>
-            {formatCurrency(Math.abs(totalAmount))}
+      {/* ── Özet (etiket sayfasıyla ortak: FlowOverview) ── */}
+      {/* Tutarlar bu kategoriye (ve alt kategorilerine) düşen PAYlardır;
+          işlem sayısı bölünmüş satırları tek sayar. */}
+      <FlowOverview
+        testId="category-stats"
+        txs={flowCatTxs}
+        heading={
+          <div className="flex items-center gap-2 min-w-0">
+            <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
+            <h1 className="text-base font-semibold text-foreground truncate">{cat.name}</h1>
+            {cat.isSystem && <span className="text-xs text-muted-foreground">sistem</span>}
+            {!editing && (
+              <button
+                type="button"
+                onClick={startEdit}
+                aria-label="Kategoriyi düzenle"
+                title="Kategoriyi düzenle"
+                className="flex-shrink-0 size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              >
+                <svg fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24" width={14} height={14}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+                </svg>
+              </button>
+            )}
           </div>
-        </div>
-        {descendantIds.size > 1 && (
-          <div>
-            <div className="text-xs text-muted-foreground mb-0.5">Alt Kategori</div>
-            <div className="text-sm font-semibold text-foreground">{descendantIds.size - 1}</div>
-          </div>
-        )}
-      </div>
+        }
+      />
 
       {/* ── Children chips ── */}
       {children.length > 0 && (
         <div className="px-6 py-3 border-b border-border bg-background flex-shrink-0">
-          <div className="text-xs text-muted-foreground mb-2">Alt Kategoriler</div>
+          <div className="text-xs font-medium text-muted-foreground mb-2">Alt kategoriler · {descendantIds.size - 1}</div>
           <div className="flex flex-wrap gap-1.5">
             {children.map(child => (
               <button key={child.id} onClick={() => router.push(`/categories/${child.id}`)}
