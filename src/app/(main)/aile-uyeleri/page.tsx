@@ -1,13 +1,7 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import { Header } from '@/components/layout/Header'
-import { PeopleBoard } from '@/components/people/board/PeopleBoard'
-
-export default function AileUyeleriPage() {
-  return (
-    <>
-      <Header title="Aile Üyeleri" />
-      <PeopleBoard variant="member" />
-    </>
-  )
+/* Liste Kişiler sayfasına katıldı (sekme: Aile üyeleri). Detay sayfası
+   /aile-uyeleri/[id] yerinde durur. */
+export default function AileUyeleriRedirect() {
+  redirect('/kisiler?tur=aile')
 }

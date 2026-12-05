@@ -46,8 +46,8 @@ function DialogContent({
   ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
-  // Pencereler sistem genelinde YALNIZCA X (ya da kendi butonları) ile kapanır:
-  // dışına tıklamak / Esc kapatmaz, bunun yerine pencere hafifçe titrer.
+  // Pencereler X, kendi düğmeleri ya da Esc ile kapanır. Dışına tıklamak
+  // kapatmaz (yanlışlıkla dokunup formu kaybetmemek için); pencere titrer.
   const contentRef = React.useRef<HTMLDivElement | null>(null)
   const setRefs = React.useCallback((el: HTMLDivElement | null) => {
     contentRef.current = el
@@ -73,12 +73,8 @@ function DialogContent({
           // Odak kayması (toast vb.) titretmez; yalnız dışarıya tıklama titretir.
           if (e.type === "dismissableLayer.pointerDownOutside") shakeElement(contentRef.current)
         }}
-        onEscapeKeyDown={e => {
-          onEscapeKeyDown?.(e)
-          if (e.defaultPrevented) return
-          e.preventDefault()
-          shakeElement(contentRef.current)
-        }}
+        // Esc HER pencereyi kapatır (AGENTS.md); dışarı tıklama yalnız titretir.
+        onEscapeKeyDown={onEscapeKeyDown}
         onCloseAutoFocus={e => {
           onCloseAutoFocus?.(e)
           if (e.defaultPrevented || !returnTo?.isConnected) return

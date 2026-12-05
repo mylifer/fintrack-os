@@ -7,13 +7,14 @@ import { PrivacyToggle } from '@/components/layout/PrivacyToggle'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import { openCommandPalette, shortcutLabel } from '@/components/layout/command-palette/useCommandPalette'
 import { resolveBudgetCategories } from '@/lib/utils/calculations'
 import { formatCompact, formatWhole } from '@/lib/utils/currency'
 import {
   House, WalletCards, ArrowLeftRight, Upload, Tag, Hash, TrendingUp, ChartColumn, ChartPie,
   ChartSpline, PiggyBank, Target, HandCoins, CalendarCheck, Repeat, Layers,
-  Users, UserRound, Settings, LogOut, Search, PanelLeft, ChevronRight, Star, Circle, X,
+  Users, Settings, LogOut, Search, PanelLeft, ChevronRight, Star, Circle, X,
   History, FilePen, FileCheck, FileUp, List, LayoutGrid, ArrowUpRight, ArrowDownRight, Minus,
   type LucideIcon,
 } from 'lucide-react'
@@ -68,8 +69,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/payments': CalendarCheck,
   '/recurring': Repeat,
   '/subscriptions': Layers,
-  '/aile-uyeleri': Users,
-  '/alicilar': UserRound,
+  '/kisiler': Users,
 }
 
 /** Panelde listelenen alt sayfaların ikonları (ilk satır: bölümün ana sayfası). */
@@ -209,12 +209,8 @@ export function SidebarPanel() {
     if (flyout && !inFlyoutSection(flyout, pathname)) setFlyout(null)
   }
 
-  useEffect(() => {
-    if (!flyout) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFlyout(null) }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [flyout])
+  // Üstünde açık bir pencere varsa Esc önce onu kapatır
+  useEscapeKey(!!flyout, () => setFlyout(null))
   /* Supabase deseni: yan panel açıkken ana menü ikonlara daralır (panel
      içeriğe yer açar). Kullanıcının kendi daraltma tercihi ayrıca saklanır;
      panel kapanınca menü o tercihe döner. */

@@ -1,5 +1,5 @@
 /**
- * Pencerenin dışına tıklanınca / Esc'ye basılınca kapanmak yerine kısa bir
+ * Pencerenin dışına tıklanınca kapanmak yerine kısa bir
  * yatay titreme oynatılır: "bu pencere yalnız X ile kapanır" geri bildirimi.
  * Web Animations API kullanılır; `transform` üzerinden çalıştığı için
  * Tailwind'in `translate` ile yaptığı ortalamayı bozmaz.

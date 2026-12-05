@@ -7,7 +7,7 @@ const PAGES = [
   '/dashboard', '/transactions', '/accounts', '/categories', '/tags',
   '/investments', '/reports', '/reports/monthly', '/statistics', '/forecast',
   '/budgets', '/goals', '/debts', '/payments', '/recurring', '/subscriptions',
-  '/aile-uyeleri', '/alicilar', '/settings',
+  '/kisiler', '/settings',
 ]
 
 for (const path of PAGES) {

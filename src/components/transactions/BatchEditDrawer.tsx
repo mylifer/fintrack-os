@@ -1,6 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import { AlertDialog } from 'radix-ui'
 import { SelectField } from '@/components/ui/Select'
 import { Checkbox } from '@/components/ui/Checkbox'
@@ -152,20 +153,21 @@ export function BatchEditDrawer({
   const fieldCls = (on: boolean) =>
     `rounded-xl border p-3 transition-colors ${on ? 'border-[var(--batch-accent)] bg-[var(--batch-accent-soft)]' : 'border-border'}`
 
+  const asideRef = useRef<HTMLElement>(null)
+  useEscapeKey(open, onClose, asideRef)
+
   return (
     // Modal DEĞİL (liste yanında açık kalır, seçim sürer): role=dialog +
     // aria-modal=false. Kapalıyken inert — gizli panelin düğmeleri Tab ile
-    // odaklanmasın. Esc paneli kapatır (yalnız odak paneldeyken; portaldaki
-    // onay penceresinin Esc'i DOM'da panelin içinde olmadığı için etkilemez).
+    // odaklanmasın. Esc paneli kapatır (onay penceresi açıksa
+    // Esc önce onu kapatır — useEscapeKey).
     <aside
       role="dialog"
       aria-modal="false"
       aria-labelledby="batch-edit-title"
       aria-hidden={!open}
       inert={!open}
-      onKeyDown={e => {
-        if (e.key === 'Escape' && open && e.currentTarget.contains(e.target as Node)) onClose()
-      }}
+      ref={asideRef}
       className={[
         'fixed right-0 top-0 bottom-0 z-40 w-[340px] max-w-[90vw]',
         'bg-card border-l border-border shadow-2xl',

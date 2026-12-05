@@ -71,6 +71,14 @@ başlamadan önce o dosya ve `README.md` okunur.
   (`_NetWorthChart.tsx` içindeki `useKeepInViewport`). `useState`/`useLayoutEffect`
   ile çözülmeye çalışılmaz; denendi, çalışmıyor.
 
+- **Her pencere, panel ve açılır menü klavyede Esc ile kapanır** (kullanıcı
+  talebi, 5 Ara 2026). Pencereler `Modal` / `DialogContent` ya da Radix
+  bileşenleriyle yazılır; Esc'i kendileri yapar, `onEscapeKeyDown` ile
+  engellenmez. Radix dışı kendi katmanları `useEscapeKey(open, close, ref)`
+  (`src/lib/hooks/useEscapeKey.ts`) kullanır: iç içe katmanlarda yalnız en
+  üstteki kapanır. Tek istisna uygulama kilidi ekranı. Dışarı tıklamak pencereyi
+  kapatmaz (titrer).
+
 ### Git
 
 - Geliştirme dalında çalışılır, `master`'a doğrudan commit yapılmaz.

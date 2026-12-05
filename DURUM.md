@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #140, hepsi canlıda)
+### Son oturumlar (PR #101 – #142, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -122,6 +122,20 @@ toplamı kategori tutarına eşit, testli).
   Asgari % girilmişse tutar kısayollarında "Asgari ödeme" çıkar.
 - Düzeltilen eski hata: ayın diğer alanları varsayılana dönünce ay kaydı
   silinip aya özel kesim tarihi de gidiyordu (`actions.ts`).
+
+**#141 — geniş pencereler**: `Modal` boyutları masaüstünde büyüdü; tam
+genişlik düğmeler daralabiliyor (yan yana iki düğmeden ikincisi taşıyordu).
+
+**#142 — Kişiler sayfası ve Esc**
+- Aile Üyeleri ve Alıcılar tek sayfa: `/kisiler?tur=aile|alici`
+  (`PeopleTabs.tsx`). İki tür ayrı kalır (rol, işlemde ayrı alan); sekmede
+  farkı anlatan satır var. Eski liste adresleri yönlenir; detay sayfaları
+  `/alicilar/[id]`, `/aile-uyeleri/[id]` yerinde (menüde Kişiler aktif:
+  `NAV_ALIASES`).
+- Esc her pencereyi kapatır: ortak `DialogContent` artık Esc'i engellemiyor
+  (önceden titretiyordu). Radix dışı katmanlar `useEscapeKey` kullanır —
+  nakit akışı paneli, toplu düzenleme, ikon seçici, çalışma alanı menüsü,
+  bildirim paneli, kenar çubuğu paneli. Kural AGENTS.md'de.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

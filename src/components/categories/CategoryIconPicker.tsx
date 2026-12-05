@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useMemo, createElement, type ComponentProps } from 'react'
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import * as TablerIcons from '@tabler/icons-react'
 import { TABLER_ICON_NAMES } from '@/lib/tabler-icon-names'
 import { tablerComponentName, COLOR_PALETTE, DEFAULT_ICON, DEFAULT_COLOR, TABLER_MAP } from './CategoryIcon'
@@ -41,6 +42,8 @@ export function CategoryIconPicker({ icon, color, onChange }: Props) {
   const [open,   setOpen]   = useState(false)
   const [search, setSearch] = useState('')
   const ref = useRef<HTMLDivElement>(null)
+  // Kategori penceresinin içinde: Esc önce yalnız seçiciyi kapatır
+  useEscapeKey(open, () => setOpen(false), ref)
 
   const currentIcon  = icon  || DEFAULT_ICON
   const currentColor = color || DEFAULT_COLOR

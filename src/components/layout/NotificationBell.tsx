@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import { IconBell } from '@tabler/icons-react'
 import {
   useNotifications, getActionableCount, useNotificationsStore,
@@ -28,14 +29,10 @@ export function NotificationBell() {
     const onDown = (e: PointerEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
     }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
+    return () => document.removeEventListener('pointerdown', onDown)
   }, [open])
+  useEscapeKey(open, () => setOpen(false), wrapRef)
 
   return (
     <div ref={wrapRef} className="relative">

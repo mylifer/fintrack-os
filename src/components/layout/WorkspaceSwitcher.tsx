@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useWorkspaceStore } from '@/store'
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import { ReadOnlyBadge } from '@/components/settings/ReadOnlyBadge'
 import { Input } from '@/components/ui/Input'
 
@@ -25,6 +26,7 @@ export function WorkspaceSwitcher({ dense = false, brand = false }: { dense?: bo
   const [switching, setSwitching] = useState(false)
   const [error, setError]         = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  useEscapeKey(open, () => { setOpen(false); setCreating(false); setName(''); setError(null) }, ref)
 
   useEffect(() => {
     // pointerdown: iOS Safari tıklanamaz alana dokunuşta mousedown üretmiyor,
