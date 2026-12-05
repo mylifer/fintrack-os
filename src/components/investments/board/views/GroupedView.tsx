@@ -80,13 +80,13 @@ export function GroupedView({
             <thead>
               <tr className="border-b border-border/60 text-xs text-muted-foreground">
                 <SortTh id="name"   sort={sort} onSort={onSort} className="pl-4 pr-3 text-left">Varlık</SortTh>
-                <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Miktar</th>
-                <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Ort. Mal.</th>
+                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Miktar</th>
+                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Ort. Mal.</th>
                 <SortTh id="cost"   sort={sort} onSort={onSort} className="px-3 text-right">Maliyet</SortTh>
-                <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Fiyat</th>
+                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Fiyat</th>
                 <SortTh id="day"    sort={sort} onSort={onSort} className="px-3 text-right">Günlük</SortTh>
                 <SortTh id="value"  sort={sort} onSort={onSort} className="px-3 text-right">Değer</SortTh>
-                <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Pay</th>
+                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Pay</th>
                 <SortTh id="pnl"    sort={sort} onSort={onSort} className="px-3 text-right">K/Z</SortTh>
                 <SortTh id="pnlPct" sort={sort} onSort={onSort} className="pl-3 pr-4 text-right">K/Z %</SortTh>
               </tr>
@@ -144,7 +144,7 @@ export function GroupedView({
 
                 {/* Ara toplam — kolonlar satırlarla AYNI hizada kalır */}
                 <tr className="border-b-2 border-border/60 h-9 bg-card">
-                  <td className="pl-4 pr-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">
+                  <td className="pl-4 pr-3 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                     {CLASS_META[g.cls].label} toplamı
                   </td>
                   <td className="px-3" />

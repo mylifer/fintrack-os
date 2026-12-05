@@ -35,14 +35,14 @@ export function TransactionTable({
       <table className="w-full text-xs">
         <thead>
           <tr className="border-b border-border/60 text-xs text-muted-foreground">
-            <th className="pl-4 pr-3 py-2 text-left  font-semibold uppercase tracking-wide whitespace-nowrap">Tarih</th>
-            {showAsset && <th className="px-3 py-2 text-left font-semibold uppercase tracking-wide whitespace-nowrap">Varlık</th>}
-            <th className="px-3 py-2 text-left  font-semibold uppercase tracking-wide whitespace-nowrap">Tür</th>
-            <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Miktar</th>
-            <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Birim Fiyat</th>
-            <th className="px-3 py-2 text-right font-semibold uppercase tracking-wide whitespace-nowrap">Tutar</th>
-            <th className="px-3 py-2 text-left  font-semibold uppercase tracking-wide whitespace-nowrap">Hesap</th>
-            <th className="px-3 py-2 text-left  font-semibold uppercase tracking-wide whitespace-nowrap">Not</th>
+            <th className="pl-4 pr-3 py-2 text-left  font-semibold whitespace-nowrap">Tarih</th>
+            {showAsset && <th className="px-3 py-2 text-left font-semibold whitespace-nowrap">Varlık</th>}
+            <th className="px-3 py-2 text-left  font-semibold whitespace-nowrap">Tür</th>
+            <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Miktar</th>
+            <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Birim Fiyat</th>
+            <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Tutar</th>
+            <th className="px-3 py-2 text-left  font-semibold whitespace-nowrap">Hesap</th>
+            <th className="px-3 py-2 text-left  font-semibold whitespace-nowrap">Not</th>
             <th className="pl-3 pr-4 py-2 w-[74px]" />
           </tr>
         </thead>

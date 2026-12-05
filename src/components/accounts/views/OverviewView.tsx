@@ -33,7 +33,7 @@ export function OverviewView({ rows, onEdit }: { rows: AccountRow[]; onEdit: (a:
       {/* Tahsis çubuğu — varlık dağılımı */}
       {assetTotal > 0 && (
         <div className="rounded-xl border border-border bg-card p-4">
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-2.5">Varlık Dağılımı</div>
+          <div className="text-xs font-medium text-muted-foreground mb-2.5">Varlık Dağılımı</div>
           <div className="flex h-2.5 w-full rounded-full overflow-hidden gap-0.5">
             {assetRows.map(({ account, tryBalance }) => (
               <div
@@ -76,7 +76,7 @@ function StatTile({ label, value, accent }: {
 
   return (
     <div className={`rounded-xl border p-5 ${accent ? 'border-primary/25 bg-primary/[0.04]' : 'border-border bg-card'}`}>
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <div className={`mt-1.5 text-2xl font-semibold tabular-nums tracking-tight ${valueColor}`}>
         <AnimatedNumber value={value} format={v => formatCurrency(v)} />
       </div>

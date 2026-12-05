@@ -110,7 +110,7 @@ export function SortTh<S extends string>({
         type="button"
         onClick={() => onSort(id)}
         aria-pressed={on}
-        className={`inline-flex items-center gap-1 uppercase tracking-wide transition-colors ${
+        className={`inline-flex items-center gap-1 transition-colors ${
           on ? 'text-foreground' : 'hover:text-foreground'
         }`}
       >

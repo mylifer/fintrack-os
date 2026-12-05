@@ -364,7 +364,7 @@ export function PriceHistoryChart({
         {/* flex-1 şart: @container (container-type:inline-size) içsel genişliğe
             katkı vermez — flex item olarak 0'a çöker, başlık 2. satıra kayar. */}
         <div className="@container min-w-0 flex-1">
-          <span className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground block mb-1.5">
+          <span className="text-xs font-bold text-muted-foreground block mb-1.5">
             {label}
           </span>
 
@@ -525,7 +525,7 @@ export function PriceHistoryChart({
                     background: '#ffffff', border: '1px solid #e4e4e7',
                     borderRadius: 6, padding: '8px 12px', minWidth: 155,
                   }}>
-                    <div style={{ fontSize: 9, color: '#71717a', marginBottom: 5, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                    <div style={{ fontSize: 9, color: '#71717a', marginBottom: 5, textTransform: '', letterSpacing: '0.08em' }}>
                       {fmtTooltipDate(date)}
                     </div>
 

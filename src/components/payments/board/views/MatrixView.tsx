@@ -57,7 +57,7 @@ export function MatrixView({
         <table className="text-sm border-separate border-spacing-0 w-full">
           <thead>
             <tr>
-              <th className="sticky left-0 z-10 bg-card text-left pl-4 pr-3 py-2 text-xs uppercase tracking-wide text-muted-foreground font-semibold border-b border-border/60 min-w-[200px]">
+              <th className="sticky left-0 z-10 bg-card text-left pl-4 pr-3 py-2 text-xs text-muted-foreground font-semibold border-b border-border/60 min-w-[200px]">
                 Kart / Borç
               </th>
               {months.map(m => (
@@ -73,11 +73,11 @@ export function MatrixView({
                       {monthShort(m)}
                       {m === currentMonth && <span className="inline-block size-1 rounded-full bg-primary align-middle ml-1" />}
                     </span>
-                    <span className="text-[9.5px] text-muted-foreground tabular-nums">{m.slice(0, 4)}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{m.slice(0, 4)}</span>
                   </button>
                 </th>
               ))}
-              <th className="px-3 py-2 text-right text-xs uppercase tracking-wide text-muted-foreground font-semibold border-b border-border/60 whitespace-nowrap">
+              <th className="px-3 py-2 text-right text-xs text-muted-foreground font-semibold border-b border-border/60 whitespace-nowrap">
                 Toplam
               </th>
             </tr>

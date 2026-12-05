@@ -428,7 +428,7 @@ export function NotificationPanel({
         {/* ── Onay bekleyen ─────────────────────────────────────────── */}
         {due.length > 0 && (
           <section>
-            <div className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-orange-500 flex items-center gap-1.5">
+            <div className="px-4 pt-3 pb-1 text-xs font-semibold text-orange-500 flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-orange-500 inline-block" />
               Onay bekleyen — {due.length}
             </div>
@@ -441,7 +441,7 @@ export function NotificationPanel({
         {/* ── Yaklaşan (7 gün) ─────────────────────────────────────── */}
         {upcoming.length > 0 && (
           <section className={due.length > 0 ? 'border-t border-border' : ''}>
-            <div className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="px-4 pt-3 pb-1 text-xs font-semibold text-muted-foreground">
               Yaklaşan — {upcoming.length}
             </div>
             <div className="divide-y divide-border">
@@ -453,7 +453,7 @@ export function NotificationPanel({
         {/* ── Bütçe uyarıları (bu ay) ──────────────────────────────── */}
         {budgetAlerts.length > 0 && (
           <section className={due.length > 0 || upcoming.length > 0 ? 'border-t border-border' : ''}>
-            <div className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="px-4 pt-3 pb-1 text-xs font-semibold text-muted-foreground">
               Bütçe uyarıları — {budgetAlerts.length}
             </div>
             <div className="divide-y divide-border">

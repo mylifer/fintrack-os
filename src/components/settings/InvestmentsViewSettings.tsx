@@ -179,7 +179,7 @@ export function InvestmentsViewSettings() {
   return (
     <Card>
       <CardContent>
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-1">
+        <div className="text-xs font-medium text-muted-foreground mb-1">
           Yatırım Görünümü
         </div>
         <div className="text-xs text-muted-foreground mb-4">
@@ -211,7 +211,7 @@ export function InvestmentsViewSettings() {
                 <div className="flex items-center gap-2 mt-3">
                   <span className="text-sm font-semibold">{option.label}</span>
                   {option.key === 'classic' && (
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                    <span className="text-xs font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                       Varsayılan
                     </span>
                   )}

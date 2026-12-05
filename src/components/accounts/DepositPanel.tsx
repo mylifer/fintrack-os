@@ -38,7 +38,7 @@ export function DepositPanel({ account }: { account: Account }) {
     <div className="px-6 lg:px-8 py-4 border-b border-border bg-card flex-shrink-0">
       <div className="flex items-baseline justify-between gap-3 mb-3">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Vadeli Mevduat</span>
+          <span className="text-xs font-medium text-muted-foreground">Vadeli Mevduat</span>
           {p.matured
             ? <Badge variant="amber">Vade doldu</Badge>
             : <Badge variant="secondary">{p.daysLeft} gün kaldı</Badge>}

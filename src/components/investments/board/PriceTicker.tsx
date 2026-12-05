@@ -90,7 +90,7 @@ function Ticker({ label, value, current, previous }: {
 
   return (
     <div className="flex-shrink-0">
-      <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide block mb-0.5">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground block mb-0.5">{label}</span>
       <div className="flex items-baseline gap-1.5">
         <span className="text-xs font-medium tabular-nums text-foreground">{value}</span>
         {pct !== null && (

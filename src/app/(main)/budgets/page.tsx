@@ -281,7 +281,7 @@ export default function BudgetsPage() {
           onClick={() => setPeriod(prevMonth(selectedPeriod))}
           className="text-muted-foreground hover:text-foreground text-sm transition-colors"
         >←</button>
-        <span className="text-xs font-medium tracking-wide uppercase text-foreground min-w-24 text-center">
+        <span className="text-xs font-medium text-foreground min-w-24 text-center">
           {formatMonthYear(selectedPeriod)}
         </span>
         <button

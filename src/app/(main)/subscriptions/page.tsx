@@ -110,7 +110,7 @@ export default function SubscriptionsPage() {
 
             {/* ── Sort control ──────────────────────────────────────── */}
             <div className="flex items-center justify-between">
-              <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground font-semibold">
+              <div className="text-xs font-medium text-muted-foreground font-semibold">
                 Abonelikler — {serviceCount}
               </div>
               <div className="flex border border-border rounded-xl overflow-hidden">
@@ -204,7 +204,7 @@ function StatCard({ label, value, accent }: { label: string; value: string; acce
   return (
     <Card className="py-0">
       <CardContent className="px-5 py-4">
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground font-semibold">
+        <div className="text-xs font-medium text-muted-foreground font-semibold">
           {label}
         </div>
         <div className={`mt-1 text-2xl font-semibold tabular-nums ${accent ? 'text-primary' : 'text-foreground'}`}>

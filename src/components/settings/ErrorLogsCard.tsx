@@ -92,7 +92,7 @@ export function ErrorLogsCard() {
   return (
     <Card>
       <CardContent>
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-2">Hata Kayıtları</div>
+        <div className="text-xs font-medium text-muted-foreground mb-2">Hata Kayıtları</div>
         <div className="text-xs text-muted-foreground mb-3">
           Son {DAYS} günde bu hesapta yakalanan uygulama hataları. Kayıtlar {DAYS} gün sonra kendiliğinden silinir.
         </div>

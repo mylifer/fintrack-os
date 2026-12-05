@@ -47,7 +47,7 @@ export function AccountSettings() {
   return (
     <Card>
       <CardContent>
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-3">Hesap</div>
+        <div className="text-xs font-medium text-muted-foreground mb-3">Hesap</div>
         <div className="text-sm font-semibold break-all">{email || '—'}</div>
         <div className="text-xs text-muted-foreground mt-0.5">Giriş yaptığınız e-posta adresi</div>
 

@@ -90,7 +90,7 @@ export function TableView({ rows, query, sort, onSort, onEdit, onArchive }: Cate
       <div className="overflow-x-auto">
         <table className="w-full min-w-[660px]">
           <thead className="sticky top-0 z-10 bg-card">
-            <tr className="border-b border-border text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <tr className="border-b border-border text-xs font-semibold text-muted-foreground">
               <th className="text-left pl-2 py-2 font-semibold">
                 <div className="flex items-center gap-1">
                   {!flat && hasGroups ? (
@@ -110,7 +110,7 @@ export function TableView({ rows, query, sort, onSort, onEdit, onArchive }: Cate
                     type="button"
                     onClick={() => onSort('name')}
                     aria-pressed={sort === 'name'}
-                    className={`inline-flex items-center gap-1 uppercase tracking-wide transition-colors ${
+                    className={`inline-flex items-center gap-1 transition-colors ${
                       sort === 'name' ? 'text-foreground' : 'hover:text-foreground'
                     }`}
                   >

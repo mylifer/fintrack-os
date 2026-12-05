@@ -347,7 +347,7 @@ function SumItem({ label, value, className = '', strong = false, note }: {
 }) {
   return (
     <div title={note}>
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground block">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground block">{label}</span>
       <span className={`tabular-nums ${strong ? 'text-lg font-medium' : 'text-sm font-medium'} ${className || 'text-foreground'}`}>
         {value}
       </span>

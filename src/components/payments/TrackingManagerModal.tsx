@@ -50,7 +50,7 @@ export function TrackingManagerModal({ open, targets, accounts, onClose, onSetti
 
         {groups.map(g => (
           <div key={g.title}>
-            <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-1.5">{g.title}</div>
+            <div className="text-xs font-bold text-muted-foreground mb-1.5">{g.title}</div>
             <ul className="rounded-xl border border-border/60 divide-y divide-border/40">
               {g.items.map(t => {
                 const from = accounts.find(a => a.id === t.defaultFromAccountId)?.name ?? 'hesap seçilmedi'

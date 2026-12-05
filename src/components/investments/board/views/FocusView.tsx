@@ -79,7 +79,7 @@ export function FocusView({
       {/* ── Varlık rayı ──────────────────────────────────────────── */}
       <div className="rounded-xl border border-border/60 bg-card overflow-hidden lg:sticky lg:top-0">
         <div className="px-3 h-8 flex items-center border-b border-border/60">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <span className="text-xs font-semibold text-muted-foreground">
             Varlıklar
           </span>
           <span className="ml-auto text-xs tabular-nums text-muted-foreground">{sorted.length}</span>
@@ -125,7 +125,7 @@ export function FocusView({
             <div>
               <div className="flex items-center gap-2">
                 <span
-                  className="text-xs font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md"
+                  className="text-xs font-semibold px-1.5 py-0.5 rounded-md"
                   style={{ background: CLASS_META[active.cls].color + '22', color: 'inherit' }}
                 >
                   {CLASS_META[active.cls].label}
@@ -199,7 +199,7 @@ export function FocusView({
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
       <dd className="text-sm font-medium tabular-nums text-foreground mt-0.5">{value}</dd>
     </div>
   )

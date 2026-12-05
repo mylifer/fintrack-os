@@ -109,7 +109,7 @@ export function AppearanceSettings() {
   return (
     <Card>
       <CardContent>
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-1">Görünüm</div>
+        <div className="text-xs font-medium text-muted-foreground mb-1">Görünüm</div>
         <div className="text-xs text-muted-foreground mb-4">
           Kenar çubuğu düzeni. Seçim anında uygulanır ve bu tarayıcıda hatırlanır.
           Kenar çubuğu yalnızca geniş ekranlarda görünür; mobilde alt menü kullanılır.
@@ -140,7 +140,7 @@ export function AppearanceSettings() {
                 <div className="flex items-center gap-2 mt-3">
                   <span className="text-sm font-semibold">{option.label}</span>
                   {option.key === DEFAULT_SIDEBAR_VARIANT && (
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                    <span className="text-xs font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                       Varsayılan
                     </span>
                   )}

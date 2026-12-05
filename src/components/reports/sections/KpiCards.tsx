@@ -90,7 +90,7 @@ function KPICard({
   return (
     <Card>
       <CardContent className="@container px-4 sm:px-5 py-4">
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-2">{label}</div>
+        <div className="text-xs font-medium text-muted-foreground mb-2">{label}</div>
         <div className={`kpi-value font-normal tabular-nums ${cls}`}>
           {prefix}{value}
         </div>

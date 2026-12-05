@@ -101,7 +101,7 @@ export function ReturnsPanel({ rows, transactions, fundPrices }: {
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[560px]">
           <thead>
-            <tr className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <tr className="text-xs font-medium text-muted-foreground">
               <th className="px-5 py-2 text-left font-medium">Varlık</th>
               <th className="px-3 py-2 text-right font-medium">Gerçekleşen</th>
               <th className="px-3 py-2 text-right font-medium">Gerçekleşmemiş</th>
@@ -142,7 +142,7 @@ export function ReturnsPanel({ rows, transactions, fundPrices }: {
 function Stat({ label, value, tone, note }: { label: string; value: string; tone?: string; note?: string }) {
   return (
     <div title={note}>
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground block">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground block">{label}</span>
       <span className={`tabular-nums text-sm font-medium ${tone || 'text-foreground'}`}>{value}</span>
       {note && <span className="block text-xs text-muted-foreground">{note}</span>}
     </div>

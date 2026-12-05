@@ -1,8 +1,9 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 4 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 5 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
-> bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir.
+> bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
+> kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
 ## 1. Proje ve amaç
 
@@ -14,87 +15,94 @@ Canlı adres: https://fintrack-os-ten.vercel.app
 Kapsam: hesaplar, işlemler (taksit/iade/çoklu kategori dahil), banka dökümü ve
 kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
-Bu oturumdaki iş iki başlıkta toplandı:
-
-1. **Kredi kartı mutabakatı** — Garanti Business kartında uygulamanın gösterdiği
-   kullanılabilir limit ile bankanınki arasında **2.966,75 TL** fark vardı.
-2. **Okunabilirlik ve arayüz düzeni** — mobil ve masaüstünde yazılar çok küçüktü,
-   işlem tablosu gereksiz sütun yüzünden dardı, grafik tooltip'i ekran dışına
-   taşıyordu.
-
 ## 2. Nerede kaldık
 
-### Biten (canlıda, test edilmiş)
+### Son oturumlar (PR #101 – #135, hepsi canlıda)
 
-Dördü de `master`'a merge edildi ve Vercel üretim deploy'u **success** döndü.
-Her birinde CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi.
+Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
+edildi ve Vercel üretim deploy'u **success** döndü.
 
-| PR | Commit | Ne yapıldı |
-|---|---|---|
-| #101 | `a7d7d9a` | Taksitli iadede yön hatası düzeltildi + taksitli iadeler artık tek kayıt olarak giriliyor |
-| #102 | `8160e1c` | Ayarlar'a "Taksitli İadelerin İşaretini Onar" kartı eklendi |
-| #103 | `c59538c` | 12 px altı yazı kaldırıldı, işlem tablosundan "Alıcı Hesap" sütunu çıkarıldı, net varlık tooltip'i pencere içinde tutuldu |
-| #104 | `f837070` | İşlem listesindeki tüm yazılar tek boyuta (14 px) getirildi |
+**Kart mutabakatı (#101, #102)** — Garanti Business kartında uygulama ile banka
+arasındaki 2.966,75 TL farkın 2.970 TL'si taksitli iadenin yön hatasıydı.
+Düzeltildi; geçmiş kayıtlar için Ayarlar → Veri Yönetimi → "Taksitli
+İadelerin İşaretini Onar" eklendi. Ayrıntı: bölüm 3 ve 8.
 
-Ayrıntılar:
+**Okunabilirlik (#103 – #106, #135)** — 12 px altı yazı yok; işlem listesi 14 px;
+etiket/başlıklar 12 px, `font-medium`, soluk ve **büyük harfsiz**. #135 ile
+sistem genelinde kalan 158 `uppercase`/`tracking-*` kullanımı kaldırıldı
+(istisna: yatırım varlık kodu giriş alanı) ve eski kenar çubuğu türlerindeki
+`text-[9.5px]` → `text-xs` yapıldı.
 
-- **Yön hatası (bug #1).** Garanti "Dönem İçi İşlemler" dökümünde taksitli
-  iadenin tutarı taksit başına basılır (`1/3 … 495,00−`). Toplamı kod taksit
-  sayısıyla çarparak türetiyor, çarparken eksi işaretini de koruyordu. Taksitleri
-  bölüşen kural (`bankInstallmentAmounts`: ilk taksidi toplamdan düş, kalanı
-  paylaştır) negatif ilk taksit + ters işaretli toplamla çalışınca 2. ve 3.
-  taksit **borca** dönüyordu: `−495 / +990 / +990`. Fark buradan geliyordu
-  (2.970,00 TL). Kural tek yerde yazılı hale getirildi: `StatementInstallment.total`
-  **her zaman pozitif büyüklüktür**, yön satırın `amount`'ındadır.
-- **Tek kayıt kuralı.** Kullanıcının kararı: banka iadeyi kullanılabilir limite
-  tek seferde geri yüklediği için taksitlere bölmenin kart borcuna etkisi yok.
-  "Taksitli iade olarak gir (N taksit)" seçeneği kaldırıldı; önerilen seçenek
-  artık toplamı tek kayıt olarak giren "Tek iade olarak gir".
-- **Onarım kartı.** Kod düzeltmesi geçmişe dönük çalışmadığı için, o hatayla
-  **zaten kaydedilmiş** satırları bulup düzelten bir onarım yazıldı. Ayarlar →
-  Veri Yönetimi → "Taksitli İadelerin İşaretini Onar": `Tara` → önizleme →
-  `Onar`, ardından bildirimden geri alınabiliyor.
-- **Faiz/BSMV (bug #2).** Tarihsiz `GEÇ ÖDEME FAİZİ` satırı ve `Faiz ve Ücretler`
-  özetindeki fark (`Faiz ve ücret farkı (ekstrede satırı yok)`) **zaten doğru
-  okunuyor**; düzeltme `ea85392` (PR #85, 17 Kasım 2026) ile girmiş ve testi var.
-  Kullanıcının yüklediği dört gerçek PDF pipeline'dan geçirilerek doğrulandı.
+**Ortak işlem tablosu (#107 – #114, #129, #135)**
+- Hesap detayı ve İşlemler sayfası **aynı** tabloyu kullanır:
+  `src/components/transactions/views/TableView.tsx` → `TransactionList`
+  (`layout="table" framed`). Biri değişince öteki de değişir.
+- İki stil: "Ekstre" (Tarih/Açıklama/Hesap/Kategori/Çıkan/Giren/Bakiye) ve
+  "Liste" (İşlem/Hesap/Kategori/Tutar/Bakiye). Seçim iki sayfada ortak
+  (`useAccountListStyle`, `ListStyleToggle`). Sütunlar sürükle-bırak sıralanır
+  (`useColumnOrder`; sonradan eklenen sütun varsayılan yerine girer).
+- `account` verilirse (hesap detayı) Hesap sütunu gizli, Güncel Bakiye görünür;
+  verilmezse (İşlemler) tersi — `visibleAltCols`.
+- Çok hesaplı listede **transfer nötr**: gri ⇄ tutar, Hesap sütununda kaynak ve
+  altında "→ hedef", gün toplamına sayılmaz. Hesap defterinde yönlü kalır.
+
+**Kenar çubuğu ve açılır panel (#118, #124 – #128, #129, #130, #132)**
+- Supabase düzeni: bölümü olan menü öğesi (Hesaplar, İşlemler, Ekstre Yükle,
+  Bütçeler) sayfaya gider ve sağda panel açar; panel açıkken ana menü ikonlara
+  daralır, fareyle üstüne gelince panelin üstüne açılır (hover peek).
+- Panel başlığı **tıklanmaz**; altındaki ilk satır bölümün ana sayfasıdır:
+  Tüm Hesaplar, Tüm İşlemler, Yeni Ekstre, Tüm Bütçeler (`nav.ts` → `panelLabel`).
+- Favoriler bloğunun boyu çereze (`fintrack-sidebar-fav-h`) yazılır; kök layout
+  sunucuda `--sb-fav-h` verir. Yüklenirken o boyda iskelet durur, menü kaymaz.
+
+**Yükleme animasyonları (#115, #116, #125, #127, #134)**
+- Grafik iskeleti "Kenar ışını" (`ChartSkeleton.tsx`, `globals.css` → `.skel-beam`,
+  `.skel-breathe`). İskeletten veriye geçişte `SmoothHeight` boyu yumuşatır.
+- Çalışma alanı değişince `resetDataStores()` (`src/lib/reload-stores.ts`) tüm
+  veri store'larını "yükleniyor"a döndürür ve grafik kilidini sıfırlar.
+- Hesap store'u `load`'da değil `recomputeBalances`'te `ready` olur (arada
+  bakiyeler yalnız açılış bakiyesiydi). Ana sayfa özet kartları `statsReady`'ye
+  kadar iskelet gösterir; sayaçlar 0'dan sayar.
+
+**Raporlar → Aylık Özet (#131, #133)** — `src/lib/utils/monthly-summary.ts`:
+"Hesaplara göre harcama" kutusu (`accounts`), En büyük giderlerde Hesap sütunu,
+kategori satırına tıklayınca o ayın harcamaları pencerede (`expenseItems`;
+toplamı kategori tutarına eşit, testli).
+
+**Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
+içgörü sütunu ve widget'lar (#108 – #110).
 
 ### Yarım kalan / bekleyen
 
-- **Onarımın çalıştırılması.** Kullanıcının Ayarlar'daki onarımı çalıştırıp
-  çalıştırmadığı **bilinmiyor**. Çalıştırılmadıkça kullanılabilir limit
-  düzelmez — kod düzeltmesi yalnız bundan sonraki içe aktarmaları etkiler.
+- **Onarımın çalıştırılması.** Kullanıcının Ayarlar'daki taksitli iade
+  onarımını çalıştırıp çalıştırmadığı **bilinmiyor** (5 Aralık'ta tekrar
+  hatırlatıldı). Çalıştırılmadıkça kullanılabilir limit düzelmez.
   Son bilinen değer: uygulamada **₺160.304,13**.
-- **Kalan 3,25 TL.** 2.966,75 = 2.970,00 − 3,25. 2.970 onarımla kapanacak;
-  kalan 3,25'in eksik bir faiz/BSMV satırından geldiği **varsayım**. Muhtemelen
-  o ekstre PR #85'ten önce yüklendiği için satır eksik kalmış. Doğrulamak için
-  ilgili ekstrenin yeniden yüklenmesi gerekiyor.
+- **Kalan 3,25 TL.** 2.966,75 = 2.970,00 − 3,25. Kalanın eksik bir faiz/BSMV
+  satırından geldiği **varsayım**; ekstre yeniden yüklenerek doğrulanmalı.
 
-### Başlanmayan (önceki oturumlardan kalan sırada beklemeyenler)
+### Başlanmayan (öncelikleri belirsiz)
 
-Bunlar kullanıcıyla konuşuldu ama onay alınmadı; öncelikleri **belirsiz**:
-
-- Yabancı para birimli banka hesaplarının **kur hareketinin** "geçen aya göre"
-  karşılaştırmasına girmemesi.
-- Ana Sayfa ve Raporlar kartlarının mobildeki sıralaması.
+- Yabancı para birimli hesapların **kur hareketinin** "geçen aya göre"
+  kıyasına karışması.
 - Ekstre içe aktarma akışının mobilde uçtan uca denenmesi.
-- Açık duran **PR #12** ("fix(transactions): Faiz tutarı her zaman brüt kabul
-  edilsin") — bu oturumda açılmadı, içeriği incelenmedi, durumu **belirsiz**.
+- Açık duran **PR #12** ("Faiz tutarı her zaman brüt kabul edilsin") —
+  incelenmedi, durumu **belirsiz**.
 
 ## 3. Sıradaki adım
 
-**İlk yapılacak:** kullanıcıya onarımı çalıştırıp çalıştırmadığını sor ve
-sonucu öğren.
+**İlk yapılacak:** kullanıcıya onarımı çalıştırıp çalıştırmadığını sor.
 
-1. Kullanıcı uygulamayı açar → **Ayarlar → Veri Yönetimi → "Taksitli İadelerin
-   İşaretini Onar" → Tara**.
-2. Beklenen çıktı: *"1 taksitli iade (2 taksit satırı) onarılacak; kart borcu
+1. **Ayarlar → Veri Yönetimi → "Taksitli İadelerin İşaretini Onar" → Tara**.
+2. Beklenen: *"1 taksitli iade (2 taksit satırı) onarılacak; kart borcu
    ₺2.970,00 azalır."* → `Onar`.
 3. Beklenen sonuç: kullanılabilir limit ₺160.304,13 → **₺163.274,13**, bankayla
-   arada kalan fark tam **3,25 TL**.
-4. Fark 3,25 çıkarsa: ilgili Garanti ekstresini yeniden yükletip eksik faiz/BSMV
-   satırının geldiğini doğrula. Başka bir rakam çıkarsa bozulmanın başka bir
-   şekli var demektir; `findRefundSignFixes`'in yakalamadığı bir durum aranmalı.
+   fark tam **3,25 TL**.
+4. Fark 3,25 ise ilgili Garanti ekstresini yeniden yükletip eksik faiz/BSMV
+   satırını doğrula. Başka bir rakam çıkarsa `findRefundSignFixes`'in
+   yakalamadığı bir bozulma aranmalı.
+
+Ardından bölüm 2'deki "Başlanmayan" listesi kullanıcıyla önceliklendirilir.
 
 ## 4. Kararlar ve nedenleri
 
@@ -129,76 +137,45 @@ sonucu öğren.
 
 **Teknoloji:** Next.js 16 (App Router, `src/proxy.ts`) · React 19 · TypeScript ·
 Tailwind v4 · Zustand · Dexie (IndexedDB) · Supabase (Auth, Postgres + RLS,
-Realtime, Storage) · Recharts · Vitest · Playwright. Ayrıntı: `README.md`.
+Realtime, Storage) · Recharts 3.8 · Vitest · Playwright. Ayrıntı: `README.md`.
 
-**Komutlar:** `npm test` (1258 test, hepsi geçiyor) · `npm run lint` ·
-`npm run typecheck` · `npx playwright test` · `npm run dev`.
+**Komutlar:** `npm test` (1286 test, hepsi geçiyor) · `npm run lint` ·
+`npm run typecheck` · `npx playwright test` (52 e2e, hepsi geçiyor) · `npm run dev`.
 
-### Bu oturumda dokunulan dosyalar
+**Yerelde çalıştırma (Supabase'siz):**
+`AUTH_BYPASS=1 NEXT_PUBLIC_SUPABASE_URL=https://e2e-placeholder.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-placeholder-anon-key npx next dev -p 3457`.
+`next build` yerelde Supabase env'i olmadan prerender'da düşer; CI'da sorun yok.
+Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 
-Ekstre içe aktarma (PDF → işlem):
+### Önemli dosyalar
 
-- `src/lib/statement-import/statement.ts` — `StatementInstallment.total`'ın her
-  zaman pozitif olduğu kuralı burada yazılı.
-- `src/lib/statement-import/garanti-period.ts` — "Dönem İçi İşlemler" dökümü;
-  toplamı `Math.abs` ile türetiyor.
-- `src/lib/statement-import/odeabank-card.ts` — aynı düzeltme.
-- `src/lib/statement-import/classify.ts` — satırları karara çeviren katman.
-  `WHOLE_REFUND_SLOT` / `placeWholeRefund` / `dropUnusedSlot`: "Tek iade olarak
-  gir" seçeneği, iadenin bağlanabileceği alımlar hesaplandıktan sonra kurulduğu
-  için satırı kuran yer bir **yer tutucu** bırakıyor, seçenek sonra onun yerine
-  konuyor. Böylece "önerilen" seçeneğin indeksi kaymıyor.
-- `src/lib/statement-import/garanti-card.ts` — ticari ekstre; `UNLISTED_FEE_LABEL`
-  ve `unlistedFee()` özetle tablo arasındaki faiz/BSMV farkını yakalıyor.
-
-Onarım:
-
-- `src/lib/utils/refund-installments.ts` — `findRefundSignFixes()`: işaretleri
-  karışık taksit gruplarını bulur (saf fonksiyon, yan etkisiz).
-- `src/store/transactions.store.ts` — `fixRefundSignGroups()`: yamaları yazar,
-  TRY damgasını (`amountTry`) yeniler, tek `pushUndo` ile geri alınabilir.
-- `src/components/settings/RefundSignRepair.tsx` — Tara/önizleme/Onar kartı.
-  `src/app/(main)/settings/page.tsx` içine `InstallmentSplitRepair`'in altına
-  takılı. Aynı desenin eski örnekleri: `InstallmentSplitRepair.tsx`,
-  `src/lib/utils/installments.ts`.
-
-Arayüz:
-
-- `src/components/transactions/TransactionList.tsx` — tablo sütunları
-  (`TABLE_COLS`, `TABLE_MIN_W`), satır hücreleri, mobil satır. Tüm liste yazıları
-  `text-sm` (14 px).
-- `src/components/transactions/TagBadges.tsx` — etiket rozetleri de 14 px
-  (dikkat: Raporlar ve Ana Sayfa'da da kullanılıyor).
-- `src/components/dashboard/_NetWorthChart.tsx` — net varlık grafiği ve tooltip;
-  `useKeepInViewport()` tooltip'i pencere içinde tutar.
-- 100'den fazla dosyada `text-[9px]/[10px]/[11px]` → `text-xs` taraması yapıldı.
-
-### Testler
-
-- `src/lib/statement-import/garanti-period.test.ts` — türetilen toplamın pozitif
-  kaldığı.
-- `src/lib/statement-import/classify.test.ts` — dönem içi taksitli iade: taksitli
-  seçenek yok, önerilen seçenek `−1.485` tek kayıt yazıyor; "ayrı ayrı gir"
-  seçilirse üç satır da `−495`.
-- `src/lib/statement-import/golden.test.ts` + `__snapshots__/` — ayrıştırıcı
-  altın çıktıları (düzeltmeyle birlikte güncellendi).
-- `src/lib/utils/refund-installments.test.ts` — onarımın bulma kuralları.
-- `src/store/refund-sign-repair.test.ts` — yazma yolu ve geri alma.
-- `e2e/refund-sign-repair.spec.ts` — onarım kartının gerçek uygulamada yüklenip
-  taranması.
+- Ekstre içe aktarma: `src/lib/statement-import/` (`statement.ts`,
+  `garanti-period.ts`, `garanti-card.ts`, `odeabank-card.ts`, `classify.ts`;
+  altın testler `golden.test.ts` + `__snapshots__/`).
+- Onarımlar: `src/lib/utils/refund-installments.ts`,
+  `src/components/settings/RefundSignRepair.tsx`, `InstallmentSplitRepair.tsx`.
+- İşlem tablosu: `src/components/transactions/TransactionList.tsx`
+  (`AltTxRow`, `COL_DEFS`, `visibleAltCols`), `views/TableView.tsx`,
+  `src/lib/hooks/useColumnOrder.ts`, `useAccountListStyle.ts`.
+- Kenar çubuğu: `src/components/layout/sidebar/SidebarPanel.tsx`, `nav.ts`,
+  `useSidebarPrefs.ts`; `src/lib/sidebar-fav-height.ts`.
+- Yükleme: `src/components/ui/ChartSkeleton.tsx`, `SmoothHeight.tsx`,
+  `src/lib/hooks/useChartsReady.ts`, `src/lib/reload-stores.ts`.
+- Aylık Özet: `src/app/(main)/reports/monthly/page.tsx`,
+  `src/lib/utils/monthly-summary.ts`.
 
 ### Git ve dağıtım
 
-- Geliştirme dalı: **`claude/clever-pasteur-yqeg2m`**. Doğrudan `master`'a
-  yazılmaz.
-- PR'lar **squash** ile merge ediliyor. Bu yüzden uzaktaki dal tepesi yerelin
-  atası olmuyor; push reddedilirse çözüm:
-  `git fetch origin <dal> && git merge -s ours --no-edit FETCH_HEAD && git push`.
-  **Force push yapılmıyor.**
-- GitHub'a `gh api` (REST) ile erişiliyor; `gh pr`, `gh issue` gibi porcelain
-  komutları bu ortamda çalışmıyor.
-- CI kontrolleri: `check`, `e2e`, `database` (+ Vercel). Üretim deploy durumu
-  `gh api repos/mylifer/fintrack-os/commits/<sha>/status` ile okunuyor.
+- Geliştirme dalı: **`claude/brave-archimedes-597en5`** (oturuma göre değişir;
+  ortamın verdiği dal kullanılır). Doğrudan `master`'a yazılmaz.
+- PR'lar **squash** ile merge ediliyor. Merge sonrası dal
+  `git fetch origin master && git merge --no-edit FETCH_HEAD && git push` ile
+  eşitlenir. **Force push yapılmıyor.**
+- Bir PR açıkken dala yeni commit itilmez (head sha değişir, merge düşer).
+- GitHub'a yalnız `gh api` (REST) ile erişiliyor.
+- Canlıya alma: PR → `check-runs` üçü yeşil →
+  `gh api -X PUT repos/mylifer/fintrack-os/pulls/N/merge -f merge_method=squash -f sha=<head>` →
+  `deployments?sha=<merge>&environment=Production` durumu `success`.
 
 ## 6. Denenip vazgeçilenler
 
@@ -219,26 +196,38 @@ Arayüz:
   açılmıyor; ölçüm için %50–%80 aralığı kullanılmalı.
 - **Testleri boruyla çalıştırmak** (`npm test | tail`) — çıkış kodunu gizliyor,
   başarısız koşu başarılı görünüyor. Çıktı dosyaya yazılıp `$?` okunmalı.
+- **Recharts 3.8 çubuk animasyonu** — `Bar` animasyonu unmount'ta setState
+  çağırıp "Maximum update depth exceeded" üretiyordu (networth-tooltip e2e'si
+  aralıklı kırılıyordu). Nakit akışı çubuklarında `isAnimationActive={false}`.
+- **Favori yerini istemcide betikle ayırmak** — `next/script`
+  `beforeInteractive` App Router'da ilk boyamadan sonra çalışıyor; işe yaramadı.
+  Çözüm çerez + sunucu tarafı CSS değişkeni.
+- **e2e'de fare daralmış menünün üstünde kalırsa** hover peek menüyü panelin
+  üstüne açıp tıklamayı engeller; testte fare panele götürülür
+  (`e2e/sidebar-panel.spec.ts`).
 
 ## 7. Çalışma şekli (kullanıcının tercihleri)
 
-- **Kullanıcının kodlama eğitimi yok.** Teknik ayrıntı istenirse bile sade
-  Türkçe, kısa cümleler; kod yerine "ne oldu, neden oldu, ne değişti".
-- Her değişiklik için **ayrı ayrı onay ister**: "Yayınla" = PR aç, "canlıya al" =
-  CI yeşilken merge et ve üretim deploy'unu doğrula. Onay almadan canlıya
-  alınmaz (açıkça "direkt canlıya al" denirse ayrı).
-- **Gerçek uygulamada doğrulama bekler.** Birim testi yeterli görülmüyor;
-  tarayıcıda açıp ekran görüntüsüyle göstermek beklenen davranış.
+- **Kullanıcının kodlama eğitimi yok.** Sade Türkçe, kısa cümleler; kod yerine
+  "ne oldu, neden oldu, ne değişti".
+- **Kalıcı talimat (4 Ara 2026):** her iş bitince onay beklemeden doğrudan
+  canlıya alınır. Doğrulama (test, lint, typecheck, gerçek uygulamada görsel
+  kontrol) atlanmaz; CI kırmızıysa merge edilmez. İstisna: tasarım seçenekleri
+  istenirse (HTML örnekleri) önce kullanıcının seçimi beklenir.
+- **Gerçek uygulamada doğrulama bekler.** Playwright ile açıp ekran görüntüsü /
+  kare kare ölçümle (konum, kayma) göstermek beklenen davranış.
+- Animasyon ve geçişlerde "yağ gibi" pürüzsüzlük istiyor: kayma, zıplama, ara
+  değerin görünmesi hata sayılır.
 - Daha önce yaptığı düzeltmeler (tekrarlanmasın):
-  - Tooltip tüm kartların üstünde olmalı ve kesilmemeli.
+  - Tooltip tüm kartların üstünde olmalı ve kesilmemeli; pencere dışına taşmamalı.
   - Taksitli alımda **toplam tutar satır içinde** görünmeli.
-  - Tooltip kalemleri "İşlemler" / "Yatırım işlemleri" diye **hiyerarşik**
-    başlıklara ayrılmalı, "+9 işlem" gibi kısaltılmamalı.
-  - Kenar çubuğundaki değişim satırı **kalın değil normal** yazıyla.
-  - Açılır panellerde ilk satır, az önce tıklanan menü öğesinin adını tekrar
-    etmemeli.
-- Yapılmayacaklar: onay alınmadan canlıya almak; force push; `master`'a doğrudan
-  commit; yalnızca testlere bakıp "çalışıyor" demek.
+  - Tooltip kalemleri hiyerarşik başlıklara ayrılmalı, "+9 işlem" diye
+    kısaltılmamalı.
+  - Açılır panel başlığı menü öğesi olmamalı; bölüm sayfası başlığın altında
+    ilk satır olmalı.
+  - Yükleme sırasında boş alan değil, gerçeğe benzeyen hareketli iskelet.
+- Yapılmayacaklar: force push; `master`'a doğrudan commit; yalnızca testlere
+  bakıp "çalışıyor" demek.
 
 ## 8. Riskler ve açık sorular
 
@@ -247,9 +236,7 @@ Arayüz:
 1. Ayarlar'daki onarımı çalıştırdın mı? Tarama ne gösterdi, kullanılabilir limit
    ne oldu?
 2. Kalan fark tam 3,25 TL mi? Öyleyse o ekstreyi yeniden yükleyelim mi?
-3. Avatarlardaki baş harfler ve sıralama okları 12 px kuralının dışında kaldı;
-   böyle kalsın mı, yoksa avatar daireleri büyütülsün mü?
-4. Açık duran PR #12 ile ne yapılacak?
+3. Açık duran PR #12 ile ne yapılacak?
 
 **Doğrulanmamış varsayımlar**
 
@@ -263,7 +250,5 @@ Arayüz:
   yanlış olan bir grup varsa yakalamaz.
 - "Tek iade olarak gir" seçeneği, iadeyi asıl alıma otomatik bağlamıyor (tutarlar
   birebir eşleşmediği için); kullanıcı aday listesinden seçmeli.
-- `TagBadges` 14 px'e çıkarıldı ve Raporlar ile Ana Sayfa'da da kullanılıyor;
-  oralarda göz kontrolü **yapılmadı**.
 - Bu geliştirme ortamından uygulamanın canlı adresine erişilemiyor (ağ politikası).
   Üretim deploy'u yalnız Vercel'in GitHub'a bildirdiği durumla doğrulanıyor.

@@ -509,7 +509,7 @@ export function BackupManager() {
   return (
     <Card className="overflow-hidden gap-0 py-0">
       <CardHeader className="px-5 py-4 border-b border-border">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Yedekleme</span>
+        <span className="text-xs font-semibold text-muted-foreground">Yedekleme</span>
       </CardHeader>
 
       <CardContent className="p-5 flex flex-col gap-5">

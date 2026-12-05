@@ -80,7 +80,7 @@ export function SidebarRefined() {
       <nav className="flex-1 px-3 pb-3 flex flex-col overflow-y-auto min-h-0">
         {NAV_GROUPS.map(group => (
           <div key={group.title} className="flex flex-col gap-0.5">
-            <div className="px-2.5 pt-3.5 pb-1.5 text-[9.5px] font-bold uppercase tracking-[0.13em] text-muted-foreground">
+            <div className="px-2.5 pt-3.5 pb-1.5 text-xs font-bold text-muted-foreground">
               {group.title}
             </div>
 
@@ -217,7 +217,7 @@ export function SidebarRefined() {
 
       {/* ── Net varlık kartı ── */}
       <div className="mx-3 mb-3 px-3.5 py-3.5 rounded-xl bg-muted border border-border flex-shrink-0">
-        <div className="text-[9.5px] font-bold tracking-[0.12em] uppercase text-muted-foreground">
+        <div className="text-xs font-bold text-muted-foreground">
           Toplam Net Varlık
         </div>
         <div className={`text-[23px] font-normal tabular-nums mt-0.5 ${totalWealth >= 0 ? 'text-foreground' : 'text-destructive'}`}>

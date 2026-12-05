@@ -401,7 +401,7 @@ export function NetWorthChart() {
     <Card className="min-w-0 overflow-visible">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between gap-2 mb-2">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Net Varlık</p>
+          <p className="text-xs font-medium text-muted-foreground">Net Varlık</p>
           <div className="flex gap-1">
             {RANGES.map(r => (
               <button

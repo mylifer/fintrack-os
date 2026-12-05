@@ -75,7 +75,7 @@ export function CalendarView({ points, events, todayStr, horizonEnd }: ForecastV
             <CardContent className="p-0">
               <div className="grid grid-cols-7 border-b border-border/50">
                 {WEEKDAYS.map(w => (
-                  <div key={w} className="py-1.5 text-center text-xs font-medium tracking-wide uppercase text-muted-foreground">
+                  <div key={w} className="py-1.5 text-center text-xs font-medium text-muted-foreground">
                     {w}
                   </div>
                 ))}

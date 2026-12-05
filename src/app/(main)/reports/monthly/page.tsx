@@ -57,7 +57,7 @@ function Delta({ current, prev, goodWhenUp, label }: { current: number; prev: nu
 function KpiCard({ title, value, tone, children }: { title: string; value: string; tone?: string; children?: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4 flex flex-col gap-1.5 break-inside-avoid">
-      <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground">{title}</div>
+      <div className="text-xs font-medium text-muted-foreground">{title}</div>
       <div className={`text-xl font-semibold tabular-nums ${tone ?? ''}`}>{value}</div>
       {children}
     </div>
@@ -74,7 +74,7 @@ function Section({ title, children, aside }: { title: string; children: React.Re
   return (
     <section className="rounded-xl border border-border bg-card p-5 break-inside-avoid">
       <div className="flex items-baseline justify-between gap-3 mb-4">
-        <h2 className="text-xs font-medium tracking-wide uppercase text-muted-foreground">{title}</h2>
+        <h2 className="text-xs font-medium text-muted-foreground">{title}</h2>
         {aside}
       </div>
       {children}

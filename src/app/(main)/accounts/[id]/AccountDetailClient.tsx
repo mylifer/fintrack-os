@@ -301,19 +301,19 @@ export default function AccountDetailClient({ id }: { id: string }) {
             hesap TRY dışıysa etiket bunu açıkça söyler. */}
         <div className="flex gap-6 pt-4 border-t border-border">
           <div>
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-0.5">
+            <div className="text-xs font-medium text-muted-foreground mb-0.5">
               Gelir{account.currency !== 'TRY' && ' (₺)'}
             </div>
             <div className="text-sm font-medium tabular-nums text-green-600">+{formatCurrency(animIncome)}</div>
           </div>
           <div>
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-0.5">
+            <div className="text-xs font-medium text-muted-foreground mb-0.5">
               Gider{account.currency !== 'TRY' && ' (₺)'}
             </div>
             <div className="text-sm font-medium tabular-nums text-destructive">−{formatCurrency(animExpense)}</div>
           </div>
           <div>
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-0.5">İşlem</div>
+            <div className="text-xs font-medium text-muted-foreground mb-0.5">İşlem</div>
             <div className="text-sm font-medium tabular-nums text-foreground">{filteredTxs.length}</div>
           </div>
         </div>

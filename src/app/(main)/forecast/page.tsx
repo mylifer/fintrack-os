@@ -155,7 +155,7 @@ export default function ForecastPage() {
         {/* ── Süre + kapsam + düzen seçicileri ──────────────────────── */}
         <div className="flex items-center gap-x-6 gap-y-3 flex-wrap">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium tracking-wide uppercase text-muted-foreground">Süre</span>
+            <span className="text-xs font-medium text-muted-foreground">Süre</span>
             <div className="flex items-center gap-1">
               {HORIZONS.map(h => (
                 <button
@@ -174,7 +174,7 @@ export default function ForecastPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium tracking-wide uppercase text-muted-foreground">Kapsam</span>
+            <span className="text-xs font-medium text-muted-foreground">Kapsam</span>
             <div className="flex items-center gap-1">
               {MODES.map(m => (
                 <button
@@ -193,7 +193,7 @@ export default function ForecastPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium tracking-wide uppercase text-muted-foreground">Görünüm</span>
+            <span className="text-xs font-medium text-muted-foreground">Görünüm</span>
             {/* Dört görünüm telefonda tek satıra sığmıyordu: sarmalanır. */}
             <div className="flex flex-wrap lg:flex-nowrap items-center gap-1">
               {FORECAST_VIEWS.map(v => (
@@ -242,7 +242,7 @@ export default function ForecastPage() {
             {/* ── Projected end balance ─────────────────────────────── */}
             <Card>
               <CardContent className="px-5 py-4">
-                <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-2">
+                <div className="text-xs font-medium text-muted-foreground mb-2">
                   {horizonLabel} sonra tahmini {mode === 'cash' ? 'nakit ' : ''}bakiye
                 </div>
                 <div className="flex items-end justify-between gap-3">
@@ -326,7 +326,7 @@ function SummaryCard({
   return (
     <Card>
       <CardContent className="px-5 py-4">
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-2">{label}</div>
+        <div className="text-xs font-medium text-muted-foreground mb-2">{label}</div>
         <div className={`text-2xl font-semibold tabular-nums ${cls}`}>{prefix}{value}</div>
       </CardContent>
     </Card>

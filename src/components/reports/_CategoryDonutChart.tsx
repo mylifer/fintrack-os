@@ -170,7 +170,7 @@ export function CategoryDonutChartInner({ data, activeIndex, onSliceClick, onDri
           </div>
         ) : (
           <div className="flex items-center justify-center gap-1.5">
-            <span className="text-xs text-muted-foreground uppercase tracking-wide font-semibold">Toplam</span>
+            <span className="text-xs text-muted-foreground font-semibold">Toplam</span>
             <span className="text-[13px] font-black text-foreground tabular leading-tight">{totalLabel}</span>
           </div>
         )}

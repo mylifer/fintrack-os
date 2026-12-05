@@ -91,7 +91,7 @@ export function SharingSettings() {
 }
 
 function Title() {
-  return <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-2">Aile Paylaşımı</div>
+  return <div className="text-xs font-medium text-muted-foreground mb-2">Aile Paylaşımı</div>
 }
 
 function OwnedWorkspace({ ws, shared, onChanged }: { ws: Workspace; shared: boolean; onChanged: () => Promise<void> }) {

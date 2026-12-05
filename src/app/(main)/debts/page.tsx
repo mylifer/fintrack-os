@@ -646,11 +646,11 @@ export default function DebtsPage() {
       {/* Summary bar */}
       <div className="flex border-b border-border bg-card">
         <div className="flex-1 px-6 py-4 border-r border-border">
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-1">Toplam Borç</div>
+          <div className="text-xs font-medium text-muted-foreground mb-1">Toplam Borç</div>
           <div className="text-3xl font-normal tabular-nums text-destructive">{formatCurrency(animTotalOwe)}</div>
         </div>
         <div className="flex-1 px-6 py-4">
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-1">Toplam Alacak</div>
+          <div className="text-xs font-medium text-muted-foreground mb-1">Toplam Alacak</div>
           <div className="text-3xl font-normal tabular-nums text-green-600">{formatCurrency(animTotalOwed)}</div>
         </div>
       </div>
@@ -728,7 +728,7 @@ export default function DebtsPage() {
             {paymentPlan.length > 0 && (
               <div>
                 <div className="flex items-baseline justify-between mb-2">
-                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Ödeme Planı</div>
+                  <div className="text-xs font-medium text-muted-foreground">Ödeme Planı</div>
                   <div className="text-xs text-muted-foreground tabular-nums">
                     {paymentPlan.filter(r => r.status === 'paid').length}/{paymentPlan.length} taksit ödendi
                   </div>
@@ -770,7 +770,7 @@ export default function DebtsPage() {
 
             {/* Transactions */}
             <div>
-              <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-2">İşlemler</div>
+              <div className="text-xs font-medium text-muted-foreground mb-2">İşlemler</div>
               {debtTxs.length === 0 ? (
                 <div className="text-sm text-muted-foreground py-6 text-center">Bu borca ait işlem yok.</div>
               ) : (

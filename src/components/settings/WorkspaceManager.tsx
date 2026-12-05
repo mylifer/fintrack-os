@@ -62,7 +62,7 @@ export function WorkspaceManager() {
   return (
     <Card>
       <CardContent>
-        <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground mb-4">Çalışma Alanları</div>
+        <div className="text-xs font-medium text-muted-foreground mb-4">Çalışma Alanları</div>
 
         <div className="flex flex-col gap-2">
           {workspaces.map(ws => (

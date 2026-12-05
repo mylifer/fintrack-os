@@ -129,7 +129,7 @@ export function WorkspaceSwitcher({ dense = false, brand = false }: { dense?: bo
 
       {open && (
         <div className="absolute left-0 top-full mt-1 z-50 w-full min-w-[220px] rounded-xl border border-border bg-background shadow-xl overflow-hidden py-1">
-          <div className="px-3 py-1.5 text-xs font-medium tracking-wide uppercase text-muted-foreground">
+          <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground">
             Çalışma Alanları
           </div>
           {workspaces.map(ws => (

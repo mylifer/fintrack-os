@@ -291,7 +291,7 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
             <>
               <CurrencyInput label="Kredi Limiti" value={limitStr} onChange={setLimitStr} currency={currency} error={errors.limit} />
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium tracking-wide uppercase text-muted-foreground">Ekstre Kesim Günü</label>
+                <label className="text-xs font-medium text-muted-foreground">Ekstre Kesim Günü</label>
                 <input
                   type="number" min={1} max={31}
                   value={stmtDay}
@@ -332,7 +332,7 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
 
           {isSavings && (
             <div className="flex flex-col gap-3 rounded-xl border border-border/60 p-3">
-              <div className="text-xs font-medium tracking-wide uppercase text-muted-foreground">
+              <div className="text-xs font-medium text-muted-foreground">
                 Vade Koşulları <span className="normal-case font-normal">(isteğe bağlı)</span>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -380,7 +380,7 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
 
           {/* Color picker */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium tracking-wide uppercase text-muted-foreground">Renk</label>
+            <label className="text-xs font-medium text-muted-foreground">Renk</label>
             <div className="flex gap-2">
               {COLORS.map(c => (
                 <button
@@ -395,7 +395,7 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
 
           {/* Custom icon */}
           <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium tracking-wide uppercase text-muted-foreground">
+            <label className="text-xs font-medium text-muted-foreground">
               Hesap Görseli <span className="normal-case font-normal">(isteğe bağlı)</span>
             </label>
 

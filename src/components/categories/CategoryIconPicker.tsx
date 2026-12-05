@@ -106,7 +106,7 @@ export function CategoryIconPicker({ icon, color, onChange }: Props) {
           {/* Color palette */}
           <div className="px-3 pt-2.5 pb-2.5 border-b border-border flex-shrink-0">
             <div className="flex items-center justify-between mb-1.5">
-              <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Renk</div>
+              <div className="text-xs font-semibold text-muted-foreground">Renk</div>
               {/* Paletin dışındaki her renk için tarayıcının renk seçicisi */}
               <label
                 className="relative flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
