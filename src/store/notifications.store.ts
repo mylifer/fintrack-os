@@ -17,6 +17,7 @@ import { collapseInstallments } from '@/lib/utils/installments'
 import { today, currentMonthYear } from '@/lib/utils/date'
 import { awaitsApproval, enrichTotalBudget, isTotalBudget } from '@/lib/utils/calculations'
 import { depositTerms, projectDeposit } from '@/lib/utils/deposit'
+import { budgetPace, type BudgetPace } from '@/lib/utils/budget-pace'
 import { assignCardPayments, buildSchedule, buildTargets, monthOf, type PaymentRow } from '@/lib/payments/schedule'
 
 /* ── Bildirim merkezi ─────────────────────────────────────────────────────
@@ -45,7 +46,9 @@ export type AppNotification =
   | { kind: 'future-tx-upcoming'; tx: Transaction }   // pending && today < date <= today+7
   | { kind: 'payment-due'; row: PaymentRow }          // kart/borç ödemesi: son günü bugün ya da geçti
   | { kind: 'payment-upcoming'; row: PaymentRow }     // kart/borç ödemesi: 7 gün içinde
-  | { kind: 'budget-alert'; budget: BudgetWithSpent; month: MonthYear } // bu ay: eşik geçildi ya da aşıldı
+  // bu ay: eşik geçildi ya da aşıldı; `pace` varsa eşik henüz geçilmedi ama bu
+  // hızla ay sonunda aşılacak (status 'ok' kalır, anahtarı da ayrı olur)
+  | { kind: 'budget-alert'; budget: BudgetWithSpent; month: MonthYear; pace?: BudgetPace }
   | { kind: 'deposit-matured'; account: Account; end: string; net: number }   // vade doldu, faiz işlenmedi
   | { kind: 'deposit-upcoming'; account: Account; end: string; net: number }  // vade 7 gün içinde
 
@@ -154,13 +157,15 @@ export function getNotifications(): AppNotification[] {
   // Toplam aylık limit (bkz. calculations.ts → isTotalBudget) — aynı defter,
   // aynı eşik kuralı; panel onu kategori bütçesi uyarısıyla aynı satırda gösterir.
   const total = useBudgetStore.getState().budgets.find(isTotalBudget)
-  if (total) {
-    const budget = enrichTotalBudget(total, ledger, month)
-    if (budget.status !== 'ok') out.push({ kind: 'budget-alert', budget, month })
+  // Eşik geçilmediyse gidişat: bu hızla ay sonunda aşılacak mı (bkz. budget-pace)
+  const categories = useCategoryStore.getState().categories
+  const pushBudget = (budget: BudgetWithSpent) => {
+    if (budget.status !== 'ok') { out.push({ kind: 'budget-alert', budget, month }); return }
+    const pace = budgetPace(budget, budget.spent, budget.limit, ledger, categories, month, todayStr)
+    if (pace) out.push({ kind: 'budget-alert', budget, month, pace })
   }
-  for (const budget of useBudgetStore.getState().getMonthBudgets(month, ledger)) {
-    if (budget.status !== 'ok') out.push({ kind: 'budget-alert', budget, month })
-  }
+  if (total) pushBudget(enrichTotalBudget(total, ledger, month))
+  for (const budget of useBudgetStore.getState().getMonthBudgets(month, ledger)) pushBudget(budget)
 
   return out
 }

@@ -31,6 +31,7 @@ import { PeriodTabs } from '@/components/ui/PeriodTabs'
 import { SmoothHeight } from '@/components/ui/SmoothHeight'
 import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
 import { FundGainToggle } from '@/components/dashboard/FundGainToggle'
+import { MonthRecap } from '@/components/dashboard/MonthRecap'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { PersonAvatar } from '@/components/people/PersonAvatar'
@@ -346,6 +347,7 @@ export default function DashboardPage() {
 
   return (
     <>
+      <MonthRecap />
       <Header title="Dashboard" action={{ label: 'İşlem Ekle', onClick: () => openModal('add-transaction') }} />
       <PeriodTabs
         rightSlot={<FundGainToggle />}

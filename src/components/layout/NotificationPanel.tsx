@@ -457,24 +457,31 @@ export function NotificationPanel({
               Bütçe uyarıları — {budgetAlerts.length}
             </div>
             <div className="divide-y divide-border">
-              {budgetAlerts.map(({ budget: b }) => {
+              {budgetAlerts.map(({ budget: b, pace }) => {
                 const { cats, label } = resolveBudgetCategories(b, categories)
                 return (
-                  <RowShell key={`ba:${b.id}`}>
+                  <RowShell key={`ba:${b.id}${pace ? ':pace' : ''}`}>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 min-w-0">
                         {cats[0] && <CategoryIcon icon={cats[0].icon} color={cats[0].color} size={14} />}
                         <span className="text-sm font-medium text-foreground truncate">{label}</span>
                         <Badge variant={b.status === 'exceeded' ? 'danger' : 'amber'}>
-                          {b.status === 'exceeded' ? 'Aşıldı' : `%${Math.round(b.percentUsed)}`}
+                          {pace ? 'Gidişat' : b.status === 'exceeded' ? 'Aşıldı' : `%${Math.round(b.percentUsed)}`}
                         </Badge>
                       </div>
-                      <div className="text-xs text-muted-foreground mt-0.5 truncate">
-                        {formatCurrency(b.spent)} / {formatCurrency(b.limit)}
-                        {b.status === 'exceeded'
-                          ? ` · ${formatCurrency(b.spent - b.limit)} aşım`
-                          : ` · ${formatCurrency(b.remaining)} kaldı`}
-                      </div>
+                      {pace ? (
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          Bu hızla ay sonunda ~{formatCurrency(pace.projected)} olur, limit {formatCurrency(b.limit)}
+                          {' · '}<span className="text-amber-700 dark:text-amber-400">~{formatCurrency(pace.overBy)} aşım</span>
+                        </div>
+                      ) : (
+                        <div className="text-xs text-muted-foreground mt-0.5 truncate">
+                          {formatCurrency(b.spent)} / {formatCurrency(b.limit)}
+                          {b.status === 'exceeded'
+                            ? ` · ${formatCurrency(b.spent - b.limit)} aşım`
+                            : ` · ${formatCurrency(b.remaining)} kaldı`}
+                        </div>
+                      )}
                     </div>
                     <Link href={`/budgets/${b.id}`} onClick={onClose} className={linkBtn}>Detay</Link>
                   </RowShell>

@@ -2,7 +2,8 @@
 
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
-import { useCategoryStore, useTransactionStore } from '@/store'
+import { useCategoryStore, useTransactionStore, useWorkspaceStore, selectActiveReadOnly } from '@/store'
+import { UncategorizedModal, useUncategorizedGroups } from '../UncategorizedModal'
 import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { useUndoStore } from '@/store/undo.store'
 import { CategoryIcon } from '../CategoryIcon'
@@ -165,6 +166,10 @@ export function CategoryBoard() {
   // yan kaydırmadan görünmez. lg altında her zaman "Dizin" basılır (kayıtlı
   // tercih masaüstü için saklı kalır) ve görünüm seçici gizlenir.
   const isMobile = useIsMobile()
+  const readOnly = useWorkspaceStore(selectActiveReadOnly)
+  const uncatGroups = useUncategorizedGroups()
+  const uncatCount = uncatGroups.reduce((n, g) => n + g.ids.length, 0)
+  const [uncatOpen, setUncatOpen] = useState(false)
   const effView: ViewId = isMobile ? 'index' : view
   const Active = (VIEWS.find(v => v.id === effView) ?? VIEWS[0]).Comp
 
@@ -172,6 +177,18 @@ export function CategoryBoard() {
     <>
       <div className="flex-1 overflow-auto">
         <div className="p-6 max-w-[1400px] mx-auto">
+
+          {/* ── Kategorisiz kayıtlar: varsa şerit, tıklayınca toplu düzenleme ── */}
+          {!readOnly && uncatCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setUncatOpen(true)}
+              className="w-full mb-4 flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-left text-sm hover:bg-amber-500/15 transition-colors"
+            >
+              <span><b className="font-semibold tabular-nums">{uncatCount}</b> kayıt kategorisiz; raporlarda “Kategorisiz” diye görünüyor.</span>
+              <span className="font-medium text-amber-700 dark:text-amber-400 shrink-0">Toplu düzenle →</span>
+            </button>
+          )}
 
           {/* ── Araç çubuğu: kapsam + arama + sıralama + görünüm + ekle ────── */}
           <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -381,6 +398,7 @@ export function CategoryBoard() {
           </div>
         </Modal>
       )}
+      <UncategorizedModal open={uncatOpen} onClose={() => setUncatOpen(false)} />
     </>
   )
 }

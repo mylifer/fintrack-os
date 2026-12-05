@@ -19,7 +19,8 @@ import { ReadOnlyBadge } from '@/components/settings/ReadOnlyBadge'
 import { useSyncStatusStore } from '@/store/sync-status.store'
 import { READ_ONLY_MESSAGE } from '@/lib/workspace-permissions'
 import { formatCurrency, parseCurrencyInput } from '@/lib/utils/currency'
-import { formatMonthYear, prevMonth, nextMonth } from '@/lib/utils/date'
+import { formatMonthYear, prevMonth, nextMonth, today } from '@/lib/utils/date'
+import { budgetPace, type BudgetPace } from '@/lib/utils/budget-pace'
 import { getBudgetCategoryIds, enrichBudget, resolveBudgetCategories, isCategoryBudget, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
 import type { Budget, BudgetWithSpent } from '@/types'
@@ -45,11 +46,14 @@ function BudgetCard({
   onEdit,
   onDelete,
   readOnly,
+  pace,
 }: {
   b: BudgetWithSpent
   onEdit: (b: Budget) => void
   onDelete: (id: string) => void
   readOnly: boolean
+  /** Bu hızla ay sonunda aşılacaksa tahmin (bkz. budget-pace) */
+  pace?: BudgetPace | null
 }) {
   const categories = useCategoryStore(s => s.categories)
   const { cats, label, archived } = resolveBudgetCategories(b, categories)
@@ -131,6 +135,11 @@ function BudgetCard({
         </span>
         <span>%{b.alertThreshold} uyarı</span>
       </div>
+      {pace && (
+        <div className="text-xs rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-amber-800 dark:text-amber-300">
+          Bu hızla ay sonunda ~{formatCurrency(pace.projected)} olur: ~{formatCurrency(pace.overBy)} aşım
+        </div>
+      )}
 
       {/* Detail link → sub-page */}
       <Link
@@ -310,6 +319,7 @@ export default function BudgetsPage() {
                 onEdit={startEdit}
                 onDelete={remove}
                 readOnly={readOnly}
+                pace={budgetPace(b, b.spent, b.limit, reportTxs, allCategories, selectedPeriod, today())}
               />
             ))}
           </div>
