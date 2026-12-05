@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ArrowLeftRight, GripVertical, RotateCcw, Wand2 } from 'lucide-react'
 import { suggestPatternFrom } from '@/lib/utils/transaction-rules'
@@ -501,7 +501,7 @@ export function altMinWidth(variant: 'statement' | 'twoLine', cols: readonly Alt
 
 const AltTxRow = memo(function AltTxRow({
   variant, cols, tx, cat, account, toAccount, recipient, balanceAfter, balanceCurrency, projected, future,
-  openModal, removeTx, selectable, selected, onToggleSelect, focused, purchaseTotal, primaryAccountId, dense,
+  openModal, removeTx, selectable, selected, onToggleSelect, focused, purchaseTotal, primaryAccountId, dense, showIcon,
 }: {
   variant: 'statement' | 'twoLine'
   cols: readonly AltCol[]
@@ -525,6 +525,8 @@ const AltTxRow = memo(function AltTxRow({
   /** Sıkı tablo (detay sayfaları): 36 px tek satır, ikon/rozet/alt satır yok,
    *  karo yerine ince ayırıcı çizgi. */
   dense?: boolean
+  /** Sıkı tabloda da marka/alıcı ikonu (abonelik detayı). */
+  showIcon?: boolean
 }) {
   const flow = accountFlowMinor(tx, primaryAccountId)
   const abs = formatCurrency(Math.abs(flow) / 100, tx.currency)
@@ -585,7 +587,7 @@ const AltTxRow = memo(function AltTxRow({
       )
       case 'desc': return (
         <div key={c} className={`px-3 ${py} flex items-center gap-2 min-w-0 overflow-hidden`}>
-          {!dense && <TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} />}
+          {(!dense || showIcon) && <TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} />}
           <div className="min-w-0 overflow-hidden">
             <TxTitle tx={tx} projected={projected} />
             {purchase}
@@ -1254,6 +1256,8 @@ interface Props {
    *  Açıklama, Hesap, Kategori, Tutar. İkon, etiket rozeti, alt satır ve gün
    *  başlığı yok. Mobilde kart düzeni değişmez. */
   dense?: boolean
+  /** Sıkı tabloda satır başında marka/alıcı ikonu (abonelik detayı). */
+  denseIcons?: boolean
 }
 
 export function TransactionList({
@@ -1276,6 +1280,7 @@ export function TransactionList({
   framed = true,
   tableStyle: tableStyleProp,
   dense = false,
+  denseIcons = false,
 }: Props) {
   // Uygulama genelinde TEK işlem listesi: masaüstünde çerçeveli tablo, stil
   // kullanıcının seçtiği Ekstre / Liste (İşlemler ve hesap detayıyla aynı).
@@ -1427,6 +1432,7 @@ export function TransactionList({
   const someSelected = !allSelected && eligibleIds.some(id => selectedIds?.has(id))
 
   const parentRef = useRef<HTMLDivElement>(null)
+  const headRef = useRef<HTMLDivElement>(null)
   // Çerçeveli listede dikey kaydırma çubuğu sağda 8 px oluk kaplar. Satırların
   // sağ boşluğu bu kadar kısılır ki sol ve sağ boşluk eşit (8 px) kalsın.
   // Kaydırma yoksa ya da çubuk üstte süzülüyorsa (macOS) oluk 0, boşluk 8 px.
@@ -1508,27 +1514,26 @@ export function TransactionList({
     // Gün etiketini bloğun içindeki açıklama metniyle hizala:
     // mx-2 (8px) + sol kenarlık (1px) + açıklama hücresi px-3 (12px).
     const dayLabelInset = (selectable ? SELECT_COL_W : 0) + 8 + 1 + 12
+    const tableMinW = (tableStyle !== 'ledger' ? altMinWidth(altVariant, altCols) : TABLE_MIN_W) + (selectable ? SELECT_COL_W : 0)
     return (
       // Katmanlı nötr: çerçeve zemini bloklardan bir kademe koyu, gün blokları
       // kart yüzeyinde ada gibi durur. Dark'ta mockup B değeri (#101010) —
       // #0a0a0a'dan bir tık açık, blok kontrastı daha yumuşak.
-      <div ref={parentRef} style={framed ? { '--frame-head': `${49 + 6}px` } as CSSProperties : undefined} className={`${heightClass} overflow-auto ${framed
-        ? 'frame-scroll rounded-3xl border border-border bg-card'
+      // Sütun başlığı kaydırma alanının DIŞINDA durur: dikey kaydırma çubuğu
+      // yalnız satırların yanında görünür, hiçbir tarayıcıda başlığa taşmaz
+      // (kaydırma izi kısaltma hilesi Safari/Firefox'ta işlemiyordu). Yatay
+      // kaydırmada başlık, satır alanının scrollLeft'iyle eşlenir; sağdaki
+      // çubuk oluğu kadar iç boşluk sütunları satırlarla hizalı tutar.
+      <div className={`${heightClass} flex flex-col overflow-hidden ${framed
+        ? 'rounded-3xl border border-border bg-card'
         : 'mx-6 my-3 rounded-xl border border-border/70 bg-background dark:bg-[#101010]'}`}>
-        <div
-          style={{ minWidth: (tableStyle !== 'ledger' ? altMinWidth(altVariant, altCols) : TABLE_MIN_W) + (selectable ? SELECT_COL_W : 0) }}
-        >
-
-          {/* Özet şeridi — sütun başlığının hemen üstünde, aynı çerçevenin parçası
-              (mockup konumu). Sticky değil: kaydırınca tablo başlığı gibi yukarı akar. */}
+          {/* Özet şeridi — sütun başlığının hemen üstünde, aynı çerçevenin parçası. */}
           {summary && (
-            <div className="bg-card border-b border-border">{summary}</div>
+            <div className="flex-shrink-0 bg-card border-b border-border">{summary}</div>
           )}
 
-          {/* Sticky column headers — çerçevenin koyu yüzeyi (özet şeridinden bir
-              kademe siyah, mockup konumu), gün bloğu inseti (px-2) ile kolon
-              hizası korunur. Sticky olduğu için opak zemin şart. */}
-          <div className={`sticky top-0 z-10 ${framed ? 'bg-card' : 'border-b border-border bg-background dark:bg-[#101010]'}`}>
+          <div ref={headRef} className={`flex-shrink-0 overflow-hidden ${framed ? 'bg-card' : 'border-b border-border bg-background dark:bg-[#101010]'}`} style={{ paddingRight: gutter }}>
+           <div style={{ minWidth: tableMinW }}>
             <div className={`grid items-center ${framed ? 'h-[49px] ml-2 border-b border-border' : 'h-12 px-2'}`} style={{ marginRight: framed ? padR : undefined, gridTemplateColumns: tableStyle !== 'ledger' ? altGridTemplate(altVariant, altCols, selectable) : colsFor(selectable) }}>
               {(() => {
                 const selectAll = selectable ? (
@@ -1565,6 +1570,14 @@ export function TransactionList({
             </div>
           </div>
 
+          </div>
+
+          <div
+            ref={parentRef}
+            onScroll={e => { if (headRef.current) headRef.current.scrollLeft = e.currentTarget.scrollLeft }}
+            className={`flex-1 min-h-0 overflow-auto ${framed ? 'frame-scroll frame-scroll-body' : ''}`}
+          >
+           <div style={{ minWidth: tableMinW }}>
           {/* Virtualized rows — kart içinde tam genişlik, hücre padding'i inset verir */}
           <div>
             <div style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
@@ -1609,6 +1622,7 @@ export function TransactionList({
                       <div className={dense ? 'pl-2 border-b border-border/50' : 'pl-2 py-0.5'} style={{ paddingRight: padR }}>
                         <AltTxRow
                           dense={dense}
+                          showIcon={denseIcons}
                           variant={tableStyle}
                           cols={altCols}
                           tx={row.tx}
@@ -1662,7 +1676,8 @@ export function TransactionList({
               })}
             </div>
           </div>
-        </div>
+           </div>
+          </div>
       </div>
     )
   }

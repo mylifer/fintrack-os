@@ -111,6 +111,7 @@ export default function SubscriptionDetailClient({ groupKey }: Props) {
       <div className="flex-1 px-4 pt-4 pb-28 lg:px-6 lg:pb-6">
         <TransactionList
           dense
+          denseIcons
           heightClass="h-[calc(100dvh-160px)]"
           transactions={group.txs}
           showAccount

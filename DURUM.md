@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #146, hepsi canlıda)
+### Son oturumlar (PR #101 – #147, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -159,6 +159,13 @@ etikette toplam gelir), tek cümle özet (işlem sayısı, ortalama, en büyük
 harcama, gelir/net), yanında 12 aylık gri gider çubukları (bu ay koyu).
 Detay sayfalarında `TransactionList dense`: 36 px satır, Tarih / Açıklama /
 Hesap / Kategori / Tutar, sütun sırası sabit; mobil kartlarda etiket rozeti yok.
+
+**#147 — Başlık kaydırma dışında + abonelik ikonu** — #145'teki iz kısaltma
+Safari/Firefox'ta işlemedi. Tablo artık üç parça: özet şeridi, sütun başlığı
+(kaydırmanın dışında, yatayda satır alanının scrollLeft'iyle eşlenir, çubuk
+oluğu kadar sağ boşluk), kaydırılan satır alanı (`parentRef`). Özet şeridi
+(İşlemler) artık kaydırınca yukarı akmıyor, sabit duruyor. Abonelik
+detayında sıkı tabloda marka ikonu görünür (`denseIcons`).
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
