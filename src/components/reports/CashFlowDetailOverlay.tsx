@@ -11,6 +11,7 @@ import { isPrincipalMoveTx } from '@/lib/utils/calculations'
 import { baseAmount } from '@/lib/utils/fx'
 import { sumBy } from '@/lib/utils/money'
 import { shakeElement } from '@/lib/ui/shake'
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import type { Transaction } from '@/types'
 
 type TypeFilter = 'all' | 'income' | 'expense'
@@ -63,15 +64,9 @@ export function CashFlowDetailOverlay({ open, from, to, label, transactions, onC
     return () => { cancelAnimationFrame(raf); clearTimeout(t) }
   }, [open])
 
-  useEffect(() => {
-    if (!open) return
-    // Panel yalnız X ile kapanır; Esc yalnızca titretir (iç diyalog Esc'i hariç).
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !e.defaultPrevented) shakeElement(panelRef.current)
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open])
+  // Esc paneli kapatır (üstünde açık işlem penceresi varsa önce o kapanır);
+  // dışına tıklamak yalnız titretir.
+  useEscapeKey(open, onClose, panelRef)
 
   // Aralık içindeki gelir+gider satırları (transfer hariç — nakit akışıyla aynı
   // kapsam). Yatırım anapara satırları (… Alımı/… Satışı) de hariç: nakit akışı

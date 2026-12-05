@@ -1,13 +1,7 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import { Header } from '@/components/layout/Header'
-import { PeopleBoard } from '@/components/people/board/PeopleBoard'
-
-export default function AlicilarPage() {
-  return (
-    <>
-      <Header title="Alıcılar" />
-      <PeopleBoard variant="recipient" />
-    </>
-  )
+/* Liste Kişiler sayfasına katıldı (sekme: Alıcılar). Detay sayfası
+   /alicilar/[id] yerinde durur. */
+export default function AlicilarRedirect() {
+  redirect('/kisiler?tur=alici')
 }

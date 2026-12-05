@@ -38,6 +38,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/ekstre-yukle/yuklenenler', label: 'Yüklenenler', icon: IC.upload, sub: true },
       { href: '/categories',   label: 'Kategoriler', icon: IC.categories },
       { href: '/tags',         label: 'Etiketler',   icon: IC.tags },
+      { href: '/kisiler',      label: 'Kişiler',     icon: IC.family },
     ],
   },
   {
@@ -60,13 +61,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/subscriptions', label: 'Abonelikler',   icon: IC.subscriptions },
     ],
   },
-  {
-    title: 'Kişiler',
-    items: [
-      { href: '/aile-uyeleri', label: 'Aile Üyeleri', icon: IC.family },
-      { href: '/alicilar',     label: 'Alıcılar',     icon: IC.recipient },
-    ],
-  },
 ]
 
 /** Ayarlar kenar çubuğunda alt şeritte durur; mobil "Diğer" sayfası ve komut
@@ -84,7 +78,14 @@ export const ALL_NAV_ITEMS: (NavItem & { group: string })[] = [
 
 /** Aktif sayfa eşleşmesi: tam yol ya da alt yol (detay sayfaları). */
 export function isNavActive(pathname: string, href: string): boolean {
-  return pathname === href || pathname.startsWith(href + '/')
+  if (pathname === href || pathname.startsWith(href + '/')) return true
+  return (NAV_ALIASES[href] ?? []).some(a => pathname === a || pathname.startsWith(a + '/'))
+}
+
+/** Menü öğesinin kendi adresi dışında aktif sayıldığı yollar: Kişiler'in
+ *  detay sayfaları eski adreslerinde (/alicilar/[id], /aile-uyeleri/[id]). */
+const NAV_ALIASES: Record<string, string[]> = {
+  '/kisiler': ['/alicilar', '/aile-uyeleri'],
 }
 
 /** Yola en özgül eşleşen öğenin href'i ("/ekstre-yukle/taslaklar" açıkken

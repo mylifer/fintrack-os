@@ -6,5 +6,5 @@ export default async function AileUyesiDetailPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  return <PersonDetailClient id={id} role="family_member" backHref="/aile-uyeleri" backLabel="Aile Üyeleri" />
+  return <PersonDetailClient id={id} role="family_member" backHref="/aile-uyeleri" backLabel="Kişiler · Aile üyeleri" />
 }

@@ -14,7 +14,7 @@ test.describe('mobil', () => {
     await bottom.getByRole('button', { name: 'Diğer sayfalar' }).click()
     const sheet = page.getByRole('dialog', { name: 'Tüm Sayfalar' })
     await expect(sheet).toBeVisible()
-    for (const label of ['Ayarlar', 'Bütçeler', 'Borçlar', 'Ödeme Takibi', 'Ekstre Yükle', 'Hedefler', 'Abonelikler', 'Alıcılar']) {
+    for (const label of ['Ayarlar', 'Bütçeler', 'Borçlar', 'Ödeme Takibi', 'Ekstre Yükle', 'Hedefler', 'Abonelikler', 'Kişiler']) {
       await expect(sheet.getByRole('link', { name: new RegExp(`^${label}`) })).toBeVisible()
     }
 
