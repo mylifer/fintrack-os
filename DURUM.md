@@ -87,12 +87,10 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ### Yarım kalan / bekleyen
 
-- **Onarımın çalıştırılması.** Kullanıcının Ayarlar'daki taksitli iade
-  onarımını çalıştırıp çalıştırmadığı **bilinmiyor** (5 Aralık'ta tekrar
-  hatırlatıldı). Çalıştırılmadıkça kullanılabilir limit düzelmez.
-  Son bilinen değer: uygulamada **₺160.304,13**.
-- **Kalan 3,25 TL.** 2.966,75 = 2.970,00 − 3,25. Kalanın eksik bir faiz/BSMV
-  satırından geldiği **varsayım**; ekstre yeniden yüklenerek doğrulanmalı.
+- Yok. Kullanıcı taksitli iade onarımını 5 Aralık'ta çalıştırdı ve
+  "sorun kalmadı" dedi: kart limiti bankayla tutuyor. Tarama çıktısı ve son
+  limit rakamı paylaşılmadı; 3,25 TL'lik kalan farkın da kapandığı bu
+  beyana dayanıyor.
 
 ### Başlanmayan (öncelikleri belirsiz)
 
@@ -100,18 +98,7 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ## 3. Sıradaki adım
 
-**İlk yapılacak:** kullanıcıya onarımı çalıştırıp çalıştırmadığını sor.
-
-1. **Ayarlar → Veri Yönetimi → "Taksitli İadelerin İşaretini Onar" → Tara**.
-2. Beklenen: *"1 taksitli iade (2 taksit satırı) onarılacak; kart borcu
-   ₺2.970,00 azalır."* → `Onar`.
-3. Beklenen sonuç: kullanılabilir limit ₺160.304,13 → **₺163.274,13**, bankayla
-   fark tam **3,25 TL**.
-4. Fark 3,25 ise ilgili Garanti ekstresini yeniden yükletip eksik faiz/BSMV
-   satırını doğrula. Başka bir rakam çıkarsa `findRefundSignFixes`'in
-   yakalamadığı bir bozulma aranmalı.
-
-Ardından bölüm 2'deki "Başlanmayan" listesi kullanıcıyla önceliklendirilir.
+Açık iş yok. Kullanıcıdan yeni öncelik beklenir.
 
 ## 4. Kararlar ve nedenleri
 
@@ -242,15 +229,12 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 
 **Kullanıcıya sorulacaklar**
 
-1. Ayarlar'daki onarımı çalıştırdın mı? Tarama ne gösterdi, kullanılabilir limit
-   ne oldu?
-2. Kalan fark tam 3,25 TL mi? Öyleyse o ekstreyi yeniden yükleyelim mi?
+- Şu an yok.
 
 **Doğrulanmamış varsayımlar**
 
-- Kalan 3,25 TL'nin eksik faiz/BSMV satırından geldiği — mantıklı ama **kanıt yok**.
-- Bozuk taksit grubunun yalnız bu bir iadede olduğu — onarım taramasının gerçek
-  veride ne bulacağı **bilinmiyor**.
+- Onarım sonrası limitin bankayla tam tuttuğu — kullanıcının "sorun kalmadı"
+  beyanı; rakam görülmedi.
 
 **Bilinen sınırlar**
 
