@@ -213,7 +213,7 @@ export function TransactionFormModal() {
   return (
     <Dialog open={open} onOpenChange={v => !v && closeModal()}>
       <DialogContent
-        className="sm:max-w-lg gap-0 p-0 overflow-hidden"
+        className="sm:max-w-2xl lg:max-w-3xl gap-0 p-0 overflow-hidden"
         showCloseButton={false}
         onInteractOutside={(e) => {
           if (selectWasOpenRef.current) { selectWasOpenRef.current = false; e.preventDefault() }

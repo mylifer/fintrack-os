@@ -478,7 +478,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="gap-0 p-0 bg-card rounded-2xl shadow-2xl overflow-y-auto max-h-[calc(100dvh-2rem)] sm:max-w-md block"
+        className="gap-0 p-0 bg-card rounded-2xl shadow-2xl overflow-y-auto max-h-[calc(100dvh-2rem)] sm:max-w-xl lg:max-w-2xl block"
       >
 
         {/* Header */}

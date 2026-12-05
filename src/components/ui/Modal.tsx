@@ -15,10 +15,11 @@ interface ModalProps {
   size?:    'sm' | 'md' | 'lg'
 }
 
+// Masaüstünde dar pencere sıkışık görünüyordu: geniş ekranda bir kademe daha açılır.
 const sizeClass = {
-  sm: 'sm:max-w-sm',
-  md: 'sm:max-w-md',
-  lg: 'sm:max-w-lg',
+  sm: 'sm:max-w-md',
+  md: 'sm:max-w-xl lg:max-w-2xl',
+  lg: 'sm:max-w-2xl lg:max-w-4xl',
 }
 
 export function Modal({ open, onClose, title, children, size = 'md' }: ModalProps) {
