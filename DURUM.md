@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #144, hepsi canlıda)
+### Son oturumlar (PR #101 – #146, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -149,6 +149,16 @@ varsayılanı artık tablo + çerçeve + kullanıcının hesap listesi stili
 ekstre geçmişi, nakit akışı paneli ve rapor kırılımları aynı tabloyu kullanır
 (mobilde kart). Etiket detayına büyük özet kartı: işlem / gelir / gider / net,
 gelir-gider dengesi çubuğu, son 12 ay gider grafiği.
+
+**#145 — Kaydırma çubuğu** — çerçeveli tabloda dikey iz sütun başlığının
+altından başlar (`--frame-head`, globals.css).
+
+**#146 — Etiket özeti A3 + sıkı liste B1** — kullanıcı HTML seçeneklerinden
+seçti. Etiket başlığı: tek büyük rakam (toplam harcama; yalnız gelirli
+etikette toplam gelir), tek cümle özet (işlem sayısı, ortalama, en büyük
+harcama, gelir/net), yanında 12 aylık gri gider çubukları (bu ay koyu).
+Detay sayfalarında `TransactionList dense`: 36 px satır, Tarih / Açıklama /
+Hesap / Kategori / Tutar, sütun sırası sabit; mobil kartlarda etiket rozeti yok.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

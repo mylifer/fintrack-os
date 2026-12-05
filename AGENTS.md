@@ -67,7 +67,9 @@ başlamadan önce o dosya ve `README.md` okunur.
   olarak bildirdi.
 - İşlem listeleri her yerde `TransactionList` ile, varsayılanlarıyla
   (tablo, çerçeve, kullanıcının liste stili) gösterilir; sayfaya özel eski
-  liste/`layout` ayarı yazılmaz (kullanıcı talebi, 5 Ara 2026).
+  liste/`layout` ayarı yazılmaz (kullanıcı talebi, 5 Ara 2026). Etiket, kişi,
+  kategori, bütçe ve abonelik detayları sıkı tabloyu (`dense`) kullanır:
+  36 px tek satır, sabit sütunlar, rozet/ikon yok (kullanıcı seçimi B1).
 - Grafik tooltip'leri pencere dışına taşmaz. Recharts tooltip'i React'ten
   bağımsız ve geçiş animasyonuyla konumlandığı için konum düzeltmesi **ref
   callback + MutationObserver + ResizeObserver + transitionend** ile yapılır

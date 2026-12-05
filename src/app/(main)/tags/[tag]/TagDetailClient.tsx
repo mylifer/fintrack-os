@@ -80,14 +80,24 @@ export default function TagDetailClient({ tag }: Props) {
   const counts = useMemo(() => ({
     income:   flowTagTxs.filter(t => t.type === 'income').length,
     expense:  flowTagTxs.filter(t => t.type === 'expense').length,
-    transfer: flowTagTxs.filter(t => t.type === 'transfer').length,
   }), [flowTagTxs])
-  // İlk ve son kullanım (başlığın alt satırı)
+  // İlk ve son kullanım
   const span = useMemo(() => {
     if (flowTagTxs.length === 0) return null
     const ds = flowTagTxs.map(t => t.date.slice(0, 10)).sort()
     return { first: ds[0], last: ds.at(-1)! }
   }, [flowTagTxs])
+  // En büyük harcama (cümlede adıyla anılır)
+  const biggest = useMemo(() => {
+    let best: { desc: string; minor: number } | null = null
+    for (const t of flowTagTxs) {
+      if (t.type !== 'expense') continue
+      const m = Math.abs(toMinor(baseAmount(t)))
+      if (!best || m > best.minor) best = { desc: t.description, minor: m }
+    }
+    return best
+  }, [flowTagTxs])
+  const avgExpense = counts.expense > 0 ? toMajor(Math.round(toMinor(totalExpense) / counts.expense)) : 0
   // Son 12 ayın gideri (bu ay dahil), ₺ — kuruş üzerinden
   const months = useMemo(() => {
     const now = today()
@@ -101,6 +111,9 @@ export default function TagDetailClient({ tag }: Props) {
     return keys.map(k => ({ month: k, expense: Math.max(0, toMajor(minor.get(k)!)) }))
   }, [flowTagTxs])
   const maxMonth = Math.max(0, ...months.map(m => m.expense))
+  // Büyük rakam: etiketin asıl sorusu "buna ne kadar harcadım?". Yalnız gelir
+  // taşıyan etikette (ör. "Prim") büyük rakam gelir olur.
+  const incomeOnly = totalExpense === 0 && totalIncome > 0
 
   const color = tagColor(key)
 
@@ -135,110 +148,89 @@ export default function TagDetailClient({ tag }: Props) {
         </button>
       </div>
 
-      {/* ── Etiket özeti ─────────────────────────────────────────────── */}
-      <div className="px-4 pt-4 lg:px-6 flex-shrink-0">
-        <div
-          className="relative overflow-hidden rounded-3xl border border-border bg-card"
-          style={{ backgroundImage: `radial-gradient(120% 140% at 0% 0%, ${color}24 0%, transparent 55%)` }}
-        >
-          {/* Başlık */}
-          <div className="flex items-center gap-4 px-5 pt-5 lg:px-6 lg:pt-6">
-            <span
-              className="size-14 rounded-2xl flex items-center justify-center text-2xl font-bold flex-shrink-0 shadow-sm"
-              style={{ background: color, color: '#fff' }}
-              aria-hidden
-            >
-              #
-            </span>
-            {editing ? (
-              <div className="flex items-center gap-2 flex-1 min-w-0">
-                <input
-                  type="text"
-                  autoFocus
-                  value={draft}
-                  onChange={e => setDraft(e.target.value)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter') commitEdit()
-                    else if (e.key === 'Escape') { e.preventDefault(); setEditing(false) }
-                  }}
-                  aria-label="Etiket adı"
-                  className="flex-1 min-w-0 text-lg font-semibold bg-background px-3 py-1.5 rounded-lg border border-border outline-none focus:border-primary text-foreground"
+      {/* ── Etiket özeti: tek büyük rakam + aylık gider ─────────────── */}
+      <div className="grid gap-6 px-6 pt-5 pb-6 border-b border-border flex-shrink-0 lg:grid-cols-2 lg:gap-10 lg:items-end">
+        <div className="min-w-0" data-testid="tag-stats">
+          {editing ? (
+            <div className="flex items-center gap-2 min-w-0">
+              <input
+                type="text"
+                autoFocus
+                value={draft}
+                onChange={e => setDraft(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') commitEdit()
+                  else if (e.key === 'Escape') { e.preventDefault(); setEditing(false) }
+                }}
+                aria-label="Etiket adı"
+                className="flex-1 min-w-0 text-sm font-medium bg-background px-3 py-1.5 rounded-lg border border-border outline-none focus:border-primary text-foreground"
+              />
+              <button type="button" onClick={commitEdit}
+                className="text-sm font-medium px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition-opacity flex-shrink-0">
+                Kaydet
+              </button>
+              <button type="button" onClick={() => setEditing(false)}
+                className="text-sm font-medium px-3 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex-shrink-0">
+                İptal
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="size-2.5 rounded-full flex-shrink-0" style={{ background: color }} aria-hidden />
+              <h1 className="text-base font-semibold text-foreground truncate">#{displayTag}</h1>
+              <button
+                type="button"
+                onClick={startEdit}
+                aria-label="Etiketi düzenle"
+                title="Etiketi düzenle"
+                className="flex-shrink-0 size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              >
+                <svg fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24" width={14} height={14}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+                </svg>
+              </button>
+            </div>
+          )}
+
+          <div className="mt-4 text-xs font-medium text-muted-foreground">{incomeOnly ? 'Toplam gelir' : 'Toplam harcama'}</div>
+          <div className="mt-1 text-4xl lg:text-5xl font-bold tabular-nums leading-none text-foreground">
+            {formatCurrency(incomeOnly ? totalIncome : totalExpense)}
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            {span && <>{formatDate(span.first, 'd MMM yyyy')} – {formatDate(span.last, 'd MMM yyyy')} arasında </>}
+            <b className="font-semibold text-foreground">{flowTagTxs.length} işlem</b>
+            {counts.income > 0 && counts.expense > 0 && <> ({counts.income} gelir, {counts.expense} gider)</>}.
+            {!incomeOnly && counts.expense > 0 && <>
+              {' '}Ortalama harcama <b className="font-semibold text-foreground tabular-nums">{formatCurrency(avgExpense)}</b>
+              {biggest && <>, en büyüğü <b className="font-semibold text-foreground">{biggest.desc}</b>{' '}
+                <b className="font-semibold text-foreground tabular-nums">{formatCurrency(toMajor(biggest.minor))}</b></>}.
+            </>}
+            {!incomeOnly && totalIncome > 0 && <>
+              <br />Bu etikette <b className="font-semibold text-foreground tabular-nums">{formatCurrency(totalIncome)}</b> gelir de var;
+              net <b className={cn('font-semibold tabular-nums', net >= 0 ? 'text-green-600' : 'text-foreground')}>{net >= 0 ? '+' : '−'}{formatCurrency(Math.abs(net))}</b>.
+            </>}
+          </p>
+        </div>
+
+        <div className="min-w-0">
+          <div className="mb-2 text-xs font-medium text-muted-foreground">Aylık gider</div>
+          <div className="flex h-24 items-end gap-1.5" aria-label="Son 12 ay gider grafiği">
+            {months.map((m, i) => (
+              <div key={m.month} className="flex flex-1 h-full items-end"
+                title={`${formatDate(`${m.month}-01`, 'MMMM yyyy')}: ${formatCurrency(m.expense)}`}>
+                <div
+                  className={cn('w-full rounded-t-[3px]', i === months.length - 1 ? 'bg-foreground/70' : 'bg-muted-foreground/25')}
+                  style={{ height: `${maxMonth > 0 && m.expense > 0 ? Math.max(4, (m.expense / maxMonth) * 100) : 2}%` }}
                 />
-                <button type="button" onClick={commitEdit}
-                  className="text-sm font-medium px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition-opacity flex-shrink-0">
-                  Kaydet
-                </button>
-                <button type="button" onClick={() => setEditing(false)}
-                  className="text-sm font-medium px-3 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex-shrink-0">
-                  İptal
-                </button>
               </div>
-            ) : (
-              <>
-                <div className="min-w-0">
-                  <h1 className="text-2xl lg:text-3xl font-bold text-foreground truncate">{displayTag}</h1>
-                  <div className="text-sm text-muted-foreground mt-0.5">
-                    {span ? `${formatDate(span.first, 'd MMM yyyy')} – ${formatDate(span.last, 'd MMM yyyy')}` : 'Etiket'}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={startEdit}
-                  aria-label="Etiketi düzenle"
-                  title="Etiketi düzenle"
-                  className="ml-auto flex-shrink-0 size-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-                >
-                  <svg fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24" width={17} height={17}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
-                  </svg>
-                </button>
-              </>
-            )}
+            ))}
           </div>
-
-          {/* Büyük rakamlar */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-px mt-5 bg-border/60 border-y border-border/60" data-testid="tag-stats">
-            <BigStat label="İşlem" value={String(flowTagTxs.length)}
-              sub={[counts.income && `${counts.income} gelir`, counts.expense && `${counts.expense} gider`, counts.transfer && `${counts.transfer} transfer`].filter(Boolean).join(' · ') || '—'} />
-            <BigStat label="Gelir" value={`+${formatCurrency(totalIncome)}`} cls="text-green-600" sub={`${counts.income} işlem`} />
-            <BigStat label="Gider" value={`−${formatCurrency(totalExpense)}`} cls="text-destructive" sub={`${counts.expense} işlem`} />
-            <BigStat label="Net" value={`${net >= 0 ? '+' : '−'}${formatCurrency(Math.abs(net))}`}
-              cls={net >= 0 ? 'text-green-600' : 'text-destructive'} sub="gelir − gider" />
-          </div>
-
-          {/* Gelir / gider oranı + son 12 ay */}
-          <div className="grid gap-5 px-5 py-5 lg:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-            <div className="flex flex-col gap-2">
-              <div className="text-xs font-medium text-muted-foreground">Gelir / gider dengesi</div>
-              <div className="flex h-3 overflow-hidden rounded-full bg-secondary">
-                {totalIncome + totalExpense > 0 && <>
-                  <div className="h-full bg-green-600" style={{ width: `${(totalIncome / (totalIncome + totalExpense)) * 100}%` }} />
-                  <div className="h-full bg-destructive" style={{ width: `${(totalExpense / (totalIncome + totalExpense)) * 100}%` }} />
-                </>}
-              </div>
-              <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
-                <span>Gelir %{totalIncome + totalExpense > 0 ? Math.round((totalIncome / (totalIncome + totalExpense)) * 100) : 0}</span>
-                <span>Gider %{totalIncome + totalExpense > 0 ? Math.round((totalExpense / (totalIncome + totalExpense)) * 100) : 0}</span>
-              </div>
-            </div>
-            <div className="flex flex-col gap-2">
-              <div className="text-xs font-medium text-muted-foreground">Son 12 ay gider</div>
-              <div className="flex h-16 items-end gap-1" aria-label="Son 12 ay gider grafiği">
-                {months.map(m => (
-                  <div key={m.month} className="flex flex-1 flex-col items-center justify-end h-full"
-                    title={`${formatDate(`${m.month}-01`, 'MMMM yyyy')}: ${formatCurrency(m.expense)}`}>
-                    <div className="w-full rounded-t-md" style={{
-                      height: `${maxMonth > 0 ? Math.max(m.expense > 0 ? 6 : 2, (m.expense / maxMonth) * 100) : 2}%`,
-                      background: m.expense > 0 ? color : 'var(--border)',
-                    }} />
-                  </div>
-                ))}
-              </div>
-              <div className="flex justify-between text-xs text-muted-foreground capitalize">
-                <span>{months[0] && formatDate(`${months[0].month}-01`, 'MMM yy')}</span>
-                <span>{months.at(-1) && formatDate(`${months.at(-1)!.month}-01`, 'MMM yy')}</span>
-              </div>
-            </div>
+          <div className="mt-1.5 flex gap-1.5">
+            {months.map(m => (
+              <span key={m.month} className="flex-1 text-center text-xs text-muted-foreground/70 capitalize">
+                {formatDate(`${m.month}-01`, 'MMM').slice(0, 1)}
+              </span>
+            ))}
           </div>
         </div>
       </div>
@@ -266,9 +258,10 @@ export default function TagDetailClient({ tag }: Props) {
       </div>
 
       {/* Transaction list */}
-      {/* Standart işlem tablosu (İşlemler sayfasıyla aynı: çerçeve + Ekstre/Liste) */}
+      {/* Standart işlem tablosunun sıkı hali (detay sayfaları: dense) */}
       <div className="flex-1 px-4 pt-4 pb-28 lg:px-6 lg:pb-6">
         <TransactionList
+          dense
           heightClass="h-[calc(100dvh-160px)]"
           transactions={filteredTxs}
           showAccount
@@ -286,16 +279,6 @@ export default function TagDetailClient({ tag }: Props) {
       </div>
 
       <BatchEditDrawer selectedIds={sel.list} onClose={sel.clear} />
-    </div>
-  )
-}
-
-function BigStat({ label, value, sub, cls }: { label: string; value: string; sub: string; cls?: string }) {
-  return (
-    <div className="bg-card/80 px-5 py-4 lg:px-6">
-      <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className={cn('mt-1 text-2xl lg:text-3xl font-bold tabular-nums truncate', cls ?? 'text-foreground')}>{value}</div>
-      <div className="mt-1 text-xs text-muted-foreground tabular-nums truncate">{sub}</div>
     </div>
   )
 }
