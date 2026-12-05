@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { ArrowLeftRight, GripVertical, RotateCcw, Wand2 } from 'lucide-react'
 import { suggestPatternFrom } from '@/lib/utils/transaction-rules'
@@ -1485,7 +1485,7 @@ export function TransactionList({
       // Katmanlı nötr: çerçeve zemini bloklardan bir kademe koyu, gün blokları
       // kart yüzeyinde ada gibi durur. Dark'ta mockup B değeri (#101010) —
       // #0a0a0a'dan bir tık açık, blok kontrastı daha yumuşak.
-      <div ref={parentRef} className={`${heightClass} overflow-auto ${framed
+      <div ref={parentRef} style={framed ? { '--frame-head': `${49 + 6}px` } as CSSProperties : undefined} className={`${heightClass} overflow-auto ${framed
         ? 'frame-scroll rounded-3xl border border-border bg-card'
         : 'mx-6 my-3 rounded-xl border border-border/70 bg-background dark:bg-[#101010]'}`}>
         <div

@@ -269,6 +269,10 @@
    Oluk, satırların 8 px yan boşluğuyla aynı; liste sağ boşluğu buna göre kısar. */
 .frame-scroll::-webkit-scrollbar        { width: 8px; height: 8px; }
 .frame-scroll::-webkit-scrollbar-track  { background: transparent; margin: 24px; }
+/* Sütun başlıklı tablolarda dikey iz başlığın altından başlar: çubuk yalnız
+   kayan satırların yanında durur, sabit başlık satırına taşmaz
+   (--frame-head = başlık yüksekliği + küçük boşluk, TransactionList verir). */
+.frame-scroll::-webkit-scrollbar-track:vertical { margin-top: var(--frame-head, 24px); }
 .frame-scroll::-webkit-scrollbar-thumb  {
   background: var(--border); background-clip: padding-box;
   border: 2px solid transparent; border-radius: 999px;
