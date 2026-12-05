@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #135, hepsi canlıda)
+### Son oturumlar (PR #101 – #136, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -69,6 +69,19 @@ sistem genelinde kalan 158 `uppercase`/`tracking-*` kullanımı kaldırıldı
 kategori satırına tıklayınca o ayın harcamaları pencerede (`expenseItems`;
 toplamı kategori tutarına eşit, testli).
 
+**#136 — faiz, kur, mobil ekstre**
+- Faiz stopajında varsayılan artık **brüt** (`useTransactionFormState`):
+  bankalar faizi brüt gösterip stopajı ayrı keser (22,27 → stopaj 3,90).
+  Net seçeneği duruyor. Eski PR #12 bunun yerine geçtiği için kapatıldı.
+- "Geçen aya göre" (kenar çubuğu) ve ana sayfa Net/Toplam Varlık kıyası,
+  yabancı paralı hesapların önceki bakiyesini **o tarihteki kurla** çevirir
+  (`fxPricesAt`, `useFxHistories`). Kur serisi grafiğin önbelleğine yazılır;
+  seri yoksa canlı kur kalır. Ana sayfa kıyası yatırımları da artık o tarihin
+  fiyatıyla değerler (kenar çubuğuyla aynı kural).
+- Ekstre yükleme telefonda uçtan uca test edildi (`e2e/mobile-statement.spec.ts`).
+  Bulunan tek sorun: yuvarlak "+" düğmesi onay çubuğunun üstüne biniyordu;
+  `/ekstre-yukle`'de gizlendi.
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 
@@ -83,11 +96,7 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ### Başlanmayan (öncelikleri belirsiz)
 
-- Yabancı para birimli hesapların **kur hareketinin** "geçen aya göre"
-  kıyasına karışması.
-- Ekstre içe aktarma akışının mobilde uçtan uca denenmesi.
-- Açık duran **PR #12** ("Faiz tutarı her zaman brüt kabul edilsin") —
-  incelenmedi, durumu **belirsiz**.
+- Şu an yok; kullanıcıyla yeni öncelik belirlenir.
 
 ## 3. Sıradaki adım
 
@@ -236,7 +245,6 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 1. Ayarlar'daki onarımı çalıştırdın mı? Tarama ne gösterdi, kullanılabilir limit
    ne oldu?
 2. Kalan fark tam 3,25 TL mi? Öyleyse o ekstreyi yeniden yükleyelim mi?
-3. Açık duran PR #12 ile ne yapılacak?
 
 **Doğrulanmamış varsayımlar**
 

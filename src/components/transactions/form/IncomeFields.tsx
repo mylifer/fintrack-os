@@ -116,8 +116,8 @@ export function InterestTaxSection({
     <div className="-mt-1 flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
         <span className={cn("text-sm font-medium", errors.interestRate && "text-destructive")}>Stopaj</span>
-        <div className="flex rounded border border-input overflow-hidden text-xs" title="Girdiğin tutar bankanın yatırdığı net tutar mı, brüt faiz mi?">
-          {(['net', 'gross'] as const).map((m, i) => (
+        <div className="flex rounded border border-input overflow-hidden text-xs" title="Girdiğin tutar brüt faiz mi (bankanın gösterdiği), yoksa hesaba geçen net tutar mı?">
+          {(['gross', 'net'] as const).map((m, i) => (
             <button
               key={m}
               type="button"
