@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #153, hepsi canlıda)
+### Son oturumlar (PR #101 – #154, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -207,6 +207,13 @@ taksitler (`aside` prop'u; diğer görünümlerde taksitler eskisi gibi altta).
 1440 px'te sayfa 2.658 → 1.305 px. Kişi/alıcı detayı (`PersonDetailClient`)
 artık `FlowOverview` (testId `person-stats`), başlıkta düzenle düğmesi
 (`PersonEditModal`) ve "Gelecek işlemler" kutusu kullanıyor.
+
+**#154 — Özet grafiği net varlık tarzında** — `FlowOverview`'daki 12 aylık
+gri çubuklar, Ana Sayfa'daki net varlık grafiği gibi dolgulu çizgi grafiğe
+döndü (`overview/_FlowAreaChart.tsx`, recharts, `--primary` + gradyan, sağda
+kısa eksen, 12 px eksen yazıları). Tooltip'i pencere içinde tutan
+`useKeepInViewport` ortak dosyaya taşındı
+(`src/components/charts/useKeepInViewport.ts`).
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
