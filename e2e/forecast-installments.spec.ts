@@ -2,6 +2,8 @@ import { test, expect, openApp, createAccount, iso, addMonths } from './helpers'
 
 /* Tahmin: aralığa giren taksitler ayrı kutuda, alım alım. 6 aylık ufukta
    Teknosa'nın 3 taksidi aralıkta, 2'si sonrasında; geçmiş taksit sayılmaz. */
+test.use({ viewport: { width: 1440, height: 1000 } })
+
 test('tahmin: aralıktaki taksitler alım alım listelenir', async ({ page }) => {
   await openApp(page)
   const dlg = await createAccount(page, 'E2E Kart', { type: 'Kredi Kartı' })
@@ -48,6 +50,15 @@ test('tahmin: aralıktaki taksitler alım alım listelenir', async ({ page }) =>
   await expect(rows.first()).toContainText('Aralıktan sonra 2 taksit daha: ₺2.000,00')
   await expect(rows.nth(1)).toContainText('IKEA')
   await expect(rows.nth(1)).toContainText('₺1.501,00')
+  // Düzen (Ara 2026, sayfa çok uzundu): bakiye + toplamlar tek kartta;
+  // geniş ekranda taksitler yaklaşan işlemlerin YANINDA (sağ sütun), altında değil
+  const summary = page.getByTestId('forecast-summary')
+  await expect(summary).toContainText('Toplam gelir')
+  await expect(summary).toContainText('Net')
+  const upcoming = await page.getByTestId('forecast-upcoming').boundingBox()
+  const inst = await card.boundingBox()
+  expect(inst!.x).toBeGreaterThan(upcoming!.x + upcoming!.width - 1)
+  expect(inst!.y).toBeLessThan(upcoming!.y + upcoming!.height)
   await card.scrollIntoViewIfNeeded()
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/forecast-inst.png` })
 

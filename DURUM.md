@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #152, hepsi canlıda)
+### Son oturumlar (PR #101 – #153, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -197,6 +197,16 @@ okunur aralığa çeker). `useAccountPalette` logoyu avatarla aynı kaynaktan
 (`fintrack-palette-v1:<logo adresi>`) saklar; ikon değişince adres değiştiği
 için palet kendiliğinden yenilenir. Okunamayan logo (izin vermeyen favicon)
 → bankanın bilinen rengi → hesabın rengi. "Diğer" dilimi nötr gri kalır.
+
+**#153 — Tahmin sayfası kısaldı; kişi/alıcı detayı kategoriyle aynı** —
+Tahmin: bakiye kartı ve üç toplam kartı tek özet şeridinde
+(`forecast-summary`; telefonda toplamlar alt alta). Projeksiyon görünümünde
+grafiğin altı iki sütun: solda yaklaşan işlemler (tek satırlık 36 px
+satırlar, 12 adet + "Tümünü göster"), sağda Aylık Etki + Aralıktaki
+taksitler (`aside` prop'u; diğer görünümlerde taksitler eskisi gibi altta).
+1440 px'te sayfa 2.658 → 1.305 px. Kişi/alıcı detayı (`PersonDetailClient`)
+artık `FlowOverview` (testId `person-stats`), başlıkta düzenle düğmesi
+(`PersonEditModal`) ve "Gelecek işlemler" kutusu kullanıyor.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

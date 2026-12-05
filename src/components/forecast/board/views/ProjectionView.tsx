@@ -14,15 +14,15 @@ const Chart = dynamic(() => import('@/components/forecast/_ForecastChart'), {
   loading: () => <ChartSkeleton variant="area" height={260} />,
 })
 
-const INITIAL_EVENT_COUNT = 15
+const INITIAL_EVENT_COUNT = 12
 
 /**
  * Görünüm — Projeksiyon
- * Grafik önce gelir: bakiye eğrisi tüm ufku tek bakışta verir, altında
- * yaklaşan işlemler ve kalemlerin aylık etkisi. Sayfanın klasik düzeni.
+ * Grafik önce gelir: bakiye eğrisi tüm ufku tek bakışta verir. Altında iki
+ * sütun: yaklaşan işlemler | aylık etki + taksitler. Sayfanın klasik düzeni.
  */
 export function ProjectionView({
-  chartPoints, chartEvents, events, drivers, shortfallDate, horizonEnd, todayStr, mode,
+  chartPoints, chartEvents, events, drivers, shortfallDate, horizonEnd, todayStr, mode, aside,
 }: ForecastViewProps) {
   const chartsReady = useChartsReady()
   const [showAll, setShowAll] = useState(false)
@@ -46,98 +46,93 @@ export function ProjectionView({
         </CardContent>
       </Card>
 
-      {/* ── Yaklaşan işlemler ─────────────────────────────────────────── */}
-      {events.length > 0 && (
-        <Card className="overflow-hidden gap-0 py-0">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-border/50">
-            <span className="text-sm font-semibold text-foreground/90">Yaklaşan İşlemler</span>
-            <span className="text-xs text-muted-foreground">{events.length} işlem</span>
-          </div>
-          <CardContent className="p-5 pt-3 flex flex-col">
-            {visible.map((e, i) => {
-              const income = e.type === 'income'
-              const monthKey = e.date.slice(0, 7)
-              const newMonth = i === 0 || visible[i - 1].date.slice(0, 7) !== monthKey
-              return (
-                <div key={i}>
-                  {newMonth && (
-                    <div className="text-xs font-medium text-muted-foreground mt-3 mb-1.5 first:mt-0">
-                      {formatDate(e.date, 'MMMM yyyy')}
-                    </div>
-                  )}
-                  <div className="flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-accent transition-colors">
-                    <span
-                      className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
-                      style={{ background: income ? INCOME_COLOR : EXPENSE_COLOR }}
-                    />
-                    <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-[13px] text-foreground/80 truncate">{e.name}</div>
-                        <div className="text-xs text-muted-foreground tabular-nums">{formatDate(e.date)}</div>
+      {/* ── Grafiğin altı iki sütun (kullanıcı, Ara 2026: sayfa çok uzundu) ──
+          Solda yaklaşan işlemler (zaman sırası), sağda "neden": kalemlerin
+          aylık etkisi ve aralıktaki taksitler. Satırlar tek satır (36 px).
+          Dar ekranda alt alta. */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
+        {events.length > 0 && (
+          <Card className="overflow-hidden gap-0 py-0" data-testid="forecast-upcoming">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border/50">
+              <span className="text-sm font-semibold text-foreground/90">Yaklaşan İşlemler</span>
+              <span className="text-xs text-muted-foreground">{events.length} işlem</span>
+            </div>
+            <CardContent className="px-3 py-3 flex flex-col">
+              <div className="flex items-center gap-3 px-2 pb-1 text-xs font-medium text-muted-foreground">
+                <span className="w-14 flex-shrink-0">Tarih</span>
+                <span className="flex-1">İşlem</span>
+                <span className="w-24 text-right">Tutar</span>
+                <span className="w-24 text-right hidden sm:block">Sonra bakiye</span>
+              </div>
+              {visible.map((e, i) => {
+                const income = e.type === 'income'
+                const monthKey = e.date.slice(0, 7)
+                const newMonth = i === 0 || visible[i - 1].date.slice(0, 7) !== monthKey
+                return (
+                  <div key={i}>
+                    {newMonth && (
+                      <div className="text-xs font-medium text-muted-foreground px-2 mt-2 mb-0.5">
+                        {formatDate(e.date, 'MMMM yyyy')}
                       </div>
-                      <div className="text-right flex-shrink-0">
-                        <div className={`text-[13px] tabular-nums font-medium ${income ? 'text-green-600' : 'text-destructive'}`}>
-                          {income ? '+' : '−'}{formatCompact(e.amountTry)}
-                        </div>
-                        <div className={`text-xs tabular-nums ${e.balanceAfter < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                          {formatCompact(e.balanceAfter)}
-                        </div>
-                      </div>
+                    )}
+                    <div className="flex h-9 items-center gap-3 px-2 rounded-lg hover:bg-accent transition-colors text-sm">
+                      <span className="w-14 flex-shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{formatDate(e.date, 'd MMM')}</span>
+                      <span className="flex flex-1 min-w-0 items-center gap-2">
+                        <span className="size-2 rounded-full flex-shrink-0" style={{ background: income ? INCOME_COLOR : EXPENSE_COLOR }} />
+                        <span className="truncate text-foreground/90">{e.name}</span>
+                      </span>
+                      <span className={`w-24 text-right tabular-nums font-medium ${income ? 'text-green-600' : 'text-destructive'}`}>
+                        {income ? '+' : '−'}{formatCompact(e.amountTry)}
+                      </span>
+                      <span className={`w-24 text-right tabular-nums hidden sm:block ${e.balanceAfter < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                        {formatCompact(e.balanceAfter)}
+                      </span>
                     </div>
                   </div>
-                </div>
-              )
-            })}
-            {events.length > INITIAL_EVENT_COUNT && (
-              <button
-                onClick={() => setShowAll(v => !v)}
-                className="mt-3 self-center px-4 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
-              >
-                {showAll ? 'Daha az göster' : `Tümünü göster (${events.length})`}
-              </button>
-            )}
-            <p className="text-xs text-muted-foreground mt-2">
-              Sağdaki ikinci satır, işlem sonrası tahmini bakiyeyi gösterir.
-            </p>
-          </CardContent>
-        </Card>
-      )}
+                )
+              })}
+              {events.length > INITIAL_EVENT_COUNT && (
+                <button
+                  onClick={() => setShowAll(v => !v)}
+                  className="mt-2 self-center px-4 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+                >
+                  {showAll ? 'Daha az göster' : `Tümünü göster (${events.length})`}
+                </button>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
-      {/* ── Aylık etki ────────────────────────────────────────────────── */}
-      {drivers.length > 0 && (
-        <Card className="overflow-hidden gap-0 py-0">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-border/50">
-            <span className="text-sm font-semibold text-foreground/90">Aylık Etki</span>
-            <span className="text-xs text-muted-foreground">{drivers.length} kalem</span>
-          </div>
-          <CardContent className="p-5 flex flex-col gap-0.5">
-            {drivers.map(d => {
-              const width  = maxDriver > 0 ? (d.monthlyEquivTry / maxDriver) * 100 : 0
-              const income = d.type === 'income'
-              const barColor = income ? INCOME_COLOR : EXPENSE_COLOR
-              return (
-                <div key={d.id} className="flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-accent transition-colors">
-                  <span className="w-2.5 h-2.5 rounded-sm flex-shrink-0" style={{ background: barColor }} />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] text-foreground/80 truncate">{d.name}</span>
-                      <span className={`text-[13px] tabular-nums font-medium flex-shrink-0 ${income ? 'text-green-600' : 'text-destructive'}`}>
+        <div className="flex flex-col gap-6 min-w-0">
+          {drivers.length > 0 && (
+            <Card className="overflow-hidden gap-0 py-0" data-testid="forecast-drivers">
+              <div className="flex items-center justify-between px-5 py-4 border-b border-border/50">
+                <span className="text-sm font-semibold text-foreground/90">Aylık Etki</span>
+                <span className="text-xs text-muted-foreground">{drivers.length} kalem · aylık ortalama</span>
+              </div>
+              <CardContent className="px-3 py-3 flex flex-col">
+                {drivers.map(d => {
+                  const width  = maxDriver > 0 ? (d.monthlyEquivTry / maxDriver) * 100 : 0
+                  const income = d.type === 'income'
+                  const barColor = income ? INCOME_COLOR : EXPENSE_COLOR
+                  return (
+                    <div key={d.id} className="flex h-9 items-center gap-3 px-2 rounded-lg hover:bg-accent transition-colors text-sm">
+                      <span className="w-28 flex-shrink-0 truncate text-foreground/90">{d.name}</span>
+                      <span className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
+                        <span className="block h-full rounded-full" style={{ width: `${Math.max(2, width)}%`, background: barColor }} />
+                      </span>
+                      <span className={`w-24 text-right tabular-nums font-medium flex-shrink-0 ${income ? 'text-green-600' : 'text-destructive'}`}>
                         {income ? '+' : '−'}{formatCompact(d.monthlyEquivTry)}
                       </span>
                     </div>
-                    <div className="mt-1.5 h-1 rounded-full bg-muted overflow-hidden">
-                      <div className="h-full rounded-full transition-all" style={{ width: `${width}%`, background: barColor }} />
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-            <p className="text-xs text-muted-foreground mt-2">
-              Her işlemin aylığa çevrilmiş ortalama tutarı. Tahmin, işlemlerin gerçek tekrar tarihlerine göre hesaplanır.
-            </p>
-          </CardContent>
-        </Card>
-      )}
+                  )
+                })}
+              </CardContent>
+            </Card>
+          )}
+          {aside}
+        </div>
+      </div>
     </>
   )
 }

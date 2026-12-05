@@ -2,15 +2,20 @@
 
 import { useMemo, useState } from 'react'
 import { notFound, useRouter } from 'next/navigation'
-import { usePeopleStore, useTransactionStore } from '@/store'
+import { usePeopleStore, useTransactionStore, useRecurringStore, useSettingsStore } from '@/store'
 import { PersonAvatar } from '@/components/people/PersonAvatar'
+import { PersonEditModal } from '@/components/people/board/PersonEditModal'
+import { BOARDS } from '@/components/people/board/shared'
 import { TransactionList } from '@/components/transactions/TransactionList'
+import { FlowOverview } from '@/components/overview/FlowOverview'
+import { projectPlannedTransactions } from '@/lib/utils/planned'
+import { isFutureDate } from '@/components/transactions/views/shared'
+import { today } from '@/lib/utils/date'
 import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
 import { useTxSelection } from '@/lib/hooks/useTxSelection'
 import { useWorkspaceSwitchFallback } from '@/lib/hooks/useWorkspaceSwitchFallback'
 import { SelectField } from '@/components/ui/Select'
-import { formatCurrency } from '@/lib/utils/currency'
-import { sumByType, isFlowTx } from '@/lib/utils/calculations'
+import { isFlowTx } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
 import type { PersonRole } from '@/types'
 
@@ -27,11 +32,16 @@ export default function PersonDetailClient({ id, role, backHref, backLabel }: Pr
   const peopleReady = usePeopleStore(s => s.ready)
   const transactions = useTransactionStore(s => s.transactions)
   const txsReady    = useTransactionStore(s => s.ready)
+  const recurring   = useRecurringStore(s => s.recurring)
+  // İşlemler, hesap ve kategori detayıyla ORTAK ayar
+  const showFuture    = useSettingsStore(s => s.showFutureTxs)
+  const setShowFuture = useSettingsStore(s => s.setShowFutureTxs)
+  const [editing, setEditing] = useState(false)
 
   const [search,     setSearch]     = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   // Toplu düzenleme seçimi — filtre değişince temizlenir
-  const sel = useTxSelection(`${search}|${typeFilter}`)
+  const sel = useTxSelection(`${search}|${typeFilter}|${showFuture}`)
 
   const person = people.find(p => p.id === id && p.role === role)
 
@@ -51,6 +61,30 @@ export default function PersonDetailClient({ id, role, backHref, backLabel }: Pr
     [allTxs, typeFilter, search],
   )
 
+  // Planlanan gelecek işlemler (tekrarlayan şablonlardan, 12 ay ileri) — bu
+  // kişiye bağlı olanlar; kategori detayıyla aynı kural.
+  const projectedTxs = useMemo(() => {
+    if (!showFuture) return []
+    return projectPlannedTransactions({
+      recurring,
+      periodType:  'all',
+      periodEnd:   '',
+      todayStr:    today(),
+      existingIds: new Set(transactions.map(t => t.id)),
+    }).filter(t => {
+      if ((role === 'family_member' ? t.familyMemberId : t.recipientId) !== id) return false
+      if (typeFilter && t.type !== typeFilter) return false
+      if (search && !t.description.toLowerCase().includes(search.toLowerCase())) return false
+      return true
+    })
+  }, [showFuture, recurring, transactions, id, role, typeFilter, search])
+  const projectedIds = useMemo(() => new Set(projectedTxs.map(t => t.id)), [projectedTxs])
+  // Kutu kapalıyken deftere kaydedilmiş gelecek tarihli işlemler de gizlenir
+  const listTxs = useMemo(
+    () => (showFuture ? [...filteredTxs, ...projectedTxs] : filteredTxs.filter(t => !isFutureDate(t.date))),
+    [showFuture, filteredTxs, projectedTxs],
+  )
+
   // Başlık Gelir/Gider + İşlem sayısı AYNI akış kuralıyla (isFlowTx) hesaplanır:
   // onay bekleyen/gelecek, mutabakat ghost'u ve yatırım anaparası hariç — Dashboard/
   // Raporlar kapsamıyla tutarlı ve toplam↔sayaç aynı kümeden. Kapsam tüm-zaman
@@ -64,7 +98,6 @@ export default function PersonDetailClient({ id, role, backHref, backLabel }: Pr
       .filter(t => (role === 'family_member' ? t.familyMemberId === id : t.recipientId === id) && isFlowTx(t)),
     [transactions, id, role],
   )
-  const { income: totalIncome, expense: totalExpense } = sumByType(flowTxs)
 
   // Alan değişince bu kişi yeni alanda yoksa aynı adlı kişiye, yoksa listeye geç
   const redirecting = useWorkspaceSwitchFallback(person, peopleReady, {
@@ -91,33 +124,31 @@ export default function PersonDetailClient({ id, role, backHref, backLabel }: Pr
         </button>
       </div>
 
-      {/* Person summary */}
-      <div className="px-6 py-5 border-b border-border bg-card flex-shrink-0">
-        <div className="flex items-center gap-3 mb-4">
-          <PersonAvatar person={person} size="md" />
-          <div>
-            <div className="text-base font-semibold text-foreground">{person.name}</div>
-            <div className="text-xs text-muted-foreground mt-0.5">
-              {role === 'family_member' ? 'Aile Üyesi' : 'Alıcı'}
-            </div>
+      {/* ── Özet (ortak: FlowOverview — etiket ve kategori detayıyla aynı) ── */}
+      <FlowOverview
+        testId="person-stats"
+        txs={flowTxs}
+        heading={
+          <div className="flex items-center gap-2 min-w-0">
+            <PersonAvatar person={person} size="sm" />
+            <h1 className="text-base font-semibold text-foreground truncate">{person.name}</h1>
+            <span className="text-xs font-medium text-muted-foreground flex-shrink-0">
+              {role === 'family_member' ? 'Aile üyesi' : 'Alıcı'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              aria-label={role === 'family_member' ? 'Aile üyesini düzenle' : 'Alıcıyı düzenle'}
+              title="Düzenle"
+              className="flex-shrink-0 size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            >
+              <svg fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24" width={14} height={14}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+              </svg>
+            </button>
           </div>
-        </div>
-
-        <div className="flex gap-6 pt-4 border-t border-border">
-          <div>
-            <div className="text-xs font-medium text-muted-foreground mb-0.5">Gelir</div>
-            <div className="text-sm font-medium tabular-nums text-green-600">+{formatCurrency(totalIncome)}</div>
-          </div>
-          <div>
-            <div className="text-xs font-medium text-muted-foreground mb-0.5">Gider</div>
-            <div className="text-sm font-medium tabular-nums text-destructive">−{formatCurrency(totalExpense)}</div>
-          </div>
-          <div>
-            <div className="text-xs font-medium text-muted-foreground mb-0.5">İşlem</div>
-            <div className="text-sm font-medium tabular-nums text-foreground">{flowTxs.length}</div>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Search + type filter */}
       <div className="flex items-center gap-2 px-6 py-3 border-b border-border flex-shrink-0">
@@ -139,15 +170,25 @@ export default function PersonDetailClient({ id, role, backHref, backLabel }: Pr
           ]}
           className="w-fit bg-card text-xs"
         />
+        <label className="flex items-center gap-2 cursor-pointer select-none whitespace-nowrap pl-1">
+          <input
+            type="checkbox"
+            checked={showFuture}
+            onChange={e => setShowFuture(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-input accent-primary cursor-pointer"
+          />
+          <span className="text-xs font-medium text-muted-foreground">Gelecek işlemler</span>
+        </label>
       </div>
 
       {/* Transaction list */}
-      {/* Standart işlem tablosu (İşlemler sayfasıyla aynı: çerçeve + Ekstre/Liste) */}
+      {/* Standart işlem tablosunun sıkı hali (detay sayfaları: dense) */}
       <div className="flex-1 px-4 pt-4 pb-28 lg:px-6 lg:pb-6">
         <TransactionList
           dense
           heightClass="h-[calc(100dvh-160px)]"
-          transactions={filteredTxs}
+          transactions={listTxs}
+          projectedIds={projectedIds}
           showAccount
           emptyTitle="İşlem bulunamadı"
           emptyDescription={search || typeFilter ? 'Filtreyle eşleşen işlem yok.' : `${person.name} için henüz işlem eklenmemiş.`}
@@ -159,6 +200,13 @@ export default function PersonDetailClient({ id, role, backHref, backLabel }: Pr
       </div>
 
       <BatchEditDrawer selectedIds={sel.list} onClose={sel.clear} />
+      {editing && (
+        <PersonEditModal
+          config={BOARDS[role === 'family_member' ? 'member' : 'recipient']}
+          person={person}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </>
   )
 }
