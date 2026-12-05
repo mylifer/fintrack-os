@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #151, hepsi canlıda)
+### Son oturumlar (PR #101 – #152, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -186,6 +186,17 @@ Sayfa'nın global dönemini etkilemez. (3) Kenar çubuğu Hesaplar panelinde
 sürükle-bırak sıralama; sıra bu tarayıcıda (`fintrack-sidebar-account-order`,
 `useAccountOrder` / `applyOrder`). Hesaplar sayfası ve favoriler bu sırayı
 henüz kullanmıyor.
+
+**#152 — Hesap widget'ları banka logosunun renginde** — Hesap detayındaki
+"Nereye gitti?", "En yüksek harcamalar", "Aylık harcama" ve "Taksitler"
+renklerini hesabın logosundan alır. `src/lib/colors/palette.ts` (saf:
+`extractDominant` logodaki baskın renkleri bulur; `buildPalette` eksikleri ana
+rengin tonunu döndürerek uyumlu yardımcı renklerle tamamlar, açık/koyu temada
+okunur aralığa çeker). `useAccountPalette` logoyu avatarla aynı kaynaktan
+(`resolveAccountIcon`) 48×48 tuvale çizip bir kez okur, sonucu localStorage'da
+(`fintrack-palette-v1:<logo adresi>`) saklar; ikon değişince adres değiştiği
+için palet kendiliğinden yenilenir. Okunamayan logo (izin vermeyen favicon)
+→ bankanın bilinen rengi → hesabın rengi. "Diğer" dilimi nötr gri kalır.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
