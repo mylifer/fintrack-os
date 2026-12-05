@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #150, hepsi canlıda)
+### Son oturumlar (PR #101 – #151, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -177,6 +177,15 @@ Net / İşlem, Ortalama harcama, En büyük harcama. Tarih aralığı başlığ�
 (tutarlar kategori + alt kategori PAYları, bölünmüş işlem tek sayılır). Yalnız
 gelir taşıyan etiket/kategoride büyük rakam ve çubuklar gelir olur. Düzenle
 düğmesi özet başlığında; alt kategori seçimi özetin altında kaldı.
+
+**#151 — Üç küçük istek** — (1) Kategori detayında "Tüm Türler"in yanında
+"Gelecek işlemler" kutusu (İşlemler/hesap detayıyla ortak `showFutureTxs`;
+açıkken tekrarlayan şablonlardan 12 ay ileri planlananlar da gelir). (2)
+İşlemler sayfası her açılışta Tüm Zamanlar: dönem artık sayfaya yerel, Ana
+Sayfa'nın global dönemini etkilemez. (3) Kenar çubuğu Hesaplar panelinde
+sürükle-bırak sıralama; sıra bu tarayıcıda (`fintrack-sidebar-account-order`,
+`useAccountOrder` / `applyOrder`). Hesaplar sayfası ve favoriler bu sırayı
+henüz kullanmıyor.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

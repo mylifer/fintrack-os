@@ -2,7 +2,10 @@
 
 import { useState, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { useCategoryStore, useTransactionStore } from '@/store'
+import { useCategoryStore, useTransactionStore, useRecurringStore, useSettingsStore } from '@/store'
+import { projectPlannedTransactions } from '@/lib/utils/planned'
+import { isFutureDate } from '@/components/transactions/views/shared'
+import { today } from '@/lib/utils/date'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import dynamic from 'next/dynamic'
 import { TransactionList } from '@/components/transactions/TransactionList'
@@ -32,6 +35,10 @@ export default function CategoryDetailClient({ id }: Props) {
   const ready        = useCategoryStore(s => s.ready)
   const update       = useCategoryStore(s => s.update)
   const transactions = useTransactionStore(s => s.transactions)
+  const recurring    = useRecurringStore(s => s.recurring)
+  // İşlemler ve hesap detayıyla ORTAK ayar: bir yerde açılan kutu her yerde açık
+  const showFuture    = useSettingsStore(s => s.showFutureTxs)
+  const setShowFuture = useSettingsStore(s => s.setShowFutureTxs)
 
   const cat = categories.find(c => c.id === id)
 
@@ -39,7 +46,7 @@ export default function CategoryDetailClient({ id }: Props) {
   const [search,     setSearch]     = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   // Toplu düzenleme seçimi — filtre değişince temizlenir
-  const sel = useTxSelection(`${search}|${typeFilter}`)
+  const sel = useTxSelection(`${search}|${typeFilter}|${showFuture}`)
 
   /* ── Helpers ── */
   const getLevel = useCallback((catId: string): 0 | 1 | 2 => {
@@ -90,6 +97,32 @@ export default function CategoryDetailClient({ id }: Props) {
       })
       .sort((a, b) => b.date.localeCompare(a.date)),
     [transactions, descendantIds, typeFilter, search],
+  )
+
+  // Planlanan gelecek işlemler (tekrarlayan şablonlardan, 12 ay ileri) — bu
+  // kategori ağacına düşenler, listeyle aynı tür/arama süzgecinden geçer.
+  const projectedTxs = useMemo(() => {
+    if (!showFuture) return []
+    return projectPlannedTransactions({
+      recurring,
+      periodType:  'all',
+      periodEnd:   '',
+      todayStr:    today(),
+      existingIds: new Set(transactions.map(t => t.id)),
+    }).filter(t => {
+      if (!txCategoryIds(t).some(cid => descendantIds.has(cid))) return false
+      if (typeFilter && t.type !== typeFilter) return false
+      if (search && !t.description.toLowerCase().includes(search.toLowerCase())) return false
+      return true
+    })
+  }, [showFuture, recurring, transactions, descendantIds, typeFilter, search])
+  const projectedIds = useMemo(() => new Set(projectedTxs.map(t => t.id)), [projectedTxs])
+
+  // Kutu kapalıyken yalnız planlananlar değil, deftere kaydedilmiş gelecek
+  // tarihli işlemler (ileri tarihli fatura, gelecek taksit) de gizlenir.
+  const listTxs = useMemo(
+    () => (showFuture ? [...catTxs, ...projectedTxs] : catTxs.filter(t => !isFutureDate(t.date))),
+    [showFuture, catTxs, projectedTxs],
   )
 
   // Başlıktaki Toplam + İşlem sayısı AYNI akış kuralıyla (isFlowTx) ve tüm-zaman
@@ -355,6 +388,15 @@ export default function CategoryDetailClient({ id }: Props) {
           ]}
           className="w-fit bg-card text-xs"
         />
+        <label className="flex items-center gap-2 cursor-pointer select-none whitespace-nowrap pl-1">
+          <input
+            type="checkbox"
+            checked={showFuture}
+            onChange={e => setShowFuture(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-input accent-primary cursor-pointer"
+          />
+          <span className="text-xs font-medium text-muted-foreground">Gelecek işlemler</span>
+        </label>
       </div>
 
       {/* ── Transactions ── */}
@@ -363,7 +405,8 @@ export default function CategoryDetailClient({ id }: Props) {
         <TransactionList
           dense
           heightClass="h-[calc(100dvh-160px)]"
-          transactions={catTxs}
+          transactions={listTxs}
+          projectedIds={projectedIds}
           focusCategoryIds={descendantIds}
           showAccount
           emptyTitle="İşlem bulunamadı"

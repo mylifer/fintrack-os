@@ -6,7 +6,7 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { PrivacyToggle } from '@/components/layout/PrivacyToggle'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import { openCommandPalette, shortcutLabel } from '@/components/layout/command-palette/useCommandPalette'
 import { resolveBudgetCategories } from '@/lib/utils/calculations'
@@ -15,14 +15,14 @@ import {
   House, WalletCards, ArrowLeftRight, Upload, Tag, Hash, TrendingUp, ChartColumn, ChartPie,
   ChartSpline, PiggyBank, Target, HandCoins, CalendarCheck, Repeat, Layers,
   Users, Settings, LogOut, Search, PanelLeft, ChevronRight, Star, Circle, X,
-  History, FilePen, FileCheck, FileUp, List, LayoutGrid, ArrowUpRight, ArrowDownRight, Minus,
+  History, FilePen, FileCheck, FileUp, List, LayoutGrid, ArrowUpRight, ArrowDownRight, Minus, GripVertical,
   type LucideIcon,
 } from 'lucide-react'
 import { NAV_GROUPS, activeNavHref, type NavItem } from './nav'
 import { useSidebarData } from './useSidebarData'
 import { NetWorthTrend } from './NetWorthTrend'
 import type { Account } from '@/types'
-import { useCollapsed, rememberFavoritesHeight, useFavorites, type FavoriteKey } from './useSidebarPrefs'
+import { useCollapsed, rememberFavoritesHeight, useFavorites, useAccountOrder, applyOrder, moveId, type FavoriteKey } from './useSidebarPrefs'
 import { useAccountStore } from '@/store/accounts.store'
 import { useBudgetStore } from '@/store/budgets.store'
 
@@ -254,6 +254,13 @@ export function SidebarPanel() {
   )
   const { favorites: savedFavs, setFavorites } = useFavorites()
 
+  // Hesaplar panelinde elle verilen sıra (sürükle-bırak, bu tarayıcıda kalır)
+  const { order: accOrder, setOrder: setAccOrder } = useAccountOrder()
+  const orderedAccounts = useMemo(() => applyOrder(accounts, accOrder), [accounts, accOrder])
+  const [dragAcc, setDragAcc] = useState<string | null>(null)
+  const [overAcc, setOverAcc] = useState<{ id: string; after: boolean } | null>(null)
+  const endAccDrag = () => { setDragAcc(null); setOverAcc(null) }
+
   const activeHref = activeNavHref(pathname)
 
   // Hiç favori seçilmemişse ilk üç hesap gösterilir; yıldızla değiştirilebilir.
@@ -404,11 +411,34 @@ export function SidebarPanel() {
             </div>
           )}
           {accounts.length === 0 && <p className="px-2.5 py-2 text-sm text-muted-foreground">Henüz hesap yok.</p>}
-          {accounts.map(account => {
+          {orderedAccounts.map(account => {
             const key = `account:${account.id}` as const
+            const mark = overAcc && overAcc.id === account.id && dragAcc && dragAcc !== account.id ? (overAcc.after ? 'bottom' : 'top') : null
             return (
-              <div key={account.id} className="group relative">
-                <Link href={`/accounts/${account.id}`} className={`${flyLink(pathname === `/accounts/${account.id}`)} h-auto min-h-[52px] gap-3 rounded-xl py-2.5 px-3`}>
+              <div
+                key={account.id}
+                className={`group relative ${dragAcc === account.id ? 'opacity-40' : ''}`}
+                data-testid="sidebar-account"
+                draggable
+                title="Sıralamak için sürükle"
+                onDragStart={e => { setDragAcc(account.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', account.id) }}
+                onDragOver={e => {
+                  if (!dragAcc) return
+                  e.preventDefault()
+                  const r = e.currentTarget.getBoundingClientRect()
+                  const after = e.clientY > r.top + r.height / 2
+                  if (overAcc?.id !== account.id || overAcc.after !== after) setOverAcc({ id: account.id, after })
+                }}
+                onDrop={e => {
+                  e.preventDefault()
+                  if (dragAcc && overAcc) setAccOrder(moveId(orderedAccounts.map(a => a.id), dragAcc, overAcc.id, overAcc.after))
+                  endAccDrag()
+                }}
+                onDragEnd={endAccDrag}
+              >
+                {mark && <span aria-hidden className={`pointer-events-none absolute inset-x-2 z-10 h-0.5 rounded-full bg-foreground ${mark === 'top' ? '-top-px' : '-bottom-px'}`} />}
+                <GripVertical aria-hidden className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 size-3 text-muted-foreground opacity-0 group-hover:opacity-60 transition-opacity" />
+                <Link draggable={false} href={`/accounts/${account.id}`} className={`${flyLink(pathname === `/accounts/${account.id}`)} h-auto min-h-[52px] gap-3 rounded-xl py-2.5 px-3`}>
                   <AccountAvatar account={account} size="sm" />
                   {/* Ad üstte, bakiye altında (iki satır). Eksi bakiye kırmızı değil:
                       kalın mürekkep. Sağda bu ayki değişim (geçen ay sonuna göre). */}

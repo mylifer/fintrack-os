@@ -10,7 +10,7 @@ test('kategori detayı: özet dökümü, alt kategoriler ve sıkı tablo', async
   await dlg.getByRole('button', { name: 'Kaydet' }).click()
   await expect(dlg).toHaveCount(0)
 
-  const dates = [-3, -35, -70].map(n => iso(addDays(new Date(), n)))
+  const dates = [-3, -35, -70, 12].map(n => iso(addDays(new Date(), n)))
   const ids = await page.evaluate(async (dates) => {
     const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
     const all = <T,>(store: string) => new Promise<T[]>(r => {
@@ -25,7 +25,7 @@ test('kategori detayı: özet dökümü, alt kategoriler ve sıkı tablo', async
       id: crypto.randomUUID(), type: 'expense', amount, currency: 'TRY', accountId: acc.id, categoryId, description,
       date, tags: [], createdAt: ts, updatedAt: ts, workspaceId: acc.workspaceId, isInstallment: false,
     })
-    const rows = [tx(1500, child.id, 'Otel', dates[0]), tx(400, parent.id, 'Otobüs', dates[1]), tx(250, parent.id, 'Müze', dates[2])]
+    const rows = [tx(1500, child.id, 'Otel', dates[0]), tx(400, parent.id, 'Otobüs', dates[1]), tx(250, parent.id, 'Müze', dates[2]), tx(900, parent.id, 'Gelecek otel', dates[3])]
     await new Promise((res, rej) => {
       const t = db.transaction(['categories', 'transactions'], 'readwrite')
       t.objectStore('categories').put(parent); t.objectStore('categories').put(child)
@@ -54,6 +54,15 @@ test('kategori detayı: özet dökümü, alt kategoriler ve sıkı tablo', async
   await page.getByRole('button', { name: 'Kategoriyi düzenle' }).click()
   await expect(page.locator('input[value="E2E Seyahat"]')).toBeVisible()
   await page.getByRole('button', { name: 'İptal' }).click()
+  // Gelecek işlemler kutusu (varsayılan açık): gelecek tarihli satır listede,
+  // özete girmez; kutu kaldırılınca listeden de kalkar
+  const future = page.getByRole('checkbox', { name: 'Gelecek işlemler' })
+  await expect(future).toBeChecked()
+  await expect(page.getByText('Gelecek otel')).toBeVisible()
+  await future.uncheck()
+  await expect(page.getByText('Gelecek otel')).toHaveCount(0)
+  await future.check()
+  await expect(page.getByText('Gelecek otel')).toBeVisible()
   // Alt kategoriye geçiş: özet yalnız o kategorinin payını gösterir
   await page.getByRole('button', { name: 'E2E Konaklama' }).click()
   await expect(page.getByTestId('category-stats')).toContainText('1.500,00')

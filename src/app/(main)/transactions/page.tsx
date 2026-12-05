@@ -19,7 +19,7 @@ import { formatCurrency }  from '@/lib/utils/currency'
 import { transactionsToCsvString, downloadCsv } from '@/lib/utils/csv'
 import { makeTxSearchMatcher } from '@/lib/utils/txSearch'
 import { compareCategoriesByName } from '@/lib/utils/categories'
-import type { TransactionFilters, PersonRole, Transaction } from '@/types'
+import type { TransactionFilters, PersonRole, Transaction, PeriodType } from '@/types'
 
 type PersonFilter = { id: string; name: string } | null
 
@@ -27,7 +27,9 @@ export default function TransactionsPage() {
   const transactions = useTransactionStore(s => s.transactions)
   const getFiltered  = useTransactionStore(s => s.getFiltered)
   const openModal    = useUIStore(s => s.openModal)
-  const periodType   = useUIStore(s => s.periodType)
+  // İşlemler sayfası her açılışta TÜM ZAMANLARLA başlar (kullanıcı talebi,
+  // Ara 2026). Dönem burada yerel: Ana Sayfa'nın aylık dönemini etkilemez.
+  const [periodType, setPeriodType] = useState<PeriodType>('all')
   const people       = usePeopleStore(s => s.people)
   const categories   = useCategoryStore(s => s.categories)
   const accounts     = useAccountStore(s => s.accounts)
@@ -270,6 +272,8 @@ export default function TransactionsPage() {
       <Header title="İşlemler" action={{ label: 'Ekle', onClick: () => openModal('add-transaction') }} />
 
       <PeriodTabs
+        value={periodType}
+        onChange={setPeriodType}
         nav={{
           offset:   periodOffset,
           label:    formatPeriodLabel(periodType, periodOffset),
