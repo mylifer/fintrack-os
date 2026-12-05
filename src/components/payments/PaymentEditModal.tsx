@@ -62,6 +62,9 @@ function shortcuts(target: PaymentTarget, spent: number | null, spentWindow: str
   const all: Shortcut[] = []
   if (target.kind === 'card') {
     if (spent && spentWindow) all.push({ label: `Uygulamaya girilen harcamalar ${spentWindow}`, value: spent })
+    // %3 eski formun her karta yazdığı değerdi — girilmemiş sayılır
+    const pct = target.account?.minPayPct && target.account.minPayPct !== 3 ? target.account.minPayPct : null
+    if (spent && pct) all.push({ label: `Asgari ödeme (%${String(pct).replace('.', ',')})`, value: roundMoney(spent * pct / 100) })
     all.push({ label: 'Uygulamadaki bakiye', value: target.outstanding })
   } else {
     if (target.debt?.monthlyPayment) all.push({ label: 'Aylık taksit', value: target.debt.monthlyPayment })
@@ -93,13 +96,20 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
   const [error, setError] = useState('')
 
   const validDue = /^\d{4}-\d{2}-\d{2}$/.test(dueDate)
-  // Kart Takvimi'nde bu aya / önceki aya özel kesim girildiyse ekstre penceresi ondan
+  // Bu aya / önceki aya özel kesim girildiyse ekstre penceresi ondan
   const prevOcc = usePaymentsStore(s => s.occurrences.find(o => o.id === occurrenceIdFor(target.kind, target.id, shiftMonthKey(row.month, -1))))
+  const prevOv = prevOcc ? { statementDate: prevOcc.statementDate ?? null, dueDate: prevOcc.dueDate ?? null } : null
+  const cardDays = target.account ? resolveCardDays(target.account, target.plan).days : null
+  // Kartın bu ayki kesimi: özel girilmediyse kesim günü + kurallardan (varsayılan)
+  const defaultClosing = cardDays ? cardCycle(cardDays, row.month, null, prevOv).closing : null
+  const [closingDate, setClosingDate] = useState(row.occurrence?.statementDate ?? defaultClosing ?? '')
+  const validClosing = /^\d{4}-\d{2}-\d{2}$/.test(closingDate)
+  const closingAfterDue = validClosing && validDue && closingDate >= dueDate
   // Ekstre penceresi kart döngüsünden (kesim + fark, tatil kuralı, aya özel tarihler)
-  const cyc = target.account && validDue
-    ? cardCycle(resolveCardDays(target.account, target.plan).days, row.month,
-        { statementDate: row.occurrence?.statementDate ?? null, dueDate },
-        prevOcc ? { statementDate: prevOcc.statementDate ?? null, dueDate: prevOcc.dueDate ?? null } : null)
+  const cyc = cardDays && validDue
+    ? cardCycle(cardDays, row.month,
+        { statementDate: validClosing && closingDate !== defaultClosing ? closingDate : null, dueDate },
+        prevOv)
     : null
   const customClosing = cyc
     ? { closing: cyc.closing, prevClosing: addDaysIso(cyc.from, -1) }
@@ -151,11 +161,14 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
       setError('Ödeme tarihini seçin.')
       return
     }
+    if (cardDays && !validClosing) { setError('Kesim tarihini seçin.'); return }
+    if (closingAfterDue) { setError('Kesim tarihi son ödeme tarihinden önce olmalı.'); return }
     void run(() => saveRowEdit(row, {
       amount: amount === null ? null : roundMoney(amount),
       fromAccountId: fromAccountId || null,
       dueDate,
       note: note.trim() || null,
+      ...(cardDays ? { statementDate: closingDate === defaultClosing ? null : closingDate } : {}),
     }, scope))
   }
 
@@ -216,9 +229,27 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
 
       {/* Tarih + hesap */}
       <div className="grid gap-3 sm:grid-cols-2">
+        {cardDays && defaultClosing && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">Ekstre kesim tarihi</span>
+            <DateStepperInput value={closingDate} onValueChange={v => { setClosingDate(v); if (error) setError('') }} aria-label="Ekstre kesim tarihi" />
+            {closingDate !== defaultClosing ? (
+              <button
+                type="button"
+                onClick={() => setClosingDate(defaultClosing)}
+                className="self-start text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
+              >
+                Varsayılana al: {formatDate(defaultClosing, 'd MMMM')}
+              </button>
+            ) : (
+              <span className="text-xs text-muted-foreground">Banka bu ay kesimi kaydırdıysa değiştir; yalnız bu aya yazılır.</span>
+            )}
+            {closingAfterDue && <span className="text-xs text-destructive">Kesim, son ödemeden önce olmalı.</span>}
+          </div>
+        )}
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-muted-foreground">Ödeme tarihi</span>
-          <DateStepperInput value={dueDate} onValueChange={setDueDate} aria-label="Ödeme tarihi" />
+          <span className="text-xs font-medium text-muted-foreground">{cardDays ? 'Son ödeme tarihi' : 'Ödeme tarihi'}</span>
+          <DateStepperInput value={dueDate} onValueChange={setDueDate} aria-label={cardDays ? 'Son ödeme tarihi' : 'Ödeme tarihi'} />
           {dueDate !== defaultDue && (
             <button
               type="button"

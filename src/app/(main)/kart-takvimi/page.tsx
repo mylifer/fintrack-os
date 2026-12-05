@@ -1,20 +1,8 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import Link from 'next/link'
-import { Header } from '@/components/layout/Header'
-import { CardCalendar } from '@/components/cards/CardCalendar'
-
-export default function CardCalendarPage() {
-  return (
-    <>
-      <Header title="Kart Takvimi" />
-      <div className="p-4 sm:p-6 flex flex-col gap-4">
-        <CardCalendar />
-        <p className="text-xs text-muted-foreground">
-          Buradaki son ödeme tarihleri <Link href="/payments" className="text-primary hover:underline">Ödeme Takibi</Link>&apos;nde ve
-          bildirimlerde, kesim tarihleri hesap sayfasındaki ekstrede kullanılır.
-        </p>
-      </div>
-    </>
-  )
+/* Kart Takvimi Ödeme Takibi'ne katıldı: kartın ekstre günleri "Kart ayarları"
+   penceresinde, aya özel kesim / son ödeme tarihleri o ayın ödeme penceresinde.
+   Eski adres (yer imleri, bildirim bağlantıları) Ödeme Takibi'ne gider. */
+export default function CardCalendarRedirect() {
+  redirect('/payments')
 }

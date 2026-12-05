@@ -620,7 +620,7 @@ export function StatementImport() {
           <div className="text-sm text-muted-foreground mt-1 tabular-nums">
             {done.undone
               ? 'Bütün değişiklikler geri alındı.'
-              : <>{done.created} kayıt eklendi{done.people ? `, ${done.people} yeni alıcı` : ''}{done.deleted ? `, ${done.deleted} kayıt silindi` : ''}{done.patched ? `, ${done.patched} kayıt güncellendi (onay / karşı taraf adı)` : ''}{done.calendar ? '; Kart Takvimi güncellendi' : ''}.</>}
+              : <>{done.created} kayıt eklendi{done.people ? `, ${done.people} yeni alıcı` : ''}{done.deleted ? `, ${done.deleted} kayıt silindi` : ''}{done.patched ? `, ${done.patched} kayıt güncellendi (onay / karşı taraf adı)` : ''}{done.calendar ? '; kartın ekstre tarihleri güncellendi' : ''}.</>}
           </div>
         </div>
         {doneDiff && doneDiff.diff !== 0 && <BankDiffWarning diff={doneDiff} />}
@@ -804,7 +804,7 @@ export function StatementImport() {
           <div className="mt-1.5 border-t border-border/60 pt-2.5 flex flex-col gap-1.5">
             <label className="flex items-center gap-2 text-sm font-medium cursor-pointer w-fit">
               <input type="checkbox" checked={applyCalendar} onChange={e => setApplyCalendar(e.target.checked)} className="accent-primary" />
-              Kart Takvimi ekstreye göre güncellensin
+              Kartın ekstre tarihleri ekstreye göre güncellensin
             </label>
             <ul className={cn('flex flex-col gap-0.5 text-xs tabular-nums pl-6', !applyCalendar && 'opacity-50')}>
               {calChanges.map(c => (
@@ -815,7 +815,7 @@ export function StatementImport() {
               ))}
             </ul>
             <span className="text-xs text-muted-foreground pl-6">
-              Kayıtlarla birlikte yazılır ve birlikte geri alınır. <Link href="/kart-takvimi" className="underline">Kart Takvimi</Link>
+              Kayıtlarla birlikte yazılır ve birlikte geri alınır. <Link href="/payments" className="underline">Ödeme Takibi</Link>
             </span>
           </div>
         )}
