@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #148, hepsi canlıda)
+### Son oturumlar (PR #101 – #150, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -171,6 +171,12 @@ detayında sıkı tabloda marka ikonu görünür. #149: ikon tüm sıkı listele
 **#148 — Etiket özeti dökümü** — kullanıcı tek cümlelik özette gelir ve
 gideri ayırt edemedi. Büyük rakamın altında 3×2 döküm (`Fact`): Gelir, Gider,
 Net / İşlem, Ortalama harcama, En büyük harcama. Tarih aralığı başlığın altında.
+
+**#150 — Kategori detayı aynı özette** — etiket özeti ortak bileşene taşındı
+(`src/components/overview/FlowOverview.tsx`); kategori detayı da onu kullanır
+(tutarlar kategori + alt kategori PAYları, bölünmüş işlem tek sayılır). Yalnız
+gelir taşıyan etiket/kategoride büyük rakam ve çubuklar gelir olur. Düzenle
+düğmesi özet başlığında; alt kategori seçimi özetin altında kaldı.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
