@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #138, hepsi canlıda)
+### Son oturumlar (PR #101 – #139, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -95,6 +95,20 @@ toplamı kategori tutarına eşit, testli).
 - Telefonda Tahmin'in üç toplam kartı tek satırlık oldu; Ödeme Takibi'ndeki
   "ödeme gününü gir" düğmesi kelime kelime kırılmıyor. Kart Takvimi ve
   Ödeme Takibi telefonda gezildi, başka sorun görülmedi.
+
+**#139 — bütçe gidişatı, ay özeti, kategorisiz kayıtlar**
+- Bütçe gidişatı (`src/lib/utils/budget-pace.ts`): eşik geçilmeden "bu hızla
+  ay sonunda ~X olur" uyarısı; zilde "Gidişat" rozetiyle (aynı `budget-alert`
+  türü, `pace` alanı) ve bütçe kartında. Hız, ayın en büyük tek kalemi
+  çıkarılarak hesaplanır (kira gibi tek ödemeler sahte uyarı üretmesin);
+  ayın 7. gününden önce, 3 kalemden azsa ya da aşım %5'in altındaysa yok.
+- Ay sonu özeti (`month-recap.ts`, `MonthRecap.tsx`): yeni ayın ilk 7 günü ana
+  sayfada geçen ayın özeti bir kez (alan başına localStorage). Geçen ay 3'ten az
+  kayıt varsa ya da tüm kayıtlar bu ay eklendiyse çıkmaz (e2e verisi dahil).
+- Kategorisiz kayıtlar (`uncategorized.ts`, `UncategorizedModal.tsx`):
+  Kategoriler sayfasında şerit → alıcıya/açıklamaya göre gruplu pencere → tek
+  seçimle toplu kategori (`updateMany`, geri alınabilir; "Geri al" pencerenin
+  içinde de var, köşedeki bildirim açık pencerenin arkasında kalıyor).
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

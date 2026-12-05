@@ -73,7 +73,8 @@ function RecapBody({ month, onClose }: { month: MonthYear; onClose: () => void }
 
   return (
     <div className="flex flex-col gap-5 px-6 py-5 overflow-y-auto">
-      <div className="grid grid-cols-3 gap-3">
+      {/* Alt alta satırlar: eksi işaretli büyük tutar yan yana üç kutuya sığmıyordu */}
+      <div className="flex flex-col divide-y divide-border rounded-xl border border-border">
         <Stat label="Gelir" value={cur.income} cls="text-green-600" />
         <Stat label="Gider" value={cur.expense} cls="text-destructive" />
         <Stat label="Net" value={cur.net} cls={cur.net >= 0 ? 'text-green-600' : 'text-destructive'} signed />
@@ -120,11 +121,11 @@ function RecapBody({ month, onClose }: { month: MonthYear; onClose: () => void }
 
 function Stat({ label, value, cls, signed }: { label: string; value: number; cls: string; signed?: boolean }) {
   return (
-    <div className="rounded-xl border border-border px-3 py-2.5 min-w-0">
-      <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className={cn('text-sm sm:text-base font-semibold tabular-nums truncate', cls)}>
+    <div className="flex items-baseline justify-between gap-3 px-4 py-2.5">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className={cn('text-base font-semibold tabular-nums', cls)}>
         {signed && value > 0 ? '+' : ''}{formatCurrency(value)}
-      </div>
+      </span>
     </div>
   )
 }
