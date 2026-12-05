@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #142, hepsi canlıda)
+### Son oturumlar (PR #101 – #143, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -136,6 +136,12 @@ genişlik düğmeler daralabiliyor (yan yana iki düğmeden ikincisi taşıyordu
   (önceden titretiyordu). Radix dışı katmanlar `useEscapeKey` kullanır —
   nakit akışı paneli, toplu düzenleme, ikon seçici, çalışma alanı menüsü,
   bildirim paneli, kenar çubuğu paneli. Kural AGENTS.md'de.
+
+**#143 — Tahmin: aralıktaki taksitler** — Tahmin sayfasında, her görünümün
+altında ayrı kutu (`InstallmentsCard.tsx`, hesap `forecast-installments.ts`):
+bugünden sonra, ufuk sonuna kadar tarihli taksitli gider satırları alım alım
+toplanır; ay ay yük şeridi, aralık sonrasına kalan taksitler. "Sadece Nakit"
+kapsamında kart taksitlerinin bakiyeye ayrıca eklenmediği notu çıkar.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

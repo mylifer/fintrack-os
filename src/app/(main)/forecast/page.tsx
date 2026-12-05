@@ -15,6 +15,7 @@ import { sumBy } from '@/lib/utils/money'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
 import { FORECAST_VIEWS, type ForecastViewId } from '@/components/forecast/board/views'
+import { InstallmentsCard } from '@/components/forecast/InstallmentsCard'
 
 type Horizon = number | 'all'
 
@@ -305,6 +306,9 @@ export default function ForecastPage() {
               todayStr={todayStr}
               mode={mode}
             />
+
+            {/* ── Aralıktaki taksitler (her görünümde) ──────────────── */}
+            <InstallmentsCard transactions={transactions} todayStr={todayStr} horizonEnd={horizonEnd} mode={mode} />
           </>
         )}
       </div>
