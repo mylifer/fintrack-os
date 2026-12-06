@@ -66,4 +66,18 @@ test('tahmin: aralıktaki taksitler alım alım listelenir', async ({ page }) =>
   await page.getByRole('button', { name: '12 Ay', exact: true }).click()
   await expect(card).toContainText('₺6.501,00')
   await expect(rows.first()).not.toContainText('Aralıktan sonra')
+
+  // Ay ay yük yana kaydırmadan görünür (kullanıcı, Ara 2026): kartta ve ay
+  // listesinde yatay taşma yok — geniş ekranda da telefonda da
+  await expect(card.getByTestId('forecast-installment-months')).toBeVisible()
+  const noOverflow = () => card.evaluate(el => [el, ...el.querySelectorAll('*')]
+    .every(e => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflowX === 'visible'))
+  expect(await noOverflow()).toBe(true)
+  await card.scrollIntoViewIfNeeded()
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/forecast-inst-12.png` })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await card.scrollIntoViewIfNeeded()
+  expect(await noOverflow()).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/forecast-inst-mobile.png` })
 })

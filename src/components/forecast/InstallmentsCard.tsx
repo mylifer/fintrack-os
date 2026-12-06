@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { useAccountStore } from '@/store'
 import { installmentsInRange } from '@/lib/utils/forecast-installments'
-import { formatCurrency } from '@/lib/utils/currency'
+import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import type { ForecastMode } from '@/lib/utils/forecast'
 import type { Transaction } from '@/types'
@@ -42,15 +42,17 @@ export function InstallmentsCard({ transactions, todayStr, horizonEnd, mode }: {
         </span>
       </div>
 
-      {/* Ay ay taksit yükü */}
-      <div className="flex gap-2 overflow-x-auto px-5 py-3 border-b border-border/50">
+      {/* Ay ay taksit yükü: dikey satırlar (Aylık Etki kartıyla aynı). Önce
+          yatay şeritti; dar sütunda 12 ay sığmayıp yana kaydırma istiyordu
+          (kullanıcı, Ara 2026: yatay kaydırma olmasın). */}
+      <div className="px-3 py-2 border-b border-border/50 gap-x-4 sm:columns-2" data-testid="forecast-installment-months">
         {byMonth.map(m => (
-          <div key={m.month} className="flex min-w-24 flex-1 flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground capitalize">{formatDate(`${m.month}-01`, 'MMM yyyy')}</span>
-            <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
-              <div className="h-full rounded-full bg-destructive/70" style={{ width: `${maxMonth > 0 ? (m.total / maxMonth) * 100 : 0}%` }} />
-            </div>
-            <span className="text-sm font-medium tabular-nums">{formatCurrency(m.total)}</span>
+          <div key={m.month} className="flex h-8 min-w-0 break-inside-avoid items-center gap-3 px-2 text-sm">
+            <span className="w-16 flex-shrink-0 text-xs font-medium text-muted-foreground capitalize whitespace-nowrap">{formatDate(`${m.month}-01`, 'MMM yy')}</span>
+            <span className="flex-1 min-w-6 h-1.5 rounded-full bg-secondary overflow-hidden">
+              <span className="block h-full rounded-full bg-destructive/70" style={{ width: `${maxMonth > 0 ? (m.total / maxMonth) * 100 : 0}%` }} />
+            </span>
+            <span className="flex-shrink-0 text-right font-medium tabular-nums whitespace-nowrap">{formatCompact(m.total)}</span>
           </div>
         ))}
       </div>

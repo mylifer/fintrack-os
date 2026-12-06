@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #155, hepsi canlıda)
+### Son oturumlar (PR #101 – #156, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -227,6 +227,12 @@ ortalama, zam; 12 aylık ödeme grafiği. Kenar çubuğundaki sürükleme sıras
 çubuğu görünümleri, favorilerdeki hesaplar (bütçe favorileri yerinde kalır) ve
 Hesaplar sayfası aynı sırada. Eksen yazısı 10 binin altında bir ondalıklı
 (1.500 → ₺1,5B; önce ₺2B görünüyordu).
+
+**#156 — Tahmin: taksitlerin ay ay yükü yana kaydırmasız** — "Aralıktaki
+taksitler" kartındaki yatay ay şeridi (dar sağ sütunda 12 ay sığmıyor, yana
+kaydırma istiyordu) dikey satırlara döndü: ay · çubuk · tutar, geniş ekranda iki
+sütun (CSS `columns-2`, aylar yukarıdan aşağı akar). e2e: kartta ve sayfada
+yatay taşma yok (1440 px ve 390 px).
 
 **Sonraki öneri (kullanıcıya sunuldu, cevap bekleniyor):** Raporlar +
 İstatistikler ve Tekrarlayan + Abonelikler birleştirmesi (önce HTML örnekleri).
