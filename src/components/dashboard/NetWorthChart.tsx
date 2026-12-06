@@ -30,11 +30,12 @@ const Chart = dynamic(() => import('./_NetWorthChart'), {
   loading: () => <ChartSkeleton variant="area" height={240} />,
 })
 
-type Range = 'weekly' | 'monthly' | 'yearly' | 'all'
+type Range = 'weekly' | 'monthly' | 'quarterly' | 'yearly' | 'all'
 
 const RANGES: { key: Range; label: string }[] = [
   { key: 'weekly',  label: 'Haftalık'      },
   { key: 'monthly', label: 'Aylık'         },
+  { key: 'quarterly', label: '3 Aylık'     },   // kullanıcı talebi (Ara 2026)
   { key: 'yearly',  label: 'Yıllık'        },
   { key: 'all',     label: 'Tüm Zamanlar'  },
 ]
@@ -42,11 +43,11 @@ const RANGES: { key: Range; label: string }[] = [
 // Aralık seçimi YALNIZCA gösterilen pencereyi belirler; veri her zaman günlük
 // çözünürlükte kalır (tooltip'te gün gün değişim görünür).
 const RANGE_DAYS: Record<Range, number | null> = {
-  weekly: 7, monthly: 30, yearly: 365, all: null,
+  weekly: 7, monthly: 30, quarterly: 91, yearly: 365, all: null,
 }
 
 const TREND_LABEL: Record<Range, string> = {
-  weekly: 'son 7 günde', monthly: 'son 30 günde', yearly: 'son 1 yılda', all: 'tüm zamanlarda',
+  weekly: 'son 7 günde', monthly: 'son 30 günde', quarterly: 'son 3 ayda', yearly: 'son 1 yılda', all: 'tüm zamanlarda',
 }
 
 // Local date string YYYY-MM-DD (avoids UTC offset issues)

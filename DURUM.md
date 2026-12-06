@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #157, hepsi canlıda)
+### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -246,6 +246,9 @@ zili her sayfada yeniden hesaplıyordu → modül düzeyi önbellek;
 sabit `Intl.DateTimeFormat`. Sonuç (geliştirme sunucusu): arama harf başına en
 uzun donma 1 sn → 0,25 sn; açılış toplam donma ~2,2 sn → ~1,1 sn; İşlemler'e
 geçiş 2,8 → 1 sn. Kalan süre çoğunlukla React çizimi (Radix Select, sanal liste).
+
+**#158 — Net varlık grafiğine "3 Aylık"** — Ana sayfadaki net varlık
+grafiğinin aralıkları: Haftalık, Aylık, 3 Aylık (son 91 gün), Yıllık, Tümü.
 
 **Menü sadeleştirme reddedildi (6 Ara 2026):** Raporlar + İstatistikler ve
 Tekrarlayan + Abonelikler birleştirmesi için A/B/C örnekleri gösterildi;
