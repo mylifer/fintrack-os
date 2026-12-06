@@ -250,12 +250,18 @@ export function calcBudgetSpent(
   // kullanıcı onaylamadan 'exceeded' gösteriyordu.
   // Çoklu kategori: bölünmüş işlem kategori başına birer paya açılır, böylece
   // bütçe yalnızca KENDİ kategorisine düşen payı sayar (tamamını değil).
-  const matching = expandByCategory(transactions).filter(tx =>
+  // Önce ucuz işlem düzeyi elemeler (tür, tarih, akış), SONRA paylara açma:
+  // paylar bu alanları işlemden aynen taşır, sonuç aynıdır — ama 25 bin
+  // işlemin tamamını her bütçe × her ay için paylara açmak sayfaları
+  // donduruyordu (Ara 2026 hız ölçümü).
+  const inScope = transactions.filter(tx =>
     tx.type === 'expense' &&
+    isInRange(tx.date, range.from, range.to) &&
+    isFlowTx(tx),
+  )
+  const matching = expandByCategory(inScope).filter(tx =>
     tx.categoryId !== undefined &&
-    categoryIds.has(tx.categoryId) &&
-    isFlowTx(tx) &&
-    isInRange(tx.date, range.from, range.to),
+    categoryIds.has(tx.categoryId),
   )
   return sumBy(matching, baseAmount)
 }

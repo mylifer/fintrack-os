@@ -201,8 +201,20 @@ export function useNotifications(): AppNotification[] {
   const categories   = useCategoryStore(s => s.categories)
   const dayTick      = useNotificationsStore(s => s.dayTick)
   return useMemo(
-    () => getNotifications(),
+    () => cachedNotifications([recurring, transactions, accounts, debts, plans, occurrences, budgets, categories, dayTick]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [recurring, transactions, accounts, debts, plans, occurrences, budgets, categories, dayTick],
   )
+}
+
+/* Zil her sayfanın başlığında yeniden kurulur; useMemo bileşene özel olduğu
+   için her sayfa geçişinde bildirimler baştan hesaplanıyordu (25 bin işlemde
+   ~0,4 sn donma, Ara 2026 hız ölçümü). Girdiler aynı nesnelerse son sonuç
+   modül düzeyinde yeniden kullanılır. */
+let lastNotif: { deps: readonly unknown[]; value: AppNotification[] } | null = null
+function cachedNotifications(deps: readonly unknown[]): AppNotification[] {
+  if (lastNotif && lastNotif.deps.length === deps.length && lastNotif.deps.every((d, i) => d === deps[i])) return lastNotif.value
+  const value = getNotifications()
+  lastNotif = { deps, value }
+  return value
 }

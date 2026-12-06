@@ -227,7 +227,9 @@ function trFold(text: string): string {
 /** "Kredi Kartı Ödemesi" (büyük/küçük harf ve Türkçe karakterden bağımsız;
  *  "kredi karti odeme", "Kredi Kartı Ödemesi - Bonus" gibi varyantlar dahil). */
 export function isCardPaymentText(text: string | null | undefined): boolean {
-  return !!text && /kredi ?karti? ?odeme/.test(trFold(text))
+  // Ön eleme: "kred" geçmeyen metin kart ödemesi olamaz. Her açılışta 25 bin
+  // işlemin açıklaması trFold'dan geçiyordu (Ara 2026 hız ölçümü: ~0,8 sn).
+  return !!text && /kred/i.test(text) && /kredi ?karti? ?odeme/.test(trFold(text))
 }
 
 /** Hangi işlemin hangi KARTIN ödemesi olduğunu belirler (kart id → işlemler).
