@@ -131,6 +131,7 @@ export const RATE_LIMITS = {
   history:    { limit: 240, windowMs: MINUTE },
   brandLogo:  { limit: 60,  windowMs: MINUTE },
   cspReport:  { limit: 30,  windowMs: MINUTE },
+  pushTest:   { limit: 5,   windowMs: MINUTE },
 } as const satisfies Record<string, RateLimitRule>
 
 export type RateLimitBucket = keyof typeof RATE_LIMITS

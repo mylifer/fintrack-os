@@ -38,6 +38,8 @@ function supabaseOrigin(): string {
 // GEREKTİRMEZ: /login gibi oturumsuz sayfalardaki ihlaller de raporlanmalı,
 // Reporting API ise raporu çerezsiz gönderebilir.
 const CSP_REPORT_PATH = '/api/csp-report'
+// Zamanlayıcı (Vercel Cron) çerezsiz gelir; rota kendi CRON_SECRET kontrolünü yapar.
+const PUSH_CRON_PATH = '/api/push/send'
 
 // Build the nonce-based CSP for this request. ENFORCED (Content-Security-Policy)
 // since 2026-11 — güvenlik denetimi H1/F6. Her yönerge Playwright'ta üretim
@@ -133,7 +135,7 @@ export async function proxy(request: NextRequest) {
 
   // CSP ihlal raporu: oturum ve Supabase çağrısı gerektirmez (oturumsuz
   // sayfaların raporları da gelmeli). Rota kendi boyut + istek sınırını uygular.
-  if (request.nextUrl.pathname === CSP_REPORT_PATH) {
+  if (request.nextUrl.pathname === CSP_REPORT_PATH || request.nextUrl.pathname === PUSH_CRON_PATH) {
     return NextResponse.next({ request: { headers: withNonceHeaders(request) } })
   }
 

@@ -4,6 +4,7 @@ import { Sidebar }      from '@/components/layout/Sidebar'
 import { MobileNav }    from '@/components/layout/MobileNav'
 import { MobileTopBar } from '@/components/layout/MobileTopBar'
 import { QuickAddFAB }  from '@/components/layout/QuickAddFAB'
+import { PushReminderSync } from '@/components/pwa/PushReminderSync'
 import { DataProvider } from '@/components/layout/DataProvider'
 import { TransactionFormModal } from '@/components/transactions/TransactionFormModal'
 import { RefundModal } from '@/components/transactions/RefundModal'
@@ -54,6 +55,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         <SyncStatusBanner />
         <PrintSupport />
         <CommandPalette />
+        <PushReminderSync />
       </div>
       </PrivacyProvider>
       </AppLockGate>
