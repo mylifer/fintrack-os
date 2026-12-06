@@ -259,7 +259,20 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ### Yarım kalan / bekleyen
 
-- Yok. Kullanıcı taksitli iade onarımını 5 Aralık'ta çalıştırdı ve
+- **Telefon bildirimleri (#159) — kurulum kullanıcıda.** Kod canlıda ama
+  kapalı: Supabase'de `0031_push_notifications.sql` çalıştırılmalı ve Vercel'e
+  `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (site
+  adresi), `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` girilmeli. Nasıl çalışır:
+  istemci `src/lib/push/reminders.ts` ile önümüzdeki 35 günün hatırlatmalarını
+  hesaplayıp `push_reminders`'a yazar (`PushReminderSync`, liste değişmediyse
+  yazmaz); Vercel zamanlayıcısı (`vercel.json`, 06:00 UTC = 09:00 TR)
+  `/api/push/send`'i çağırır, bugünün ve dünün gönderilmemişlerini yollar.
+  Ayarlar → Bildirimler'de aç/kapat + deneme. iPhone'da ana ekrana ekli
+  uygulama şart. Kurulumdan sonra gerçek telefonda deneme bildirimi
+  doğrulanmadı — doğrulanınca bu madde silinir.
+- **Enflasyon görünümü:** A/B/C örnekleri gönderildi (öneri A), kullanıcı
+  seçimi bekleniyor. Seçim gelmeden kodlanmaz.
+- Taksitli iade onarımı: yok. Kullanıcı taksitli iade onarımını 5 Aralık'ta çalıştırdı ve
   "sorun kalmadı" dedi: kart limiti bankayla tutuyor. Tarama çıktısı ve son
   limit rakamı paylaşılmadı; 3,25 TL'lik kalan farkın da kapandığı bu
   beyana dayanıyor.
