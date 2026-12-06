@@ -234,8 +234,9 @@ kaydırma istiyordu) dikey satırlara döndü: ay · çubuk · tutar, geniş ekr
 sütun (CSS `columns-2`, aylar yukarıdan aşağı akar). e2e: kartta ve sayfada
 yatay taşma yok (1440 px ve 390 px).
 
-**Sonraki öneri (kullanıcıya sunuldu, cevap bekleniyor):** Raporlar +
-İstatistikler ve Tekrarlayan + Abonelikler birleştirmesi (önce HTML örnekleri).
+**Menü sadeleştirme reddedildi (6 Ara 2026):** Raporlar + İstatistikler ve
+Tekrarlayan + Abonelikler birleştirmesi için A/B/C örnekleri gösterildi;
+kullanıcı "mevcut haliyle kalsın dokunma" dedi. Menü yapısı yeniden önerilmez.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
