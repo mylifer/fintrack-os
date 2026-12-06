@@ -30,6 +30,17 @@ test('geçmişten tekrarlayan önerisi ve abonelik zammı', async ({ page }, tes
   await expect(page.getByText(/aboneliğe zam geldi/)).toBeVisible()
   await expect(page.getByText('Zam +%15')).toBeVisible()
 
+  // Abonelik detayı: kategori detayıyla aynı özet düzeni (büyük rakam + döküm + grafik)
+  await page.goto(`/subscriptions/${encodeURIComponent('brand:netflix')}`)
+  const subStats = page.getByTestId('subscription-stats')
+  await expect(subStats).toContainText('Netflix')
+  await expect(subStats).toContainText('Toplam ödeme')
+  await expect(subStats).toContainText('629,97')
+  await expect(subStats).toContainText('Fiyat değişimi')
+  await expect(subStats).toContainText('+%15')
+  await expect(page.getByText('Aylık ödeme')).toBeVisible()
+  if (process.env.SHOT_DIR) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.SHOT_DIR}/subscription-detail.png` }) }
+
   await page.goto('/recurring')
   const row = page.locator('div.flex.items-center.gap-4', { hasText: 'EV KIRASI' }).first()
   await expect(row).toBeVisible()

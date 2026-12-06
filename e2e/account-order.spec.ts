@@ -32,4 +32,18 @@ test('hesaplar panelinde sürükle-bırak ile sıralama', async ({ page }) => {
   await page.locator('aside').getByRole('link', { name: 'Hesaplar' }).first().click()
   await page.mouse.move(700, 500)
   await expect.poll(names).toEqual([last, before[0], before[1]])
+
+  // Hesaplar sayfası ve favoriler de aynı sırayı izler (adlar baş harf avatarı
+  // olmadan karşılaştırılır)
+  const bare = (n: string) => n.match(/(Alfa|Beta|Gama) Banka/)?.[0]
+  const order = [last, before[0], before[1]].map(bare)
+  await page.keyboard.press('Escape')
+  const pageNames = () => page.evaluate(() => [...document.querySelectorAll('span')]
+    .filter(e => !e.closest('aside') && !e.closest('#sidebar-flyout') && /^(Alfa|Beta|Gama) Banka$/.test((e.textContent ?? '').trim()))
+    .map(e => (e.textContent ?? '').trim()))
+  await expect.poll(pageNames).toEqual(order)
+  const favNames = () => page.evaluate(() => [...document.querySelectorAll('aside a[href^="/accounts/"]')]
+    .filter(e => !e.closest('#sidebar-flyout'))
+    .map(e => (e.textContent ?? '').match(/(Alfa|Beta|Gama) Banka/)?.[0]).filter(Boolean))
+  await expect.poll(favNames).toEqual(order)
 })

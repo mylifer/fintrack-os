@@ -13,6 +13,7 @@ import { EmptyState }    from '@/components/ui/EmptyState'
 import { Button }        from '@/components/ui/button'
 import { useCountUp }    from '@/lib/hooks/useCountUp'
 import { enrichAccounts } from '@/components/accounts/views/shared'
+import { useAccountOrder, applyOrder } from '@/components/layout/sidebar/useSidebarPrefs'
 import { GridView }     from '@/components/accounts/views/GridView'
 import { OverviewView } from '@/components/accounts/views/OverviewView'
 import type { Account, PeriodType }  from '@/types'
@@ -26,7 +27,10 @@ const VIEWS = [
 type ViewId = typeof VIEWS[number]['id']
 
 export default function AccountsPage() {
-  const accounts      = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
+  const storeAccounts = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
+  // Kenar çubuğunda sürükleyerek verilen sıra burada da geçerli
+  const { order: accOrder } = useAccountOrder()
+  const accounts = useMemo(() => applyOrder(storeAccounts, accOrder), [storeAccounts, accOrder])
   const transactions  = useTransactionStore(s => s.transactions)
   const investValue   = useInvestmentStore(s => s.getPortfolioValue())
   const prices        = useInvestmentStore(s => s.prices)

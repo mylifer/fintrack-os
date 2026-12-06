@@ -265,11 +265,19 @@ export function SidebarPanel() {
 
   // Hiç favori seçilmemişse ilk üç hesap gösterilir; yıldızla değiştirilebilir.
   const favKeys: FavoriteKey[] = savedFavs ?? accounts.slice(0, 3).map(a => `account:${a.id}` as const)
+  // Favorilerdeki hesaplar da sürükleme sırasını izler: hesapların durduğu
+  // yerler korunur, yalnız hesaplar kendi aralarında yeniden dizilir
+  // (bütçe favorileri yerinde kalır).
+  const accRank = new Map(accounts.map((a, i) => [a.id, i]))
+  const favAccSorted = favKeys.filter(k => k.startsWith('account:'))
+    .sort((a, b) => (accRank.get(a.slice(8)) ?? 1e9) - (accRank.get(b.slice(8)) ?? 1e9))
+  let favAccAt = 0
+  const shownFavKeys = favKeys.map(k => (k.startsWith('account:') ? favAccSorted[favAccAt++] : k))
   const isFav = (k: FavoriteKey) => favKeys.includes(k)
   const toggleFav = (k: FavoriteKey) =>
     setFavorites(isFav(k) ? favKeys.filter(x => x !== k) : [...favKeys, k])
 
-  const favRows = favKeys.flatMap((k): FavRow[] => {
+  const favRows = shownFavKeys.flatMap((k): FavRow[] => {
     const [type, id] = k.split(':') as ['account' | 'budget', string]
     if (type === 'account') {
       const account = accounts.find(a => a.id === id)

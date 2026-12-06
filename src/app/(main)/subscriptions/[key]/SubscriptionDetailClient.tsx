@@ -10,6 +10,8 @@ import { BrandLogo } from '@/components/subscriptions/BrandLogo'
 import { findSubscriptionGroup } from '@/lib/utils/subscriptions'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
+import { toMajor, toMinor } from '@/lib/utils/money'
+import { OverviewFrame, OverviewBig, OverviewFacts, OverviewChart, Fact, monthlySeries } from '@/components/overview/FlowOverview'
 
 interface Props { groupKey: string }
 
@@ -30,16 +32,6 @@ function BackHeader({ onBack }: { onBack: () => void }) {
   )
 }
 
-/** A single stat in the summary row. */
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-xs font-medium text-muted-foreground mb-0.5">{label}</div>
-      <div className="text-sm font-medium tabular-nums text-foreground">{value}</div>
-    </div>
-  )
-}
-
 export default function SubscriptionDetailClient({ groupKey }: Props) {
   const router       = useRouter()
   const transactions = useTransactionStore(s => s.transactions)
@@ -54,6 +46,17 @@ export default function SubscriptionDetailClient({ groupKey }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [transactions, groupKey, prices],
   )
+
+  // Özet: tarih aralığı, ödeme başına ortalama ve son 12 ayın ödemeleri (₺)
+  const stats = useMemo(() => {
+    const txs = group?.txs ?? []
+    const ds = txs.map(t => t.date.slice(0, 10)).sort()
+    return {
+      span: ds.length ? { first: ds[0], last: ds.at(-1)! } : null,
+      avg: group && group.count > 0 ? toMajor(Math.round(toMinor(group.totalTry) / group.count)) : 0,
+      months: monthlySeries(txs),
+    }
+  }, [group])
 
   // Toplu düzenleme seçimi (koşullu return'lardan ÖNCE — hook kuralları)
   const sel = useTxSelection(groupKey)
@@ -87,24 +90,36 @@ export default function SubscriptionDetailClient({ groupKey }: Props) {
       {/* Back header */}
       <BackHeader onBack={() => router.push('/subscriptions')} />
 
-      {/* Subscription summary */}
-      <div className="px-6 py-5 border-b border-border bg-card flex-shrink-0">
-        <div className="flex items-center gap-3 mb-4">
-          <BrandLogo brand={group.brand} name={group.name} size={40} />
-          <div className="min-w-0">
-            <div className="text-base font-semibold text-foreground truncate">{group.name}</div>
-            <div className="text-xs text-muted-foreground mt-0.5">Abonelik</div>
+      {/* Özet: kategori/etiket detaylarıyla aynı düzen (OverviewFrame) */}
+      <OverviewFrame
+        testId="subscription-stats"
+        span={stats.span}
+        chartLabel="Aylık ödeme"
+        chartAria="Son 12 ay abonelik ödemeleri grafiği"
+        chart={<OverviewChart data={stats.months} />}
+        heading={
+          <div className="flex items-center gap-2 min-w-0">
+            <BrandLogo brand={group.brand} name={group.name} size={24} />
+            <h1 className="text-base font-semibold text-foreground truncate">{group.name}</h1>
+            <span className="text-xs font-medium text-muted-foreground flex-shrink-0">Abonelik</span>
           </div>
-        </div>
-
-        <div className="flex gap-6 pt-4 border-t border-border flex-wrap">
-          <Stat label="Son ödeme"      value={formatCurrency(group.latestAmount, group.currency)} />
-          <Stat label="Aylık tahmini"  value={formatCurrency(group.monthlyEstimateTry)} />
-          <Stat label="Toplam"         value={formatCurrency(group.totalTry)} />
-          <Stat label="Ödeme sayısı"   value={String(group.count)} />
-          <Stat label="Son tarih"      value={formatDate(group.lastDate)} />
-        </div>
-      </div>
+        }
+      >
+        <OverviewBig label="Toplam ödeme" value={formatCurrency(group.totalTry)} />
+        <OverviewFacts>
+          <Fact label="Son ödeme" value={formatCurrency(group.latestAmount, group.currency)} sub={formatDate(group.lastDate)} />
+          <Fact label="Aylık tahmini" value={formatCurrency(group.monthlyEstimateTry)} sub="son ödemeye göre" />
+          <Fact label="Yıllık tahmini" value={formatCurrency(toMajor(toMinor(group.monthlyEstimateTry) * 12))} sub="aylık × 12" />
+          <Fact label="Ödeme sayısı" value={String(group.count)} sub={stats.span ? `ilk: ${formatDate(stats.span.first)}` : ''} />
+          <Fact label="Ortalama ödeme" value={formatCurrency(stats.avg)} sub="ödeme başına" />
+          <Fact
+            label="Fiyat değişimi"
+            value={group.priceChange ? `+%${group.priceChange.pct.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}` : '—'}
+            sub={group.priceChange ? `${formatDate(group.priceChange.date)} zammı` : 'zam yok'}
+            cls={group.priceChange ? 'text-orange-500' : undefined}
+          />
+        </OverviewFacts>
+      </OverviewFrame>
 
       {/* Transaction list */}
       {/* Standart işlem tablosu (İşlemler sayfasıyla aynı: çerçeve + Ekstre/Liste) */}

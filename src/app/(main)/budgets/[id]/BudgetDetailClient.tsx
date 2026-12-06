@@ -24,7 +24,8 @@ import {
 import { RolloverField } from '@/components/budgets/RolloverField'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { baseAmount } from '@/lib/utils/fx'
-import { sumBy } from '@/lib/utils/money'
+import { sumBy, toMajor, toMinor } from '@/lib/utils/money'
+import { OverviewFrame, OverviewBig, OverviewFacts, OverviewChart, Fact } from '@/components/overview/FlowOverview'
 import { expandByCategory, txCategoryIds } from '@/lib/utils/categorySplits'
 import { useShallow } from 'zustand/react/shallow'
 import type { MonthYear } from '@/types'
@@ -146,7 +147,7 @@ export default function BudgetDetailClient({ id }: { id: string }) {
 
   const history = useMemo(() => {
     if (!budget) return []
-    return lastNMonths(6).map(my => {
+    return lastNMonths(12).map(my => {
       const spent = calcBudgetSpent(budget, reportTxs, my, categories)
       // Devir açıksa her ayın limiti farklıdır (amount + o aya devreden artan)
       const limit = budget.amount + calcBudgetCarryover(budget, reportTxs, my, categories)
@@ -159,9 +160,21 @@ export default function BudgetDetailClient({ id }: { id: string }) {
         !allTime &&
         my.month === selectedMonth.month &&
         my.year  === selectedMonth.year
-      return { my, label: shortLabel(my), spent, pct, status, isSelected }
+      const key = `${my.year}-${String(my.month).padStart(2, '0')}`
+      return { my, key, label: shortLabel(my), spent, limit, pct, status, isSelected }
     })
   }, [budget, reportTxs, selectedMonth, allTime, categories])
+
+  // Özet dökümü: son 12 ayın ortalaması, en yüksek ayı ve limitin aşıldığı ay sayısı
+  const yearStats = useMemo(() => {
+    const total = sumBy(history, r => r.spent)
+    const top = history.reduce<(typeof history)[number] | null>((m, r) => (r.spent > 0 && (!m || r.spent > m.spent) ? r : m), null)
+    return {
+      avg: history.length ? toMajor(Math.round(toMinor(total) / history.length)) : 0,
+      top,
+      exceeded: history.filter(r => r.status === 'exceeded').length,
+    }
+  }, [history])
 
   // İşlem listesi: ham defter satırları (her taksit kendi ayında gerçek bir
   // satır) — kullanıcı burada gerçek satırları görüp düzenleyebilmeli.
@@ -263,77 +276,88 @@ export default function BudgetDetailClient({ id }: { id: string }) {
             </span>
           )}
         </span>
-        <button
-          onClick={openEdit}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex-shrink-0"
-        >
-          <PencilIcon /> Düzenle
-        </button>
       </div>
 
-      {/* ── Budget summary ─────────────────────────────────────────────────── */}
-      <div className="px-6 py-5 border-b border-border bg-card flex-shrink-0">
-        <div className="text-xs font-medium text-muted-foreground mb-3">
-          {allTime ? 'Tüm Zamanlar' : formatMonthYear(selectedMonth)}
-        </div>
-
-        <div className="flex items-baseline gap-1.5 mb-3">
-          <span className={`text-3xl font-normal tabular-nums ${
+      {/* ── Özet: kategori/etiket detaylarıyla aynı düzen (OverviewFrame) ── */}
+      {/* Grafikteki bir aya tıklamak o ayı seçer (eski çubuklardaki gibi). */}
+      <OverviewFrame
+        testId="budget-stats"
+        chartLabel="Aylık harcama · kesik çizgi limit"
+        chartAria="Son 12 ay bütçe harcaması grafiği"
+        chart={
+          <OverviewChart
+            data={history.map(r => ({ month: r.key, value: r.spent }))}
+            limit={budget.amount}
+            selected={allTime ? undefined : history.find(r => r.isSelected)?.key}
+            onPick={m => {
+              const row = history.find(r => r.key === m)
+              if (row) { setSelectedMonth(row.my); setAllTime(false) }
+            }}
+          />
+        }
+        heading={
+          <div className="flex items-center gap-2 min-w-0">
+            {cats[0] && <CategoryIcon icon={cats[0].icon} color={cats[0].color} size={16} />}
+            <h1 className="text-base font-semibold text-foreground truncate">{title}</h1>
+            {archived && <span className="text-xs font-medium text-muted-foreground flex-shrink-0">arşiv</span>}
+            <button
+              type="button"
+              onClick={openEdit}
+              aria-label="Bütçeyi düzenle"
+              title="Bütçeyi düzenle"
+              className="flex-shrink-0 size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            >
+              <PencilIcon />
+            </button>
+          </div>
+        }
+      >
+        <OverviewBig
+          label={allTime ? 'Tüm zamanlar harcama' : `${formatMonthYear(selectedMonth)} harcaması`}
+          value={formatCurrency(allTime ? totalSpent : (enriched?.spent ?? 0))}
+          cls={
             !allTime && enriched?.status === 'exceeded' ? 'text-destructive'
             : !allTime && enriched?.status === 'warning' ? 'text-orange-500'
-            : 'text-foreground'
-          }`}>
-            {formatCurrency(allTime ? totalSpent : (enriched?.spent ?? 0))}
-          </span>
-          <span className="text-sm text-muted-foreground">
-            / {formatCurrency(!allTime && enriched ? enriched.limit : budget.amount)}
-          </span>
-          {!allTime && enriched && enriched.carryover > 0 && (
-            <span className="text-xs text-green-600" title="Geçen aydan devreden artan">
-              (+{formatCurrency(enriched.carryover)} devir)
-            </span>
+            : undefined
+          }
+          suffix={!allTime && enriched && (
+            <span className="text-sm text-muted-foreground tabular-nums">/ {formatCurrency(enriched.limit)}</span>
           )}
-        </div>
+        />
 
         {!allTime && enriched && (
-          <>
+          <div className="mt-3">
             <ProgressBar percent={enriched.percentUsed} status={enriched.status} showLabel />
-            <div className="mt-2 text-xs text-muted-foreground">
-              {enriched.status === 'exceeded'
-                ? `${formatCurrency(enriched.spent - enriched.limit)} aşım`
-                : `${formatCurrency(enriched.remaining)} kaldı`}
-            </div>
-          </>
+          </div>
         )}
 
-        {/* Clickable mini bar chart — last 6 months */}
-        <div className="mt-4 flex items-end gap-1.5 h-14">
-          {history.map(row => (
-            <button
-              key={`${row.my.year}-${row.my.month}`}
-              onClick={() => { setSelectedMonth(row.my); setAllTime(false) }}
-              title={`${row.label}: ${formatCurrency(row.spent)}`}
-              className="flex-1 flex flex-col items-center gap-1 group"
-            >
-              <div className="w-full bg-muted rounded-sm overflow-hidden flex-1 relative">
-                <div
-                  className={`absolute bottom-0 left-0 right-0 rounded-sm transition-all duration-300 ${
-                    row.status === 'exceeded' ? 'bg-destructive'
-                    : row.status === 'warning' ? 'bg-orange-500'
-                    : row.isSelected ? 'bg-primary' : 'bg-primary/40 group-hover:bg-primary/65'
-                  }`}
-                  style={{ height: `${Math.max(row.pct, row.spent > 0 ? 4 : 0)}%` }}
-                />
-              </div>
-              <span className={`text-xs leading-none ${
-                row.isSelected ? 'text-foreground font-semibold' : 'text-muted-foreground'
-              }`}>
-                {row.label}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
+        <OverviewFacts>
+          <Fact
+            label="Aylık limit"
+            value={formatCurrency(budget.amount)}
+            sub={!allTime && enriched && enriched.carryover > 0 ? `+${formatCurrency(enriched.carryover)} devir` : (budget.rollover ? 'artan devreder' : 'her ay')}
+          />
+          {!allTime && enriched ? (
+            <Fact
+              label={enriched.status === 'exceeded' ? 'Aşım' : 'Kalan'}
+              value={formatCurrency(enriched.status === 'exceeded' ? enriched.spent - enriched.limit : enriched.remaining)}
+              sub={formatMonthYear(selectedMonth)}
+              cls={enriched.status === 'exceeded' ? 'text-destructive' : 'text-green-600'}
+            />
+          ) : (
+            <Fact label="Kalan" value="—" sub="bir ay seç" />
+          )}
+          <Fact label="İşlem" value={String(filtered.length)} sub={allTime ? 'tüm zamanlar' : formatMonthYear(selectedMonth)} />
+          <Fact label="12 ay ortalaması" value={formatCurrency(yearStats.avg)} sub="aylık harcama" />
+          <Fact label="En yüksek ay" value={yearStats.top ? formatCurrency(yearStats.top.spent) : '—'} sub={yearStats.top?.label ?? ''} />
+          <Fact
+            label="Aşılan ay"
+            value={`${yearStats.exceeded} / 12`}
+            sub="son 12 ayda"
+            cls={yearStats.exceeded > 0 ? 'text-destructive' : undefined}
+          />
+        </OverviewFacts>
+      </OverviewFrame>
 
       {/* ── Category chips (multi-category budgets) ────────────────────────── */}
       {cats.length > 1 && (

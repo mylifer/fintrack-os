@@ -160,7 +160,8 @@ export function formatAxisCompact(v: number, currency: CurrencyCode = 'TRY'): st
     return `${sign}${sym}${n}Mn`
   }
   if (abs >= 1_000) {
-    const n = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(abs / 1_000)
+    // 10 binin altında bir ondalık: 1.500 "₺2B" değil "₺1,5B" görünsün
+    const n = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: abs < 10_000 ? 1 : 0 }).format(abs / 1_000)
     return `${sign}${sym}${n}B`
   }
   return `${sign}${sym}${abs}`
