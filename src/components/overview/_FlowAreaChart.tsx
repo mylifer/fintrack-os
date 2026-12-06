@@ -1,7 +1,7 @@
 'use client'
 
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceDot,
 } from 'recharts'
 import { formatCurrency, formatAxisCompact } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
@@ -35,11 +35,34 @@ function FlowTooltip({ active, payload, coordinate }: {
   )
 }
 
-export default function FlowAreaChart({ data, height = 140 }: { data: FlowMonthPoint[]; height?: number }) {
-  const max = Math.max(0, ...data.map(d => d.value))
+export default function FlowAreaChart({ data, height = 140, limit, selected, onPick }: {
+  data: FlowMonthPoint[]
+  height?: number
+  /** Bütçe: aylık limit kesik çizgiyle gösterilir */
+  limit?: number
+  /** Seçili ay ('yyyy-MM'): noktayla işaretlenir */
+  selected?: string
+  /** Bir aya tıklanınca (bütçe: o ayı seç) */
+  onPick?: (month: string) => void
+}) {
+  const max = Math.max(0, limit ?? 0, ...data.map(d => d.value))
+  const sel = selected ? data.find(d => d.month === selected) : undefined
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+      <AreaChart
+        data={data}
+        margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
+        className={onPick ? 'cursor-pointer' : undefined}
+        onClick={onPick ? (st => {
+          // activeLabel = ay anahtarı. activeIndex boş (null) olabilir;
+          // Number(null) 0 verip yanlışlıkla ilk ayı seçmesin.
+          const label = st?.activeLabel
+          const idx = st?.activeIndex
+          const m = typeof label === 'string' && data.some(d => d.month === label) ? label
+            : idx != null && idx !== '' ? data[Number(idx)]?.month : undefined
+          if (m) onPick(m)
+        }) : undefined}
+      >
         <defs>
           <linearGradient id="flowFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%"   stopColor="var(--primary)" stopOpacity={0.28} />
@@ -69,6 +92,9 @@ export default function FlowAreaChart({ data, height = 140 }: { data: FlowMonthP
           tickFormatter={v => formatAxisCompact(v as number)}
           tick={{ fontSize: 12, fill: 'currentColor', opacity: 0.5 }}
         />
+        {limit !== undefined && limit > 0 && (
+          <ReferenceLine y={limit} stroke="currentColor" strokeOpacity={0.35} strokeDasharray="4 4" ifOverflow="extendDomain" />
+        )}
         <Tooltip
           content={<FlowTooltip />}
           cursor={{ stroke: 'currentColor', strokeOpacity: 0.12, strokeWidth: 1 }}
@@ -89,6 +115,9 @@ export default function FlowAreaChart({ data, height = 140 }: { data: FlowMonthP
           activeDot={{ r: 4, fill: 'var(--primary)', stroke: 'var(--background)', strokeWidth: 2.5 }}
           animationDuration={700}
         />
+        {sel && (
+          <ReferenceDot x={sel.month} y={sel.value} r={4.5} fill="var(--primary)" stroke="var(--background)" strokeWidth={2.5} />
+        )}
       </AreaChart>
     </ResponsiveContainer>
   )

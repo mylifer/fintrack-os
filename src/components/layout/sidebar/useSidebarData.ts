@@ -18,6 +18,7 @@ import { currentMonthYear, prevMonth, monthRange } from '@/lib/utils/date'
 import { useCountUp } from '@/lib/hooks/useCountUp'
 import { toMinor } from '@/lib/utils/money'
 import { useNavBadges } from './useNavBadges'
+import { useAccountOrder, applyOrder } from './useSidebarPrefs'
 
 /* Her iki kenar çubuğu varyantının ortak beyni: veri, açılır menü durumu ve
    çıkış akışı burada; varyant dosyaları yalnızca görünümden sorumlu. Aynı anda
@@ -25,7 +26,11 @@ import { useNavBadges } from './useNavBadges'
 export function useSidebarData() {
   const pathname = usePathname()
 
-  const accounts    = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
+  const storeAccounts = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
+  // Kullanıcının sürükleyerek verdiği sıra (Hesaplar paneli) tüm kenar çubuğu
+  // görünümlerinde ve favorilerde aynı olsun
+  const { order: accOrder } = useAccountOrder()
+  const accounts = useMemo(() => applyOrder(storeAccounts, accOrder), [storeAccounts, accOrder])
   const prices      = useInvestmentStore(s => s.prices)
   const fundPrices  = useInvestmentStore(s => s.fundPrices)
   const investTxs   = useInvestmentStore(s => s.transactions)

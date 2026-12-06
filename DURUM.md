@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #154, hepsi canlıda)
+### Son oturumlar (PR #101 – #155, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -215,6 +215,22 @@ kısa eksen, 12 px eksen yazıları). Tooltip'i pencere içinde tutan
 `useKeepInViewport` ortak dosyaya taşındı
 (`src/components/charts/useKeepInViewport.ts`).
 
+**#155 — Bütçe/abonelik detayı ortak özette; hesap sırası her yerde** —
+`FlowOverview` parçalara ayrıldı (`OverviewFrame`, `OverviewBig`,
+`OverviewFacts`, `Fact`, `monthlySeries`, `OverviewChart`). Bütçe detayı: büyük
+rakam = seçili ayın harcaması / limit, ilerleme çubuğu, döküm (limit, kalan/aşım,
+işlem, 12 ay ortalaması, en yüksek ay, aşılan ay); grafik 12 ay, limit kesik
+çizgi, seçili ay noktalı, bir aya tıklamak o ayı seçer; düzenle kalemi başlıkta.
+Abonelik detayı: toplam ödeme, son ödeme, aylık/yıllık tahmin, ödeme sayısı,
+ortalama, zam; 12 aylık ödeme grafiği. Kenar çubuğundaki sürükleme sırası
+(`useAccountOrder`) artık `useSidebarData` içinde uygulanıyor → tüm kenar
+çubuğu görünümleri, favorilerdeki hesaplar (bütçe favorileri yerinde kalır) ve
+Hesaplar sayfası aynı sırada. Eksen yazısı 10 binin altında bir ondalıklı
+(1.500 → ₺1,5B; önce ₺2B görünüyordu).
+
+**Sonraki öneri (kullanıcıya sunuldu, cevap bekleniyor):** Raporlar +
+İstatistikler ve Tekrarlayan + Abonelikler birleştirmesi (önce HTML örnekleri).
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 
@@ -269,7 +285,7 @@ Tailwind v4 · Zustand · Dexie (IndexedDB) · Supabase (Auth, Postgres + RLS,
 Realtime, Storage) · Recharts 3.8 · Vitest · Playwright. Ayrıntı: `README.md`.
 
 **Komutlar:** `npm test` (1286 test, hepsi geçiyor) · `npm run lint` ·
-`npm run typecheck` · `npx playwright test` (52 e2e, hepsi geçiyor) · `npm run dev`.
+`npm run typecheck` · `npx playwright test` (63 e2e, hepsi geçiyor) · `npm run dev`.
 
 **Yerelde çalıştırma (Supabase'siz):**
 `AUTH_BYPASS=1 NEXT_PUBLIC_SUPABASE_URL=https://e2e-placeholder.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-placeholder-anon-key npx next dev -p 3457`.

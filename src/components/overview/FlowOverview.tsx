@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import dynamic from 'next/dynamic'
 import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
 import type { Transaction } from '@/types'
+import type { FlowMonthPoint } from './_FlowAreaChart'
 
 const FlowAreaChart = dynamic(() => import('./_FlowAreaChart'), {
   ssr: false,
@@ -65,18 +66,47 @@ export function FlowOverview({ heading, txs, testId }: {
   const barType: Transaction['type'] = incomeOnly ? 'income' : 'expense'
 
   // Son 12 ay (bu ay dahil), ₺ — kuruş üzerinden
-  const months = useMemo(() => {
-    const now = today()
-    const keys = Array.from({ length: 12 }, (_, i) => format(subMonths(parseISO(`${now.slice(0, 7)}-01`), 11 - i), 'yyyy-MM'))
-    const minor = new Map(keys.map(k => [k, 0]))
-    for (const t of txs) {
-      if (t.type !== barType) continue
-      const k = t.date.slice(0, 7)
-      if (minor.has(k)) minor.set(k, minor.get(k)! + toMinor(baseAmount(t)))
-    }
-    return keys.map(k => ({ month: k, value: Math.max(0, toMajor(minor.get(k)!)) }))
-  }, [txs, barType])
+  const months = useMemo(() => monthlySeries(txs, t => t.type === barType), [txs, barType])
 
+  return (
+    <OverviewFrame
+      testId={testId}
+      heading={heading}
+      span={span}
+      chartLabel={incomeOnly ? 'Aylık gelir' : 'Aylık gider'}
+      chartAria={incomeOnly ? 'Son 12 ay gelir grafiği' : 'Son 12 ay gider grafiği'}
+      chart={<FlowAreaChart data={months} />}
+    >
+      <OverviewBig label={incomeOnly ? 'Toplam gelir' : 'Toplam harcama'} value={formatCurrency(incomeOnly ? totalIncome : totalExpense)} />
+
+      {/* Döküm: gelir, gider, net yan yana; altında sayı ve ortalamalar */}
+      <OverviewFacts>
+        <Fact label="Gelir" value={`+${formatCurrency(totalIncome)}`} sub={`${counts.income} işlem`}
+          cls={totalIncome > 0 ? 'text-green-600' : undefined} />
+        <Fact label="Gider" value={`−${formatCurrency(totalExpense)}`} sub={`${counts.expense} işlem`} />
+        <Fact label="Net" value={`${net >= 0 ? '+' : '−'}${formatCurrency(Math.abs(net))}`} sub="gelir − gider"
+          cls={net > 0 ? 'text-green-600' : undefined} />
+        <Fact label="İşlem" value={String(counts.all)} sub={`${counts.income} gelir · ${counts.expense} gider`} />
+        <Fact label="Ortalama harcama" value={counts.expense > 0 ? formatCurrency(avgExpense) : '—'} sub="işlem başına" />
+        <Fact label="En büyük harcama" value={biggest ? formatCurrency(toMajor(biggest.minor)) : '—'} sub={biggest?.desc ?? ''} />
+      </OverviewFacts>
+    </OverviewFrame>
+  )
+}
+
+/* ── Ortak çerçeve ──────────────────────────────────────────────────────────
+   Bütçe ve abonelik detayları kendi rakamlarını gösterir ama düzen aynıdır:
+   solda başlık + tarih aralığı + büyük rakam + döküm, sağda 12 aylık grafik.
+   (Kullanıcı talebi Ara 2026: tüm detay sayfaları tutarlı görünsün.) */
+export function OverviewFrame({ heading, span, chartLabel, chartAria, chart, children, testId }: {
+  heading: ReactNode
+  span?: { first: string; last: string } | null
+  chartLabel: string
+  chartAria: string
+  chart: ReactNode
+  children: ReactNode
+  testId?: string
+}) {
   return (
     <div className="grid gap-6 px-6 pt-5 pb-6 border-b border-border flex-shrink-0 lg:grid-cols-2 lg:gap-10 lg:items-end">
       <div className="min-w-0" data-testid={testId}>
@@ -88,35 +118,61 @@ export function FlowOverview({ heading, txs, testId }: {
           </div>
         )}
 
-        <div className="mt-4 text-xs font-medium text-muted-foreground">{incomeOnly ? 'Toplam gelir' : 'Toplam harcama'}</div>
-        <div className="mt-1 text-4xl lg:text-5xl font-bold tabular-nums leading-none text-foreground">
-          {formatCurrency(incomeOnly ? totalIncome : totalExpense)}
-        </div>
-
-        {/* Döküm: gelir, gider, net yan yana; altında sayı ve ortalamalar */}
-        <dl className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4 border-t border-border pt-4">
-          <Fact label="Gelir" value={`+${formatCurrency(totalIncome)}`} sub={`${counts.income} işlem`}
-            cls={totalIncome > 0 ? 'text-green-600' : undefined} />
-          <Fact label="Gider" value={`−${formatCurrency(totalExpense)}`} sub={`${counts.expense} işlem`} />
-          <Fact label="Net" value={`${net >= 0 ? '+' : '−'}${formatCurrency(Math.abs(net))}`} sub="gelir − gider"
-            cls={net > 0 ? 'text-green-600' : undefined} />
-          <Fact label="İşlem" value={String(counts.all)} sub={`${counts.income} gelir · ${counts.expense} gider`} />
-          <Fact label="Ortalama harcama" value={counts.expense > 0 ? formatCurrency(avgExpense) : '—'} sub="işlem başına" />
-          <Fact label="En büyük harcama" value={biggest ? formatCurrency(toMajor(biggest.minor)) : '—'} sub={biggest?.desc ?? ''} />
-        </dl>
+        {children}
       </div>
 
       <div className="min-w-0">
-        <div className="mb-2 text-xs font-medium text-muted-foreground">{incomeOnly ? 'Aylık gelir' : 'Aylık gider'}</div>
-        <div className="-mx-1" role="img" aria-label={incomeOnly ? 'Son 12 ay gelir grafiği' : 'Son 12 ay gider grafiği'}>
-          <FlowAreaChart data={months} />
+        <div className="mb-2 text-xs font-medium text-muted-foreground">{chartLabel}</div>
+        <div className="-mx-1" role="img" aria-label={chartAria}>
+          {chart}
         </div>
       </div>
     </div>
   )
 }
 
-function Fact({ label, value, sub, cls }: { label: string; value: string; sub: string; cls?: string }) {
+/** Büyük rakam: etiket + değer (+ isteğe bağlı yanında küçük ek). */
+export function OverviewBig({ label, value, suffix, cls }: { label: string; value: string; suffix?: ReactNode; cls?: string }) {
+  return (
+    <>
+      <div className="mt-4 text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="mt-1 flex items-baseline gap-2 flex-wrap">
+        <span className={cn('text-4xl lg:text-5xl font-bold tabular-nums leading-none', cls ?? 'text-foreground')}>{value}</span>
+        {suffix}
+      </div>
+    </>
+  )
+}
+
+export function OverviewFacts({ children }: { children: ReactNode }) {
+  return (
+    <dl className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4 border-t border-border pt-4">
+      {children}
+    </dl>
+  )
+}
+
+/** Son 12 ay (bu ay dahil) anahtarları: 'yyyy-MM'. */
+export function lastTwelveMonthKeys(): string[] {
+  const now = today()
+  return Array.from({ length: 12 }, (_, i) => format(subMonths(parseISO(`${now.slice(0, 7)}-01`), 11 - i), 'yyyy-MM'))
+}
+
+/** Satırları son 12 aya topla (₺, kuruş üzerinden; eksi aylar 0). */
+export function monthlySeries(txs: readonly Transaction[], keep: (t: Transaction) => boolean = () => true): FlowMonthPoint[] {
+  const keys = lastTwelveMonthKeys()
+  const minor = new Map(keys.map(k => [k, 0]))
+  for (const t of txs) {
+    if (!keep(t)) continue
+    const k = t.date.slice(0, 7)
+    if (minor.has(k)) minor.set(k, minor.get(k)! + toMinor(baseAmount(t)))
+  }
+  return keys.map(k => ({ month: k, value: Math.max(0, toMajor(minor.get(k)!)) }))
+}
+
+export { FlowAreaChart as OverviewChart }
+
+export function Fact({ label, value, sub, cls }: { label: string; value: string; sub: string; cls?: string }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
