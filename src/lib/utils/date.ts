@@ -49,7 +49,16 @@ export function yearRange(year: number): { from: string; to: string } {
   }
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
 export function isInRange(date: string, from: string, to: string): boolean {
+  // Hızlı yol (Ara 2026 hız ölçümü): 'yyyy-MM-dd' metinleri sözlük sırasıyla
+  // tarih sırasıyla aynıdır — her işlemde parseISO çağırmak 25 bin işlemde
+  // aramayı her harfte ~1 sn donduruyordu. Biçimi tutmayan girdi eski yola düşer.
+  const d = date.slice(0, 10), f = from.slice(0, 10), t = to.slice(0, 10)
+  if (ISO_DAY.test(d) && ISO_DAY.test(f) && ISO_DAY.test(t) && from.length === 10 && to.length === 10) {
+    return f <= t ? d >= f && d <= t : d >= t && d <= f
+  }
   let start = parseISO(from)
   let end   = parseISO(to)
   // Tolerate a reversed range (user enters dateTo < dateFrom): isWithinInterval

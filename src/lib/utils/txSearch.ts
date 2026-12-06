@@ -1,7 +1,24 @@
 import type { Transaction, Person, Category, Account } from '@/types'
 
-// Türkçe büyük İ/ı dönüşümleri için locale-duyarlı küçük harf ("İşlem" ↔ "işlem").
-const lc = (s: string) => s.toLocaleLowerCase('tr-TR')
+import { trLower as lc } from './trLower'
+
+/* İşlem başına aranacak metin (açıklama, satıcı, not, etiketler, tutar)
+   küçük harfe çevrilmiş tek dize olarak bir kez hazırlanır. İşlem nesneleri
+   değişmez (düzenleme yeni nesne üretir), bu yüzden WeakMap önbelleği güvenli;
+   aramada her harfte 25 bin dönüşüm yapılmaz (Ara 2026 hız ölçümü). Alanlar
+   arasına \u0000 konur: "Mig" + "ros" gibi iki alanın birleşimi eşleşmesin. */
+const hayCache = new WeakMap<Transaction, string>()
+function haystack(t: Transaction): string {
+  let h = hayCache.get(t)
+  if (h === undefined) {
+    h = [
+      lc(t.description), t.merchant != null ? lc(t.merchant) : '', t.notes != null ? lc(t.notes) : '',
+      ...(t.tags ?? []).map(lc), String(t.amount), t.amount.toFixed(2).replace('.', ','),
+    ].join('\u0000')
+    hayCache.set(t, h)
+  }
+  return h
+}
 
 /**
  * Tüm alanlarda arama: açıklama, satıcı, not, etiket ve tutarın yanı sıra
@@ -20,12 +37,7 @@ export function makeTxSearchMatcher(
   const accountIds  = new Set(ctx.accounts.filter(a => lc(a.name).includes(q)).map(a => a.id))
 
   return t =>
-    lc(t.description).includes(q) ||
-    (t.merchant != null && lc(t.merchant).includes(q)) ||
-    (t.notes    != null && lc(t.notes).includes(q)) ||
-    (t.tags?.some(tag => lc(tag).includes(q)) ?? false) ||
-    String(t.amount).includes(q) ||
-    t.amount.toFixed(2).replace('.', ',').includes(q) ||
+    haystack(t).includes(q) ||
     (t.familyMemberId != null && personIds.has(t.familyMemberId)) ||
     (t.recipientId    != null && personIds.has(t.recipientId)) ||
     // Çoklu kategori: bölünmüş işlem paylarından HERHANGİ biri eşleşirse bulunur.

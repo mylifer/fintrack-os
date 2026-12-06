@@ -18,6 +18,13 @@ import {
 } from '@/lib/utils/price-history'
 import type { NWDataPoint, NWTxItem } from './_NetWorthChart'
 
+/* Tek seferlik tarih biçimleyicileri: toLocaleDateString her çağrıda yeni bir
+   Intl.DateTimeFormat kurar; 5 yıllık günlük seride (~1800 nokta) ana sayfa
+   açılışını ~0,7 sn donduruyordu (Ara 2026 hız ölçümü). */
+const FMT_FULL  = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
+const FMT_DAY   = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' })
+const FMT_MONTH = new Intl.DateTimeFormat('tr-TR', { month: 'short' })
+
 const Chart = dynamic(() => import('./_NetWorthChart'), {
   ssr: false,
   loading: () => <ChartSkeleton variant="area" height={240} />,
@@ -355,7 +362,7 @@ export function NetWorthChart() {
       return {
         date:      p.date,
         label:     '',
-        fullLabel: d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }),
+        fullLabel: FMT_FULL.format(d),
         netWorth:  p.netWorth,
         delta:     p.delta,
         items:     p.items,
@@ -366,7 +373,7 @@ export function NetWorthChart() {
       // ≤40 nokta: her step. güne "12 Tem"
       const step = Math.max(1, Math.ceil(data.length / 8))
       for (let i = 0; i < data.length; i += step) {
-        data[i].label = parseLocalDate(data[i].date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
+        data[i].label = FMT_DAY.format(parseLocalDate(data[i].date))
       }
     } else {
       // >40 nokta: ay başları; ay sayısı 8'i aşarsa her step. ay
@@ -379,7 +386,7 @@ export function NetWorthChart() {
       const step = Math.max(1, Math.ceil(monthStarts.length / 8))
       for (let j = 0; j < monthStarts.length; j += step) {
         const i = monthStarts[j]
-        data[i].label = parseLocalDate(data[i].date).toLocaleDateString('tr-TR', { month: 'short' })
+        data[i].label = FMT_MONTH.format(parseLocalDate(data[i].date))
           + (withYear ? ` '${data[i].date.slice(2, 4)}` : '')
       }
     }

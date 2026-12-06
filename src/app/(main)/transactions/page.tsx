@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, useDeferredValue } from 'react'
 import { Header }          from '@/components/layout/Header'
 import { PeriodTabs }      from '@/components/ui/PeriodTabs'
 import { SelectField }     from '@/components/ui/Select'
@@ -36,7 +36,10 @@ export default function TransactionsPage() {
 
   const recurring = useRecurringStore(s => s.recurring)
 
-  const [search, setSearch]         = useState('')
+  const [searchInput, setSearch]    = useState('')
+  // Liste ertelenmiş değerle süzülür: yazarken kutu anında güncellenir, büyük
+  // veride (25 bin işlem) filtre bir sonraki boş anda çalışır (Ara 2026 hız ölçümü)
+  const search = useDeferredValue(searchInput)
   const [typeFilter, setTypeFilter] = useState<string>('')
   const [categoryFilter, setCategoryFilter] = useState<string>('')
   const [accountFilter, setAccountFilter]   = useState<string>('')
@@ -299,7 +302,7 @@ export default function TransactionsPage() {
         <input
           type="text"
           placeholder="Ara: açıklama, alıcı, aile üyesi, kategori, hesap, not, etiket..."
-          value={search}
+          value={searchInput}
           onChange={e => setSearch(e.target.value)}
           className="flex-1 min-w-0 lg:min-w-48 text-sm bg-background px-4 py-2 rounded-xl border border-transparent focus:border-border outline-none placeholder:text-muted-foreground/60 text-foreground"
         />

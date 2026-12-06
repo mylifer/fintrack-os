@@ -17,7 +17,7 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ## 2. Nerede kaldık
 
-### Son oturumlar (PR #101 – #156, hepsi canlıda)
+### Son oturumlar (PR #101 – #157, hepsi canlıda)
 
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
@@ -234,8 +234,22 @@ kaydırma istiyordu) dikey satırlara döndü: ay · çubuk · tutar, geniş ekr
 sütun (CSS `columns-2`, aylar yukarıdan aşağı akar). e2e: kartta ve sayfada
 yatay taşma yok (1440 px ve 390 px).
 
-**Sonraki öneri (kullanıcıya sunuldu, cevap bekleniyor):** Raporlar +
-İstatistikler ve Tekrarlayan + Abonelikler birleştirmesi (önce HTML örnekleri).
+**#157 — Hız (25 bin işlemlik veriyle ölçüldü)** — Ölçüm betiği repoda yok
+(geçici `e2e/_perf.spec.ts`: 5 yıl, 8 hesap, 300 alıcı; CDP profili). Bulunan ve
+düzeltilenler: `isInRange` her işlemde `parseISO` yapıyordu → 'yyyy-MM-dd' metin
+karşılaştırması (biçim tutmazsa eski yol); arama her harfte 25 bin
+`toLocaleLowerCase('tr-TR')` → `trLower` (aynı sonuç, hızlı) + işlem başına
+`WeakMap` önbellekli arama metni; İşlemler araması `useDeferredValue`; bildirim
+zili her sayfada yeniden hesaplıyordu → modül düzeyi önbellek;
+`calcBudgetSpent` paylara açmadan önce tarih/tür eler; `isCardPaymentText`
+"kred" ön elemesi; net varlık grafiği her gün için `toLocaleDateString` →
+sabit `Intl.DateTimeFormat`. Sonuç (geliştirme sunucusu): arama harf başına en
+uzun donma 1 sn → 0,25 sn; açılış toplam donma ~2,2 sn → ~1,1 sn; İşlemler'e
+geçiş 2,8 → 1 sn. Kalan süre çoğunlukla React çizimi (Radix Select, sanal liste).
+
+**Menü sadeleştirme reddedildi (6 Ara 2026):** Raporlar + İstatistikler ve
+Tekrarlayan + Abonelikler birleştirmesi için A/B/C örnekleri gösterildi;
+kullanıcı "mevcut haliyle kalsın dokunma" dedi. Menü yapısı yeniden önerilmez.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
