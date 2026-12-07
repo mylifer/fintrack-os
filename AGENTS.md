@@ -77,6 +77,10 @@ başlamadan önce o dosya ve `README.md` okunur.
   (`src/components/charts/useKeepInViewport.ts`; net varlık ve özet grafikleri kullanır). `useState`/`useLayoutEffect`
   ile çözülmeye çalışılmaz; denendi, çalışmıyor.
 
+- **Pencereler telefonda sağa sola kaymaz** (kullanıcı talebi, 7 Ara 2026).
+  Telefonda yazı alanları 16 px (globals.css; iOS daha küçük yazıda odaklanınca
+  ekranı büyütüp yatay kaydırıyordu) ve pencere/panel kaydırma kutularında
+  `overflow-x-hidden`. `e2e/mobile-shell.spec.ts` bunu denetler.
 - **Her pencere, panel ve açılır menü klavyede Esc ile kapanır** (kullanıcı
   talebi, 5 Ara 2026). Pencereler `Modal` / `DialogContent` ya da Radix
   bileşenleriyle yazılır; Esc'i kendileri yapar, `onEscapeKeyDown` ile

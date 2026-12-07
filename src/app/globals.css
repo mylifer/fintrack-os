@@ -334,3 +334,19 @@
 .recharts-wrapper { animation: chart-in .45s ease-out both; }
 @keyframes chart-in { from { opacity: 0 } to { opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .recharts-wrapper { animation: none; } }
+
+/* ── Telefonda pencereler sağa sola kaymasın (kullanıcı, Ara 2026) ─────────
+   iOS Safari, yazısı 16 px'ten küçük bir alana odaklanınca sayfayı kendiliğinden
+   büyütür; büyüyen ekran (açık pencere dahil) parmakla sağa sola kayar.
+   Telefonda/dokunmatikte yazı alanları 16 px: büyütme hiç tetiklenmez.
+   Katmansız kural (@layer dışında) Tailwind'in text-sm/text-xs'ini yener.
+   Çift dokunuşla büyütme de kapalı; iki parmakla büyütme (erişilebilirlik)
+   açık kalır. */
+@media (max-width: 1023px), (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+html { touch-action: manipulation; }

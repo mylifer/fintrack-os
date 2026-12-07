@@ -44,7 +44,9 @@ export function Modal({ open, onClose, title, children, size = 'md' }: ModalProp
             </DialogClose>
           </DialogHeader>
         )}
-        <div className="p-6 overflow-y-auto min-h-0 flex-1">
+        {/* overflow-y:auto tek başına x eksenini de kaydırılabilir yapar; telefonda
+            pencere içeriği sağa sola yüzmesin (kullanıcı, Ara 2026). */}
+        <div className="p-6 overflow-y-auto overflow-x-hidden overscroll-contain min-h-0 flex-1">
           {children}
         </div>
       </DialogContent>

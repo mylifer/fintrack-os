@@ -289,6 +289,17 @@ hafta şeridi (`WeekStrip.tsx`) + Toplam/Ödenen/Kalan kutuları, hesap
 detayında hesabın renginde kart başlığı.
 TestFlight (Mac'te kurulan ayrı iOS uygulaması) sonra konuşulacak.
 
+**Yatırımlarda dönem filtresi (7 Ara 2026).** Ana Sayfa'daki gibi
+Günlük/Haftalık/Aylık/Yıllık/Tüm Zamanlar + ay gezintisi + Özel; sayfaya özel,
+her açılışta Tüm Zamanlar (eski tanım: değer − maliyet). Dönem seçilince K/Z =
+dönem sonu − dönem başı − alımlar + satışlar, yüzde Modified Dietz
+(`board/period.ts`, `usePeriodStats.ts`). Dönem başı fiyatı geçmiş seriden
+(`from`'dan önceki son kapanış), süren dönemin sonu canlı fiyat; Günlük-bugün
+canlı önceki kapanışla. Ziynet altınları gram serisi × bugünkü işçilik oranıyla.
+Geçmiş dönemde satırlar dönem sonunda elde olanlar; işlem geçmişi, Kapanan
+Pozisyonlar ve Getiri paneli de döneme göre. Stopaj ve "Bugün" canlı kalır;
+XIRR tanımı gereği tüm zamanlar.
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 

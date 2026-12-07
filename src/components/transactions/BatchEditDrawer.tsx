@@ -170,7 +170,7 @@ export function BatchEditDrawer({
       ref={asideRef}
       className={[
         'fixed right-0 top-0 bottom-0 z-40 w-[340px] max-w-[90vw]',
-        'bg-card border-l border-border shadow-2xl',
+        'bg-card border-l border-border shadow-2xl overflow-x-hidden',
         'flex flex-col transition-transform duration-300 ease-out',
         open ? 'translate-x-0' : 'translate-x-full',
       ].join(' ')}
@@ -192,7 +192,7 @@ export function BatchEditDrawer({
       </div>
 
       {/* Alanlar */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-2.5">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 flex flex-col gap-2.5">
         <p className="text-xs text-muted-foreground leading-relaxed">
           Değiştirmek istediğin alanları aç. Yalnızca <span className="font-medium text-foreground">işaretli alanlar</span> tüm seçili işlemlere uygulanır.
         </p>

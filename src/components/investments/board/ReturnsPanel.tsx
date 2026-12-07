@@ -5,6 +5,7 @@ import { formatCurrency } from '@/lib/utils/currency'
 import { today } from '@/lib/utils/date'
 import { investmentXirr, realizedSales, XIRR_MIN_DAYS } from '@/lib/utils/investment-returns'
 import { assetMeta, fmtPct, pnlColor, type AssetRow } from './shared'
+import type { AssetPeriodStats } from './period'
 import type { InvestmentAsset, InvestmentTransaction, TefasFundPrice } from '@/types'
 
 /* ── Getiri paneli ────────────────────────────────────────────────────────────
@@ -31,17 +32,31 @@ interface Line {
 const fmtSigned = (v: number) => (v >= 0 ? '+' : '−') + formatCurrency(Math.abs(v))
 const fmtRate   = (r: number | null) => (r === null ? '—' : fmtPct(r * 100))
 
-export function ReturnsPanel({ rows, transactions, fundPrices }: {
+/** Sayfada dönem seçiliyse: gerçekleşen K/Z o dönemin satışları, "Toplam"
+ *  sütunu varlığın dönem K/Z'si (period.ts). XIRR tanımı gereği tüm zamanlar. */
+export interface ReturnsPeriod {
+  from:  string
+  to:    string
+  label: string
+  stats: Map<InvestmentAsset, AssetPeriodStats>
+  pnl:   number
+}
+
+export function ReturnsPanel({ rows, transactions, fundPrices, period }: {
   rows:         AssetRow[]
   transactions: InvestmentTransaction[]
   fundPrices:   Record<string, TefasFundPrice>
+  period?:      ReturnsPeriod | null
 }) {
   const todayStr = today()
 
   const { lines, realizedTotal, realizedYear, unrealizedTotal, portfolioXirr } = useMemo(() => {
-    const sales   = realizedSales(transactions)
+    const allSales = realizedSales(transactions)
+    const sales   = period ? allSales.filter(x => x.date >= period.from && x.date <= period.to) : allSales
     const rowOf   = new Map(rows.map(r => [r.asset, r]))
-    const assets  = [...new Set(transactions.map(t => t.asset))]
+    const assets  = period
+      ? [...new Set([...period.stats.keys(), ...sales.map(x => x.asset)])]
+      : [...new Set(transactions.map(t => t.asset))]
     const year    = todayStr.slice(0, 4)
 
     const lines: Line[] = assets.map(asset => {
@@ -54,7 +69,10 @@ export function ReturnsPanel({ rows, transactions, fundPrices }: {
         label:      meta.label,
         subLabel:   meta.subLabel,
         realized:   sales.filter(s => s.asset === asset).reduce((s, x) => s + x.gain, 0),
-        unrealized: held ? (row.hasPrices ? row.pnl : null) : 0,
+        // Dönemde: varlığın dönem K/Z'sinden satış kârı çıkınca kalan fiyat etkisi
+        unrealized: period
+          ? (period.stats.get(asset)?.pnl ?? 0) - sales.filter(x => x.asset === asset).reduce((t, x) => t + x.gain, 0)
+          : held ? (row.hasPrices ? row.pnl : null) : 0,
         xirr:       priced ? investmentXirr(transactions.filter(t => t.asset === asset), held ? row.currentValue : 0, todayStr) : null,
         held,
       }
@@ -67,18 +85,22 @@ export function ReturnsPanel({ rows, transactions, fundPrices }: {
       lines,
       realizedTotal:   sales.reduce((s, x) => s + x.gain, 0),
       realizedYear:    sales.filter(s => s.date.startsWith(year)).reduce((s, x) => s + x.gain, 0),
-      unrealizedTotal: rows.filter(r => r.hasPrices).reduce((s, r) => s + r.pnl, 0),
+      unrealizedTotal: period
+        ? period.pnl - sales.reduce((s, x) => s + x.gain, 0)
+        : rows.filter(r => r.hasPrices).reduce((s, r) => s + r.pnl, 0),
       portfolioXirr:   allPriced ? investmentXirr(transactions, value, todayStr) : null,
     }
-  }, [rows, transactions, fundPrices, todayStr])
+  }, [rows, transactions, fundPrices, todayStr, period])
 
   if (!transactions.length) return null
-  const hasSales = transactions.some(t => t.type === 'sell')
+  const hasSales = period
+    ? transactions.some(t => t.type === 'sell' && t.date >= period.from && t.date <= period.to)
+    : transactions.some(t => t.type === 'sell')
 
   return (
     <div className="rounded-xl border border-border/60 bg-card overflow-hidden">
       <div className="px-5 h-11 flex items-center border-b border-border/60">
-        <span className="text-sm font-semibold text-foreground/90">Getiri</span>
+        <span className="text-sm font-semibold text-foreground/90">Getiri{period ? ` · ${period.label}` : ''}</span>
         <span className="ml-auto text-xs text-muted-foreground hidden sm:block">
           Gerçekleşen K/Z brüt (stopaj hariç) · yıllık getiri = XIRR
         </span>
@@ -86,12 +108,14 @@ export function ReturnsPanel({ rows, transactions, fundPrices }: {
 
       <div className="px-5 py-3.5 flex flex-wrap gap-x-8 gap-y-3 border-b border-border/60">
         <Stat label="Gerçekleşen K/Z" value={hasSales ? fmtSigned(realizedTotal) : '—'} tone={hasSales ? pnlColor(realizedTotal) : undefined}
-          note={hasSales ? undefined : 'Henüz satış yok'} />
-        <Stat label={`${todayStr.slice(0, 4)} gerçekleşen`} value={hasSales ? fmtSigned(realizedYear) : '—'} tone={hasSales ? pnlColor(realizedYear) : undefined} />
-        <Stat label="Gerçekleşmemiş K/Z" value={fmtSigned(unrealizedTotal)} tone={pnlColor(unrealizedTotal)} />
-        <Stat label="Toplam K/Z" value={fmtSigned(realizedTotal + unrealizedTotal)} tone={pnlColor(realizedTotal + unrealizedTotal)} />
+          note={hasSales ? undefined : period ? 'Bu dönemde satış yok' : 'Henüz satış yok'} />
+        {!period && (
+          <Stat label={`${todayStr.slice(0, 4)} gerçekleşen`} value={hasSales ? fmtSigned(realizedYear) : '—'} tone={hasSales ? pnlColor(realizedYear) : undefined} />
+        )}
+        <Stat label={period ? 'Fiyat etkisi' : 'Gerçekleşmemiş K/Z'} value={fmtSigned(unrealizedTotal)} tone={pnlColor(unrealizedTotal)} />
+        <Stat label={period ? 'Dönem K/Z' : 'Toplam K/Z'} value={fmtSigned(realizedTotal + unrealizedTotal)} tone={pnlColor(realizedTotal + unrealizedTotal)} />
         <Stat
-          label="Yıllık getiri (XIRR)"
+          label={period ? 'Yıllık getiri (XIRR, tüm zamanlar)' : 'Yıllık getiri (XIRR)'}
           value={fmtRate(portfolioXirr)}
           tone={portfolioXirr === null ? 'text-muted-foreground' : pnlColor(portfolioXirr)}
           note={portfolioXirr === null ? `${XIRR_MIN_DAYS} günden kısa geçmiş ya da eksik fiyat` : undefined}
@@ -104,7 +128,7 @@ export function ReturnsPanel({ rows, transactions, fundPrices }: {
             <tr className="text-xs font-medium text-muted-foreground">
               <th className="px-5 py-2 text-left font-medium">Varlık</th>
               <th className="px-3 py-2 text-right font-medium">Gerçekleşen</th>
-              <th className="px-3 py-2 text-right font-medium">Gerçekleşmemiş</th>
+              <th className="px-3 py-2 text-right font-medium">{period ? 'Fiyat etkisi' : 'Gerçekleşmemiş'}</th>
               <th className="px-3 py-2 text-right font-medium">Toplam</th>
               <th className="px-5 py-2 text-right font-medium">Yıllık (XIRR)</th>
             </tr>
@@ -123,7 +147,7 @@ export function ReturnsPanel({ rows, transactions, fundPrices }: {
                     {l.realized ? fmtSigned(l.realized) : '—'}
                   </td>
                   <td className={`px-3 py-2.5 text-right tabular-nums ${l.unrealized ? pnlColor(l.unrealized) : 'text-muted-foreground'}`}>
-                    {l.unrealized === null ? 'fiyat yok' : l.held ? fmtSigned(l.unrealized) : '—'}
+                    {l.unrealized === null ? 'fiyat yok' : (l.held || period) && l.unrealized ? fmtSigned(l.unrealized) : '—'}
                   </td>
                   <td className={`px-3 py-2.5 text-right tabular-nums font-medium ${pnlColor(total)}`}>{fmtSigned(total)}</td>
                   <td className={`px-5 py-2.5 text-right tabular-nums ${l.xirr === null ? 'text-muted-foreground' : pnlColor(l.xirr)}`}>
