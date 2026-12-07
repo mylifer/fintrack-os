@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { clearLocalData } from './auth'
 import { removeAllReceipts } from './receipts'
+import { removeAllDocuments } from './account-documents'
 
 /* ── Hesap yaşam döngüsü (Ayarlar → Hesap) ───────────────────────────────────
    Şifre/e-posta değiştirme ve hesap silme gibi geri dönüşü zor işlemler, kilidi
@@ -58,6 +59,13 @@ export async function deleteMyAccount(): Promise<void> {
     console.error('[account:delete:receipts]', err)
     // Toplu silme sayfa sayfa ilerler: hata ortada da çıkmış olabilir.
     throw new Error('Fiş dosyaları silinemedi; bazı fiş fotoğrafları silinmiş olabilir. Hesabınız ve kayıtlarınız duruyor, tekrar deneyin.')
+  }
+  // Belge arşivi dosyaları da aynı gerekçeyle önce (0032)
+  try {
+    await removeAllDocuments()
+  } catch (err) {
+    console.error('[account:delete:documents]', err)
+    throw new Error('Arşivdeki belgeler silinemedi; bazıları silinmiş olabilir. Hesabınız ve kayıtlarınız duruyor, tekrar deneyin.')
   }
 
   const { error } = await supabase.rpc('delete_my_account')

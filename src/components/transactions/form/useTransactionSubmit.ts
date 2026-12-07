@@ -7,6 +7,8 @@ import { INTEREST_TAX_SUFFIX, interestTaxId, type splitInterest } from '@/lib/ut
 import { foldText } from '@/lib/auto-category'
 import { dedupeTags } from '@/lib/utils/tags'
 import { primarySplitCategoryId, type DraftSplit } from '@/lib/utils/categorySplits'
+import { withCurrentAmount } from '@/lib/utils/recurring-amount'
+import { today } from '@/lib/utils/date'
 import type { Transaction, TransactionType, CurrencyCode, RecurringTransaction, Category, CategorySplit, Account, Debt } from '@/types'
 import {
   rememberAddedDate, toAmountStr, validateTransactionForm,
@@ -112,6 +114,9 @@ export function useTransactionSubmit({
       if (editingRec) {
         await updateRec(editingRec.id, {
           ...shared,
+          // Tutar takvimi: formdaki tutar bugünkü dönemin tutarıdır — şu an bir
+          // değişiklik adımı geçerliyse o adım, değilse başlangıç tutarı güncellenir
+          ...withCurrentAmount(editingRec, amount, today()),
           // Başlangıç tarihi değiştiyse bir sonraki üretim o tarihten başlasın
           ...(rec.startDate !== editingRec.startDate ? { nextDueDate: rec.startDate } : {}),
         })

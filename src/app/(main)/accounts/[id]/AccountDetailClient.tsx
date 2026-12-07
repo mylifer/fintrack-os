@@ -26,6 +26,7 @@ import { SelectField }        from '@/components/ui/Select'
 import { AccountFormModal }   from '@/components/accounts/AccountFormModal'
 import { CardStatementButton } from '@/components/accounts/CardStatementPanel'
 import { DepositPanel } from '@/components/accounts/DepositPanel'
+import { AccountDocumentsButton } from '@/components/accounts/AccountDocuments'
 import { TX_SORT_OPTIONS, type TxSortOption } from '@/components/transactions/TransactionList'
 import { ListStyleToggle, TableView } from '@/components/transactions/views/TableView'
 import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
@@ -221,6 +222,8 @@ export default function AccountDetailClient({ id }: { id: string }) {
     <>
       {/* Ekstre sayfanın gövdesinde değil, bu düğmenin açtığı pencerede */}
       {account.type === 'credit_card' && <CardStatementButton account={account} />}
+      {/* Ekstre / döküm asılları: uyuşmazlıkta resmi belgeye dönmek için */}
+      <AccountDocumentsButton account={account} />
       <Button
         size="sm"
         variant="secondary"

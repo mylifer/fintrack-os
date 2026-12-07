@@ -1,24 +1,36 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { IconX } from '@tabler/icons-react'
 import { Header }             from '@/components/layout/Header'
 import { Button }             from '@/components/ui/button'
 import { CategoryIcon }       from '@/components/categories/CategoryIcon'
 import { EmptyState }         from '@/components/ui/EmptyState'
 import { Badge }              from '@/components/ui/Badge'
-import { Card, CardContent }  from '@/components/ui/card'
+import { Modal }              from '@/components/ui/Modal'
+import { SelectField }        from '@/components/ui/Select'
+import { CurrencyInput }      from '@/components/ui/CurrencyInput'
 import {
   useRecurringStore, useAccountStore, useCategoryStore, useUIStore, useTransactionStore,
 } from '@/store'
 import { useRecurringSuggestionsStore } from '@/store/recurring-suggestions.store'
 import { detectRecurring, suggestionToRecurring, type RecurringSuggestion } from '@/lib/utils/recurring-detect'
 import { approveRecurring }   from '@/lib/utils/recurring-actions'
-import { formatCurrency }     from '@/lib/utils/currency'
+import { amountAt, amountSteps, nextChangeAfter, next12Months, normalizeChanges, type AmountStep } from '@/lib/utils/recurring-amount'
+import { formatCurrency, parseCurrencyInput, formatCurrencyInputLive } from '@/lib/utils/currency'
+import { compareCategoriesByName } from '@/lib/utils/categories'
 import { today, formatDate }  from '@/lib/utils/date'
+import { useIsMobile }        from '@/lib/hooks/useIsMobile'
+import { cn }                 from '@/lib/utils'
 import { useShallow }         from 'zustand/react/shallow'
-import type { RecurringTransaction, RecurringFrequency } from '@/types'
+import type { Account, Category, RecurringTransaction, RecurringFrequency } from '@/types'
 
-/* ── Constants ─────────────────────────────────────────────────────── */
+/* ── Tekrarlayan İşlemler (kullanıcı seçimi A, Ara 2026) ─────────────────────
+   Solda liste (bekleyen / önerilen / aktif / duraklatılan), sağda seçilen
+   kaydın düzenleme paneli; telefonda panel pencerede açılır. Panelde sık
+   değişen alanlar yerinde düzenlenir; tutar "Tutar takvimi"nden yönetilir:
+   "şu aydan itibaren şu tutar" adımları (lib/utils/recurring-amount). Daha
+   önce oluşmuş işlemler eski tutarda kalır. */
 
 const FREQ_LABEL: Record<RecurringFrequency, string> = {
   daily:   'Günlük',
@@ -26,22 +38,36 @@ const FREQ_LABEL: Record<RecurringFrequency, string> = {
   monthly: 'Aylık',
   yearly:  'Yıllık',
 }
+const TYPE_LABEL = { income: 'Gelir', expense: 'Gider', transfer: 'Transfer' } as const
+
+const month = (ym: string) => formatDate(`${ym}-01`, 'MMM yyyy')
+const amountClass = (r: Pick<RecurringTransaction, 'type'>) =>
+  r.type === 'income' ? 'text-green-600' : r.type === 'transfer' ? 'text-blue-500' : 'text-destructive'
+const sign = (r: Pick<RecurringTransaction, 'type'>) => (r.type === 'income' ? '+' : r.type === 'expense' ? '−' : '')
+
+/** Takvimin anlatımı: "her ayın 1'i", "her yıl 3 Nisan" */
+function scheduleText(r: RecurringTransaction): string {
+  const d = r.startDate
+  if (r.frequency === 'monthly') return `her ayın ${Number(d.slice(8, 10))}. günü`
+  if (r.frequency === 'yearly') return `her yıl ${formatDate(d, 'd MMMM')}`
+  if (r.frequency === 'weekly') return `her ${formatDate(d, 'EEEE')}`
+  return 'her gün'
+}
 
 /* ── Page ───────────────────────────────────────────────────────────── */
 
 export default function RecurringPage() {
   const recurring     = useRecurringStore(s => s.recurring)
-  const remove        = useRecurringStore(s => s.remove)
-  const toggleActive  = useRecurringStore(s => s.toggleActive)
   const getDue        = useRecurringStore(s => s.getDue)
   const skip          = useRecurringStore(s => s.skip)
-  const accounts        = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
-  const categories      = useCategoryStore(s => s.categories)
-  const openModal       = useUIStore(s => s.openModal)
-  const addRecurring    = useRecurringStore(s => s.add)
-  const transactions    = useTransactionStore(s => s.transactions)
-  const dismissed       = useRecurringSuggestionsStore(s => s.dismissed)
-  const dismiss         = useRecurringSuggestionsStore(s => s.dismiss)
+  const addRecurring  = useRecurringStore(s => s.add)
+  const accounts      = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
+  const categories    = useCategoryStore(s => s.categories)
+  const openModal     = useUIStore(s => s.openModal)
+  const transactions  = useTransactionStore(s => s.transactions)
+  const dismissed     = useRecurringSuggestionsStore(s => s.dismissed)
+  const dismiss       = useRecurringSuggestionsStore(s => s.dismiss)
+  const isMobile      = useIsMobile()
 
   const todayStr = today()
 
@@ -51,6 +77,8 @@ export default function RecurringPage() {
     [transactions, recurring, todayStr, dismissed],
   )
   const [addingKey, setAddingKey] = useState<string | null>(null)
+  const [generatingId, setGeneratingId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
 
   async function handleAddSuggestion(s: RecurringSuggestion) {
     if (addingKey) return
@@ -64,24 +92,11 @@ export default function RecurringPage() {
     }
   }
 
-  const [generatingId, setGeneratingId]   = useState<string | null>(null)
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
-
-  const due     = getDue(todayStr)
-  const active  = recurring.filter(r => r.isActive && !due.some(d => d.id === r.id))
-  const paused  = recurring.filter(r => !r.isActive)
-
-  // Add/edit runs through the shared TransactionFormModal (recurring mode),
-  // mounted in the main layout — the page only opens it.
-  const openAdd = () => openModal('add-recurring')
-  const openEdit = (r: RecurringTransaction) => openModal('edit-recurring', { id: r.id })
-
   async function handleGenerate(r: RecurringTransaction) {
     if (generatingId) return
     setGeneratingId(r.id)
     try {
-      // Paylaşılan onay mantığı (catch-up + deterministik id'ler) — bildirim
-      // paneli ve dashboard ile aynı modül, bkz. lib/utils/recurring-actions.ts
+      // Paylaşılan onay mantığı (catch-up + deterministik id'ler), bkz. lib/utils/recurring-actions.ts
       await approveRecurring(r, todayStr)
     } catch (err) {
       console.error('[recurring:generate]', err)
@@ -90,305 +105,514 @@ export default function RecurringPage() {
     }
   }
 
+  const due    = getDue(todayStr)
+  const active = recurring.filter(r => r.isActive && !due.some(d => d.id === r.id))
+  const paused = recurring.filter(r => !r.isActive)
+  const ordered = [...due, ...active, ...paused]
+  // Masaüstünde panel boş kalmasın: seçim yoksa (ya da seçilen silindiyse) ilk kayıt
+  const selected = ordered.find(r => r.id === selectedId) ?? (isMobile ? null : ordered[0] ?? null)
+
+  const openAdd = () => openModal('add-recurring')
+
+  const rowProps = (r: RecurringTransaction) => ({
+    r, todayStr, accounts, categories,
+    selected: !isMobile && selected?.id === r.id,
+    onSelect: () => setSelectedId(r.id),
+  })
+
+  const list = (
+    <div className="flex flex-col gap-5 min-w-0">
+      {due.length > 0 && (
+        <section>
+          <SectionTitle dot="bg-orange-500">Bekleyen · {due.length}</SectionTitle>
+          <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">
+            {due.map(r => (
+              <ListRow key={r.id} {...rowProps(r)} due>
+                <button
+                  type="button"
+                  onClick={e => { e.stopPropagation(); void skip(r.id, todayStr) }}
+                  className="text-xs font-medium text-muted-foreground hover:text-foreground px-2 h-7 border border-border rounded-lg"
+                  title="Bu sefer atla"
+                >
+                  Atla
+                </button>
+                <Button size="sm" onClick={e => { e.stopPropagation(); void handleGenerate(r) }} loading={generatingId === r.id}>
+                  Onayla
+                </Button>
+              </ListRow>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {suggestions.length > 0 && (
+        <section>
+          <SectionTitle>Önerilen · geçmişinde her ay tekrarlayan {suggestions.length} işlem</SectionTitle>
+          <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">
+            {suggestions.map(s => (
+              <SuggestionRow
+                key={s.key} s={s} accounts={accounts} categories={categories}
+                isAdding={addingKey === s.key}
+                onAdd={() => handleAddSuggestion(s)}
+                onDismiss={() => dismiss(s.key)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section>
+        <SectionTitle>Aktif · {active.length}</SectionTitle>
+        {recurring.length === 0 ? (
+          <EmptyState
+            icon="↻"
+            title="Tekrarlayan işlem yok"
+            description="Kira, maaş, abonelik gibi düzenli işlemlerini buradan takip et."
+            action={<Button size="sm" onClick={openAdd}>Ekle</Button>}
+          />
+        ) : active.length > 0 ? (
+          <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">
+            {active.map(r => <ListRow key={r.id} {...rowProps(r)} />)}
+          </div>
+        ) : null}
+      </section>
+
+      {paused.length > 0 && (
+        <section>
+          <SectionTitle>Duraklatıldı · {paused.length}</SectionTitle>
+          <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">
+            {paused.map(r => <ListRow key={r.id} {...rowProps(r)} />)}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+
   return (
     <>
       <Header title="Tekrarlayan İşlemler" action={{ label: 'Ekle', onClick: openAdd }} />
 
-      <div className="p-6 flex flex-col gap-6">
-
-        {/* ── Pending (due) ─────────────────────────────────────────── */}
-        {due.length > 0 && (
-          <section>
-            <div className="text-xs font-medium text-orange-500 font-semibold mb-2 flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-orange-500 inline-block" />
-              Bekleyen — {due.length} işlem
-            </div>
-            <Card className="gap-0 py-0">
-              <CardContent className="p-0 divide-y divide-border">
-              {due.map(r => (
-                <DueRow
-                  key={r.id}
-                  r={r}
-                  accounts={accounts}
-                  categories={categories}
-                  isGenerating={generatingId === r.id}
-                  onGenerate={() => handleGenerate(r)}
-                  onSkip={() => skip(r.id, todayStr)}
-                />
-              ))}
-              </CardContent>
-            </Card>
-          </section>
+      <div className="p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] gap-5 items-start">
+        {list}
+        {!isMobile && (
+          <aside className="lg:sticky lg:top-20" data-testid="recurring-panel">
+            {selected ? (
+              <RecurringEditor key={selected.id} r={selected} todayStr={todayStr} accounts={accounts} categories={categories} onClose={() => setSelectedId(null)} />
+            ) : (
+              <div className="rounded-xl border border-dashed border-border p-6 text-sm text-muted-foreground text-center">
+                Düzenlemek için soldan bir kayıt seç.
+              </div>
+            )}
+          </aside>
         )}
-
-        {/* ── Suggestions (geçmişten) ───────────────────────────────── */}
-        {suggestions.length > 0 && (
-          <section>
-            <div className="text-xs font-medium text-primary font-semibold mb-2">
-              Önerilen — geçmişinizde her ay tekrarlayan {suggestions.length} işlem
-            </div>
-            <Card className="gap-0 py-0">
-              <CardContent className="p-0 divide-y divide-border">
-              {suggestions.map(s => (
-                <SuggestionRow
-                  key={s.key}
-                  s={s}
-                  accounts={accounts}
-                  categories={categories}
-                  isAdding={addingKey === s.key}
-                  onAdd={() => handleAddSuggestion(s)}
-                  onDismiss={() => dismiss(s.key)}
-                />
-              ))}
-              </CardContent>
-            </Card>
-          </section>
-        )}
-
-        {/* ── Active ────────────────────────────────────────────────── */}
-        <section>
-          <div className="text-xs font-medium text-muted-foreground font-semibold mb-2">
-            Aktif — {active.length}
-          </div>
-          {recurring.filter(r => r.isActive).length === 0 && due.length === 0 ? (
-            <EmptyState
-              icon="↻"
-              title="Tekrarlayan işlem yok"
-              description="Kira, maaş, abonelik gibi düzenli işlemlerinizi buradan takip edin."
-              action={<Button size="sm" onClick={openAdd}>Ekle</Button>}
-            />
-          ) : active.length > 0 ? (
-            <Card className="gap-0 py-0">
-              <CardContent className="p-0 divide-y divide-border">
-              {active.map(r => (
-                <RecurringRow
-                  key={r.id}
-                  r={r}
-                  accounts={accounts}
-                  categories={categories}
-                  confirmDeleteId={confirmDeleteId}
-                  onEdit={() => openEdit(r)}
-                  onToggle={() => toggleActive(r.id)}
-                  onDelete={() => remove(r.id)}
-                  onConfirmDelete={() => setConfirmDeleteId(r.id)}
-                  onCancelDelete={() => setConfirmDeleteId(null)}
-                />
-              ))}
-              </CardContent>
-            </Card>
-          ) : null}
-        </section>
-
-        {/* ── Paused ────────────────────────────────────────────────── */}
-        {paused.length > 0 && (
-          <section>
-            <div className="text-xs font-medium text-muted-foreground font-semibold mb-2">
-              Duraklatıldı — {paused.length}
-            </div>
-            <Card className="gap-0 py-0 opacity-60">
-              <CardContent className="p-0 divide-y divide-border">
-              {paused.map(r => (
-                <RecurringRow
-                  key={r.id}
-                  r={r}
-                  accounts={accounts}
-                  categories={categories}
-                  confirmDeleteId={confirmDeleteId}
-                  onEdit={() => openEdit(r)}
-                  onToggle={() => toggleActive(r.id)}
-                  onDelete={() => remove(r.id)}
-                  onConfirmDelete={() => setConfirmDeleteId(r.id)}
-                  onCancelDelete={() => setConfirmDeleteId(null)}
-                />
-              ))}
-              </CardContent>
-            </Card>
-          </section>
-        )}
-
       </div>
+
+      {isMobile && selected && (
+        <Modal open onClose={() => setSelectedId(null)} title={selected.name}>
+          <div data-testid="recurring-panel">
+            <RecurringEditor key={selected.id} r={selected} todayStr={todayStr} accounts={accounts} categories={categories} onClose={() => setSelectedId(null)} embedded />
+          </div>
+        </Modal>
+      )}
     </>
   )
 }
 
-/* ── Due row ────────────────────────────────────────────────────────── */
-
-function DueRow({
-  r, accounts, categories, isGenerating, onGenerate, onSkip,
-}: {
-  r: RecurringTransaction
-  accounts: { id: string; name: string; color: string }[]
-  categories: { id: string; name: string; icon: string; color: string }[]
-  isGenerating: boolean
-  onGenerate: () => void
-  onSkip: () => void
-}) {
-  const account  = accounts.find(a => a.id === r.accountId)
-  const category = categories.find(c => c.id === r.categoryId)
-
+function SectionTitle({ children, dot }: { children: React.ReactNode; dot?: string }) {
   return (
-    <div className="flex items-center gap-4 px-5 py-4">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          {category && <CategoryIcon icon={category.icon} color={category.color} size={16} />}
-          <span className="font-semibold text-sm text-foreground truncate">{r.name}</span>
-          <Badge variant={r.type === 'income' ? 'ok' : r.type === 'transfer' ? 'info' : 'danger'}>
-            {FREQ_LABEL[r.frequency]}
-          </Badge>
-        </div>
-        <div className="text-xs font-medium text-muted-foreground mt-0.5 flex items-center gap-2">
-          {account && (
-            <span className="flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: account.color }} />
-              {account.name}
-            </span>
-          )}
-          <span>·</span>
-          <span>
-            {formatDate(r.nextDueDate, 'd MMMM yyyy')}
-          </span>
-        </div>
-      </div>
-      <div className="flex items-center gap-3 flex-shrink-0">
-        <span className={`font-medium tabular-nums text-lg ${r.type === 'income' ? 'text-green-600' : r.type === 'transfer' ? 'text-blue-500' : 'text-destructive'}`}>
-          {r.type === 'income' ? '+' : r.type === 'expense' ? '−' : '⇄'}{formatCurrency(r.amount, r.currency)}
-        </span>
-        <button
-          onClick={onSkip}
-          className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors px-2 py-1 border border-border rounded-xl"
-          title="Bu sefer atla"
-        >
-          Atla
-        </button>
-        <Button size="sm" onClick={onGenerate} loading={isGenerating}>
-          Kaydet
-        </Button>
-      </div>
+    <div className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-2">
+      {dot && <span className={cn('w-1.5 h-1.5 rounded-full inline-block', dot)} />}
+      {children}
     </div>
   )
 }
 
-/* ── Suggestion row ─────────────────────────────────────────────────── */
+function RowIcon({ r, categories }: { r: Pick<RecurringTransaction, 'categoryId' | 'type'>; categories: Category[] }) {
+  const category = categories.find(c => c.id === r.categoryId)
+  if (category) return <CategoryIcon icon={category.icon} color={category.color} size={18} />
+  return (
+    <span className="size-7 rounded-lg bg-muted flex items-center justify-center text-sm text-muted-foreground shrink-0" aria-hidden>
+      {r.type === 'transfer' ? '⇄' : '↻'}
+    </span>
+  )
+}
+
+/* ── Liste satırı ───────────────────────────────────────────────────── */
+
+function ListRow({
+  r, todayStr, accounts, categories, selected, onSelect, due = false, children,
+}: {
+  r: RecurringTransaction
+  todayStr: string
+  accounts: Account[]
+  categories: Category[]
+  selected: boolean
+  onSelect: () => void
+  due?: boolean
+  children?: React.ReactNode
+}) {
+  const account = accounts.find(a => a.id === r.accountId)
+  // Bekleyen dönemin tutarı o dönemin ayına göre; diğerlerinde bugünkü tutar
+  const amount = amountAt(r, due ? r.nextDueDate : todayStr)
+  const change = r.isActive ? nextChangeAfter(r, due ? r.nextDueDate : todayStr) : null
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onSelect}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect() } }}
+      data-testid="recurring-row"
+      aria-current={selected || undefined}
+      className={cn(
+        'flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 cursor-pointer transition-colors outline-none focus-visible:bg-accent',
+        selected ? 'bg-accent shadow-[inset_3px_0_0_var(--color-primary)]' : 'hover:bg-accent/50',
+        !r.isActive && 'opacity-60',
+      )}
+    >
+      <RowIcon r={r} categories={categories} />
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-semibold text-foreground truncate">{r.name}</div>
+        <div className="text-xs text-muted-foreground truncate">
+          {FREQ_LABEL[r.frequency]}
+          {account && <> · {account.name}</>}
+          {' · '}{due ? <span className="text-destructive">{formatDate(r.nextDueDate, 'd MMMM')} bekliyor</span> : <>sıradaki {formatDate(r.nextDueDate, 'd MMM')}</>}
+        </div>
+      </div>
+      {change && (
+        <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-600 whitespace-nowrap order-last sm:order-none ml-10 sm:ml-0">
+          {month(change.from)}&apos;den {formatCurrency(Math.abs(change.amount), r.currency)}
+        </span>
+      )}
+      <span className={cn('text-sm font-medium tabular-nums whitespace-nowrap', amountClass(r))}>
+        {sign(r)}{formatCurrency(Math.abs(amount), r.currency)}
+      </span>
+      {children && <div className="flex items-center gap-2 shrink-0">{children}</div>}
+    </div>
+  )
+}
+
+/* ── Öneri satırı ───────────────────────────────────────────────────── */
 
 function SuggestionRow({
   s, accounts, categories, isAdding, onAdd, onDismiss,
 }: {
   s: RecurringSuggestion
-  accounts: { id: string; name: string; color: string }[]
-  categories: { id: string; name: string; icon: string; color: string }[]
+  accounts: Account[]
+  categories: Category[]
   isAdding: boolean
   onAdd: () => void
   onDismiss: () => void
 }) {
-  const account  = accounts.find(a => a.id === s.accountId)
-  const category = categories.find(c => c.id === s.categoryId)
-
+  const account = accounts.find(a => a.id === s.accountId)
   return (
-    <div className="flex items-center gap-4 px-5 py-4">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3">
+      <RowIcon r={{ categoryId: s.categoryId, type: s.type }} categories={categories} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          {category && <CategoryIcon icon={category.icon} color={category.color} size={16} />}
-          <span className="font-semibold text-sm text-foreground truncate">{s.name}</span>
+          <span className="text-sm font-semibold text-foreground truncate">{s.name}</span>
           <Badge variant="secondary">{s.count} ay</Badge>
         </div>
-        <div className="text-xs font-medium text-muted-foreground mt-0.5 flex items-center gap-2 flex-wrap">
-          {account && (
-            <span className="flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: account.color }} />
-              {account.name}
-            </span>
-          )}
-          <span>·</span>
-          <span>her ayın ~{s.dayOfMonth}. günü</span>
-          <span>·</span>
-          <span>sıradaki {formatDate(s.nextDate, 'd MMMM')}</span>
+        <div className="text-xs text-muted-foreground truncate">
+          {account && <>{account.name} · </>}her ayın ~{s.dayOfMonth}. günü · sıradaki {formatDate(s.nextDate, 'd MMMM')}
         </div>
       </div>
-      <div className="flex items-center gap-3 flex-shrink-0">
-        <span className={`font-medium tabular-nums text-lg ${s.type === 'income' ? 'text-green-600' : 'text-destructive'}`}>
-          {s.amountVaries ? '~' : ''}{s.type === 'income' ? '+' : '−'}{formatCurrency(s.amount, s.currency)}
-        </span>
+      <span className={cn('text-sm font-medium tabular-nums whitespace-nowrap', s.type === 'income' ? 'text-green-600' : 'text-destructive')}>
+        {s.amountVaries ? '~' : ''}{s.type === 'income' ? '+' : '−'}{formatCurrency(s.amount, s.currency)}
+      </span>
+      <div className="flex items-center gap-2 shrink-0">
         <button
-          onClick={onDismiss}
-          className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors px-2 py-1 border border-border rounded-xl"
+          type="button" onClick={onDismiss}
+          className="text-xs font-medium text-muted-foreground hover:text-foreground px-2 h-7 border border-border rounded-lg"
           title="Bu öneriyi bir daha gösterme"
         >
           Gizle
         </button>
-        <Button size="sm" onClick={onAdd} loading={isAdding}>
-          Tekrarlayana ekle
-        </Button>
+        <Button size="sm" onClick={onAdd} loading={isAdding}>Tekrarlayana ekle</Button>
       </div>
     </div>
   )
 }
 
-/* ── Recurring row ──────────────────────────────────────────────────── */
+/* ── Düzenleme paneli ───────────────────────────────────────────────── */
 
-function RecurringRow({
-  r, accounts, categories, confirmDeleteId,
-  onEdit, onToggle, onDelete, onConfirmDelete, onCancelDelete,
+const fieldCls = 'h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary/50'
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1 min-w-0">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+function RecurringEditor({
+  r, todayStr, accounts, categories, onClose, embedded = false,
 }: {
   r: RecurringTransaction
-  accounts: { id: string; name: string; color: string }[]
-  categories: { id: string; name: string; icon: string; color: string }[]
-  confirmDeleteId: string | null
-  onEdit: () => void
-  onToggle: () => void
-  onDelete: () => void
-  onConfirmDelete: () => void
-  onCancelDelete: () => void
+  todayStr: string
+  accounts: Account[]
+  categories: Category[]
+  onClose: () => void
+  /** Telefonda pencerenin içinde: başlık ve kapat düğmesi pencereninki */
+  embedded?: boolean
 }) {
-  const account  = accounts.find(a => a.id === r.accountId)
-  const category = categories.find(c => c.id === r.categoryId)
-  const isConfirm = confirmDeleteId === r.id
+  const update       = useRecurringStore(s => s.update)
+  const remove       = useRecurringStore(s => s.remove)
+  const toggleActive = useRecurringStore(s => s.toggleActive)
+  const openModal    = useUIStore(s => s.openModal)
+
+  // Yerinde düzenlenen alanlar (Kaydet ile yazılır)
+  const [name, setName]           = useState(r.name)
+  const [accountId, setAccountId] = useState(r.accountId)
+  const [categoryId, setCategoryId] = useState(r.categoryId ?? '')
+  const [frequency, setFrequency] = useState<RecurringFrequency>(r.frequency)
+  const [startDate, setStartDate] = useState(r.startDate)
+  const [endDate, setEndDate]     = useState(r.endDate ?? '')
+  const [saving, setSaving]       = useState(false)
+  const [saved, setSaved]         = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [error, setError]         = useState('')
+
+  const dirty = name.trim() !== r.name || accountId !== r.accountId || categoryId !== (r.categoryId ?? '')
+    || frequency !== r.frequency || startDate !== r.startDate || endDate !== (r.endDate ?? '')
+
+  const catOptions = useMemo(() => {
+    if (r.type === 'transfer') return []
+    const list = categories.filter(c => !c.isArchived && c.scope === r.type).sort(compareCategoriesByName)
+    const byId = new Map(categories.map(c => [c.id, c]))
+    const label = (c: Category) => (c.parentId && byId.get(c.parentId) ? `${byId.get(c.parentId)!.name} › ${c.name}` : c.name)
+    return [{ value: '', label: 'Kategori yok' }, ...list.map(c => ({ value: c.id, label: label(c) }))]
+  }, [categories, r.type])
+
+  async function save() {
+    if (!dirty || saving) return
+    if (!name.trim()) { setError('Ad boş olamaz.'); return }
+    if (endDate && endDate < startDate) { setError('Bitiş tarihi başlangıçtan önce olamaz.'); return }
+    setSaving(true); setError('')
+    try {
+      await update(r.id, {
+        name: name.trim(), accountId, categoryId: categoryId || undefined, frequency,
+        startDate, endDate: endDate || undefined,
+        dayOfMonth: frequency === 'monthly' || frequency === 'yearly' ? Number(startDate.slice(8, 10)) : undefined,
+        // Başlangıç değiştiyse bir sonraki üretim o tarihten başlasın (düzenleme penceresiyle aynı kural)
+        ...(startDate !== r.startDate ? { nextDueDate: startDate } : {}),
+      })
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+    } catch (err) {
+      console.error('[recurring:quick-save]', err)
+      setError('Kaydedilemedi, tekrar dene.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const next = next12Months(r, todayStr)
 
   return (
-    <div className="flex items-center gap-4 px-5 py-4 group">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          {category && <CategoryIcon icon={category.icon} color={category.color} size={16} />}
-          <span className="font-semibold text-sm text-foreground truncate">{r.name}</span>
-          <Badge variant={r.type === 'income' ? 'ok' : r.type === 'transfer' ? 'info' : 'default'}>
-            {FREQ_LABEL[r.frequency]}
-          </Badge>
-        </div>
-        <div className="text-xs font-medium text-muted-foreground mt-0.5 flex items-center gap-2">
-          {account && (
-            <span className="flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: account.color }} />
-              {account.name}
-            </span>
-          )}
-          <span>·</span>
-          <span>
-            Sonraki: {formatDate(r.nextDueDate, 'd MMMM yyyy')}
-          </span>
-        </div>
-      </div>
-      <div className="flex items-center gap-3 flex-shrink-0">
-        <span className={`tabular-nums text-lg font-medium ${r.type === 'income' ? 'text-green-600' : 'text-muted-foreground'}`}>
-          {formatCurrency(r.amount, r.currency)}
-        </span>
-        <div className="row-actions opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
-          <button onClick={onEdit} className="w-7 h-7 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent text-xs transition-colors" title="Düzenle">✎</button>
-          <button
-            onClick={onToggle}
-            className="w-7 h-7 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent text-xs transition-colors"
-            title={r.isActive ? 'Durdur' : 'Aktif et'}
-          >
-            {r.isActive ? '⏸' : '▶'}
+    <div className={cn('flex flex-col gap-4', !embedded && 'rounded-xl border border-border bg-card p-5')}>
+      {!embedded && (
+        <div className="flex items-center gap-3">
+          <RowIcon r={r} categories={categories} />
+          <div className="flex-1 min-w-0">
+            <div className="text-base font-semibold truncate">{r.name}</div>
+            <div className="text-xs text-muted-foreground">{TYPE_LABEL[r.type]} · {FREQ_LABEL[r.frequency]} · {scheduleText(r)}</div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Paneli kapat"
+            className="size-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent">
+            <IconX className="size-4" />
           </button>
-          {isConfirm ? (
-            <div className="flex items-center gap-1">
-              <button onClick={onDelete} className="px-2 h-6 rounded-full bg-destructive text-white text-xs font-semibold">Sil</button>
-              <button onClick={onCancelDelete} className="w-6 h-6 rounded-full border border-border text-muted-foreground text-xs">✕</button>
-            </div>
-          ) : (
-            <button onClick={onConfirmDelete} className="w-7 h-7 rounded-xl flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-accent text-base transition-colors">×</button>
-          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Field label="Ad"><input className={fieldCls} value={name} onChange={e => setName(e.target.value)} maxLength={80} /></Field>
+        <Field label="Hesap">
+          <SelectField value={accountId} onChange={e => setAccountId(e.target.value)}
+            options={accounts.map(a => ({ value: a.id, label: a.name }))} className="bg-background" />
+        </Field>
+        <Field label="Sıklık">
+          <SelectField value={frequency} onChange={e => setFrequency(e.target.value as RecurringFrequency)}
+            options={(Object.keys(FREQ_LABEL) as RecurringFrequency[]).map(f => ({ value: f, label: FREQ_LABEL[f] }))} className="bg-background" />
+        </Field>
+        {r.type !== 'transfer' && (
+          <Field label="Kategori">
+            <SelectField value={categoryId} onChange={e => setCategoryId(e.target.value)} options={catOptions} className="bg-background" />
+          </Field>
+        )}
+        <Field label="Başlangıç"><input type="date" className={fieldCls} value={startDate} onChange={e => e.target.value && setStartDate(e.target.value)} /></Field>
+        <Field label="Bitiş (isteğe bağlı)"><input type="date" className={fieldCls} value={endDate} onChange={e => setEndDate(e.target.value)} /></Field>
+      </div>
+
+      <AmountSchedule r={r} todayStr={todayStr} onChange={patch => update(r.id, patch)} />
+
+      {next.count > 0 && (
+        <div className="text-xs text-muted-foreground tabular-nums" data-testid="recurring-next12">
+          Önümüzdeki 12 ay:{' '}
+          {next.byAmount.map(g => `${g.count} × ${formatCurrency(g.amount, r.currency)}`).join(' + ')}
+          {' = '}<span className="font-semibold text-foreground">{formatCurrency(next.total, r.currency)}</span>
+        </div>
+      )}
+
+      {error && <p className="text-xs text-destructive">{error}</p>}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+        {confirmDelete ? (
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-destructive">Silinsin mi?</span>
+            <Button size="sm" variant="danger" onClick={() => { void remove(r.id); onClose() }}>Sil</Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>Vazgeç</Button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1">
+            <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setConfirmDelete(true)}>Sil</Button>
+            <Button size="sm" variant="ghost" onClick={() => openModal('edit-recurring', { id: r.id })} title="Tür, alıcı, aile üyesi, açıklama ve not">
+              Diğer alanlar
+            </Button>
+          </div>
+        )}
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => toggleActive(r.id)}>{r.isActive ? 'Duraklat' : 'Aktif et'}</Button>
+          <Button size="sm" onClick={save} disabled={!dirty} loading={saving}>{saved ? 'Kaydedildi' : 'Kaydet'}</Button>
         </div>
       </div>
+    </div>
+  )
+}
+
+/* ── Tutar takvimi ──────────────────────────────────────────────────── */
+
+const nextMonthOf = (todayStr: string) => {
+  const [y, m] = todayStr.split('-').map(Number)
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
+}
+const toInput = (n: number) => formatCurrencyInputLive(String(Math.abs(n)).replace('.', ','), '')
+
+function AmountSchedule({
+  r, todayStr, onChange,
+}: {
+  r: RecurringTransaction
+  todayStr: string
+  onChange: (patch: Partial<RecurringTransaction>) => Promise<void>
+}) {
+  const steps = amountSteps(r, todayStr)
+  const changes = normalizeChanges(r.amountChanges)
+  const [adding, setAdding] = useState(false)
+  // Düzenlenen adım: null = başlangıç, 'YYYY-MM' = değişiklik; undefined = yok
+  const [editing, setEditing] = useState<string | null | undefined>(undefined)
+  const [from, setFrom] = useState(nextMonthOf(todayStr))
+  const [amountStr, setAmountStr] = useState('')
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  function openAdd() {
+    setEditing(undefined); setAdding(true); setError('')
+    setFrom(nextMonthOf(todayStr)); setAmountStr(''); setNote('')
+  }
+  function openEdit(s: AmountStep) {
+    setAdding(false); setEditing(s.from); setError('')
+    setFrom(s.from ?? ''); setAmountStr(toInput(s.amount)); setNote(s.note ?? '')
+  }
+  function close() { setAdding(false); setEditing(undefined); setError('') }
+
+  async function submit() {
+    const amount = Math.abs(parseCurrencyInput(amountStr))
+    if (!amountStr.trim() || !Number.isFinite(amount) || amount <= 0) { setError('Tutarı yaz.'); return }
+    const isBase = editing === null
+    if (!isBase && !/^\d{4}-\d{2}$/.test(from)) { setError('Ayı seç.'); return }
+    if (!isBase && changes.some(c => c.from === from && c.from !== editing)) { setError(`${month(from)} için zaten bir değişiklik var.`); return }
+    setBusy(true); setError('')
+    try {
+      if (isBase) {
+        await onChange({ amount })
+      } else {
+        const rest = changes.filter(c => c.from !== editing)
+        await onChange({ amountChanges: normalizeChanges([...rest, { from, amount, note }]) })
+      }
+      close()
+    } catch (err) {
+      console.error('[recurring:amount]', err)
+      setError('Kaydedilemedi, tekrar dene.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeStep(fromMonth: string) {
+    await onChange({ amountChanges: changes.filter(c => c.from !== fromMonth) })
+    if (editing === fromMonth) close()
+  }
+
+  const form = (isBase: boolean) => (
+    <div className="rounded-xl border border-dashed border-border bg-muted/30 p-3 flex flex-col gap-2" data-testid="amount-change-form">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {!isBase && (
+          <Field label="Hangi aydan itibaren">
+            <input type="month" className={fieldCls} value={from} onChange={e => setFrom(e.target.value)} />
+          </Field>
+        )}
+        <Field label={isBase ? 'Başlangıç tutarı' : 'Yeni tutar'}>
+          <CurrencyInput value={amountStr} onChange={setAmountStr} currency={r.currency} placeholder="0,00" aria-label={isBase ? 'Başlangıç tutarı' : 'Yeni tutar'} />
+        </Field>
+      </div>
+      {!isBase && (
+        <Field label="Not (isteğe bağlı)">
+          <input className={fieldCls} value={note} onChange={e => setNote(e.target.value)} maxLength={80} placeholder="Örn. kira artışı, zam" />
+        </Field>
+      )}
+      {error && <p className="text-xs text-destructive">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={close} disabled={busy}>Vazgeç</Button>
+        <Button size="sm" onClick={submit} loading={busy}>{editing === undefined ? 'Ekle' : 'Kaydet'}</Button>
+      </div>
+    </div>
+  )
+
+  return (
+    <div data-testid="amount-schedule">
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-xs font-medium text-muted-foreground">Tutar takvimi</span>
+        {!adding && <Button size="sm" variant="secondary" onClick={openAdd}>+ Tutar değişikliği</Button>}
+      </div>
+      <ol className="flex flex-col">
+        {steps.map((s, i) => {
+          const last = i === steps.length - 1
+          const period = s.from === null
+            ? (s.until ? `${month(r.startDate.slice(0, 7))} – ${month(s.until)}` : `${month(r.startDate.slice(0, 7))}'den itibaren`)
+            : (s.until ? `${month(s.from)} – ${month(s.until)}` : `${month(s.from)}'den itibaren`)
+          return (
+            <li key={s.from ?? 'base'} className="grid grid-cols-[18px_minmax(0,1fr)_auto] gap-2.5 py-2" data-testid="amount-step">
+              <div className="relative flex justify-center">
+                {!last && <span className="absolute top-5 -bottom-4 w-0.5 bg-border" aria-hidden />}
+                <span className={cn('relative mt-1 size-3.5 rounded-full border-2 bg-card',
+                  s.status === 'now' ? 'border-foreground bg-foreground' : s.status === 'future' ? 'border-orange-500' : 'border-muted-foreground/60')} aria-hidden />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 text-sm tabular-nums">
+                  <span className={cn(s.status === 'past' ? 'text-muted-foreground' : 'font-semibold text-foreground')}>{formatCurrency(Math.abs(s.amount), r.currency)}</span>
+                  {s.status === 'now' && <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">şu an</span>}
+                  {s.status === 'future' && s.changePct !== null && (
+                    <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-orange-500/10 text-orange-600">
+                      {s.changePct >= 0 ? '+' : '−'}%{Math.abs(s.changePct).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-muted-foreground">{period}{s.note ? ` · ${s.note}` : ''}</div>
+              </div>
+              <div className="flex items-start gap-0.5">
+                <Button size="xs" variant="ghost" onClick={() => openEdit(s)}>Düzenle</Button>
+                {s.from !== null && <Button size="xs" variant="ghost" className="hover:text-destructive" onClick={() => removeStep(s.from!)}>Sil</Button>}
+              </div>
+              {editing === s.from && <div className="col-span-3">{form(s.from === null)}</div>}
+            </li>
+          )
+        })}
+      </ol>
+      {adding && form(false)}
+      <p className="text-xs text-muted-foreground mt-1">Değişiklik yalnız yeni oluşacak işlemlere uygulanır; daha önce girilmiş işlemler değişmez.</p>
     </div>
   )
 }

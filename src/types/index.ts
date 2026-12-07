@@ -392,11 +392,19 @@ export interface InvestmentHolding {
 
 export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly'
 
+export interface RecurringAmountChange {
+  from: string   // 'YYYY-MM' — bu aydan itibaren
+  amount: number
+  note?: string
+}
+
 export interface RecurringTransaction {
   id: string
   name: string              // Human label: "Kira", "Netflix", "Maaş"
   type: TransactionType
-  amount: number
+  amount: number            // Başlangıç tutarı; sonraki aylar amountChanges'tan (lib/utils/recurring-amount.ts)
+  /** "Bu aydan itibaren şu tutar" adımları (from: 'YYYY-MM'), ay sırasıyla */
+  amountChanges?: RecurringAmountChange[] | null
   currency: CurrencyCode
   accountId: string
   toAccountId?: string      // Transfer target

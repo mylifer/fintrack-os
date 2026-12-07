@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Derleme kimliği: istemci /api/version ile karşılaştırıp yeni sürümü fark eder.
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev' },
   // Baseline security headers for a finance app. The Content-Security-Policy is
   // NOT set here: it is per-request and nonce-based, generated in src/proxy.ts
   // (ENFORCED as Content-Security-Policy, violations reported to /api/csp-report). COOP is static,

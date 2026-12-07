@@ -16,6 +16,8 @@ import { rowInWorkspace } from '@/lib/workspace-context'
 import { foldText } from '@/lib/auto-category'
 import { formatDate } from '@/lib/utils/date'
 import { cn } from '@/lib/utils'
+import { StatementDocumentsButton } from '@/components/accounts/AccountDocuments'
+import { statementDocMeta } from '@/lib/account-documents'
 import { StatementBankIcon, StatementCardHeader, statementRange, statementTitle } from './StatementCardHeader'
 
 export { statementRange }
@@ -281,6 +283,7 @@ function StatementDetail({ draft }: { draft: StatementDraft }) {
           <div className="text-xs text-muted-foreground mt-0.5">Onaylandı: {stamp(draft.committedAt!)}</div>
         </div>
         <div className="flex gap-2">
+          <StatementDocumentsButton draftId={draft.id} accountId={account?.id ?? draft.accountId ?? null} meta={statementDocMeta(draft.statement)} />
           <Link href={`/ekstre-yukle?taslak=${draft.id}`} className={buttonVariants({ size: 'sm', variant: 'outline', className: 'rounded-lg' })} title="Ekstre ilk yüklediğin haliyle, verdiğin kararlarla (“Girme” dediklerin dahil) açılır; bir kararı değiştirip kaydedebilirsin">
             Satırlar ve kararlar
           </Link>

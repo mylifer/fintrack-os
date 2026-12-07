@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 5 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 7 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -303,6 +303,32 @@ Odak) sayfa filtresini izler: `PriceHistoryChart`'a `range` verilir, kendi
 1H/1A/3A düğmeleri gizlenir; Tüm Zamanlar = ilk alımdan bugüne. Kapanan
 Pozisyonlar grafiği kendi düğmeleriyle kalır.
 
+**Hesap belge arşivi (7 Ara 2026).** Ekstre Yükle'de onaylanan ekstrenin
+asıl dosyası (PDF / CSV / Excel / ekran görüntüleri) hesabın arşivine gider
+(`src/lib/account-documents.ts`, migration `0032_account_documents.sql`):
+özel `statements` kovası, `account_documents` tablosu, SHA-256 ile aynı dosya
+ikinci kez yüklenmez, dosya üzerine yazılamaz (kovada UPDATE yok), "Doğrula"
+özeti yeniden hesaplar. Satırda bankanın beyan ettiği rakamlar (`summary`:
+dönem borcu, asgari, devir, dönem başı/sonu bakiyesi, satır toplamı, ekstrenin
+kendi içindeki tutarlılığı) durur — ileride uyuşmazlık incelemesi bunlarla
+başlar. Arayüz: hesap detayında "Belgeler" penceresi (liste, elle belge ekle,
+aç / indir / doğrula / sil), Yüklenen Ekstreler detayında "Asıl belge".
+Kişisel (paylaşılan alanda da yalnız yükleyen görür). Hesap silinince dosyalar
+da silinir. Arşivleme hatası ekstre onayını bozmaz; bitiş ekranında söylenir.
+E2E testi Supabase'i sahte oturum çereziyle taklit eder
+(`e2e/account-documents.spec.ts`).
+
+**Tekrarlayan işlemler ekranı (7 Ara 2026, kullanıcı seçimi A).** Solda liste
+(Bekleyen / Önerilen / Aktif / Duraklatıldı), sağda düzenleme paneli; telefonda
+panel pencerede açılır. Panelde ad, hesap, sıklık, kategori, başlangıç/bitiş
+yerinde düzenlenir. "Tutar takvimi": `amountChanges: [{from:'YYYY-MM', amount,
+note?}]` ile "X aydan itibaren tutar değişir" (migration
+`0033_recurring_amount_changes.sql`, Claude tarafından uygulandı). `amount`
+başlangıç tutarıdır; bir tarihteki tutar `amountAt(r, tarih)` ile okunur
+(`src/lib/utils/recurring-amount.ts`) — onay, planlanan, tahmin, bildirim ve
+ana sayfa bunu kullanır. Daha önce oluşmuş işlemler değişmez. Test:
+`e2e/recurring-amount-schedule.spec.ts`.
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 
@@ -326,6 +352,14 @@ içgörü sütunu ve widget'lar (#108 – #110).
   Ayarlar → Bildirimler'de aç/kapat + deneme. iPhone'da ana ekrana ekli
   uygulama şart. Kurulumdan sonra gerçek telefonda deneme bildirimi
   doğrulanmadı — doğrulanınca bu madde silinir.
+- **Belge arşivi (0032) — gerçek ekstreyle denenmedi.** Migration 7 Ara 2026'da
+  Claude tarafından Supabase Management API ile (ortamdaki "Supabase erişim
+  anahtarı", api.supabase.com, proje `fintrack-os`) uygulandı ve doğrulandı:
+  kova özel/20 MB, 4 Storage + 5 tablo politikası, RLS (başka kullanıcı adına
+  ekleme reddediliyor; deneme geri alındı). Gerçek giriş yapmış kullanıcıyla
+  dosya yükleme/açma denenmedi — kullanıcı bir ekstre onaylayıp "Belgeler"de
+  görünce bu madde silinir. Kurulumdan önce onaylanan ekstrelerin asılları
+  arşivde yok; "Asıl belge" ile eklenir.
 - **TÜFE verisi aylık güncellenir:** `src/lib/inflation/tufe-data.ts` (kaynak
   TCMB Tüketici Fiyatları sayfası; TÜİK her ayın 3'ünde açıklar). Yeni ayın
   aylık % değeri dizinin sonuna eklenir, `TUFE_LAST` güncellenir. Güncellenmezse

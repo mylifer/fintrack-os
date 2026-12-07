@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { archiveDocument, statementDocMeta } from '@/lib/account-documents'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { IconFileTypePdf, IconLoader2, IconCircleCheck, IconAlertTriangle, IconArrowBackUp } from '@tabler/icons-react'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -107,6 +108,10 @@ export function StatementImport() {
   const rules        = useRulesStore(s => s.rules)
 
   const fileRef = useRef<HTMLInputElement>(null)
+  /** Okunan asıl dosya(lar): onayda hesabın belge arşivine yüklenir. Taslak
+   *  başka cihazda/sonradan açıldıysa boştur (PDF taslağa yazılmaz). */
+  const sourceFiles = useRef<File[]>([])
+  const [archive, setArchive] = useState<{ state: 'saving' | 'saved' | 'duplicate' | 'failed' | 'none'; text?: string } | null>(null)
   const [step, setStep]             = useState<Step>('upload')
   const [error, setError]           = useState('')
   const [notice, setNotice]         = useState('')
@@ -228,6 +233,7 @@ export function StatementImport() {
     setError('')
     setNotice('')
     if (!files.length) return
+    sourceFiles.current = files
     const isImageFile = (f: File) => /^image\/(png|jpeg|webp)$/.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)
     if (files.length > 1) {
       // Uzun dönem içi listesi: aşağı kaydırarak alınmış ekran görüntüleri birlikte okunur
@@ -349,6 +355,7 @@ export function StatementImport() {
     setStep('upload'); setStatement(null); setFileName(''); setAccountId(''); setChoices({}); setEdits({}); setBaseline(null)
     setError(''); setNotice(''); setDone(null); setOpenKey(null); setOfflineOk(false); setDraftId(null); setDraftWs(undefined)
     setTable(null); setMapping(null); setMapLabel(''); setRemembered(null)
+    sourceFiles.current = []; setArchive(null)
     if (fileRef.current) fileRef.current.value = ''
   }
 
@@ -369,6 +376,7 @@ export function StatementImport() {
       return
     }
     setError('')
+    sourceFiles.current = []
     // Hesap (henüz) bulunamasa da taslağın hesabı ve kararları korunur: hesaplar
     // sonradan gelirse liste kendiliğinden kurulur; kararlar sessizce atılmaz
     const accountOk = useAccountStore.getState().accounts.some(a => a.id === d.accountId)
@@ -509,10 +517,29 @@ export function StatementImport() {
         draftId, draftBefore,
       })
       setStep('done')
+      void archiveSources(statement, accountId, draftId, draftWs !== undefined ? draftWs : workspaceId)
     } catch (err) {
       console.error('[statement-import:commit]', err)
       setError('Kayıt yazılamadı; hiçbir değişiklik yapılmadı. Tekrar deneyin.')
       setStep('preview')
+    }
+  }
+
+  /** Onaylanan ekstrenin asıl dosyasını hesabın belge arşivine koyar. Hata onayı
+   *  bozmaz: yalnız bitiş ekranında söylenir, "Tekrar dene" ile yinelenir. */
+  async function archiveSources(st: ParsedStatement, accId: string, dId: string | null, ws: string | null) {
+    const files = sourceFiles.current
+    if (!files.length) { setArchive({ state: 'none' }); return }
+    setArchive({ state: 'saving' })
+    try {
+      let duplicates = 0
+      for (const file of files) {
+        const res = await archiveDocument({ file, accountId: accId, workspaceId: ws, draftId: dId, meta: statementDocMeta(st) })
+        if (res.duplicate) duplicates++
+      }
+      setArchive({ state: duplicates === files.length ? 'duplicate' : 'saved' })
+    } catch (err) {
+      setArchive({ state: 'failed', text: err instanceof Error ? err.message : 'Belge arşivlenemedi.' })
     }
   }
 
@@ -624,6 +651,22 @@ export function StatementImport() {
           </div>
         </div>
         {doneDiff && doneDiff.diff !== 0 && <BankDiffWarning diff={doneDiff} />}
+        {!done.undone && archive && (
+          <div data-testid="statement-archive-status" className={`text-sm ${archive.state === 'failed' ? 'text-destructive' : archive.state === 'saving' || archive.state === 'none' ? 'text-muted-foreground' : 'text-green-600'}`}>
+            {archive.state === 'saving' && 'Ekstrenin aslı hesabın belge arşivine kaydediliyor…'}
+            {archive.state === 'saved' && 'Ekstrenin aslı hesabın belge arşivine kaydedildi.'}
+            {archive.state === 'duplicate' && 'Ekstrenin aslı zaten hesabın belge arşivindeydi.'}
+            {archive.state === 'none' && 'Ekstrenin aslı bu cihazda yok. Arşive eklemek için ekstrenin işlemlerinden "Asıl belgeyi ekle"yi kullan.'}
+            {archive.state === 'failed' && (
+              <>
+                Ekstrenin aslı arşive kaydedilemedi: {archive.text}{' '}
+                {statement && done.accountId && (
+                  <button type="button" className="underline font-medium" onClick={() => archiveSources(statement, done.accountId, done.draftId, draftWs !== undefined ? draftWs : workspaceId)}>Tekrar dene</button>
+                )}
+              </>
+            )}
+          </div>
+        )}
         <div className="flex gap-2 flex-wrap justify-center">
           {!done.undone && <Button variant="secondary" onClick={handleUndo} loading={undoing} className="rounded-xl">Geri al</Button>}
           <Button variant="outline" onClick={reset} className="rounded-xl">Başka ekstre yükle</Button>

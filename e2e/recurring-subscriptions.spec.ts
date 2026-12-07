@@ -42,12 +42,12 @@ test('geçmişten tekrarlayan önerisi ve abonelik zammı', async ({ page }, tes
   if (process.env.SHOT_DIR) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.SHOT_DIR}/subscription-detail.png` }) }
 
   await page.goto('/recurring')
-  const row = page.locator('div.flex.items-center.gap-4', { hasText: 'EV KIRASI' }).first()
+  const row = page.locator('div', { has: page.getByRole('button', { name: 'Tekrarlayana ekle' }) }).filter({ hasText: 'EV KIRASI' }).last()
   await expect(row).toBeVisible()
   await expect(page.locator('body')).not.toContainText('MIGROS')
   await row.getByRole('button', { name: 'Tekrarlayana ekle' }).click()
   // Şablon ay adından arınmış adla aktif listede; öneri düştü
-  await expect(page.locator('body')).toContainText(/AKT[İI]F — 1/i)
+  await expect(page.locator('body')).toContainText('Aktif · 1')
   await expect(page.locator('body')).not.toContainText('EV KIRASI EYLUL')
 
   // Kalan öneriyi gizle → yenileyince gelmez
