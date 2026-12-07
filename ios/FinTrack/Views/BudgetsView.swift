@@ -28,9 +28,11 @@ struct BudgetsTabView: View {
                     Label("Bütçe ekle", systemImage: "plus")
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(.primary)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.border, lineWidth: 1))
                 }
-                .buttonStyle(.bordered)
-                .tint(Theme.tint)
+                .buttonStyle(.plain)
             }
             .padding(16)
         }
