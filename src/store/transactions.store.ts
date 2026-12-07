@@ -945,10 +945,17 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
     // değer damgalamak yerine snapshot'ı temizleriz — baseAmount() kurlar
     // gelince canlı çevirir. Eskiden koşulsuz toBaseTry çağrılıyordu ve fiyatlar
     // yüklenmeden düzenlenen $100 kalıcı olarak 100₺ diye kaydoluyordu.
+    // Yalnız tutar ya da para birimi GERÇEKTEN değiştiyse: form her kayıtta
+    // ikisini de gönderir; yalnız açıklaması düzeltilen Ocak'taki $100'lık
+    // gider bugünkü kurla yeniden damgalanıp raporları/borcu kaydırıyordu.
     let clearBase = false
     if ('amount' in patch || 'currency' in patch) {
       const cur = get().transactions.find(t => t.id === id)
-      if (cur) {
+      const changed = !!cur && (
+        ('amount' in patch && toMinor(patch.amount ?? 0) !== toMinor(cur.amount))
+        || ('currency' in patch && patch.currency !== cur.currency)
+      )
+      if (cur && changed) {
         const merged = { ...cur, ...patch }
         const snap = baseSnapshot(merged.amount, merged.currency)
         // Eski snapshot yeni tutara ait DEĞİL → kur yoksa da bırakılamaz.

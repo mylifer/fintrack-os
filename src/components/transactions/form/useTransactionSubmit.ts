@@ -1,6 +1,6 @@
 import { useAccountStore, useTransactionStore, usePeopleStore, useDebtStore, useRecurringStore, useWorkspaceStore } from '@/store'
 import { parseCurrencyInput } from '@/lib/utils/currency'
-import { splitInstallments } from '@/lib/utils/money'
+import { splitInstallments, toMinor } from '@/lib/utils/money'
 import { toBaseTry, baseAmount } from '@/lib/utils/fx'
 import { DEBT_COLLECTION_ICON, isDebtCollectionTx } from '@/lib/utils/calculations'
 import { INTEREST_TAX_SUFFIX, interestTaxId, type splitInterest } from '@/lib/utils/interest-tax'
@@ -221,7 +221,11 @@ export function useTransactionSubmit({
     const currency = (account?.currency ?? editingTx?.currency ?? 'TRY') as CurrencyCode
     // Debts are TRY-denominated → all debt paidAmount math uses the base value,
     // never the raw account-currency amount (M4).
-    const amountTry = toBaseTry(amount, currency)
+    // Düzenlemede tutar ve para birimi aynıysa eski TL değeri korunur: yalnız
+    // açıklaması düzeltilen dövizli borç ödemesi bugünkü kurla borcu kaydırmasın.
+    const sameMoney = !!editingTx && editingTx.currency === currency
+      && toMinor(Math.abs(editingTx.amount)) === toMinor(Math.abs(amount))
+    const amountTry = sameMoney && editingTx ? Math.abs(baseAmount(editingTx)) : toBaseTry(amount, currency)
     const now      = new Date().toISOString()
     const cleanTags = dedupeTags(form.tags)
 

@@ -193,6 +193,12 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
           {row.paidDate ? ` (son: ${dayMonth(row.paidDate)})` : ''}; ay otomatik olarak {row.state === 'paid' ? 'ödendi' : 'kısmen ödendi'} sayılıyor.
         </p>
       )}
+      {row.paidVia === 'prior' && (
+        <p className="text-[12px] text-muted-foreground rounded-lg bg-secondary/40 px-3 py-2">
+          Borcu eklerken girdiğin ödenmiş tutardan{' '}
+          <span className="font-semibold text-foreground">{formatCurrency(row.paidAmount, cur)}</span> bu aya sayıldı.
+        </p>
+      )}
       {row.paidVia === 'manual' && (
         <p className="text-[12px] text-muted-foreground rounded-lg bg-secondary/40 px-3 py-2">
           {row.paidDate ? `${formatDate(row.paidDate, 'd MMMM')} tarihinde ` : ''}
