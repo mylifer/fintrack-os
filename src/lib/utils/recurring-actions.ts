@@ -3,6 +3,7 @@
 import { useTransactionStore } from '@/store/transactions.store'
 import { useRecurringStore } from '@/store/recurring.store'
 import { recurringOccurrences } from '@/lib/utils/recurrence'
+import { amountAt } from '@/lib/utils/recurring-amount'
 import { deterministicUuid } from '@/lib/utils/id'
 import { today } from '@/lib/utils/date'
 import type { RecurringTransaction } from '@/types'
@@ -26,7 +27,7 @@ export async function approveRecurring(r: RecurringTransaction, asOf: string = t
     await txStore.add({
       id,
       type:           r.type,
-      amount:         r.amount,
+      amount:         amountAt(r, occ),   // o ayın tutarı (tutar takvimi)
       currency:       r.currency,
       date:           occ,
       accountId:      r.accountId,

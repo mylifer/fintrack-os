@@ -1,3 +1,4 @@
+import { amountAt } from '@/lib/utils/recurring-amount'
 import { today } from '@/lib/utils/date'
 import { isDebtCollectionTx } from '@/lib/utils/calculations'
 import { parseCurrencyInput, formatCurrency } from '@/lib/utils/currency'
@@ -109,7 +110,8 @@ export function buildInitialForm(
     return {
       ...newForm(),
       type:           editingRec.type as Tab,
-      amount:         editingRec.amount,
+      // Tutar takvimi varsa bugünkü dönemin tutarı düzenlenir (kaydette o adıma yazılır)
+      amount:         amountAt(editingRec, today()),
       currency:       editingRec.currency,
       accountId:      editingRec.accountId,
       toAccountId:    editingRec.toAccountId,

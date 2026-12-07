@@ -1,5 +1,6 @@
 import { addMonths, format, parseISO } from 'date-fns'
 import { recurringOccurrences } from './recurrence'
+import { amountAt } from './recurring-amount'
 import { deterministicUuid } from './id'
 import type { RecurringTransaction, Transaction, PeriodType } from '@/types'
 
@@ -42,7 +43,7 @@ export function projectPlannedTransactions(opts: {
       out.push({
         id:             txId,
         type:           r.type,
-        amount:         r.amount,
+        amount:         amountAt(r, occ),
         currency:       r.currency,
         date:           occ,
         accountId:      r.accountId,

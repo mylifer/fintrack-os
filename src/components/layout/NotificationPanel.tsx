@@ -1,5 +1,6 @@
 'use client'
 
+import { amountAt } from '@/lib/utils/recurring-amount'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useShallow } from 'zustand/react/shallow'
@@ -167,7 +168,7 @@ export function NotificationPanel({
                 </button>
               </RowActions>
             </div>
-            <AmountText type={n.recurring.type} amount={n.recurring.amount} currency={n.recurring.currency} />
+            <AmountText type={n.recurring.type} amount={amountAt(n.recurring, n.recurring.nextDueDate)} currency={n.recurring.currency} />
           </RowShell>
         )
 
@@ -316,7 +317,7 @@ export function NotificationPanel({
                 {[accountName(n.recurring.accountId), fmtDay(n.recurring.nextDueDate)].filter(Boolean).join(' · ')}
               </div>
             </div>
-            <AmountText type={n.recurring.type} amount={n.recurring.amount} currency={n.recurring.currency} />
+            <AmountText type={n.recurring.type} amount={amountAt(n.recurring, n.recurring.nextDueDate)} currency={n.recurring.currency} />
           </RowShell>
         )
 

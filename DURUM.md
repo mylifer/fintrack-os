@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 5 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 7 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -317,6 +317,17 @@ Kişisel (paylaşılan alanda da yalnız yükleyen görür). Hesap silinince dos
 da silinir. Arşivleme hatası ekstre onayını bozmaz; bitiş ekranında söylenir.
 E2E testi Supabase'i sahte oturum çereziyle taklit eder
 (`e2e/account-documents.spec.ts`).
+
+**Tekrarlayan işlemler ekranı (7 Ara 2026, kullanıcı seçimi A).** Solda liste
+(Bekleyen / Önerilen / Aktif / Duraklatıldı), sağda düzenleme paneli; telefonda
+panel pencerede açılır. Panelde ad, hesap, sıklık, kategori, başlangıç/bitiş
+yerinde düzenlenir. "Tutar takvimi": `amountChanges: [{from:'YYYY-MM', amount,
+note?}]` ile "X aydan itibaren tutar değişir" (migration
+`0033_recurring_amount_changes.sql`, Claude tarafından uygulandı). `amount`
+başlangıç tutarıdır; bir tarihteki tutar `amountAt(r, tarih)` ile okunur
+(`src/lib/utils/recurring-amount.ts`) — onay, planlanan, tahmin, bildirim ve
+ana sayfa bunu kullanır. Daha önce oluşmuş işlemler değişmez. Test:
+`e2e/recurring-amount-schedule.spec.ts`.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
