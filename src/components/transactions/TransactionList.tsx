@@ -368,8 +368,9 @@ function SectionBanner({ id, count, topClass }: { id: 'future' | 'past'; count: 
 
 // ── Satır başlığı (açıklama + fiş/taksit/İade/Planlandı/Onay bekliyor) ──────
 // Tablo satırı ve hesap detayının alternatif satırları (AltTxRow) ortak kullanır.
-/* Transferin karşı hesabı açıklamanın YANINDA: ok + küçük logo + soluk ad
-   (kullanıcı seçimi E, Ara 2026). Önceden ikinci satırdaydı. Ad uzunsa
+/* Transferin karşı hesabı açıklamanın YANINDA: ok + soluk ad (kullanıcı
+   seçimi E, Ara 2026; logo sonradan kaldırıldı: satır ikonuyla aynıydı).
+   Önceden ikinci satırdaydı. Ad uzunsa
    açıklamayla birlikte kısalır. */
 function XferPeer({ account, incoming }: { account: Account; incoming: boolean }) {
   return (
@@ -383,7 +384,6 @@ function XferPeer({ account, incoming }: { account: Account; incoming: boolean }
         ? <ArrowLeft aria-hidden className="size-3.5 flex-shrink-0 text-muted-foreground/70" />
         : <ArrowRight aria-hidden className="size-3.5 flex-shrink-0 text-muted-foreground/70" />}
       <span className="sr-only">{incoming ? 'kaynak hesap:' : 'hedef hesap:'}</span>
-      <AccountAvatar account={account} size="xs" className="flex-shrink-0" />
       <span className="truncate">{account.name}</span>
     </Link>
   )
