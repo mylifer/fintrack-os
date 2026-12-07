@@ -150,6 +150,8 @@ enum DemoData {
             inv("i6", "buy", "USD", 500, 39.8, -150),
             inv("i7", "buy", "BIST:THYAO", 40, 285, -60),
             inv("i8", "buy", "CRYPTO:BTC", 0.01, 3_600_000, -45),
+            inv("i9", "buy", "EUR", 200, 35.2, -300),
+            inv("i10", "sell", "EUR", 200, 41.5, -40),
         ]
 
         func debt(_ id: String, _ name: String, _ type: String, _ dir: String, _ total: Double, _ paid: Double,

@@ -29,4 +29,7 @@
 27-borclar|-page debts
 28-ana-sayfa-koyu|
 29-islemler-koyu|-tab transactions
-30-butce-koyu|-tab budgets
+30-cekmece-koyu|-menu
+31-arama|-searchsheet -q gar
+32-yatirim-yil|-page investments -investyear
+33-hesap-listesi-koyu|-page accounts

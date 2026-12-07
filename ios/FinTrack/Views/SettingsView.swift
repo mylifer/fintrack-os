@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(AppLock.self) private var lock
     @Environment(\.dismiss) private var dismiss
     @AppStorage("fintrack.amountsHidden") private var amountsHidden = false
+    @AppStorage(LogoPrefs.key) private var onlineLogos = true
     @State private var confirmSignOut = false
     @State private var remindersOn = Reminders.isEnabled
     @State private var remindersDenied = false
@@ -52,10 +53,11 @@ struct SettingsView: View {
                         }
                     }
                     Toggle("Tutarları gizle", isOn: $amountsHidden)
+                    Toggle("Çevrimiçi logolar", isOn: $onlineLogos)
                 } header: {
                     Text("Gizlilik")
                 } footer: {
-                    Text("Uygulama arka planda seçilen süreden uzun kalınca kilitlenir. Uygulama değiştiricide içerik her zaman gizlenir.")
+                    Text("Uygulama arka planda seçilen süreden uzun kalınca kilitlenir. Uygulama değiştiricide içerik her zaman gizlenir. Çevrimiçi logolar açıkken yalnız tanınan marka ve banka adresleri logo için Google'a sorulur; yazdığın açıklamalar gönderilmez.")
                 }
 
                 Section {

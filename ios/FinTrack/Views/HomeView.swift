@@ -20,11 +20,11 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 SyncErrorBanner().padding(.horizontal, 16)
-                CardStrip()
-                monthStats.padding(.horizontal, 16)
-                AttentionList().padding(.horizontal, 16)
-                recent.padding(.horizontal, 16)
-                HomeCharts().padding(.horizontal, 16).id("charts")
+                CardStrip().reveal()
+                monthStats.padding(.horizontal, 16).reveal(delay: 0.05)
+                AttentionList().padding(.horizontal, 16).reveal(delay: 0.1)
+                recent.padding(.horizontal, 16).reveal(delay: 0.15)
+                HomeCharts().padding(.horizontal, 16).id("charts").reveal(delay: 0.2)
             }
             .padding(.vertical, 12)
         }
@@ -52,8 +52,8 @@ struct HomeView: View {
         // Kalan bütçe: aşılanlar 0 sayılır (web budgetLeft)
         let left = Money.sum(budgets) { max(0, $0.remaining) }
         return HStack(spacing: 8) {
-            StatBox(label: "Gelir", value: Fmt.currency(flow.income), color: Theme.income)
-            StatBox(label: "Gider", value: Fmt.currency(flow.expense))
+            StatBox(label: "Gelir", value: Fmt.currency(flow.income), color: Theme.income, raw: flow.income)
+            StatBox(label: "Gider", value: Fmt.currency(flow.expense), raw: flow.expense)
             if budgets.isEmpty {
                 StatBox(label: "Net", value: Fmt.currency(flow.net), color: flow.net < 0 ? Theme.expense : .primary)
             } else {
@@ -115,6 +115,8 @@ struct StatBox: View {
     let label: String
     let value: String
     var color: Color = .primary
+    /// Sayısal değer: değişince rakamlar yuvarlanarak geçer
+    var raw: Double? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -123,6 +125,7 @@ struct StatBox: View {
                 .font(.subheadline.bold().monospacedDigit())
                 .foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.6)
+                .countUp(raw ?? 0)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -239,7 +242,7 @@ struct AttentionList: View {
         }
         let due = model.dueRecurring.count
         if due > 0 {
-            out.append(Item(id: "recurring", pill: "Onay", tone: .info,
+            out.append(Item(id: "recurring", pill: "Onay", tone: .warn,
                             title: "\(due) tekrarlayan işlem onay bekliyor",
                             sub: "Onaylayınca işlem olarak eklenir",
                             action: .recurring, order: 2))

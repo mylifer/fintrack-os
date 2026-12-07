@@ -27,13 +27,16 @@ final class Router {
     /// Boş hızlı ekleme hangi türle açılsın (kısayol: gelir / transfer)
     var quickAddType: TransactionType?
 
-    /// Menü ("Tüm Sayfalar") alttan açılan sayfası ve içindeki gezinme yolu
-    var menuOpen = false {
-        didSet { if !menuOpen { menuPath = NavigationPath(); menuSearch = false } }
-    }
-    var menuPath = NavigationPath()
-    /// Üst çubuktaki "Ara": Menü arama alanı odakta açılır
-    var menuSearch = false
+    /// Menü: soldan açılan çekmece (web kenar çubuğu)
+    var menuOpen = false
+    /// Üst çubuktaki "Ara": sayfa, hesap, kategori ve işlem araması
+    var searchOpen = false
+    /// Ayarlar sayfası (çekmecenin altından)
+    var settingsOpen = Router.debugFlag("-settings")
+    /// Her sekmenin kendi gezinme yolu — çekmeceden açılan sayfa bulunulan sekmenin üstüne gelir
+    var paths: [MainTabView.Tab: NavigationPath] = [:]
+    /// Çekmecede vurgulanan sayfa (sekme kökündeyken nil)
+    private(set) var activePage: MenuPage?
     /// Menü aramasından "İşlemlerde ara": İşlemler sekmesi bu metinle açılır
     var transactionQuery: String?
 
@@ -42,33 +45,48 @@ final class Router {
         // `-page accounts`, `-plan recurring`: Menü'deki bir sayfayı aç (simülatör ekran doğrulaması)
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-page"), i + 1 < args.count, let p = MenuPage(rawValue: args[i + 1]) {
-            menuPath.append(p)
-            menuOpen = true
+            openPage(p)
         } else if let i = args.firstIndex(of: "-plan"), i + 1 < args.count, let s = PlanSection(rawValue: args[i + 1]) {
             openPlan(s)
-        } else if args.contains("-settings") || args.contains("-menu") {
-            menuOpen = true
         }
+        if args.contains("-menu") { menuOpen = true }
+        if args.contains("-searchsheet") { searchOpen = true }
         #endif
     }
 
-    /// Menü'yü belirli bir sayfada açar.
+    /// Bulunulan sekmenin gezinme derinliği
+    var depth: Int { paths[tab]?.count ?? 0 }
+
+    /// Bulunulan sekmenin yığınına bir sayfa ekler
+    func push<V: Hashable>(_ v: V) {
+        paths[tab, default: NavigationPath()].append(v)
+    }
+
+    /// Çekmecedeki bir sayfayı bulunulan sekmede açar (yığın o sayfayla başlar).
     func openPage(_ p: MenuPage) {
         var path = NavigationPath()
         path.append(p)
-        menuOpen = true
-        menuPath = path
+        paths[tab] = path
+        activePage = p
+        menuOpen = false
+        searchOpen = false
     }
 
-    /// Sekmeye geç (Menü açıksa kapanır).
+    /// Çekmecede hangi öğe seçili görünsün
+    var highlighted: MenuPage? { depth == 0 ? nil : activePage }
+
+    /// Sekmeye geç (çekmece kapanır, sekme köküne döner).
     func select(_ t: MainTabView.Tab) {
         menuOpen = false
+        searchOpen = false
+        paths[t] = NavigationPath()
+        activePage = nil
         tab = t
     }
 
     func openSearch() {
-        menuOpen = true
-        menuSearch = true
+        menuOpen = false
+        searchOpen = true
     }
 
     /// İşlemler sekmesi "Yalnız onay bekleyenler" süzgeciyle açılsın

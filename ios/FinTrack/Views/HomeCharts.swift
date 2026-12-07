@@ -21,7 +21,7 @@ struct HomeCharts: View {
             let series = (model.derived?.series ?? []).map { (month: $0.month, flow: $0.flow) }
             if series.contains(where: { $0.flow.income > 0 || $0.flow.expense > 0 }) {
                 chartCard("Son 6 ay", action: { router.openPage(.monthly) }) {
-                    TrendChart(series: series)
+                    TrendChart(series: series).drawIn(duration: 0.7)
                 }
             }
             if netWorth.count > 1 {
@@ -96,7 +96,7 @@ struct NetWorthLine: View {
         let last = values.last ?? 0, first = values.first ?? 0
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(Fmt.currency(last)).font(.title3.weight(.semibold).monospacedDigit())
+                Text(Fmt.currency(last)).font(.title3.weight(.semibold).monospacedDigit()).countUp(last)
                 let diff = Money.sub(last, first)
                 Text("\(diff >= 0 ? "+" : "−")\(Fmt.currency(abs(diff)))")
                     .font(.subheadline.monospacedDigit())
@@ -119,6 +119,7 @@ struct NetWorthLine: View {
             .chartXAxis { AxisMarks(values: .stride(by: .month, count: 3)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
             .frame(height: 140)
             .environment(\.locale, Locale(identifier: "tr_TR"))
+            .drawIn()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Net varlık grafiği, bugün \(Fmt.currency(last))")
         }

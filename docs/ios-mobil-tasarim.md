@@ -146,3 +146,23 @@ altında işlem listesi.
    Ödemeler (§5), hesap detayı (§6).
 3. Her adımı simülatörde ve kullanıcının iPhone'unda ekran görüntüsüyle göster;
    web'deki sayılarla kıyasla.
+
+## Güncelleme (9 Ara 2026) — görünüm ve işlev makyajı
+
+- **Renkler:** web "Zinc New York" paleti (açık/koyu), `Theme.swift`.
+- **Logolar:** banka logoları uygulamayla gelir (`bank-*` görselleri); bilinen
+  marka/abonelik/alıcı logoları Google favicon servisinden (Ayarlar → Gizlilik →
+  "Çevrimiçi logolar", varsayılan açık; yalnız sabit alan adları gider).
+  İşlem satırı sırası web `TxIcon` ile aynı: transferde hedef hesap → abonelik
+  markası → açıklamadaki marka → alıcı → kategori simgesi.
+- **Menü:** alttan açılan sayfa yerine soldan kayan çekmece (web kenar çubuğu):
+  marka + çalışma alanı, arama, gruplu liste, bulunulan sayfa vurgulu, Ayarlar.
+  Çekmeceden açılan sayfa bulunulan sekmenin yığınına gelir (`Router.paths`).
+  Ayrı arama sayfası: sayfa, hesap, kategori, kişi ve işlem sonuçları.
+- **Dönem:** `DatePeriod` + `PeriodBar` (Gün/Hafta/Ay/Yıl/Tümü, ‹ ›) İşlemler,
+  hesap detayı ve Yatırımlar'da; altında Gelir/Gider/Transfer + oran çubuğu.
+- **Yatırımlar:** gerçekleşen / gerçekleşmemiş K/Z, yıllık getiri (XIRR),
+  kapanan pozisyonlar, işlem geçmişi, sıralama, ağırlık (`InvestmentReturns`).
+  Dönemlik fiyat etkisi için fiyat geçmişi gerekir; iOS'ta henüz yok.
+- **Hareket:** tutarlar yuvarlanarak değişir (`countUp`), bölümler belirerek
+  gelir (`reveal`), grafikler çizilerek açılır (`drawIn`), bütçe halkaları dolar.

@@ -4,41 +4,21 @@ import UniformTypeIdentifiers
 import FinTrackCore
 import FinTrackData
 
-/// İşlem listesi süzgeci: tür, hesap, dönem.
+/// İşlem listesi süzgeci: dönem, tür, hesap, kategori, kişi, etiket.
 struct TxFilter: Equatable {
-    enum Period: String, CaseIterable {
-        case all, thisMonth, lastMonth, last3
-        var label: String {
-            switch self {
-            case .all: "Tüm zamanlar"
-            case .thisMonth: "Bu ay"
-            case .lastMonth: "Geçen ay"
-            case .last3: "Son 3 ay"
-            }
-        }
-    }
-
     var type: TransactionType?
     var accountId: String?
-    var period: Period = .all
+    /// Kategori (alt kategorileriyle birlikte)
+    var categoryIds: Set<String>?
+    var categoryName: String?
     var pendingOnly = false
     /// Etiket anahtarı (Tags.key)
     var tagKey: String?
     /// Kişi (aile üyesi ya da alıcı)
     var personId: String?
 
-    var isActive: Bool { type != nil || accountId != nil || period != .all || pendingOnly || tagKey != nil || personId != nil }
-
-    /// Dönemin [başlangıç, bitiş] günleri; tüm zamanlar için nil.
-    var range: (from: String, to: String)? {
-        let now = MonthYear.current()
-        switch period {
-        case .all: return nil
-        case .thisMonth: return DateUtil.monthRange(now)
-        case .lastMonth: return DateUtil.monthRange(now.previous)
-        case .last3: return (DateUtil.monthRange(now.previous.previous).from, DateUtil.monthRange(now).to)
-        }
-    }
+    /// Dönem dışındaki süzgeçlerden biri açık mı
+    var isActive: Bool { type != nil || accountId != nil || categoryIds != nil || pendingOnly || tagKey != nil || personId != nil }
 
     func matches(_ t: Transaction) -> Bool {
         if let type, t.type != type { return false }
@@ -46,7 +26,11 @@ struct TxFilter: Equatable {
         if pendingOnly && !Calc.awaitsApproval(t) { return false }
         if let k = tagKey, !Tags.has(t, key: k) { return false }
         if let p = personId, t.familyMemberId != p && t.recipientId != p { return false }
-        if let r = range, !DateUtil.isInRange(t.date, r.from, r.to) { return false }
+        if let ids = categoryIds {
+            if let splits = t.categorySplits, !splits.isEmpty {
+                if !splits.contains(where: { ids.contains($0.categoryId) }) { return false }
+            } else if !ids.contains(t.categoryId ?? "") { return false }
+        }
         return true
     }
 }
@@ -56,6 +40,8 @@ struct TransactionsView: View {
     @Environment(Router.self) private var router
     @State private var query = ""
     @State private var filter = TxFilter()
+    /// Web İşlemler: dönem sekmeleri, varsayılan tüm zamanlar
+    @State private var period = DatePeriod(.all)
     @AppStorage("fintrack.showPlanned") private var showPlanned = true
     @State private var editing: Transaction?
     @State private var pendingDelete: Transaction?
@@ -67,16 +53,16 @@ struct TransactionsView: View {
         let list = filtered
         Group {
             TransactionList(transactions: list, editing: $editing, pendingDelete: $pendingDelete,
-                            header: (filter.isActive || !query.isEmpty) && !list.isEmpty ? AnyView(totals(list)) : nil)
+                            header: AnyView(summaryHeader(list)))
                 .overlay {
                     if list.isEmpty {
                         if !query.isEmpty {
                             ContentUnavailableView.search(text: query)
-                        } else if filter.isActive {
+                        } else if filter.isActive || period.kind != .all {
                             ContentUnavailableView {
                                 Label("Eşleşen işlem yok", systemImage: "line.3.horizontal.decrease.circle")
                             } actions: {
-                                Button("Süzgeci temizle") { filter = TxFilter() }
+                                Button("Süzgeci temizle") { filter = TxFilter(); period = DatePeriod(.all) }
                             }
                         } else {
                             ContentUnavailableView("Henüz işlem yok", systemImage: "list.bullet.rectangle",
@@ -122,8 +108,10 @@ struct TransactionsView: View {
 
     private var filtered: [Transaction] {
         let match = TxSearch.matcher(query, categories: model.categories, accounts: model.accounts, people: model.people)
-        let base = model.transactions.filter { filter.matches($0) && match($0) }
-        let extra = planned.filter { filter.matches($0) && match($0) }
+        let range = period.range()
+        func inPeriod(_ t: Transaction) -> Bool { range.map { DateUtil.isInRange(t.date, $0.from, $0.to) } ?? true }
+        let base = model.transactions.filter { inPeriod($0) && filter.matches($0) && match($0) }
+        let extra = planned.filter { inPeriod($0) && filter.matches($0) && match($0) }
         guard !extra.isEmpty else { return base }
         return Self.mergeByDate(extra, base)
     }
@@ -150,7 +138,10 @@ struct TransactionsView: View {
     /// Menü açılınca hesaplanır; planlı satırlar dışarıda
     private var exportList: [Transaction] {
         let match = TxSearch.matcher(query, categories: model.categories, accounts: model.accounts, people: model.people)
-        return model.transactions.filter { filter.matches($0) && match($0) }
+        let range = period.range()
+        return model.transactions.filter {
+            (range.map { r in DateUtil.isInRange($0.date, r.from, r.to) } ?? true) && filter.matches($0) && match($0)
+        }
     }
 
     private var filterMenu: some View {
@@ -159,8 +150,17 @@ struct TransactionsView: View {
                 Text("Tüm türler").tag(TransactionType?.none)
                 ForEach(TransactionType.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
             }
-            Picker("Dönem", selection: $filter.period) {
-                ForEach(TxFilter.Period.allCases, id: \.self) { Text($0.label).tag($0) }
+            Menu {
+                Button("Tüm kategoriler") { filter.categoryIds = nil; filter.categoryName = nil }
+                ForEach(model.categories.filter { $0.parentId == nil && !$0.isArchived }) { c in
+                    Button(c.name) {
+                        let kids = model.categories.filter { $0.parentId == c.id }.map(\.id)
+                        filter.categoryIds = Set([c.id] + kids)
+                        filter.categoryName = c.name
+                    }
+                }
+            } label: {
+                Label(filter.categoryName ?? "Kategori", systemImage: "square.grid.2x2")
             }
             Menu {
                 Picker("Hesap", selection: $filter.accountId) {
@@ -219,24 +219,15 @@ struct TransactionsView: View {
         "fintrack-islemler-\(DateUtil.today())"
     }
 
-    /// Görünen işlemlerin toplamı (gelir/gider akışı: mutabakat ve anapara hariç, web ile aynı).
-    private func totals(_ list: [Transaction]) -> some View {
-        let flow = Calc.periodFlow(list, from: "0000-01-01", to: "9999-12-31", fx: model.fx)
-        return HStack(spacing: 14) {
-            Text("\(list.filter { $0.plannedRecurringId == nil }.count) işlem").font(.subheadline.bold())
-            Spacer()
-            if flow.expense > 0 {
-                Label(Fmt.currency(flow.expense), systemImage: "arrow.up.right")
-                    .foregroundStyle(Theme.expense)
-            }
-            if flow.income > 0 {
-                Label(Fmt.currency(flow.income), systemImage: "arrow.down.left")
-                    .foregroundStyle(Theme.income)
-            }
+    /// Liste başı (web İşlemler özeti): dönem sekmeleri + Gelir / Gider / Transfer.
+    private func summaryHeader(_ list: [Transaction]) -> some View {
+        VStack(spacing: 14) {
+            PeriodBar(period: $period)
+            FlowSummary(transactions: list)
         }
-        .font(.subheadline.monospacedDigit())
-        .labelStyle(.titleAndIcon)
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, 4)
+        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+        .listRowBackground(Color.clear)
     }
 }
 

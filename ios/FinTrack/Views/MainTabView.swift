@@ -3,7 +3,8 @@ import FinTrackCore
 import FinTrackData
 
 /// Alt sekme çubuğu (web mobil yön B, `MobileNav.tsx`): telefonda en çok
-/// kullanılan dört ekran + "Menü". Menü sekme değil, alttan açılan "Tüm Sayfalar".
+/// kullanılan dört ekran + "Menü". Menü sekme değil: soldan kayan çekmece
+/// (web kenar çubuğu) açar; çekmeceden seçilen sayfa bulunulan sekmede açılır.
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -12,40 +13,52 @@ struct MainTabView: View {
 
     var body: some View {
         @Bindable var router = router
-        // Menü sekmesi seçilmez: dokununca sayfa açılır, bulunulan sekme kalır
+        // Menü sekmesi seçilmez: dokununca çekmece açılır, bulunulan sekme kalır
         let r = self.router
         let selection = Binding<Tab>(
             get: { r.tab },
             set: { t in
-                if t == .menu { r.menuOpen = true } else { r.tab = t }
+                if t == .menu {
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { r.menuOpen = true }
+                } else if t == r.tab {
+                    // Aynı sekmeye yeniden dokununca köke dön (iOS alışkanlığı)
+                    r.select(t)
+                } else {
+                    r.tab = t
+                }
             })
-        TabView(selection: selection) {
-            NavigationStack { HomeView().mainToolbar().appDestinations() }
-                .tabItem { Label("Ana Sayfa", systemImage: "house") }
-                .tag(Tab.home)
-            NavigationStack { TransactionsView().mainToolbar().appDestinations() }
-                .tabItem { Label("İşlemler", systemImage: "list.bullet.rectangle") }
-                .tag(Tab.transactions)
-            NavigationStack { BudgetsTabView().mainToolbar().appDestinations() }
-                .tabItem { Label("Bütçe", systemImage: "chart.pie") }
-                .tag(Tab.budgets)
-            NavigationStack { PaymentsView().mainToolbar().appDestinations() }
-                .tabItem { Label("Ödemeler", systemImage: "calendar.badge.checkmark") }
-                .badge(model.derived?.paymentBadge ?? 0)
-                .tag(Tab.payments)
-            Color.clear
-                .tabItem { Label("Menü", systemImage: "square.grid.2x2") }
-                .tag(Tab.menu)
+        ZStack(alignment: .leading) {
+            TabView(selection: selection) {
+                stack(.home) { HomeView() }
+                    .tabItem { Label("Ana Sayfa", systemImage: "house") }
+                    .tag(Tab.home)
+                stack(.transactions) { TransactionsView() }
+                    .tabItem { Label("İşlemler", systemImage: "list.bullet.rectangle") }
+                    .tag(Tab.transactions)
+                stack(.budgets) { BudgetsTabView() }
+                    .tabItem { Label("Bütçe", systemImage: "chart.pie") }
+                    .tag(Tab.budgets)
+                stack(.payments) { PaymentsView() }
+                    .tabItem { Label("Ödemeler", systemImage: "calendar.badge.checkmark") }
+                    .badge(model.derived?.paymentBadge ?? 0)
+                    .tag(Tab.payments)
+                Color.clear
+                    .tabItem { Label("Menü", systemImage: "line.3.horizontal") }
+                    .tag(Tab.menu)
+            }
+            MenuDrawer()
         }
-        .sheet(isPresented: $router.menuOpen) {
-            MenuView()
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-        }
-        // Menü açıkken hızlı ekleme Menü'nün üstünde açılır (MenuView); burada değil
-        .sheet(isPresented: Binding(get: { r.quickAdd && !r.menuOpen },
-                                    set: { r.quickAdd = $0 })) {
-            QuickAddSheet()
+        .sensoryFeedback(.selection, trigger: router.tab)
+        .sheet(isPresented: $router.searchOpen) { SearchSheet() }
+        .sheet(isPresented: $router.settingsOpen) { SettingsView() }
+        .sheet(isPresented: $router.quickAdd) { QuickAddSheet() }
+    }
+
+    private func stack<V: View>(_ t: Tab, @ViewBuilder _ root: () -> V) -> some View {
+        let r = router
+        return NavigationStack(path: Binding(get: { r.paths[t] ?? NavigationPath() },
+                                             set: { r.paths[t] = $0 })) {
+            root().mainToolbar().appDestinations()
         }
     }
 }
@@ -69,15 +82,13 @@ struct MainToolbar: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var router = router
         content.toolbar {
-            if model.workspaces.count > 1 {
-                ToolbarItem(placement: .topBarLeading) { WorkspaceMenu() }
-            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { router.openSearch() } label: { Image(systemName: "magnifyingglass") }
                     .accessibilityLabel("Ara")
                 AddButton(isPresented: $router.quickAdd)
                 Button { amountsHidden.toggle() } label: {
                     Image(systemName: amountsHidden ? "eye.slash" : "eye")
+                        .contentTransition(.symbolEffect(.replace))
                 }
                 .accessibilityLabel(amountsHidden ? "Tutarları göster" : "Tutarları gizle")
             }

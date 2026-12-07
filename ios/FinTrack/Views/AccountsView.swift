@@ -123,17 +123,17 @@ extension AccountsView {
         if args.contains("-newdebt") { addingDebt = true }
         if args.contains("-cardcalendar") { cardCalendar = true; return }
         // Menü yığını: [Hesaplar] — bir kez, daha derine inilmemişken
-        guard router.menuPath.count == 1 else { return }
-        if args.contains("-forecast") { router.menuPath.append(ForecastRoute()); return }
+        guard router.depth == 1 else { return }
+        if args.contains("-forecast") { router.push(ForecastRoute()); return }
         if let i = args.firstIndex(of: "-debt"), i + 1 < args.count,
            let d = model.debts.first(where: { $0.id == args[i + 1] }) {
-            router.menuPath.append(d)
+            router.push(d)
             return
         }
         guard let i = args.firstIndex(of: "-account"), i + 1 < args.count,
               let a = model.account(args[i + 1]) else { return }
-        router.menuPath.append(a)
-        if args.contains("-statements") { router.menuPath.append(CardStatementsRoute(accountId: a.id)) }
+        router.push(a)
+        if args.contains("-statements") { router.push(CardStatementsRoute(accountId: a.id)) }
         // `-processdeposit`: vade sonu faizini işle (yenile) — yazma yolunu doğrula
         if args.contains("-processdeposit") { Task { try? await model.processDeposit(a, renew: true) } }
         #endif
@@ -199,7 +199,7 @@ struct AccountRow: View {
     var body: some View {
         let balance = model.balances[account.id] ?? account.initialBalance
         HStack(spacing: 12) {
-            IconBadge(symbol: Icons.account(account.type), color: Color(hex: account.color))
+            AccountAvatar(account: account)
             VStack(alignment: .leading, spacing: 2) {
                 Text(account.name).lineLimit(1)
                 if account.type == .credit_card, let due = dueNote {
@@ -237,6 +237,8 @@ struct AccountDetailView: View {
     @AppStorage("fintrack.showPlanned") private var showPlanned = true
     @State private var reconciling = false
     @State private var editingAccount = false
+    /// Web hesap detayı: dönem sekmeleri, varsayılan tüm zamanlar
+    @State private var period = DatePeriod(.all)
     @Environment(\.dismiss) private var dismiss
 
     /// Güncel hali (düzenleme sonrası)
@@ -256,12 +258,17 @@ struct AccountDetailView: View {
     var body: some View {
         let account = current
         let balance = model.balances[account.id] ?? account.initialBalance
-        let txs = self.txs
+        let range = period.range()
+        let txs = range.map { r in self.txs.filter { DateUtil.isInRange($0.date, r.from, r.to) } } ?? self.txs
         TransactionList(transactions: txs, perspectiveAccountId: account.id,
                         editing: $editing, pendingDelete: $pendingDelete,
                         header: AnyView(header(account, balance: balance)))
             .overlay {
-                if txs.isEmpty { ContentUnavailableView("Bu hesapta işlem yok", systemImage: "tray") }
+                if txs.isEmpty {
+                    ContentUnavailableView(period.kind == .all ? "Bu hesapta işlem yok" : "Bu dönemde işlem yok",
+                                           systemImage: "tray")
+                        .padding(.top, 280)
+                }
             }
             .navigationTitle(account.name)
             .navigationBarTitleDisplayMode(.inline)
@@ -286,6 +293,13 @@ struct AccountDetailView: View {
             .refreshable { await model.refresh() }
             .transactionEditor($editing)
             .deleteConfirmation($pendingDelete, errorMessage: $errorMessage)
+    }
+
+    /// Seçili dönemde bu hesabın gerçekleşmiş işlemleri (özet kutuları için)
+    private var periodTxs: [Transaction] {
+        let own = model.transactions.filter { Calc.touchesAccount($0, account.id) }
+        guard let r = period.range() else { return own }
+        return own.filter { DateUtil.isInRange($0.date, r.from, r.to) }
     }
 
     /// Başlık: Ana Sayfa'daki hesap kartının aynısı (hesabın renginde); altında
@@ -313,6 +327,8 @@ struct AccountDetailView: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .panel()
+            PeriodBar(period: $period).padding(.top, 4)
+            FlowSummary(transactions: periodTxs)
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
         .listRowBackground(Color.clear)

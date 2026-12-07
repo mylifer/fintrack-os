@@ -2,38 +2,89 @@ import SwiftUI
 import FinTrackCore
 import FinTrackData
 
-/// Portföy: toplam değer, maliyet, K/Z ve günlük değişim; varlıklar sınıfa göre.
-/// Alım/satım buradan da yapılır (bağlı defter satırları web ile aynı).
+/// Portföy (web InvestmentBoard): özet, dönem sekmeleri, getiri (gerçekleşen /
+/// gerçekleşmemiş K/Z, XIRR), dağılım, sıralanabilir varlıklar, kapanan
+/// pozisyonlar ve işlem geçmişi. Alım/satım buradan da yapılır.
 struct InvestmentsView: View {
     @Environment(AppModel.self) private var model
     @State private var trade: TradeRoute?
+    @State private var period = DatePeriod(.all)
+    @AppStorage("fintrack.investSort") private var sortRaw = HoldingSort.value.rawValue
+    @State private var showAllTx = false
+
+    enum HoldingSort: String, CaseIterable {
+        case value, pnl, pnlPct, day, cost, name
+        var label: String {
+            switch self {
+            case .value: "Değer"
+            case .pnl: "Kâr/Zarar"
+            case .pnlPct: "Kâr/Zarar %"
+            case .day: "Bugün"
+            case .cost: "Maliyet"
+            case .name: "Ad"
+            }
+        }
+    }
+
+    private var sort: HoldingSort { HoldingSort(rawValue: sortRaw) ?? .value }
+
+    /// Fiyatı olan varlıklar (web: toplamlar yalnız fiyatlı satırlardan)
+    private var priced: [Holding] { model.holdings.filter(\.hasPrice) }
 
     private var groups: [(kind: AssetKind, items: [Holding], value: Double)] {
         AssetKind.allCases.compactMap { k in
-            let items = model.holdings.filter { $0.kind == k }
+            let items = sorted(model.holdings.filter { $0.kind == k })
             return items.isEmpty ? nil : (k, items, Money.sum(items) { $0.currentValue })
         }
         .sorted { $0.value > $1.value }
     }
 
-    // Gezinme kabı Menü'nün yığını (Menü → Yatırımlar)
+    private func sorted(_ hs: [Holding]) -> [Holding] {
+        switch sort {
+        case .value: hs.sorted { $0.currentValue > $1.currentValue }
+        case .pnl: hs.sorted { $0.pnl > $1.pnl }
+        case .pnlPct: hs.sorted { $0.pnlPercent > $1.pnlPercent }
+        case .day: hs.sorted { ($0.dayChange ?? -.infinity) > ($1.dayChange ?? -.infinity) }
+        case .cost: hs.sorted { $0.totalCost > $1.totalCost }
+        case .name: hs.sorted { Asset.label($0.asset).localizedCompare(Asset.label($1.asset)) == .orderedAscending }
+        }
+    }
+
+    private var periodTxs: [InvestmentTransaction] {
+        let r = period.range()
+        return model.investments
+            .filter { t in r.map { DateUtil.isInRange(t.date, $0.from, $0.to) } ?? true }
+            .sorted { $0.date != $1.date ? $0.date > $1.date : $0.createdAt > $1.createdAt }
+    }
+
     var body: some View {
-        Group {
-            List {
-                if !model.holdings.isEmpty {
-                    Section { summary } footer: { pricesFooter }
-                    if groups.count > 1 {
-                        Section("Dağılım") {
-                            CategoryDonut(slices: groups.map {
-                                CategorySlice(id: $0.kind.rawValue, name: $0.kind.label, amount: $0.value, color: $0.kind.color)
-                            }, total: model.investValue)
-                            .padding(.vertical, 4)
-                        }
+        let closed = InvestmentReturns.closedPositions(model.investments).filter { c in
+            period.range().map { DateUtil.isInRange(c.lastSell, $0.from, $0.to) } ?? true
+        }
+        List {
+            if !model.investments.isEmpty {
+                Section { summary } footer: { pricesFooter }
+                Section {
+                    PeriodBar(period: $period)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowBackground(Color.clear)
+                }
+                Section { returnsCard } header: {
+                    Text(period.kind == .all ? "Getiri" : "Getiri · \(period.title())")
+                }
+                if groups.count > 1 && period.kind == .all {
+                    Section("Dağılım") {
+                        CategoryDonut(slices: groups.map {
+                            CategorySlice(id: $0.kind.rawValue, name: $0.kind.label, amount: $0.value, color: $0.kind.color)
+                        }, total: model.investValue)
+                        .padding(.vertical, 4)
                     }
+                }
+                if sort == .value {
                     ForEach(groups, id: \.kind) { g in
                         Section {
                             ForEach(g.items, id: \.asset) { h in
-                                NavigationLink(value: h.asset) { HoldingRow(h: h) }
+                                NavigationLink(value: h.asset) { HoldingRow(h: h, weight: weight(h)) }
                             }
                         } header: {
                             HStack {
@@ -43,72 +94,184 @@ struct InvestmentsView: View {
                             }
                         }
                     }
+                } else if !model.holdings.isEmpty {
+                    Section("Varlıklar · \(sort.label)") {
+                        ForEach(sorted(model.holdings), id: \.asset) { h in
+                            NavigationLink(value: h.asset) { HoldingRow(h: h, weight: weight(h)) }
+                        }
+                    }
                 }
-            }
-            .listStyle(.insetGrouped)
-            .overlay {
-                if model.holdings.isEmpty {
-                    ContentUnavailableView {
-                        Label("Yatırım yok", systemImage: "chart.line.uptrend.xyaxis")
-                    } description: {
-                        Text("Altın, döviz, fon, hisse ya da kripto alımı ekleyin.")
-                    } actions: {
-                        Button("Alım ekle") { trade = TradeRoute(type: "buy") }.buttonStyle(.borderedProminent).foregroundStyle(Theme.onAccent)
+                if !closed.isEmpty {
+                    Section {
+                        ForEach(closed) { c in
+                            NavigationLink(value: c.asset) { ClosedPositionRow(c: c) }
+                        }
+                    } header: {
+                        HStack {
+                            Text("Kapanan pozisyonlar")
+                            Spacer()
+                            let total = Money.sum(closed) { $0.realized }
+                            Text(Fmt.signed(total)).monospacedDigit()
+                                .foregroundStyle(total >= 0 ? Theme.income : Theme.expense)
+                        }
+                    }
+                }
+                let txs = periodTxs
+                if !txs.isEmpty {
+                    Section {
+                        ForEach(showAllTx ? txs : Array(txs.prefix(10))) { t in
+                            NavigationLink(value: t.asset) { InvestmentTxRow(t: t) }
+                        }
+                        if txs.count > 10 && !showAllTx {
+                            Button("Tümünü göster (\(txs.count))") { withAnimation { showAllTx = true } }
+                        }
+                    } header: {
+                        Text("İşlem geçmişi")
                     }
                 }
             }
-            .refreshable {
-                await model.refresh()
-            }
-            .orbitBackdrop()
-            .navigationTitle("Yatırımlar")
-            .navigationDestination(for: String.self) { InvestmentDetailView(asset: $0) }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button { trade = TradeRoute(type: "buy") } label: { Label("Alım", systemImage: "plus.circle") }
-                        if !model.holdings.isEmpty {
-                            Button { trade = TradeRoute(type: "sell") } label: { Label("Satış", systemImage: "minus.circle") }
-                        }
-                        NavigationLink { FundTaxSettingsView() } label: { Label("Fon stopajı", systemImage: "percent") }
-                    } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("Alım / satım")
+        }
+        .listStyle(.insetGrouped)
+        .animation(.smooth, value: period)
+        .animation(.smooth, value: sortRaw)
+        .overlay {
+            if model.investments.isEmpty {
+                ContentUnavailableView {
+                    Label("Yatırım yok", systemImage: "chart.line.uptrend.xyaxis")
+                } description: {
+                    Text("Altın, döviz, fon, hisse ya da kripto alımı ekle.")
+                } actions: {
+                    Button("Alım ekle") { trade = TradeRoute(type: "buy") }.buttonStyle(.borderedProminent).foregroundStyle(Theme.onAccent)
                 }
             }
-            .sheet(item: $trade) { r in InvestmentTradeView(initialType: r.type, initialAsset: r.asset) }
-            .onAppear {
-                #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("-trade") { trade = TradeRoute(type: "sell") }
-                #endif
+        }
+        .refreshable { await model.refresh() }
+        .orbitBackdrop()
+        .navigationTitle("Yatırımlar")
+        .navigationDestination(for: String.self) { InvestmentDetailView(asset: $0) }
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Sırala", selection: $sortRaw) {
+                        ForEach(HoldingSort.allCases, id: \.self) { Text($0.label).tag($0.rawValue) }
+                    }
+                } label: { Image(systemName: "arrow.up.arrow.down") }
+                .accessibilityLabel("Sırala")
+                Menu {
+                    Button { trade = TradeRoute(type: "buy") } label: { Label("Alım", systemImage: "plus.circle") }
+                    if !model.holdings.isEmpty {
+                        Button { trade = TradeRoute(type: "sell") } label: { Label("Satış", systemImage: "minus.circle") }
+                    }
+                    NavigationLink { FundTaxSettingsView() } label: { Label("Fon stopajı", systemImage: "percent") }
+                } label: { Image(systemName: "plus") }
+                .accessibilityLabel("Alım / satım")
             }
+        }
+        .sheet(item: $trade) { r in InvestmentTradeView(initialType: r.type, initialAsset: r.asset) }
+        .onAppear {
+            #if DEBUG
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-trade") { trade = TradeRoute(type: "sell") }
+            if args.contains("-investyear") { period = DatePeriod(.yearly) }
+            #endif
         }
     }
 
+    private func weight(_ h: Holding) -> Double? {
+        let total = model.investValue
+        return total > 0 && h.hasPrice ? h.currentValue / total * 100 : nil
+    }
+
     private var summary: some View {
-        let cost = Money.sum(model.holdings) { $0.totalCost }
-        let value = model.investValue
+        let cost = Money.sum(priced) { $0.totalCost }
+        let value = Money.sum(priced) { $0.currentValue }
         let pnl = Money.sub(value, cost)
-        let dayItems = model.holdings.compactMap(\.dayChange)
-        let day = dayItems.isEmpty ? nil : Money.sum(dayItems) { $0 }
+        let withPrev = priced.filter { $0.dayChange != nil }
+        let day = withPrev.isEmpty ? nil : Money.sum(withPrev) { $0.dayChange ?? 0 }
+        let dayBase = Money.sum(withPrev) { $0.currentValue - ($0.dayChange ?? 0) }
         let missing = model.holdings.filter { !$0.hasPrice }.count
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             Text("Portföy değeri").font(.subheadline).foregroundStyle(.secondary)
             Text(Fmt.currency(value))
                 .font(.system(size: 32, weight: .bold).monospacedDigit())
                 .minimumScaleFactor(0.6).lineLimit(1)
-            AdaptiveStack {
-                stat("Maliyet", Fmt.currency(cost), .primary)
-                stat("Kâr/Zarar", "\(Fmt.signed(pnl)) \(percent(pnl, of: cost))", pnl >= 0 ? Theme.income : Theme.expense)
-            }
-            if let day {
-                stat("Bugün", Fmt.signed(day), day >= 0 ? Theme.income : Theme.expense)
+                .countUp(value)
+            HStack(alignment: .top, spacing: 8) {
+                metric("Maliyet", Fmt.currency(cost), .primary)
+                metric("Kâr/Zarar", Fmt.signed(pnl), pnl >= 0 ? Theme.income : Theme.expense,
+                       note: percentText(pnl, of: cost))
+                if let day {
+                    metric("Bugün", Fmt.signed(day), day >= 0 ? Theme.income : Theme.expense,
+                           note: percentText(day, of: dayBase))
+                }
             }
             if missing > 0 {
-                Label("\(missing) varlığın fiyatı alınamadı; toplama 0 olarak girdi.", systemImage: "exclamationmark.triangle")
+                Label("\(missing) varlığın fiyatı alınamadı; toplamlara katılmadı.", systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(Theme.warning)
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// Getiri kartı (web ReturnsPanel). Tümü: gerçekleşen, bu yıl, gerçekleşmemiş, toplam,
+    /// XIRR. Dönemde: dönemdeki satışların kârı, alım ve satış tutarları.
+    @ViewBuilder private var returnsCard: some View {
+        let sales = InvestmentReturns.realizedSales(model.investments)
+        let r = period.range()
+        let inPeriod = r.map { r in sales.filter { DateUtil.isInRange($0.date, r.from, r.to) } } ?? sales
+        let realized = Money.sum(inPeriod) { $0.gain }
+        let hasSales = !inPeriod.isEmpty
+        if period.kind == .all {
+            let year = String(DateUtil.today().prefix(4))
+            let realizedYear = Money.sum(sales.filter { $0.date.hasPrefix(year) }) { $0.gain }
+            let unrealized = Money.sum(priced) { $0.pnl }
+            let total = Money.add(realized, unrealized)
+            let allPriced = model.holdings.allSatisfy(\.hasPrice)
+            let xirr = allPriced ? InvestmentReturns.investmentXirr(model.investments, currentValue: model.investValue) : nil
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                      alignment: .leading, spacing: 14) {
+                metric("Gerçekleşen K/Z", hasSales ? Fmt.signed(realized) : "—", tone(hasSales ? realized : nil),
+                       note: hasSales ? "satışlardan" : "Henüz satış yok")
+                metric("\(year) gerçekleşen", hasSales ? Fmt.signed(realizedYear) : "—", tone(hasSales ? realizedYear : nil))
+                metric("Gerçekleşmemiş K/Z", Fmt.signed(unrealized), tone(unrealized), note: "eldeki varlıklar")
+                metric("Toplam K/Z", Fmt.signed(total), tone(total))
+                metric("Yıllık getiri", rateText(xirr), tone(xirr),
+                       note: xirr == nil ? "30 günden kısa geçmiş ya da eksik fiyat" : "XIRR")
+            }
+            .padding(.vertical, 4)
+        } else {
+            let txs = periodTxs
+            let buys = Money.sum(txs.filter { $0.type == "buy" }) { $0.quantity * $0.pricePerUnit }
+            let sells = Money.sum(txs.filter { $0.type == "sell" }) { $0.quantity * $0.pricePerUnit }
+            VStack(alignment: .leading, spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                          alignment: .leading, spacing: 14) {
+                    metric("Gerçekleşen K/Z", hasSales ? Fmt.signed(realized) : "—", tone(hasSales ? realized : nil),
+                           note: hasSales ? "\(inPeriod.count) satış" : "Bu dönemde satış yok")
+                    metric("İşlem", "\(txs.count)", .primary)
+                    metric("Alım", Fmt.currency(buys), .primary)
+                    metric("Satış", Fmt.currency(sells), .primary)
+                }
+                Text("Eldeki varlıkların kâr/zararı bugünkü fiyatla hesaplanır; dönemlik fiyat etkisi için web'deki portföy grafiğine bak.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func tone(_ v: Double?) -> Color {
+        guard let v else { return .secondary }
+        return v > 0 ? Theme.income : v < 0 ? Theme.expense : .primary
+    }
+
+    private func metric(_ label: String, _ value: String, _ color: Color, note: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Text(value).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(color)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            if let note { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var pricesFooter: some View {
@@ -118,11 +281,65 @@ struct InvestmentsView: View {
             Text("Fiyatlar henüz alınamadı.")
         }
     }
+}
 
-    private func stat(_ label: String, _ value: String, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(color)
+/// "+%12,4" biçiminde yüzde; taban yoksa nil
+func percentText(_ part: Double, of whole: Double) -> String? {
+    guard whole > 0 else { return nil }
+    let p = part / whole * 100
+    return String(format: "%@%%%.1f", p < 0 ? "−" : "+", abs(p)).replacingOccurrences(of: ".", with: ",")
+}
+
+/// XIRR oranı: 0.123 → "%12,3"
+func rateText(_ r: Double?) -> String {
+    guard let r else { return "—" }
+    return String(format: "%@%%%.1f", r < 0 ? "−" : "", abs(r * 100)).replacingOccurrences(of: ".", with: ",")
+}
+
+/// Kapanan pozisyon satırı: varlık, süre, gerçekleşen K/Z
+struct ClosedPositionRow: View {
+    let c: ClosedPosition
+    var body: some View {
+        HStack(spacing: 12) {
+            AssetBadge(asset: c.asset)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(Asset.label(c.asset)).lineLimit(1)
+                    Pill(text: "satıldı", color: .secondary)
+                }
+                Text("\(DateUtil.display(c.firstBuy, "d MMM yy")) – \(DateUtil.display(c.lastSell, "d MMM yy")) · \(c.daysHeld) gün")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(Fmt.signed(c.realized))
+                    .font(.subheadline.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(c.realized >= 0 ? Theme.income : Theme.expense)
+                Text([c.realizedPct.map { String(format: "%@%%%.1f", $0 < 0 ? "−" : "+", abs($0)).replacingOccurrences(of: ".", with: ",") },
+                      c.xirr.map { "yıllık \(rateText($0))" }].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// Portföy işlem geçmişi satırı (web TransactionTable)
+struct InvestmentTxRow: View {
+    let t: InvestmentTransaction
+    var body: some View {
+        HStack(spacing: 12) {
+            AssetBadge(asset: t.asset, size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(Asset.label(t.asset)).font(.subheadline.weight(.medium)).lineLimit(1)
+                    Pill(text: t.type == "buy" ? "Alım" : "Satış", color: t.type == "buy" ? Theme.planned : Theme.income)
+                }
+                Text("\(DateUtil.display(t.date, "d MMM yyyy")) · \(formatQuantity(t.quantity)) × \(Fmt.currency(t.pricePerUnit))")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            Text(Fmt.currency(t.quantity * t.pricePerUnit))
+                .font(.subheadline.monospacedDigit())
         }
     }
 }
@@ -171,7 +388,7 @@ struct AssetBadge: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(style.color.opacity(0.16))
+            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(style.color.opacity(0.14))
             Text(style.text)
                 .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
                 .foregroundStyle(style.color)
@@ -184,14 +401,26 @@ struct AssetBadge: View {
 struct HoldingRow: View {
     @Environment(AppModel.self) private var model
     let h: Holding
+    /// Portföydeki ağırlık (%)
+    var weight: Double? = nil
 
     var body: some View {
         HStack(spacing: 12) {
             AssetBadge(asset: h.asset)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Asset.label(h.asset)).lineLimit(1)
-                Text("\(formatQuantity(h.quantity)) \(Asset.unit(h.asset))")
+                Text([ "\(formatQuantity(h.quantity)) \(Asset.unit(h.asset))",
+                       weight.map { String(format: "%%%.1f", $0).replacingOccurrences(of: ".", with: ",") } ]
+                        .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
+                if weight != nil {
+                    GeometryReader { g in
+                        Capsule().fill(h.kind.color.opacity(0.7))
+                            .frame(width: max(2, g.size.width * min(1, (weight ?? 0) / 100)))
+                    }
+                    .frame(width: 64, height: 3)
+                    .accessibilityHidden(true)
+                }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -202,6 +431,11 @@ struct HoldingRow: View {
                     Text("\(Fmt.signed(h.pnl)) \(percent(h.pnl, of: h.totalCost))")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(h.pnl >= 0 ? Theme.income : Theme.expense)
+                }
+                if let d = h.dayChange, h.hasPrice {
+                    Text("bugün \(Fmt.signed(d))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(d >= 0 ? Theme.income : Theme.expense)
                 }
             }
         }
@@ -256,6 +490,20 @@ struct InvestmentDetailView: View {
                 } header: {
                     if let quoteName { Text(quoteName).textCase(nil) }
                 }
+            }
+            Section("Getiri") {
+                let sales = InvestmentReturns.realizedSales(model.investments).filter { $0.asset == asset }
+                let realized = Money.sum(sales) { $0.gain }
+                let unrealized = holding.map { $0.hasPrice ? $0.pnl : 0 } ?? 0
+                row("Gerçekleşen K/Z", sales.isEmpty ? "—" : Fmt.signed(realized),
+                    sales.isEmpty ? .secondary : realized >= 0 ? Theme.income : Theme.expense)
+                if holding != nil {
+                    row("Gerçekleşmemiş K/Z", Fmt.signed(unrealized), unrealized >= 0 ? Theme.income : Theme.expense)
+                }
+                let total = Money.add(realized, unrealized)
+                row("Toplam K/Z", Fmt.signed(total), total >= 0 ? Theme.income : Theme.expense)
+                let xirr = InvestmentReturns.investmentXirr(txs, currentValue: holding?.currentValue ?? 0)
+                row("Yıllık getiri (XIRR)", rateText(xirr), xirr == nil ? .secondary : (xirr ?? 0) >= 0 ? Theme.income : Theme.expense)
             }
             Section {
                 HStack(spacing: 12) {

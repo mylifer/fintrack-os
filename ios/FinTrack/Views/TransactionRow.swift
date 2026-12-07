@@ -47,10 +47,29 @@ struct TransactionRow: View {
 
     private var category: FinTrackCore.Category? { model.category(t.categoryId) }
 
+    /// Web TxIcon sırası: transferde hedef hesabın logosu → abonelik markası →
+    /// açıklamadaki bilinen marka → alıcının logosu → kategori simgesi.
     @ViewBuilder private var icon: some View {
         if t.type == .transfer {
-            IconBadge(symbol: "arrow.left.arrow.right", color: .secondary)
-        } else if let c = category {
+            if let to = model.account(t.toAccountId) {
+                AccountAvatar(account: to)
+            } else {
+                IconBadge(symbol: "arrow.left.arrow.right", color: .secondary)
+            }
+        } else if let b = Subscriptions.detectBrand(t.description),
+                  let domain = Logos.subscriptionDomains[b.key] {
+            LogoTile(domain: domain) { MonogramTile(name: b.name, color: Color(hex: b.colorHex)) }
+        } else if let domain = Logos.brandDomain(t.description) {
+            LogoTile(domain: domain) { categoryIcon }
+        } else if let p = model.person(t.recipientId), let domain = Logos.personDomain(name: p.name, url: p.url) {
+            LogoTile(domain: domain) { categoryIcon }
+        } else {
+            categoryIcon
+        }
+    }
+
+    @ViewBuilder private var categoryIcon: some View {
+        if let c = category {
             let i = Icons.category(c.icon)
             IconBadge(symbol: i.symbol, emoji: i.emoji, color: Color(hex: c.color))
         } else {

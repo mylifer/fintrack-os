@@ -23,3 +23,8 @@ public struct Person: SyncRecord, Hashable {
 
     public func ownedColumns() -> JSONObject { [:] }   // salt okunur
 }
+
+public extension Person {
+    /// Kişinin web sitesi (web people.url) — logo alan adı buradan
+    var url: String? { raw.str("url") }
+}

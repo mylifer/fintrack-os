@@ -143,6 +143,7 @@ struct BudgetSummaryCard: View {
 struct BudgetRing: View {
     @Environment(AppModel.self) private var model
     let state: Calc.BudgetState
+    @State private var filled = false
 
     var body: some View {
         let info = Calc.budgetLabel(state.budget, model.categories)
@@ -152,14 +153,17 @@ struct BudgetRing: View {
             ZStack {
                 Circle().stroke(Color(.tertiarySystemFill), lineWidth: 7)
                 Circle()
-                    .trim(from: 0, to: CGFloat(min(max(pct, 0), 100)) / 100)
+                    .trim(from: 0, to: filled ? CGFloat(min(max(pct, 0), 100)) / 100 : 0)
                     .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text("%\(pct)")
                     .font(.system(size: 13, weight: .bold).monospacedDigit())
                     .minimumScaleFactor(0.7)
+                    .countUp(Double(pct))
             }
             .frame(width: 58, height: 58)
+            .onAppear { withAnimation(.easeOut(duration: 0.8).delay(0.1)) { filled = true } }
+            .animation(.smooth, value: pct)
             .padding(3)
             HStack(spacing: 6) {
                 Circle().fill(info.cats.first.map { Color(hex: $0.color) } ?? .gray).frame(width: 8, height: 8)

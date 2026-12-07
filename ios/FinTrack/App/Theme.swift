@@ -107,7 +107,7 @@ struct IconBadge: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(color.opacity(0.16))
+            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(color.opacity(0.14))
             if let emoji {
                 Text(emoji).font(.system(size: size * 0.5))
             } else {
@@ -230,4 +230,54 @@ enum WebLinks {
     static let register = base.appendingPathComponent("register")
     static let cardCalendar = base.appendingPathComponent("kart-takvimi")
     static let payments = base.appendingPathComponent("payments")
+}
+
+
+// MARK: Hareket (web AnimatedNumber, chart-reveal, SmoothHeight)
+
+extension View {
+    /// Tutar değişince rakamlar yuvarlanarak geçer (web AnimatedNumber)
+    func countUp(_ value: Double) -> some View {
+        contentTransition(.numericText(value: value))
+            .animation(.smooth(duration: 0.6), value: value)
+    }
+
+    /// İlk görünüşte hafif yükselerek belirir (web .chart-reveal: 0.5 sn, 10 px)
+    func reveal(delay: Double = 0) -> some View { modifier(Reveal(delay: delay)) }
+}
+
+private struct Reveal: ViewModifier {
+    let delay: Double
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 10)
+            .onAppear {
+                guard !shown else { return }
+                withAnimation(.easeOut(duration: 0.5).delay(delay)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    /// Grafik soldan sağa çizilerek belirir (web net varlık çizgi animasyonu)
+    func drawIn(duration: Double = 0.9) -> some View { modifier(DrawIn(duration: duration)) }
+}
+
+private struct DrawIn: ViewModifier {
+    let duration: Double
+    @State private var drawn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .mask { Rectangle().scaleEffect(x: drawn || reduceMotion ? 1 : 0.001, anchor: .leading) }
+            .onAppear {
+                guard !drawn else { return }
+                withAnimation(.easeOut(duration: duration).delay(0.15)) { drawn = true }
+            }
+    }
 }

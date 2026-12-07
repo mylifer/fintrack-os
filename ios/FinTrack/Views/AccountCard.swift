@@ -34,7 +34,8 @@ struct AccountCardView: View {
         let color = Color(hex: account.color)
         CardShell(background: LinearGradient(colors: [color, color.opacity(0.8)],
                                              startPoint: .topLeading, endPoint: .bottomTrailing)) {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                AccountAvatar(account: account, size: 28)
                 Text(account.name).font(.headline).lineLimit(1)
                 Spacer(minLength: 4)
                 Text(account.type.cardLabel).font(.subheadline).opacity(0.85).fixedSize()
@@ -44,6 +45,7 @@ struct AccountCardView: View {
             Text(Fmt.currency(balance, account.currency))
                 .font(.system(size: 30, weight: .bold).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.5)
+                .countUp(balance)
         }
         .accessibilityElement(children: .combine)
     }
@@ -76,6 +78,7 @@ struct TotalCardView: View {
             Text(Fmt.currency(model.netWorth))
                 .font(.system(size: 30, weight: .bold).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.5)
+                .countUp(model.netWorth)
         }
         .accessibilityElement(children: .combine)
     }
