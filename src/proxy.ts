@@ -238,7 +238,8 @@ export const config = {
   matcher: [
     // sw.js ve manifest.webmanifest auth DIŞINDA: tarayıcı manifest'i cookie'siz
     // çeker, SW güncelleme kontrolü de oturum süresinden bağımsız çalışmalı.
-    // İkisi de statik/duyarsız içerik — auth gerektirmez.
-    '/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // İkisi de statik/duyarsız içerik — auth gerektirmez. /api/version yalnız
+    // yayındaki commit kimliğini döner (depo herkese açık); oturumsuz da çalışmalı.
+    '/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|api/version$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }
