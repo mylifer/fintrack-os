@@ -11,11 +11,12 @@ import { expandByCategory } from '@/lib/utils/categorySplits'
 import { baseAmount } from '@/lib/utils/fx'
 import { toMajor, toMinor } from '@/lib/utils/money'
 import { useAccountPalette } from '@/lib/hooks/useAccountPalette'
+import { AccountBalanceChart } from './AccountBalanceChart'
 import type { Account, Transaction } from '@/types'
 
 /* ── Hesap detayının içgörü sütunu ──────────────────────────────────────────
-   Seçili dönemde para nereye gitti, harcama zamana nasıl yayıldı, hangi
-   taksitler sürüyor. ≥ 1760 px ekranda işlem tablosunun sağında tek sütun;
+   Hesabın bakiye grafiği (AccountBalanceChart), seçili dönemde para nereye
+   gitti, harcama zamana nasıl yayıldı, hangi taksitler sürüyor. ≥ 1760 px ekranda işlem tablosunun sağında tek sütun;
    daha dar ekranda tablonun altında (lg ve üstü üç kart yan yana, telefonda
    alt alta). İlk sürümü bad7067'de eklenmiş, #90'da tasarım denemesi geri
    alınırken silinmişti; kullanıcının isteğiyle bugünkü koda uyarlanarak geri
@@ -177,7 +178,12 @@ export function AccountInsights({
   const card = 'rounded-3xl border border-border/70 bg-card p-5'
 
   return (
-    <aside className="grid min-w-0 grid-cols-1 items-start gap-4 lg:max-[1759px]:grid-cols-2" aria-label="Hesap içgörüleri">
+    /* Sütun akışı (CSS columns): kartlar boy farkı ne olursa olsun alt alta
+       dizilir. Izgara (grid) her satırı en uzun kart kadar yapıyor, kısa kartın
+       altında boşluk kalıyordu (kullanıcı, Ara 2026, MacBook). */
+    <aside className="min-w-0 gap-4 lg:max-[1759px]:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid" aria-label="Hesap içgörüleri" data-testid="account-insights">
+      <AccountBalanceChart account={account} accountTxs={accountTxs} />
+
       <section className={card} aria-labelledby="ins-cat">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="ins-cat" className="text-base font-bold">Nereye gitti?</h2>
