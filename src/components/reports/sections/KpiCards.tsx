@@ -6,10 +6,19 @@ import { Card, CardContent } from '@/components/ui/card'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { isPrincipalMoveTx } from '@/lib/utils/calculations'
 import type { Transaction } from '@/types'
+import type { PeriodChange } from '@/lib/inflation'
+
+export interface KpiCompare {
+  label: string
+  income: PeriodChange
+  expense: PeriodChange
+  net: PeriodChange
+  prevRate: number | null
+}
 
 /* ── KPI Cards ─────────────────────────────────────────────────────── */
 export function KpiCards({
-  isLoading, filteredTxs, kpi, incomeTotal, netTotal, rateTotal, includeInvestmentIncome, fundPeriodNet,
+  isLoading, filteredTxs, kpi, incomeTotal, netTotal, rateTotal, includeInvestmentIncome, fundPeriodNet, compare,
 }: {
   isLoading: boolean
   filteredTxs: Transaction[]
@@ -19,6 +28,8 @@ export function KpiCards({
   rateTotal: number
   includeInvestmentIncome: boolean
   fundPeriodNet: number
+  /** Karşılaştırma dönemine göre nominal ve enflasyondan arındırılmış değişim */
+  compare?: KpiCompare | null
 }) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
@@ -50,12 +61,14 @@ export function KpiCards({
               return `${n} işlem`
             })()}
             color="ok"
+            change={compare ? <ChangeLine label={compare.label} change={compare.income} /> : undefined}
           />
           <KPICard
             label="Toplam Gider"
             value={<AnimatedNumber value={kpi.expense} format={formatCurrency} />}
             sub={`${filteredTxs.filter(t => t.type === 'expense' && !isPrincipalMoveTx(t)).length} işlem`}
             color="danger"
+            change={compare ? <ChangeLine label={compare.label} change={compare.expense} upIsBad /> : undefined}
           />
           <KPICard
             label="Net Tasarruf"
@@ -63,6 +76,7 @@ export function KpiCards({
             sub={netTotal >= 0 ? 'Pozitif birikim' : 'Açık var'}
             prefix={netTotal >= 0 ? '+' : '−'}
             color={netTotal >= 0 ? 'ok' : 'danger'}
+            change={compare ? <ChangeLine label={compare.label} change={compare.net} /> : undefined}
           />
           <KPICard
             label="Tasarruf Oranı"
@@ -70,6 +84,9 @@ export function KpiCards({
             sub={rateTotal >= 20 ? 'Hedefin üstünde' : rateTotal > 0 ? 'Geliştirilebilir' : 'Gelir eksik'}
             prefix={rateTotal < 0 ? '−' : ''}
             color={rateTotal >= 20 ? 'ok' : rateTotal >= 0 ? 'neutral' : 'danger'}
+            change={compare && compare.prevRate !== null
+              ? <span>önceki %{compare.prevRate.toFixed(1)} · oran, enflasyondan etkilenmez</span>
+              : undefined}
           />
         </>
       )}
@@ -77,12 +94,30 @@ export function KpiCards({
   )
 }
 
+const fmtPct = (v: number) => `${v >= 0 ? '+' : '−'}%${Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0)}`
+
+/** "önceki döneme göre +%35 · gerçekte +%2" — gerçek: önceki dönemin tutarı
+ *  bu dönemin parasına çevrilmiş haliyle kıyas (bkz. lib/inflation). */
+function ChangeLine({ label, change, upIsBad = false }: { label: string; change: PeriodChange; upIsBad?: boolean }) {
+  if (change.nominal === null) return null
+  const tone = (v: number) => ((v > 0) !== upIsBad ? 'text-green-600' : 'text-destructive')
+  return (
+    <span data-testid="kpi-change">
+      {label} <span className={`tabular-nums ${tone(change.nominal)}`}>{fmtPct(change.nominal)}</span>
+      {change.real !== null && (
+        <> · gerçekte <span className={`tabular-nums ${tone(change.real)}`}>{fmtPct(change.real)}</span></>
+      )}
+    </span>
+  )
+}
+
 function KPICard({
-  label, value, sub, prefix = '', color = 'neutral',
+  label, value, sub, prefix = '', color = 'neutral', change,
 }: {
   label: string
   value: ReactNode
   sub?: string
+  change?: ReactNode
   prefix?: string
   color?: 'ok' | 'danger' | 'neutral'
 }) {
@@ -95,6 +130,7 @@ function KPICard({
           {prefix}{value}
         </div>
         {sub && <div className="text-xs text-muted-foreground mt-1.5 font-medium">{sub}</div>}
+        {change && <div className="text-xs text-muted-foreground mt-1">{change}</div>}
       </CardContent>
     </Card>
   )

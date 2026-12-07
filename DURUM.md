@@ -250,6 +250,17 @@ geçiş 2,8 → 1 sn. Kalan süre çoğunlukla React çizimi (Radix Select, sana
 **#158 — Net varlık grafiğine "3 Aylık"** — Ana sayfadaki net varlık
 grafiğinin aralıkları: Haftalık, Aylık, 3 Aylık (son 91 gün), Yıllık, Tümü.
 
+**Enflasyon (#161, kullanıcı seçimi A)** — Ana sayfa net varlık grafiğine
+soluk kesik "Bugünün parasıyla" çizgisi, başlığa "enflasyondan arındırılmış"
+değişim, altına açıklama satırı. Raporlar KPI kartlarına karşılaştırma
+dönemine göre değişim + "gerçekte" (önceki dönem tutarı bu dönemin parasına
+çevrilir; iki dönemin orta günü arasındaki TÜFE). Tasarruf oranı enflasyondan
+etkilenmez, yalnız önceki oran yazılır. Kod: `src/lib/inflation/`.
+
+**Logo çerçevesi (#160)** — `LogoTile` logonun kenar piksellerini okur
+(`src/lib/colors/logoEdge.ts`): saydam kenarda zemin yok, tek renk kenarda
+zemin o renk, okunamazsa beyaz.
+
 **Menü sadeleştirme reddedildi (6 Ara 2026):** Raporlar + İstatistikler ve
 Tekrarlayan + Abonelikler birleştirmesi için A/B/C örnekleri gösterildi;
 kullanıcı "mevcut haliyle kalsın dokunma" dedi. Menü yapısı yeniden önerilmez.
@@ -270,8 +281,11 @@ içgörü sütunu ve widget'lar (#108 – #110).
   Ayarlar → Bildirimler'de aç/kapat + deneme. iPhone'da ana ekrana ekli
   uygulama şart. Kurulumdan sonra gerçek telefonda deneme bildirimi
   doğrulanmadı — doğrulanınca bu madde silinir.
-- **Enflasyon görünümü:** A/B/C örnekleri gönderildi (öneri A), kullanıcı
-  seçimi bekleniyor. Seçim gelmeden kodlanmaz.
+- **TÜFE verisi aylık güncellenir:** `src/lib/inflation/tufe-data.ts` (kaynak
+  TCMB Tüketici Fiyatları sayfası; TÜİK her ayın 3'ünde açıklar). Yeni ayın
+  aylık % değeri dizinin sonuna eklenir, `TUFE_LAST` güncellenir. Güncellenmezse
+  özellik bozulmaz: yeni aylar son açıklanan aya eşitlenir, "gerçekte" ilgili
+  kıyaslarda gizlenir ve grafik altı "TÜFE <ay>'a kadar" der.
 - Taksitli iade onarımı: yok. Kullanıcı taksitli iade onarımını 5 Aralık'ta çalıştırdı ve
   "sorun kalmadı" dedi: kart limiti bankayla tutuyor. Tarama çıktısı ve son
   limit rakamı paylaşılmadı; 3,25 TL'lik kalan farkın da kapandığı bu

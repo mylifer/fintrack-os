@@ -202,7 +202,6 @@ export function useNotifications(): AppNotification[] {
   const dayTick      = useNotificationsStore(s => s.dayTick)
   return useMemo(
     () => cachedNotifications([recurring, transactions, accounts, debts, plans, occurrences, budgets, categories, dayTick]),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [recurring, transactions, accounts, debts, plans, occurrences, budgets, categories, dayTick],
   )
 }
