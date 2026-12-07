@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { useCountUp } from '@/lib/hooks/useCountUp'
 import { PriceHistoryChart } from '@/components/investments/LazyCharts'
-import type { BuyPoint } from '@/components/investments/PriceHistoryChart'
+import type { BuyPoint, ChartRange } from '@/components/investments/PriceHistoryChart'
 import { GOLD_GRAMS } from '@/store/investment.store'
 import { tefasAsset, tefasCodesIn } from '@/lib/tefas'
 import { marketAssetsIn, marketSymbol } from '@/lib/market'
@@ -39,8 +39,10 @@ interface ChartGroup {
 
 export function ClassicView({
   rows, transactions, prices, fundPrices, sort, totalValue, totalCost, totalTax, onBuy, onSell,
-  totalPnl: pnlProp, totalPnlPct: pnlPctProp, pnlLabel = 'Kar / Zarar', pnlPctLabel = 'K/Z %',
+  totalPnl: pnlProp, totalPnlPct: pnlPctProp, pnlLabel = 'Kar / Zarar', pnlPctLabel = 'K/Z %', chartRange,
 }: {
+  /** Sayfanın dönem filtresi — fiyat grafikleri bu aralığı çizer. */
+  chartRange?:  ChartRange
   rows:         AssetRow[]
   transactions: InvestmentTransaction[]
   prices:       PriceData | null
@@ -243,6 +245,7 @@ export function ClassicView({
               buyPoints={g.buyPoints}
               qtyTimeline={g.qtyTimeline}
               cashFlows={g.cashFlows}
+              range={chartRange}
             />
           ))}
         </div>

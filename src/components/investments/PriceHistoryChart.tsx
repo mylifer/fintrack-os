@@ -116,6 +116,29 @@ interface Props {
   defaultPeriod?:   Period
   /** Pozisyon tamamen satıldı: başlıkta ₺0 yerine "Pozisyon kapandı" yazılır. */
   closed?:          boolean
+  /** Sayfanın dönem filtresi. Verilirse grafiğin kendi dönem düğmeleri gizlenir
+   *  ve grafik bu aralığı çizer; 'all' = ilk alımdan bugüne. */
+  range?:           ChartRange
+}
+
+export type ChartRange = { from: string; to: string } | 'all'
+
+const DAY_MS = 86_400_000
+
+function shiftDate(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Dış aralığın uzunluğuna göre eksen biçimi için en yakın iç dönem. */
+function periodForSpan(from: string, to: string): Period {
+  const days = (Date.parse(to) - Date.parse(from)) / DAY_MS
+  if (days <= 10) return '1H'
+  if (days <= 45) return '1A'
+  if (days <= 120) return '3A'
+  if (days <= 400) return '1Y'
+  return 'MAX'
 }
 
 // ── Chart data row ─────────────────────────────────────────────────
@@ -149,7 +172,7 @@ interface ChartRow {
 
 export function PriceHistoryChart({
   asset, fundCode, label, currentValue, currentPrice, currentPrevPrice, buyPoints = [], qtyTimeline = [], cashFlows = NO_FLOWS,
-  defaultPeriod = '3A', closed = false,
+  defaultPeriod = '3A', closed = false, range,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [chartW, setChartW] = useState(400)
@@ -166,7 +189,19 @@ export function PriceHistoryChart({
   }, [])
 
   // ── Period ──────────────────────────────────────────────────────
-  const [period, setPeriod] = useState<Period>(defaultPeriod)
+  const [ownPeriod, setPeriod] = useState<Period>(defaultPeriod)
+  // Sayfa aralığı (varsa) iç dönemi ezer; 'all' MAX gibi davranır.
+  // Ebeveyn her render'da yeni nesne verebilir: kimlik dizgelere bağlanır.
+  const fixedFrom = range && range !== 'all' ? range.from : null
+  const fixedTo   = range && range !== 'all' ? range.to : null
+  const fixed = useMemo(
+    () => (fixedFrom && fixedTo ? { from: fixedFrom, to: fixedTo } : null),
+    [fixedFrom, fixedTo],
+  )
+  const period: Period = range === 'all' ? 'MAX' : fixed ? periodForSpan(fixed.from, fixed.to) : ownPeriod
+  const todayLocal = today()
+  // Aralık geçmişte bittiyse canlı fiyat/değer yerine aralık sonundaki kapanış gösterilir.
+  const endsInPast = !!fixed && fixed.to < todayLocal
 
   // İlk hareket (ilk alım) tarihi — qtyTimeline artan sıralı, ilk elemanı ilk
   // işlemdir; boşsa buyPoints tarihlerinin en küçüğüne düşülür.
@@ -180,12 +215,15 @@ export function PriceHistoryChart({
   // böylece alım öncesi boş (portföy = 0) bölge çizilmez. İlk alım bilinmiyorsa
   // 1095 günlük geri-bakışa düşülür.
   const fetchFrom = useMemo(() => {
+    // Dış aralık: başlangıçtan önceki son kapanış dayanak olsun diye birkaç gün
+    // (hafta sonu/tatil payı) geriden istenir; fazlası chartData'da kırpılır.
+    if (fixed) return shiftDate(fixed.from, -10)
     if (period === 'MAX' && firstActivityDate) return firstActivityDate
     const days = PERIODS.find(p => p.key === period)!.days
     const d = new Date()
     d.setUTCDate(d.getUTCDate() - days)
     return d.toISOString().split('T')[0]
-  }, [period, firstActivityDate])
+  }, [period, firstActivityDate, fixed])
 
   // NOT: Alım işaretçileri buradan değil, chartData hesaplandıktan sonra
   // en yakın satıra tutturularak (buyMarkers) türetilir — alım tarihi seride
@@ -249,8 +287,15 @@ export function PriceHistoryChart({
     // seri (fawazahmed spot türevi / TEFAS) ile canlı kaynak (Kapalıçarşı,
     // ziynet premium'lu store değeri) farklı fiyat evrenleri: karışım son
     // noktada her gün suni sıçrama ve tooltip'te sahte günlük % üretiyordu.
-    const rows = priceHistory.map(p => ({ date: p.date, price: p.price, value: portfolioAt(p.date, p.price) }))
-    if (!rows.some(r => r.date === todayStr)) {
+    let points = priceHistory
+    if (fixed) {
+      // Aralık içi kapanışlar + başlangıçtan önceki son kapanış (dönem dayanağı)
+      const before = points.filter(p => p.date < fixed.from)
+      const inside = points.filter(p => p.date >= fixed.from && p.date <= fixed.to)
+      points = before.length ? [before[before.length - 1], ...inside] : inside
+    }
+    const rows = points.map(p => ({ date: p.date, price: p.price, value: portfolioAt(p.date, p.price) }))
+    if ((!fixed || fixed.to >= todayStr) && !rows.some(r => r.date === todayStr)) {
       rows.push({ date: todayStr, price: anchorPrice, value: currentValue })
     }
 
@@ -296,22 +341,24 @@ export function PriceHistoryChart({
       }
       return base
     })
-  }, [priceHistory, currentValue, currentPrice, currentPrevPrice, qtyTimeline, closed])
+  }, [priceHistory, currentValue, currentPrice, currentPrevPrice, qtyTimeline, closed, fixed])
 
   // Her alımı grafikteki ilk >= tarihli satıra tuttur; satır yoksa son satıra.
   // Böylece tarihi seride birebir olmayan alımlar da işaretçi alır.
   const buyMarkers = useMemo(() => {
     const map = new Map<string, BuyPoint[]>()
     if (!chartData.length) return map
+    const first = chartData[0].date
     for (const bp of buyPoints) {
       if (bp.date < fetchFrom) continue
+      if (fixed && (bp.date <= first || bp.date > fixed.to)) continue
       const row = chartData.find(r => r.date >= bp.date) ?? chartData[chartData.length - 1]
       const arr = map.get(row.date)
       if (arr) arr.push(bp)
       else map.set(row.date, [bp])
     }
     return map
-  }, [buyPoints, fetchFrom, chartData])
+  }, [buyPoints, fetchFrom, chartData, fixed])
 
   // MAX'ta seri iki yıldan kısaysa (kapanan pozisyonlar çoğu zaman öyle)
   // yalnız yıl yazmak eksende "2026 2026 2026…" tekrarı yapıyordu: ay + yıl.
@@ -370,7 +417,8 @@ export function PriceHistoryChart({
   const periodResult = lastRow && currentValue !== undefined ? pnlUntil(lastRow) : null
   const up = (periodResult?.pnl ?? 0) >= 0
 
-  const lastRaw  = currentPrice || chartData[chartData.length - 1]?.realRawPrice
+  const lastRaw  = (endsInPast ? undefined : currentPrice) || chartData[chartData.length - 1]?.realRawPrice
+  const shownValue = endsInPast ? lastRow?.realValue : currentValue
   const firstRaw = chartData[0]?.realRawPrice
   const rawPct   = firstRaw && lastRaw ? ((lastRaw - firstRaw) / firstRaw) * 100 : null
   const rawUp    = rawPct !== null && rawPct >= 0
@@ -389,12 +437,12 @@ export function PriceHistoryChart({
 
           {closed ? (
             <div className="text-sm font-semibold text-muted-foreground leading-none">Pozisyon kapandı</div>
-          ) : currentValue !== undefined ? (
+          ) : shownValue !== undefined ? (
             /* Sabit 22px dar kolonda tutarı kırpıyordu — bkz. globals.css .kpi-value */
             /* Bakiye kısaltılmaz: kuruşuna kadar tam yazılır (formatCurrency).
                Uzun tutarlar 13cqi clamp'i ile kart genişliğine göre küçülür. */
             <div className="text-[clamp(0.8125rem,13cqi,1.375rem)] font-black tabular tracking-tight text-foreground leading-none">
-              {formatCurrency(currentValue)}
+              {formatCurrency(shownValue)}
             </div>
           ) : loading ? (
             <div className="h-7 w-28 bg-muted rounded animate-pulse" />
@@ -409,8 +457,8 @@ export function PriceHistoryChart({
           )}
         </div>
 
-        {/* Period selector */}
-        <div className="flex gap-px flex-shrink-0 mt-0.5">
+        {/* Period selector — sayfa filtresi varken gizli */}
+        {!range && <div className="flex gap-px flex-shrink-0 mt-0.5">
           {PERIODS.map(p => (
             <button
               key={p.key}
@@ -423,7 +471,7 @@ export function PriceHistoryChart({
               {p.key}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
       {/* ── Legend ────────────────────────────────────────────────── */}

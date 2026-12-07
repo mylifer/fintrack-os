@@ -298,7 +298,10 @@ dönem sonu − dönem başı − alımlar + satışlar, yüzde Modified Dietz
 canlı önceki kapanışla. Ziynet altınları gram serisi × bugünkü işçilik oranıyla.
 Geçmiş dönemde satırlar dönem sonunda elde olanlar; işlem geçmişi, Kapanan
 Pozisyonlar ve Getiri paneli de döneme göre. Stopaj ve "Bugün" canlı kalır;
-XIRR tanımı gereği tüm zamanlar.
+XIRR tanımı gereği tüm zamanlar. Varlık fiyat grafikleri de (Klasik, Konsol,
+Odak) sayfa filtresini izler: `PriceHistoryChart`'a `range` verilir, kendi
+1H/1A/3A düğmeleri gizlenir; Tüm Zamanlar = ilk alımdan bugüne. Kapanan
+Pozisyonlar grafiği kendi düğmeleriyle kalır.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

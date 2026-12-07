@@ -30,6 +30,7 @@ import { AllocationView } from './views/AllocationView'
 import { FocusView }      from './views/FocusView'
 import { usePeriodStats, applyPeriodToRows } from './usePeriodStats'
 import type { AssetPeriodStats } from './period'
+import type { ChartRange } from '@/components/investments/PriceHistoryChart'
 import { format, startOfMonth } from 'date-fns'
 import { formatDateShort, formatPeriodLabel, getPeriodRangeAt, today } from '@/lib/utils/date'
 import type { InvestmentTransaction, PeriodType } from '@/types'
@@ -104,6 +105,8 @@ export function InvestmentBoard() {
     ? { from: customFrom || format(startOfMonth(new Date()), 'yyyy-MM-dd'), to: customTo || todayStr }
     : getPeriodRangeAt(periodType, periodOffset)
   const isAllTime = !customActive && periodType === 'all'
+  // Varlık grafikleri de sayfa filtresini izler (kendi dönem düğmeleri gizlenir)
+  const chartRange: ChartRange = isAllTime ? 'all' : { from, to }
   const endsInPast = !isAllTime && to < todayStr
   const periodLabel = customActive
     ? `${formatDateShort(from)} – ${formatDateShort(to)}`
@@ -363,10 +366,10 @@ export function InvestmentBoard() {
             prices={prices} fundPrices={fundPrices} sort={sort}
             totalValue={totalValue} totalCost={totalCost} totalTax={totalTax}
             totalPnl={totalPnl} totalPnlPct={totalPnlPct} pnlLabel={pnlLabel} pnlPctLabel={pnlPctLabel}
-            onBuy={openBuy} onSell={openSell}
+            onBuy={openBuy} onSell={openSell} chartRange={chartRange}
           />
         ) : view === 'console' ? (
-          <ConsoleView rows={rows} transactions={transactions} query={query} sort={sort} onSort={setSort} />
+          <ConsoleView rows={rows} transactions={transactions} query={query} sort={sort} onSort={setSort} chartRange={chartRange} />
         ) : view === 'grouped' ? (
           <GroupedView
             rows={rows} transactions={transactions} query={query} sort={sort} onSort={setSort}
@@ -383,6 +386,7 @@ export function InvestmentBoard() {
             query={query} sort={sort}
             onEditTx={openEdit}
             onDeleteTx={removeTransaction}
+            chartRange={chartRange}
           />
         )}
 

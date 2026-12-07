@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { formatCurrency } from '@/lib/utils/currency'
 import { Highlight } from '@/components/ui/BoardBits'
 import { PriceHistoryChart } from '@/components/investments/LazyCharts'
-import type { BuyPoint } from '@/components/investments/PriceHistoryChart'
+import type { BuyPoint, ChartRange } from '@/components/investments/PriceHistoryChart'
 import { TransactionTable } from '../TransactionTable'
 import { ClassDot, DayCell, Sparkline } from '../bits'
 import { qtyTimelineFor } from '../timeline'
@@ -26,8 +26,9 @@ import type { Account, InvestmentTransaction, TefasFundPrice } from '@/types'
 const SPARK_DAYS = 30
 
 export function FocusView({
-  rows, transactions, fundPrices, accounts, query, sort, onEditTx, onDeleteTx,
+  rows, transactions, fundPrices, accounts, query, sort, onEditTx, onDeleteTx, chartRange,
 }: {
+  chartRange?:  ChartRange
   rows:         AssetRow[]
   transactions: InvestmentTransaction[]
   fundPrices:   Record<string, TefasFundPrice>
@@ -174,6 +175,7 @@ export function FocusView({
           buyPoints={buyPoints}
           qtyTimeline={qtyTimelineFor(active.asset, transactions)}
           cashFlows={cashFlowsOf(assetTxs)}
+          range={chartRange}
         />
 
         {/* Yalnızca bu varlığın işlemleri */}

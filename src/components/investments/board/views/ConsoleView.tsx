@@ -11,7 +11,7 @@ import { cashFlowsOf } from '@/lib/utils/period-pnl'
 import { useHistories, daysAgo, histKey } from '../useAssetHistory'
 import { chartGroupOf } from '../shared'
 import type { InvestmentTransaction } from '@/types'
-import type { BuyPoint } from '@/components/investments/PriceHistoryChart'
+import type { BuyPoint, ChartRange } from '@/components/investments/PriceHistoryChart'
 
 /* ── Konsol ──────────────────────────────────────────────────────────────────
  * Tek yoğun tablo; grafik duvarı yok. Her satırda 30 günlük fiyat eğrisi ve pay
@@ -22,8 +22,9 @@ import type { BuyPoint } from '@/components/investments/PriceHistoryChart'
 const SPARK_DAYS = 30
 
 export function ConsoleView({
-  rows, transactions, query, sort, onSort,
+  rows, transactions, query, sort, onSort, chartRange,
 }: {
+  chartRange?:  ChartRange
   rows:         AssetRow[]
   transactions: InvestmentTransaction[]
   query:        string
@@ -78,6 +79,7 @@ export function ConsoleView({
               return (
                 <FragmentRow
                   key={r.asset}
+                  chartRange={chartRange}
                   row={r}
                   open={open}
                   query={query}
@@ -95,8 +97,9 @@ export function ConsoleView({
 }
 
 function FragmentRow({
-  row: r, open, query, spark, transactions, onToggle,
+  row: r, open, query, spark, transactions, onToggle, chartRange,
 }: {
+  chartRange?:  ChartRange
   row:          AssetRow
   open:         boolean
   query:        string
@@ -172,6 +175,7 @@ function FragmentRow({
               buyPoints={buyPoints}
               qtyTimeline={qtyTimeline}
               cashFlows={cashFlows}
+              range={chartRange}
             />
           </td>
         </tr>
