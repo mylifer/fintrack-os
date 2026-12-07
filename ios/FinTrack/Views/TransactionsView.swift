@@ -139,8 +139,8 @@ struct TransactionsView: View {
     private var exportList: [Transaction] {
         let match = TxSearch.matcher(query, categories: model.categories, accounts: model.accounts, people: model.people)
         let range = period.range()
-        return model.transactions.filter {
-            (range.map { r in DateUtil.isInRange($0.date, r.from, r.to) } ?? true) && filter.matches($0) && match($0)
+        return model.transactions.filter { t in
+            (range.map { r in DateUtil.isInRange(t.date, r.from, r.to) } ?? true) && filter.matches(t) && match(t)
         }
     }
 
