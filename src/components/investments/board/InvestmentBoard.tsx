@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Header } from '@/components/layout/Header'
+import { PeriodTabs } from '@/components/ui/PeriodTabs'
 import { SelectField } from '@/components/ui/Select'
 import { BuySellModal } from '@/components/investments/BuySellModal'
 import { useAccountStore, useInvestmentStore } from '@/store'
@@ -27,7 +28,11 @@ import { ConsoleView }    from './views/ConsoleView'
 import { GroupedView }    from './views/GroupedView'
 import { AllocationView } from './views/AllocationView'
 import { FocusView }      from './views/FocusView'
-import type { InvestmentTransaction } from '@/types'
+import { usePeriodStats, applyPeriodToRows } from './usePeriodStats'
+import type { AssetPeriodStats } from './period'
+import { format, startOfMonth } from 'date-fns'
+import { formatDateShort, formatPeriodLabel, getPeriodRangeAt, today } from '@/lib/utils/date'
+import type { InvestmentTransaction, PeriodType } from '@/types'
 
 /* ── Yatırım tahtası ─────────────────────────────────────────────────────────
  * Liste sayfalarının tahta kalıbı (board-pages-pattern) buraya taşındı: kabuk
@@ -83,6 +88,27 @@ export function InvestmentBoard() {
 
   const holdings = getHoldings()
 
+  // ── Dönem filtresi (Ana Sayfa'daki gibi; sayfaya özel, global dönemi
+  // değiştirmez). Her açılışta "Tüm Zamanlar": sayfanın bilinen hali — değer −
+  // maliyet. Başka bir dönem seçilince tüm K/Z'ler o dönemin getirisi olur
+  // (bkz. period.ts), değer/maliyet dönem sonuna göre, işlem geçmişi döneme süzülür.
+  const [periodType, setPeriodType] = useState<PeriodType>('all')
+  const [navState, setNavState] = useState<{ type: PeriodType; offset: number }>({ type: 'all', offset: 0 })
+  const periodOffset = navState.type === periodType ? navState.offset : 0
+  const setPeriodOffset = (offset: number) => setNavState({ type: periodType, offset })
+  const [customActive, setCustomActive] = useState(false)
+  const [customFrom, setCustomFrom] = useState('')
+  const [customTo, setCustomTo] = useState('')
+  const todayStr = today()
+  const { from, to } = customActive
+    ? { from: customFrom || format(startOfMonth(new Date()), 'yyyy-MM-dd'), to: customTo || todayStr }
+    : getPeriodRangeAt(periodType, periodOffset)
+  const isAllTime = !customActive && periodType === 'all'
+  const endsInPast = !isAllTime && to < todayStr
+  const periodLabel = customActive
+    ? `${formatDateShort(from)} – ${formatDateShort(to)}`
+    : formatPeriodLabel(periodType, periodOffset)
+
   // Fon şeridi yalnız AKTİF alanın fonlarını/hisselerini göstersin — fundPrices
   // tek sözlük ve alan değiştikçe birikiyor. Anahtarlar: fon kodu + tam hisse/kripto varlığı.
   const wsFundCodes = useMemo(
@@ -93,10 +119,33 @@ export function InvestmentBoard() {
     [transactions],
   )
 
-  const allRows = useMemo(
+  const liveRows = useMemo(
     () => buildRows(holdings, transactions, prices, fundPrices),
     [holdings, transactions, prices, fundPrices],
   )
+
+  const period = usePeriodStats({
+    enabled: !isAllTime,
+    transactions, prices, fundPrices, from, to, todayStr,
+    liveDaily: !customActive && periodType === 'daily' && periodOffset === 0,
+  })
+
+  // Satırlar: Tüm Zamanlar'da canlı; dönemde K/Z alanları dönem getirisi.
+  // Geçmişte biten dönemde dönem sonunda elde olan varlıklar, o günkü
+  // miktar ve fiyatla (günlük değişim orada anlamsız → null).
+  const allRows = useMemo(() => {
+    if (isAllTime) return liveRows
+    const pastTxs = transactions.filter(t => t.date <= to)
+    const pastRow = (st: AssetPeriodStats) => {
+      const [row] = buildRows([{
+        asset: st.asset, quantity: st.qtyEnd, avgCostPerUnit: st.costEnd / st.qtyEnd, totalCost: st.costEnd,
+        currentPrice: st.priceEnd, currentValue: st.valueEnd, pnl: st.pnl, pnlPercent: st.pnlPct ?? 0,
+      }], pastTxs, prices, fundPrices)
+      const live = liveRows.find(r => r.asset === st.asset)
+      return { ...row, dayPct: null, dayValue: null, hasPrices: true, unitPrice: live?.unitPrice ?? row.unitPrice }
+    }
+    return applyPeriodToRows(liveRows, period.stats, endsInPast, pastRow)
+  }, [isAllTime, liveRows, period.stats, endsInPast, transactions, to, prices, fundPrices])
 
   // Arama satırları SÜZER, tutarları değiştirmez: özet şeridi hep tüm portföyü
   // gösterir (aksi halde "toplam" aramaya göre oynardı).
@@ -111,42 +160,55 @@ export function InvestmentBoard() {
 
   // Fiyatı gelmeyen varlık toplamlara KATILMAZ: computeHoldings onu değer 0,
   // K/Z −maliyet sayar; eklenirse %100 zarar gibi görünürdü (ReturnsPanel ile aynı).
-  const pricedRows = allRows.filter(r => r.hasPrices)
-  const totalValue = pricedRows.reduce((s, r) => s + r.currentValue, 0)
-  const totalCost  = pricedRows.reduce((s, r) => s + r.totalCost, 0)
-  const totalPnl   = totalValue - totalCost
-  const totalPnlPct = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0
+  const pricedRows = liveRows.filter(r => r.hasPrices)
+  const liveValue  = pricedRows.reduce((s, r) => s + r.currentValue, 0)
+  const liveCost   = pricedRows.reduce((s, r) => s + r.totalCost, 0)
+  // Dönemde toplamlar dönem hesabından: dönem içinde tamamen satılanların
+  // gerçekleşen kârı da K/Z'ye girer (satırlarda görünmeseler de).
+  const totalValue = isAllTime ? liveValue : period.totals.value
+  const totalCost  = isAllTime ? liveCost  : period.totals.cost
+  const totalPnl   = isAllTime ? liveValue - liveCost : period.totals.pnl
+  const totalPnlPct = isAllTime ? (liveCost > 0 ? (totalPnl / liveCost) * 100 : 0) : (period.totals.pnlPct ?? 0)
 
   // Stopaj karşılığı — TEFAS fonlarının GERÇEKLEŞMEMİŞ kârı üzerinden, fon
   // bazında (bkz. lib/utils/fund-tax). Ayar kapalıyken 0'dır ve hiçbir satır
   // görünmez; toplam değer/maliyet/K-Z brüt kalmaya DEVAM eder — net yalnızca
   // ek bir okuma olarak gösterilir, mevcut sayıların anlamı değişmez.
-  const totalTax = useMemo(() => portfolioTax(allRows, fundTax), [allRows, fundTax])
+  // Stopaj bugün satılsa ödenecek tutardır — dönemden bağımsız, canlı satırlardan.
+  const totalTax = useMemo(() => portfolioTax(liveRows, fundTax), [liveRows, fundTax])
   const netAfterTax = totalValue - totalTax
 
   // Günlük değişim: yalnızca önceki kapanışı BİLİNEN varlıklardan toplanır;
   // bilinmeyenler 0 sayılmaz, tutar eksik kalmasın diye ayrıca sayılır.
-  const dayKnown  = allRows.filter(r => r.dayValue !== null)
+  const dayKnown  = liveRows.filter(r => r.dayValue !== null)
   const dayValue  = dayKnown.reduce((s, r) => s + (r.dayValue ?? 0), 0)
   const dayBase   = dayKnown.reduce((s, r) => s + (r.currentValue - (r.dayValue ?? 0)), 0)
   const dayPct    = dayBase > 0 ? (dayValue / dayBase) * 100 : null
-  const dayMissing = allRows.length - dayKnown.length
+  const dayMissing = liveRows.length - dayKnown.length
+
+  // İşlem geçmişi de seçili döneme süzülür
+  const periodTxs = useMemo(
+    () => (isAllTime ? transactions : transactions.filter(t => t.date >= from && t.date <= to)),
+    [isAllTime, transactions, from, to],
+  )
 
   const visibleTxs = useMemo(() => {
-    if (!tokens.length) return transactions
+    if (!tokens.length) return periodTxs
     const keep = new Set(rows.map(r => r.asset))
-    return transactions.filter(t => keep.has(t.asset)
+    return periodTxs.filter(t => keep.has(t.asset)
       || matchesTokens(assetMeta(t.asset, fundPrices).label, tokens)
       || matchesTokens(t.note ?? '', tokens))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [transactions, rows, query, fundPrices])
+  }, [periodTxs, rows, query, fundPrices])
 
   function openBuy()  { setEditingTx(null); setModalType('buy');  setModalOpen(true) }
   function openSell() { setEditingTx(null); setModalType('sell'); setModalOpen(true) }
   function openEdit(tx: InvestmentTransaction) { setEditingTx(tx); setModalOpen(true) }
 
   const activeView = INVESTMENTS_VIEWS.find(v => v.key === view)!
-  const hasPortfolio = allRows.length > 0 || totalCost > 0
+  const hasPortfolio = allRows.length > 0 || totalCost > 0 || (!isAllTime && period.stats.size > 0)
+  const pnlLabel = isAllTime ? 'Kar / Zarar' : 'Dönem K/Z'
+  const pnlPctLabel = isAllTime ? 'K/Z %' : 'Dönem K/Z %'
 
   return (
     <>
@@ -161,7 +223,24 @@ export function InvestmentBoard() {
         onRefresh={fetchPrices}
       />
 
-      <div className="p-6 flex flex-col gap-5 overflow-auto flex-1">
+      <PeriodTabs
+        value={periodType}
+        onChange={setPeriodType}
+        nav={customActive ? undefined : { offset: periodOffset, label: periodLabel, onChange: setPeriodOffset }}
+        custom={{
+          active: customActive,
+          from: customFrom,
+          to: customTo,
+          onActivate: () => { setCustomActive(true); setPeriodOffset(0) },
+          onExit: () => { setCustomActive(false); setPeriodOffset(0) },
+          onChange: ({ from: f, to: t }) => {
+            if (f !== undefined) setCustomFrom(f)
+            if (t !== undefined) setCustomTo(t)
+          },
+        }}
+      />
+
+      <div className="p-4 lg:p-6 flex flex-col gap-5 overflow-auto flex-1">
 
         {/* ── Özet şeridi ───────────────────────────────────────────
             Dört kart yerine tek şerit: aynı sayılar, dört kat az dikey alan —
@@ -171,12 +250,12 @@ export function InvestmentBoard() {
             <SumItem label="Toplam Değer" value={formatCurrency(totalValue)} strong />
             <SumItem label="Maliyet"      value={formatCurrency(totalCost)} />
             <SumItem
-              label="Kar / Zarar"
+              label={pnlLabel}
               value={(totalPnl >= 0 ? '+' : '−') + formatCurrency(Math.abs(totalPnl))}
               className={pnlColor(totalPnl)}
             />
             <SumItem
-              label="K/Z %"
+              label={pnlPctLabel}
               value={fmtPct(totalPnlPct)}
               className={pnlColor(totalPnl)}
             />
@@ -187,14 +266,14 @@ export function InvestmentBoard() {
                 note={`Stopaj karşılığı ${formatCurrency(totalTax)}`}
               />
             )}
-            <SumItem
+            {!endsInPast && <SumItem
               label="Bugün"
               value={dayPct === null ? '—' : `${(dayValue >= 0 ? '+' : '−')}${formatCurrency(Math.abs(dayValue))} · ${fmtPct(dayPct)}`}
               className={dayPct === null ? 'text-muted-foreground' : pnlColor(dayValue)}
               note={dayMissing > 0 ? `${dayMissing} varlıkta önceki kapanış yok` : undefined}
-            />
+            />}
             <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-              {allRows.length} varlık · {transactions.length} işlem
+              {allRows.length} varlık · {periodTxs.length} işlem
             </span>
           </div>
         )}
@@ -256,6 +335,16 @@ export function InvestmentBoard() {
           </div>
         </div>
 
+        {!isAllTime && (
+          <p className="text-xs text-muted-foreground -mt-2 px-1" data-testid="investment-period-note">
+            <span className="font-medium text-foreground">{periodLabel}:</span>{' '}
+            K/Z dönem içindeki değişimdir; alım ve satışlar kazanç sayılmaz.
+            {endsInPast ? ' Değer ve maliyet dönem sonuna göre.' : ''}
+            {period.loading && ' Geçmiş fiyatlar yükleniyor…'}
+            {period.missing > 0 && ` ${period.missing} varlıkta geçmiş fiyat bulunamadı; toplama katılmadı.`}
+          </p>
+        )}
+
         <p className="text-xs text-muted-foreground -mt-2 px-1">
           {activeView.hint}
           {query && ` · ${rows.length}/${allRows.length} varlık eşleşti`}
@@ -273,6 +362,7 @@ export function InvestmentBoard() {
             rows={rows} transactions={transactions}
             prices={prices} fundPrices={fundPrices} sort={sort}
             totalValue={totalValue} totalCost={totalCost} totalTax={totalTax}
+            totalPnl={totalPnl} totalPnlPct={totalPnlPct} pnlLabel={pnlLabel} pnlPctLabel={pnlPctLabel}
             onBuy={openBuy} onSell={openSell}
           />
         ) : view === 'console' ? (
@@ -305,10 +395,15 @@ export function InvestmentBoard() {
           query={query}
           onEditTx={openEdit}
           onDeleteTx={removeTransaction}
+          range={isAllTime ? null : { from, to }}
         />
 
-        {/* ── Getiri: gerçekleşen K/Z + XIRR — aramadan bağımsız, tüm portföy */}
-        <ReturnsPanel rows={allRows} transactions={transactions} fundPrices={fundPrices} />
+        {/* ── Getiri: gerçekleşen K/Z + XIRR — aramadan bağımsız, tüm portföy;
+            dönem seçiliyse dönemin satışları ve dönem K/Z'si */}
+        <ReturnsPanel
+          rows={liveRows} transactions={transactions} fundPrices={fundPrices}
+          period={isAllTime ? null : { from, to, label: periodLabel, stats: period.stats, pnl: period.totals.pnl }}
+        />
 
         {/* ── İşlem geçmişi ─────────────────────────────────────────
             Odak görünümü işlemleri kendi sağ panelinde varlık bazında

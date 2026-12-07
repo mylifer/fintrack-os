@@ -39,6 +39,7 @@ interface ChartGroup {
 
 export function ClassicView({
   rows, transactions, prices, fundPrices, sort, totalValue, totalCost, totalTax, onBuy, onSell,
+  totalPnl: pnlProp, totalPnlPct: pnlPctProp, pnlLabel = 'Kar / Zarar', pnlPctLabel = 'K/Z %',
 }: {
   rows:         AssetRow[]
   transactions: InvestmentTransaction[]
@@ -48,14 +49,19 @@ export function ClassicView({
   sort:         SortId
   totalValue:   number
   totalCost:    number
+  /** Dönem seçiliyse dönem K/Z'si; yoksa değer − maliyet. */
+  totalPnl?:    number
+  totalPnlPct?: number
+  pnlLabel?:    string
+  pnlPctLabel?: string
   /** TEFAS fonlarının gerçekleşmemiş kârı üzerindeki stopaj karşılığı; ayar
    *  kapalıyken 0 ve satır hiç görünmez (kartlar her hâlükârda BRÜT kalır). */
   totalTax:     number
   onBuy:        () => void
   onSell:       () => void
 }) {
-  const totalPnl    = totalValue - totalCost
-  const totalPnlPct = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0
+  const totalPnl    = pnlProp ?? totalValue - totalCost
+  const totalPnlPct = pnlPctProp ?? (totalCost > 0 ? (totalPnl / totalCost) * 100 : 0)
 
   const animTotalValue = useCountUp(totalValue)
   const animTotalCost  = useCountUp(totalCost)
@@ -197,12 +203,12 @@ export function ClassicView({
           <SumCard label="Toplam Değer"   value={formatCurrency(animTotalValue)} />
           <SumCard label="Toplam Maliyet" value={formatCurrency(animTotalCost)} />
           <SumCard
-            label="Kar / Zarar"
+            label={pnlLabel}
             value={(totalPnl >= 0 ? '+' : '−') + formatCompact(animTotalPnl)}
             color={totalPnl > 0 ? 'ok' : totalPnl < 0 ? 'danger' : 'neutral'}
           />
           <SumCard
-            label="K/Z %"
+            label={pnlPctLabel}
             value={(totalPnlPct >= 0 ? '+' : '') + totalPnlPct.toFixed(2) + '%'}
             color={totalPnlPct > 0 ? 'ok' : totalPnlPct < 0 ? 'danger' : 'neutral'}
           />

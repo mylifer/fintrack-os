@@ -33,7 +33,7 @@ function fmtDuration(days: number): string {
 }
 
 export function ClosedPositions({
-  transactions, prices, fundPrices, accounts, query, onEditTx, onDeleteTx,
+  transactions, prices, fundPrices, accounts, query, onEditTx, onDeleteTx, range,
 }: {
   transactions: InvestmentTransaction[]
   prices:       PriceData | null
@@ -42,8 +42,11 @@ export function ClosedPositions({
   query:        string
   onEditTx:     (tx: InvestmentTransaction) => void
   onDeleteTx:   (id: string) => void
+  /** Sayfada dönem seçiliyse: yalnız son satışı o dönemde olan pozisyonlar. */
+  range?:       { from: string; to: string } | null
 }) {
-  const all = useMemo(() => closedPositions(transactions), [transactions])
+  const closedAll = useMemo(() => closedPositions(transactions), [transactions])
+  const all = range ? closedAll.filter(c => c.lastSell >= range.from && c.lastSell <= range.to) : closedAll
   const [open, setOpen] = useState<string | null>(null)
 
   const tokens = tokenize(query)
