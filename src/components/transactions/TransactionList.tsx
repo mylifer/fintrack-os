@@ -25,6 +25,7 @@ import { focusedSplitShare, focusedCategoryId } from '@/lib/utils/categorySplits
 import { Checkbox } from '@/components/ui/Checkbox'
 import { BrandLogo } from '@/components/subscriptions/BrandLogo'
 import { LogoTile } from '@/components/ui/LogoTile'
+import { faviconUrl } from '@/lib/favicon'
 import { detectBrand } from '@/lib/subscriptions/brands'
 import { getBrandDomain } from '@/lib/people/brands'
 import { usePrivacyStore } from '@/store/privacy.store'
@@ -275,7 +276,7 @@ export const TxIcon = memo(function TxIcon({
 function Favicon({ domain, alt, onError }: { domain: string; alt: string; onError: () => void }) {
   return (
     <LogoTile
-      src={`https://www.google.com/s2/favicons?domain=${domain}&sz=128`}
+      src={faviconUrl(domain)}
       alt={alt}
       box="w-5 h-5"
       fallback={null}

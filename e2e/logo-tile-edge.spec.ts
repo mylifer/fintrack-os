@@ -3,7 +3,8 @@ import { test, expect, openApp } from './helpers'
 /* Küçük favicon'lar beyaz bir zeminin ortasına konuyordu; koyu temada logonun
    etrafında beyaz çerçeve görünüyordu (kullanıcı, Ara 2026). Artık zemin
    logonun kenarına göre seçilir: kenarı saydamsa zemin yok, tek renkse o renk.
-   Google favicon servisi sahte, küçük (32 px) PNG'lerle yanıtlanır. */
+   Logolar aynı kökten (/api/favicon) gelir; testte sahte, küçük (32 px)
+   PNG'lerle yanıtlanır. */
 test.use({ viewport: { width: 1280, height: 900 } })
 
 async function png(page: import('@playwright/test').Page, kind: 'rounded' | 'solid'): Promise<Buffer> {
@@ -25,9 +26,9 @@ test('küçük logolarda beyaz çerçeve yok', async ({ page }) => {
   await openApp(page)
   const rounded = await png(page, 'rounded')
   const solid = await png(page, 'solid')
-  await page.route('https://www.google.com/s2/favicons**', route => {
+  await page.route('**/api/favicon?domain=**', route => {
     const body = route.request().url().includes('yuvarlak.example') ? rounded : solid
-    return route.fulfill({ status: 200, contentType: 'image/png', body, headers: { 'access-control-allow-origin': '*' } })
+    return route.fulfill({ status: 200, contentType: 'image/png', body })
   })
 
   await page.evaluate(async () => {

@@ -2,6 +2,7 @@
 
 import { usePrivacyStore } from '@/store/privacy.store'
 import { LogoTile } from '@/components/ui/LogoTile'
+import { faviconUrl } from '@/lib/favicon'
 
 /* Banka markaları: alan adı favicon için, renk çevrimdışı rozet için (çevrimiçi
    logolar gizlilik ayarıyla kapalıyken de banka tanınır kalsın). `logo`:
@@ -62,7 +63,7 @@ export function resolveAccountIcon(
   const bundled = brand?.logo ?? null
   const src = ownIcon
     ?? bundled
-    ?? (onlineLogos && brand ? `https://www.google.com/s2/favicons?domain=${brand.domain}&sz=128` : null)
+    ?? (onlineLogos && brand ? faviconUrl(brand.domain) : null)
   return { src, ownIcon, bundled }
 }
 

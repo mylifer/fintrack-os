@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest'
+import { faviconUrl, isFaviconDomain } from './favicon'
+
+describe('favicon', () => {
+  it('alan adlarını doğrular', () => {
+    expect(isFaviconDomain('amazon.com.tr')).toBe(true)
+    expect(isFaviconDomain('www.garantibbva.com.tr')).toBe(true)
+    expect(isFaviconDomain('localhost')).toBe(false)
+    expect(isFaviconDomain('127.0.0.1')).toBe(false)
+    expect(isFaviconDomain('evil.com/x')).toBe(false)
+    expect(isFaviconDomain('a.com:8080')).toBe(false)
+    expect(isFaviconDomain('')).toBe(false)
+  })
+  it('aynı kökten adres', () => {
+    expect(faviconUrl('Amazon.com.tr')).toBe('/api/favicon?domain=amazon.com.tr')
+  })
+})

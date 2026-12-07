@@ -3,6 +3,7 @@
 import { getBrandDomain } from '@/lib/people/brands'
 import { usePrivacyStore } from '@/store/privacy.store'
 import { LogoTile } from '@/components/ui/LogoTile'
+import { faviconUrl } from '@/lib/favicon'
 
 const FAMILY_COLORS = [
   '#6366F1', '#8B5CF6', '#EC4899', '#14B8A6', '#F59E0B',
@@ -95,7 +96,7 @@ function RecipientAvatar({
 
   return (
     <LogoTile
-      src={onlineLogos && domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128` : null}
+      src={onlineLogos && domain ? faviconUrl(domain) : null}
       alt={name}
       box={s.box}
       className={className}
