@@ -139,8 +139,8 @@ struct MenuView: View {
             Text(item.label)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if item.badge > 0 {
                 let color = item.danger ? Theme.expense : Theme.warning
