@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { ArrowLeftRight, GripVertical, RotateCcw, Wand2 } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, ArrowRight, GripVertical, RotateCcw, Wand2 } from 'lucide-react'
 import { suggestPatternFrom } from '@/lib/utils/transaction-rules'
 import { AlertDialog } from 'radix-ui'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -368,6 +368,27 @@ function SectionBanner({ id, count, topClass }: { id: 'future' | 'past'; count: 
 
 // ── Satır başlığı (açıklama + fiş/taksit/İade/Planlandı/Onay bekliyor) ──────
 // Tablo satırı ve hesap detayının alternatif satırları (AltTxRow) ortak kullanır.
+/* Transferin karşı hesabı açıklamanın YANINDA: ok + küçük logo + soluk ad
+   (kullanıcı seçimi E, Ara 2026). Önceden ikinci satırdaydı. Ad uzunsa
+   açıklamayla birlikte kısalır. */
+function XferPeer({ account, incoming }: { account: Account; incoming: boolean }) {
+  return (
+    <Link
+      href={`/accounts/${account.id}`}
+      onClick={e => e.stopPropagation()}
+      data-testid="xfer-peer"
+      className="flex min-w-0 flex-shrink items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+    >
+      {incoming
+        ? <ArrowLeft aria-hidden className="size-3.5 flex-shrink-0 text-muted-foreground/70" />
+        : <ArrowRight aria-hidden className="size-3.5 flex-shrink-0 text-muted-foreground/70" />}
+      <span className="sr-only">{incoming ? 'kaynak hesap:' : 'hedef hesap:'}</span>
+      <AccountAvatar account={account} size="xs" className="flex-shrink-0" />
+      <span className="truncate">{account.name}</span>
+    </Link>
+  )
+}
+
 function TxTitle({ tx, projected }: { tx: Transaction; projected?: boolean }) {
   const isRefund = tx.type === 'expense' && tx.amount < 0
   return (
@@ -588,9 +609,11 @@ const AltTxRow = memo(function AltTxRow({
         <div key={c} className={`px-3 ${py} flex items-center gap-2 min-w-0 overflow-hidden`}>
           <TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} />
           <div className="min-w-0 overflow-hidden">
-            <TxTitle tx={tx} projected={projected} />
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="min-w-0"><TxTitle tx={tx} projected={projected} /></div>
+              {!dense && other && !(neutralXfer && showAccountCol) && <XferPeer account={other} incoming={flow > 0} />}
+            </div>
             {purchase}
-            {!dense && other && !(neutralXfer && showAccountCol) && <div className="text-sm text-muted-foreground/70 leading-tight truncate">{flow > 0 ? '←' : '→'} {other.name}</div>}
             {!dense && <TagBadges tags={tx.tags} className="mt-1" />}
           </div>
         </div>
@@ -601,12 +624,12 @@ const AltTxRow = memo(function AltTxRow({
             <span className="flex size-9 items-center justify-center rounded-xl bg-muted"><TxIcon description={tx.description} recipient={recipient} toAccountId={tx.type === 'transfer' ? tx.toAccountId : undefined} /></span>
           </div>
           <div className={`min-w-0 ${py} pl-1 pr-3`}>
-            <div className="flex items-baseline gap-1.5 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
               {future && <span className="flex-shrink-0 text-sm font-bold tabular-nums text-sky-600 dark:text-sky-400">{formatDate(tx.date, 'd MMM')}</span>}
               <div className="min-w-0"><TxTitle tx={tx} projected={projected} /></div>
+              {other && !(neutralXfer && showAccountCol) && <XferPeer account={other} incoming={flow > 0} />}
             </div>
             {purchase}
-            {other && !(neutralXfer && showAccountCol) && <div className="mt-0.5 text-xs text-muted-foreground truncate">{flow > 0 ? '←' : '→'} {other.name}</div>}
             <TagBadges tags={tx.tags} className="mt-1" />
           </div>
         </div>
