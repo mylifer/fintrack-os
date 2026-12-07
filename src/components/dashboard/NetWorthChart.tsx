@@ -68,7 +68,19 @@ function fmtQty(q: number): string {
 // şekliyle açılsın; taze veri arka planda çekilip önbelleğin üzerine yazılır.
 // (Tarihi fiyatlar değişmez — bayatlama riski yalnızca son 1-2 gün, onu da
 // ileri doldurma + canlı fiyat oran-ankrajı kapatır.)
-export function NetWorthChart() {
+/** Özel aralığın kısa etiketi: "3 Kas – 20 Kas 2026". */
+function customLabel(from: string, to: string): string {
+  const f = parseLocalDate(from), t = parseLocalDate(to)
+  const sameYear = f.getFullYear() === t.getFullYear()
+  const a = f.toLocaleDateString('tr-TR', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })
+  const b = t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })
+  return `${a} – ${b}`
+}
+
+/** customRange: Ana Sayfa'da "Özel" tarih aralığı seçiliyse grafik yalnız o
+ *  aralığı gösterir (kullanıcı talebi, Ara 2026); aralık düğmeleri yerine
+ *  aralığın etiketi yazılır, değişim aralığın başı ile sonu arasındadır. */
+export function NetWorthChart({ customRange = null }: { customRange?: { from: string; to: string } | null } = {}) {
   const [range, setRange] = useState<Range>('all')
   const chartsReady = useChartsReady()
 
@@ -344,22 +356,32 @@ export function NetWorthChart() {
   }, [transactions, accounts, investTxs, prices, fundPrices, histories, debts])
 
   const { data, trendLabel } = useMemo(() => {
+    if (customRange) {
+      const window = dailyData.filter(p => p.date >= customRange.from && p.date <= customRange.to)
+      const data = buildChartPoints(window.map(p => ({ date: p.date, value: p.netWorth, delta: p.delta, items: p.items })), true)
+      return { data, trendLabel: `${customLabel(customRange.from, customRange.to)} arasında` }
+    }
     const windowDays = RANGE_DAYS[range]
     const window = windowDays ? dailyData.slice(-windowDays) : dailyData
 
     const data = buildChartPoints(window.map(p => ({ date: p.date, value: p.netWorth, delta: p.delta, items: p.items })), true)
 
     return { data, trendLabel: TREND_LABEL[range] }
-  }, [dailyData, range])
+  }, [dailyData, range, customRange])
 
-  const first   = data[0]?.netWorth ?? currentNW
-  const trend   = currentNW - first
+  // Özel aralık geçmişte bitebilir: değişim aralığın SON günüyle ölçülür,
+  // başlıktaki tutar da o günün net varlığıdır.
+  const last    = customRange ? data[data.length - 1] : undefined
+  const endNW   = last?.netWorth ?? currentNW
+  const first   = data[0]?.netWorth ?? endNW
+  const trend   = endNW - first
   const pct     = first !== 0 ? (trend / Math.abs(first)) * 100 : 0
   const up      = trend >= 0
   // Gerçek (enflasyondan arındırılmış) değişim: başlangıç değeri bugünün parasına
   // çevrilir; bugünkü değer zaten bugünün parası (kullanıcı seçimi A, Ara 2026)
   const firstReal = data[0]?.real
-  const realPct   = firstReal !== undefined && firstReal !== 0 ? ((currentNW - firstReal) / Math.abs(firstReal)) * 100 : null
+  const endReal   = last ? (last.real ?? last.netWorth) : currentNW
+  const realPct   = firstReal !== undefined && firstReal !== 0 ? ((endReal - firstReal) / Math.abs(firstReal)) * 100 : null
   const hasReal   = data.some(d => d.real !== undefined)
   // Seriler yüklenirken trend sayıları da yanlış (canlı-fiyat sabitli) seriden
   // gelir — grafiğiyle birlikte gizlenir
@@ -372,6 +394,11 @@ export function NetWorthChart() {
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between gap-2 mb-2">
           <p className="text-xs font-medium text-muted-foreground">Net Varlık</p>
+          {customRange ? (
+            <span className="px-2 py-0.5 rounded text-xs font-medium bg-primary text-primary-foreground" data-testid="nw-custom-range">
+              {customLabel(customRange.from, customRange.to)}
+            </span>
+          ) : (
           <div className="flex gap-1">
             {RANGES.map(r => (
               <button
@@ -387,13 +414,14 @@ export function NetWorthChart() {
               </button>
             ))}
           </div>
+          )}
         </div>
 
         {/* Sağdaki değişim bloğu (3 satır) veri gelince belirir; yeri baştan
             ayrılır ki kart o anda büyümesin. */}
         <div className="flex min-h-[72px] items-end justify-between gap-2">
           <p className="text-2xl font-semibold tabular-nums leading-none">
-            {formatCurrency(currentNW)}
+            {formatCurrency(endNW)}
           </p>
           {hasData && trend !== 0 && (
             <div className={`text-right shrink-0 animate-in fade-in-0 duration-300 ${up ? 'text-green-500' : 'text-destructive'}`}>
