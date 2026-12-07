@@ -18,6 +18,8 @@ export interface NavItem {
   /** Açılır panelde, başlığın hemen altındaki ilk satır: bölümün kendi ana
    *  sayfası. Başlık tıklanmaz; ana sayfaya bu satırla dönülür. */
   panelLabel?: string
+  /** Mobil alt menüde kısa ad (beş sekme 390 px'e sığsın) */
+  mobileLabel?: string
 }
 
 export interface NavGroup {
@@ -53,10 +55,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Planlama',
     items: [
-      { href: '/budgets',       label: 'Bütçeler',      icon: IC.budgets, expand: 'budgets', panelLabel: 'Tüm Bütçeler' },
+      { href: '/budgets',       label: 'Bütçeler',      icon: IC.budgets, expand: 'budgets', panelLabel: 'Tüm Bütçeler', mobileLabel: 'Bütçe' },
       { href: '/goals',         label: 'Hedefler',      icon: IC.goals },
       { href: '/debts',         label: 'Borçlar',       icon: IC.debts },
-      { href: '/payments',      label: 'Ödeme Takibi',  icon: IC.payments, badge: 'payments' },
+      { href: '/payments',      label: 'Ödeme Takibi',  icon: IC.payments, badge: 'payments', mobileLabel: 'Ödemeler' },
       { href: '/recurring',     label: 'Tekrarlayan',   icon: IC.recurring, badge: 'due' },
       { href: '/subscriptions', label: 'Abonelikler',   icon: IC.subscriptions },
     ],
@@ -67,8 +69,11 @@ export const NAV_GROUPS: NavGroup[] = [
  *  paleti de onu listelesin diye burada tanımlı (tek kaynak). */
 export const SETTINGS_ITEM: NavItem = { href: '/settings', label: 'Ayarlar', icon: IC.settings }
 
-/** Mobil alt menüde doğrudan duran sayfalar; kalanlar "Diğer" sayfasında. */
-export const MOBILE_PRIMARY_HREFS = ['/dashboard', '/transactions', '/accounts', '/reports'] as const
+/** Mobil alt menüde doğrudan duran sayfalar; kalanlar "Menü" sayfasında.
+ *  Kullanıcının telefonda en çok yaptığı üç iş (Ara 2026): durum kontrolü,
+ *  işlemlere bakmak, bütçe ve ödemeler. Hesaplar ana sayfadaki kart
+ *  şeridinden ve Menü'den açılır. */
+export const MOBILE_PRIMARY_HREFS = ['/dashboard', '/transactions', '/budgets', '/payments'] as const
 
 /** Grup başlığıyla birlikte düz liste (Ayarlar sonda) — arama/palet için. */
 export const ALL_NAV_ITEMS: (NavItem & { group: string })[] = [

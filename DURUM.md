@@ -274,10 +274,28 @@ yaslanır.
 Tekrarlayan + Abonelikler birleştirmesi için A/B/C örnekleri gösterildi;
 kullanıcı "mevcut haliyle kalsın dokunma" dedi. Menü yapısı yeniden önerilmez.
 
+**Mobil yeniden tasarım (7 Ara 2026, yön B).** Kullanıcı mobilden memnun
+değildi: gezinme zor, ekranlar kalabalık. Telefonda en çok durum kontrolü,
+işlemler, bütçe ve ödemeler kullanılıyor. Üç yön (A/B/C) gösterildi, **B**
+seçildi. 1. parça: alt menü Ana Sayfa · İşlemler · Bütçe · Ödemeler · Menü
+(`MOBILE_PRIMARY_HREFS`, kısa adlar `mobileLabel`; Ödemeler sekmesinde
+gecikme rozeti); tek ekleme yolu üst çubuktaki "+" (`MobileTopBar`; yüzen
+düğme `QuickAddFAB` ve başlıktaki mobil "+ İşlem" silindi); telefon ana
+sayfası `MobileDashboard` (kart şeridi, ay özeti, "Dikkat", son işlemler) —
+masaüstü panosu `useIsMobile` ile hiç kurulmaz. 2. parça bekliyor (aşağıda).
+TestFlight (Mac'te kurulan ayrı iOS uygulaması) sonra konuşulacak.
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 
 ### Yarım kalan / bekleyen
+
+- **Mobil B, 2. parça:** Bütçe ekranı (üstte "kalan" kartı + 2 sütun halka
+  ızgarası, ok/uyarı/aşıldı renkleri), Ödemeler (hafta şeridi: bugün vurgulu,
+  ödeme günlerinde nokta; Toplam/Ödenen/Kalan özeti + liste), hesap detayında
+  renkli kart başlığı. Görsel referans: tasarım örneğindeki B3/B4/B2.
+- **TestFlight konusu:** kullanıcı "sonra geleceğiz" dedi. iOS uygulaması bu
+  depoda değil (bkz. `docs/ios-native-plan.md`).
 
 - **Telefon bildirimleri (#159) — kurulum kullanıcıda.** Kod canlıda ama
   kapalı: Supabase'de `0031_push_notifications.sql` çalıştırılmalı ve Vercel'e
@@ -306,7 +324,7 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ## 3. Sıradaki adım
 
-Açık iş yok. Kullanıcıdan yeni öncelik beklenir.
+Mobil B 2. parça (Bütçe halkaları, Ödemeler hafta şeridi, hesap kartı).
 
 ## 4. Kararlar ve nedenleri
 
