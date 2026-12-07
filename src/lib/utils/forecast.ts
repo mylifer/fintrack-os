@@ -3,6 +3,7 @@ import type { Account, AccountType, Debt, PriceData, RecurringFrequency, Recurri
 import { calcNetWorth } from './calculations'
 import { isReconciliation } from './reconciliation'
 import { recurringOccurrences } from './recurrence'
+import { amountAt } from './recurring-amount'
 import { baseAmount, toBaseTry } from './fx'
 import { addMoney, mulMoney, roundMoney, subMoney, sumBy } from './money'
 
@@ -197,11 +198,12 @@ export function buildForecast({
   const events: { date: string; delta: number; name: string; type: 'income' | 'expense' }[] = []
   for (const r of recurring) {
     if (!r.isActive) continue
-    const delta = eventDelta(r.type, toBaseTry(r.amount, r.currency), r.accountId, r.toAccountId)
-    if (delta === null) continue
-    const type = delta >= 0 ? 'income' as const : 'expense' as const
+    // Tutar ay ay değişebilir (tutar takvimi): her dönem kendi tutarıyla
     for (const occ of recurringOccurrences(r, horizonEnd)) {
-      if (occ > todayStr) events.push({ date: occ, delta, name: r.name, type })
+      if (occ <= todayStr) continue
+      const delta = eventDelta(r.type, toBaseTry(amountAt(r, occ), r.currency), r.accountId, r.toAccountId)
+      if (delta === null) continue
+      events.push({ date: occ, delta, name: r.name, type: delta >= 0 ? 'income' : 'expense' })
     }
   }
 
@@ -283,7 +285,7 @@ export function buildForecast({
   const recurringDrivers: ForecastDriver[] = recurring
     .filter(r => r.isActive)
     .flatMap(r => {
-      const delta = eventDelta(r.type, toBaseTry(r.amount, r.currency), r.accountId, r.toAccountId)
+      const delta = eventDelta(r.type, toBaseTry(amountAt(r, todayStr), r.currency), r.accountId, r.toAccountId)
       if (delta === null) return []
       return [{
         id:   r.id,

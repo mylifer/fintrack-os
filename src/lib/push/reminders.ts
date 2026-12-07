@@ -2,6 +2,7 @@ import { addDays, format, parseISO } from 'date-fns'
 import type { Account, CurrencyCode, RecurringTransaction, Transaction } from '@/types'
 import type { PaymentRow } from '@/lib/payments/schedule'
 import { recurringOccurrences } from '@/lib/utils/recurrence'
+import { amountAt } from '@/lib/utils/recurring-amount'
 import { awaitsApproval } from '@/lib/utils/calculations'
 import { depositTerms } from '@/lib/utils/deposit'
 
@@ -72,7 +73,7 @@ export function buildReminders(input: ReminderInput): PushReminder[] {
       add({
         key: `recurring:${r.id}`, fireDate: d,
         title: r.type === 'income' ? `Beklenen gelir: ${r.name}` : `Bugün ödenecek: ${r.name}`,
-        body: `${money(Math.abs(r.amount), r.currency)} · onaylayınca işlem olarak kaydedilir`,
+        body: `${money(Math.abs(amountAt(r, d)), r.currency)} · onaylayınca işlem olarak kaydedilir`,
         url: '/recurring',
       })
     }
