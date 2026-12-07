@@ -66,3 +66,16 @@ test('Hesaplar her açılışta Tüm Zamanlar, seçim global dönemi bozmaz', as
   await page.waitForURL(/\/accounts\/[^/]+$/)
   await expect.poll(() => selected(page)).toBe('Tüm Zamanlar')
 })
+
+test('İstatistikler her açılışta Tüm Zamanlar', async ({ page }) => {
+  test.setTimeout(120_000)
+  await openApp(page)
+  await goTo(page, 'istatistikler', /\/statistics$/)
+  const pressed = page.locator('button[aria-pressed="true"]')
+  await expect(pressed).toHaveText('Tüm Zamanlar')
+  await page.getByRole('button', { name: 'Bu Ay', exact: true }).click()
+  await expect(pressed).toHaveText('Bu Ay')
+  await goTo(page, 'ana sayfa', /\/dashboard$/)
+  await goTo(page, 'istatistikler', /\/statistics$/)
+  await expect(pressed).toHaveText('Tüm Zamanlar')
+})
