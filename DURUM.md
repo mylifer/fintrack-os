@@ -341,11 +341,14 @@ içgörü sütunu ve widget'lar (#108 – #110).
   Ayarlar → Bildirimler'de aç/kapat + deneme. iPhone'da ana ekrana ekli
   uygulama şart. Kurulumdan sonra gerçek telefonda deneme bildirimi
   doğrulanmadı — doğrulanınca bu madde silinir.
-- **Belge arşivi (0032) — kurulum kullanıcıda.** Kod canlıda; Supabase SQL
-  Editor'da `supabase/migrations/0032_account_documents.sql` çalıştırılana
-  kadar "Belgeler" penceresi "sunucu tarafı hazır değil" der. Kurulumdan sonra
-  gerçek bir ekstreyle denenmedi — denenince bu madde silinir. Kurulumdan
-  önce onaylanan ekstrelerin asılları arşivde yok; "Asıl belge" ile eklenir.
+- **Belge arşivi (0032) — gerçek ekstreyle denenmedi.** Migration 7 Ara 2026'da
+  Claude tarafından Supabase Management API ile (ortamdaki "Supabase erişim
+  anahtarı", api.supabase.com, proje `fintrack-os`) uygulandı ve doğrulandı:
+  kova özel/20 MB, 4 Storage + 5 tablo politikası, RLS (başka kullanıcı adına
+  ekleme reddediliyor; deneme geri alındı). Gerçek giriş yapmış kullanıcıyla
+  dosya yükleme/açma denenmedi — kullanıcı bir ekstre onaylayıp "Belgeler"de
+  görünce bu madde silinir. Kurulumdan önce onaylanan ekstrelerin asılları
+  arşivde yok; "Asıl belge" ile eklenir.
 - **TÜFE verisi aylık güncellenir:** `src/lib/inflation/tufe-data.ts` (kaynak
   TCMB Tüketici Fiyatları sayfası; TÜİK her ayın 3'ünde açıklar). Yeni ayın
   aylık % değeri dizinin sonuna eklenir, `TUFE_LAST` güncellenir. Güncellenmezse
