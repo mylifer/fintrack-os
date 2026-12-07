@@ -1,17 +1,17 @@
 import { test, expect, openApp, createAccount } from './helpers'
 
-/* Mobil "Diğer" menüsü ve genel arama (komut paleti). Telefon genişliğinde
-   kenar çubuğu gizli; alt menüdeki "Diğer" tüm sayfalara ulaştırmalı. */
+/* Mobil "Menü" sayfası ve genel arama (komut paleti). Telefon genişliğinde
+   kenar çubuğu gizli; alt menüdeki "Menü" tüm sayfalara ulaştırmalı. */
 
 test.describe('mobil', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  test('Diğer sayfası tüm gezinmeyi listeler ve gezinir', async ({ page }) => {
+  test('Menü sayfası tüm gezinmeyi listeler ve gezinir', async ({ page }) => {
     await openApp(page)
     const bottom = page.getByRole('navigation', { name: 'Ana menü' })
     await expect(bottom.getByRole('link')).toHaveCount(4)
 
-    await bottom.getByRole('button', { name: 'Diğer sayfalar' }).click()
+    await bottom.getByRole('button', { name: 'Menü', exact: true }).click()
     const sheet = page.getByRole('dialog', { name: 'Tüm Sayfalar' })
     await expect(sheet).toBeVisible()
     for (const label of ['Ayarlar', 'Bütçeler', 'Borçlar', 'Ödeme Takibi', 'Ekstre Yükle', 'Hedefler', 'Abonelikler', 'Kişiler']) {
@@ -23,21 +23,21 @@ test.describe('mobil', () => {
     await expect(sheet).toBeHidden()
 
     // Dış tıklama kapatır (üst kenardaki karartma)
-    await bottom.getByRole('button', { name: 'Diğer sayfalar' }).click()
+    await bottom.getByRole('button', { name: 'Menü', exact: true }).click()
     await expect(sheet).toBeVisible()
     await page.mouse.click(200, 20)
     await expect(sheet).toBeHidden()
 
-    // Bağlantı gezinir, sayfa kapanır, "Diğer" aktif görünür
-    await bottom.getByRole('button', { name: 'Diğer sayfalar' }).click()
+    // Bağlantı gezinir, sayfa kapanır, "Menü" aktif görünür
+    await bottom.getByRole('button', { name: 'Menü', exact: true }).click()
     await sheet.getByRole('link', { name: /^Hedefler/ }).click()
     await expect(page).toHaveURL(/\/goals$/)
     await expect(sheet).toBeHidden()
   })
 
-  test('Diğer → Ara paleti açar, sonuçla gezinir', async ({ page }) => {
+  test('Menü → Ara paleti açar, sonuçla gezinir', async ({ page }) => {
     await openApp(page)
-    await page.getByRole('button', { name: 'Diğer sayfalar' }).click()
+    await page.getByRole('button', { name: 'Menü', exact: true }).click()
     await page.getByRole('dialog', { name: 'Tüm Sayfalar' }).getByRole('button', { name: /Ara/ }).click()
 
     const palette = page.getByRole('dialog', { name: 'Genel arama' })
@@ -84,7 +84,7 @@ test('işlem araması düzenleme penceresini açar', async ({ page }) => {
   await acc.getByRole('button', { name: 'Kaydet' }).click()
   await expect(page.getByText('E2E Arama Banka').filter({ visible: true }).first()).toBeVisible()
 
-  // Hızlı ekle (FAB) ile tek işlem
+  // Üst çubuktaki "+" ile tek işlem
   await page.getByRole('button', { name: 'İşlem ekle' }).click()
   // Adıyla: kapanmış açılır menüler de role=dialog olarak DOM'da kalabiliyor
   const form = page.getByRole('dialog', { name: 'İşlem Ekle' })

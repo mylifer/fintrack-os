@@ -3,7 +3,6 @@
 import { Sidebar }      from '@/components/layout/Sidebar'
 import { MobileNav }    from '@/components/layout/MobileNav'
 import { MobileTopBar } from '@/components/layout/MobileTopBar'
-import { QuickAddFAB }  from '@/components/layout/QuickAddFAB'
 import { PushReminderSync } from '@/components/pwa/PushReminderSync'
 import { DataProvider } from '@/components/layout/DataProvider'
 import { TransactionFormModal } from '@/components/transactions/TransactionFormModal'
@@ -41,7 +40,6 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
           {children}
         </div>
         <MobileNav />
-        <QuickAddFAB />
         {(modal === 'add-transaction' || modal === 'edit-transaction'
           || modal === 'add-recurring' || modal === 'edit-recurring') && (
           <TransactionFormModal key={`${modal}-${modalPayload?.id ?? 'new'}`} />

@@ -8,17 +8,18 @@ import { Icon, IC } from '@/components/layout/sidebar/icons'
 import { ALL_NAV_ITEMS, MOBILE_PRIMARY_HREFS, NAV_GROUPS, SETTINGS_ITEM, activeNavHref, type NavItem } from '@/components/layout/sidebar/nav'
 import { useNavBadges, navBadge, type NavBadgeCounts } from '@/components/layout/sidebar/useNavBadges'
 import { openCommandPalette, useCommandPalette } from '@/components/layout/command-palette/useCommandPalette'
+import { useIsMobile } from '@/lib/hooks/useIsMobile'
 
 /* ── Mobil alt menü ───────────────────────────────────────────────────────
-   Kenar çubuğu lg altında gizli; bu yüzden alt menü dört ana sayfa + "Diğer"
-   düğmesinden oluşur. "Diğer", alttan açılan bir sayfada kenar çubuğunun
+   Kenar çubuğu lg altında gizli; bu yüzden alt menü dört ana sayfa + "Menü"
+   düğmesinden oluşur. "Menü", alttan açılan bir sayfada kenar çubuğunun
    TÜM navigasyonunu (nav.ts — tek kaynak; gruplar, rozetler, ikonlar) ve
    Ayarlar'ı listeler; üstünde genel arama girişi var. */
 
 const PRIMARY: NavItem[] = MOBILE_PRIMARY_HREFS.map(href => ALL_NAV_ITEMS.find(i => i.href === href)!)
 
 const tabCls = (active: boolean) => [
-  'flex-1 flex flex-col items-center justify-center py-2 gap-1 text-xs font-semibold tracking-wide transition-colors',
+  'relative flex-1 min-w-0 flex flex-col items-center justify-center py-2 gap-1 text-xs font-semibold transition-colors',
   'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary',
   active ? 'text-primary' : 'text-muted-foreground',
 ].join(' ')
@@ -35,6 +36,9 @@ export function MobileNav() {
     if (moreOpen) setMoreOpen(false)
   }
 
+  // Rozet hesabı (ödeme takvimi) masaüstünde gizli alt menü için boşa çalışmasın
+  const isMobile = useIsMobile()
+
   const onMore = current != null && !(MOBILE_PRIMARY_HREFS as readonly string[]).includes(current)
 
   return (
@@ -48,20 +52,21 @@ export function MobileNav() {
           return (
             <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} className={tabCls(active)}>
               <Icon d={item.icon} size={21} />
-              <span>{item.label}</span>
+              <span className="max-w-full truncate">{item.mobileLabel ?? item.label}</span>
+              {item.badge === 'payments' && isMobile && <PaymentsTabBadge />}
             </Link>
           )
         })}
         <DialogPrimitive.Root open={moreOpen} onOpenChange={setMoreOpen}>
-          <DialogPrimitive.Trigger className={tabCls(onMore || moreOpen)} aria-label="Diğer sayfalar">
+          <DialogPrimitive.Trigger className={tabCls(onMore || moreOpen)} aria-label="Menü">
             <Icon d={IC.more} size={21} />
-            <span>Diğer</span>
+            <span>Menü</span>
           </DialogPrimitive.Trigger>
           <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className="lg:hidden print:hidden fixed inset-0 z-[60] bg-black/50 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
             <DialogPrimitive.Content
               aria-describedby={undefined}
-              // "Ara" ile kapanırken odak "Diğer" düğmesine dönmesin: komut
+              // "Ara" ile kapanırken odak "Menü" düğmesine dönmesin: komut
               // paletinin arama alanındaki odağı çalıyordu.
               onCloseAutoFocus={e => { if (useCommandPalette.getState().open) e.preventDefault() }}
               className={[
@@ -77,6 +82,20 @@ export function MobileNav() {
         </DialogPrimitive.Root>
       </div>
     </nav>
+  )
+}
+
+/** Ödemeler sekmesinde gecikmiş / bugün son günü olan ödeme sayısı. */
+function PaymentsTabBadge() {
+  const { paymentAlertCount: n } = useNavBadges()
+  if (n === 0) return null
+  return (
+    <span
+      aria-label={`${n} gecikmiş ya da bugün son günü olan ödeme`}
+      className="absolute top-1 left-1/2 ml-1.5 min-w-4 h-4 px-1 rounded-full bg-destructive text-white text-xs font-bold leading-4 text-center"
+    >
+      {n}
+    </span>
   )
 }
 

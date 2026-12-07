@@ -37,11 +37,11 @@ test('telefonda ekstre yükle: eşleme → önizleme → karar → onay → işl
   await dlg.getByRole('button', { name: 'Kaydet' }).click()
   await expect(dlg).toHaveCount(0)
 
-  // Kullanıcının yolu: alt menü → Diğer → Ekstre Yükle
-  await page.getByRole('navigation', { name: 'Ana menü' }).getByRole('button', { name: 'Diğer sayfalar' }).click()
+  // Kullanıcının yolu: alt menü → Menü → Ekstre Yükle
+  await page.getByRole('navigation', { name: 'Ana menü' }).getByRole('button', { name: 'Menü', exact: true }).click()
   await page.getByRole('dialog', { name: 'Tüm Sayfalar' }).getByRole('link', { name: /^Ekstre Yükle/ }).click()
   await expect(page).toHaveURL(/\/ekstre-yukle$/)
-  // Yuvarlak "+" düğmesi burada yok: alt onay çubuğunun üstüne biniyordu
+  // Üst çubuktaki "+" burada yok: yükleme akışının arasına yeni işlem penceresi girmesin
   await expect(page.getByRole('button', { name: 'İşlem ekle' })).toHaveCount(0)
   await expectNoHorizontalOverflow(page, 'yükleme ekranı')
   await shot(page, '1-upload')

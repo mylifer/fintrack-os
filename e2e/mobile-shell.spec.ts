@@ -1,6 +1,6 @@
 import { test, expect, openApp } from './helpers'
 
-/* Telefon kabuğu: üst çubuk. Genel arama eskiden yalnız alt menüdeki "Diğer"
+/* Telefon kabuğu: üst çubuk. Genel arama eskiden yalnız alt menüdeki "Diğer" (bugün "Menü")
    sayfasının içinden açılabiliyordu; bildirim zili ve gizlilik düğmesi ise
    Header'a bağlı olduğundan Header kullanmayan sayfalarda (Yatırımlar, detay
    sayfaları) mobilde hiç görünmüyordu — Header'ı olan sayfalarda ise gizlilik

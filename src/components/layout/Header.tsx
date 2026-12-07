@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useUIStore, useWorkspaceStore, selectActiveReadOnly } from '@/store'
+import { useWorkspaceStore, selectActiveReadOnly } from '@/store'
 import { NotificationBell } from '@/components/layout/NotificationBell'
 import { PrivacyToggle } from '@/components/layout/PrivacyToggle'
 
@@ -18,7 +18,6 @@ interface HeaderProps {
 }
 
 export function Header({ title, action, below }: HeaderProps) {
-  const openModal = useUIStore(s => s.openModal)
   // Salt okuma alanında (0028) ekleme düğmeleri gösterilmez — yalnız ipucu;
   // kilit yerel yazma katmanında (sync/engine) ve sunucuda.
   const readOnly  = useWorkspaceStore(selectActiveReadOnly)
@@ -44,14 +43,6 @@ export function Header({ title, action, below }: HeaderProps) {
             >
               <span className="text-base leading-none">+</span>
               {action.label}
-            </button>
-          )}
-          {!action && !readOnly && (
-            <button
-              onClick={() => openModal('add-transaction')}
-              className="lg:hidden flex items-center gap-1.5 px-4 h-11 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
-            >
-              + İşlem
             </button>
           )}
         </div>

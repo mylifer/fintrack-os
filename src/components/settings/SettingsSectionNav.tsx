@@ -34,7 +34,13 @@ export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id']
  *  scroll-mt'sinden biraz büyük: bir bölüme atlayınca o bölüm etkin sayılmalı. */
 function spyLine(): number {
   const header = document.querySelector('header')
-  return (header ? header.getBoundingClientRect().bottom : 0) + 28
+  const byHeader = (header ? header.getBoundingClientRect().bottom : 0) + 28
+  // Atlanan bölüm scroll-mt kadar aşağıda durur; çizgi ondan yukarıda kalırsa
+  // bir önceki bölüm etkin görünür (başlık kısalınca oldu: mobil "+ İşlem"
+  // düğmesi kalkınca ~20px).
+  const first = document.getElementById(SETTINGS_SECTIONS[0].id)
+  const margin = first ? parseFloat(getComputedStyle(first).scrollMarginTop) || 0 : 0
+  return Math.max(byHeader, margin + 8)
 }
 
 /** Pencere kaydırmasına göre o an okunan bölüm. Sayfanın sonuna gelindiyse son

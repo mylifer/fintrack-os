@@ -32,6 +32,8 @@ import { SmoothHeight } from '@/components/ui/SmoothHeight'
 import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
 import { FundGainToggle } from '@/components/dashboard/FundGainToggle'
 import { MonthRecap } from '@/components/dashboard/MonthRecap'
+import { MobileDashboard } from '@/components/dashboard/MobileDashboard'
+import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { PersonAvatar } from '@/components/people/PersonAvatar'
@@ -114,6 +116,7 @@ const ACCOUNT_TYPE: Record<string, string> = {
 }
 
 export default function DashboardPage() {
+  const isMobile = useIsMobile()
   const openModal      = useUIStore(s => s.openModal)
   const periodType     = useUIStore(s => s.periodType)
   const selectedPeriod = useUIStore(s => s.selectedPeriod)
@@ -349,8 +352,19 @@ export default function DashboardPage() {
     }
   }
 
+  // Telefon: ayrı, sade bir ana sayfa (MobileDashboard). Sunucu render'ında
+  // genişlik bilinmediği için masaüstü ağacı CSS ile de telefonda gizlenir.
+  if (isMobile) {
+    return (
+      <>
+        <MonthRecap />
+        <MobileDashboard netWorth={netWorth} flowTxs={flowTxs} reportTxs={reportTxs} />
+      </>
+    )
+  }
+
   return (
-    <>
+    <div className="hidden lg:contents">
       <MonthRecap />
       <Header title="Dashboard" action={{ label: 'İşlem Ekle', onClick: () => openModal('add-transaction') }} />
       <PeriodTabs
@@ -739,6 +753,6 @@ export default function DashboardPage() {
 
         </div>
       </div>
-    </>
+    </div>
   )
 }
