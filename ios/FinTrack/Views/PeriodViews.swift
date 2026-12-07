@@ -105,6 +105,7 @@ struct FlowSummary: View {
             }
             .font(.caption.weight(.medium).monospacedDigit())
             .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
         }
     }
 }
