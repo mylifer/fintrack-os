@@ -325,6 +325,10 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 - **TestFlight konusu:** kullanıcı "sonra geleceğiz" dedi. iOS uygulaması bu
   depoda değil (bkz. `docs/ios-native-plan.md`).
+- **iOS'a mobil tasarım (yön B):** kullanıcı web'deki telefon tasarımının
+  SwiftUI uygulamasına da taşınmasını istedi (7 Ara 2026). iOS projesi bu
+  depoda değil, bulut oturumu Mac'e erişemiyor; ayrıntılı devir notu
+  `docs/ios-mobil-tasarim.md`. Mac'teki oturumda uygulanacak.
 
 - **Telefon bildirimleri (#159) — kurulum kullanıcıda.** Kod canlıda ama
   kapalı: Supabase'de `0031_push_notifications.sql` çalıştırılmalı ve Vercel'e
