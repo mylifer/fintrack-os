@@ -152,7 +152,7 @@ export function SumItem({
       <span className={`tabular-nums truncate ${strong ? 'text-lg font-semibold' : 'text-sm font-semibold'} ${className}`}>
         {value}
       </span>
-      {note && <span className="text-[10.5px] text-muted-foreground truncate">{note}</span>}
+      {note && <span className="text-xs text-muted-foreground truncate">{note}</span>}
     </div>
   )
 }

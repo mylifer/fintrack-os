@@ -15,6 +15,8 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { RolloverField } from '@/components/budgets/RolloverField'
 import { TotalBudgetCard } from '@/components/budgets/TotalBudgetCard'
+import { MobileBudgetSummary, BudgetRingGrid } from '@/components/budgets/MobileBudgets'
+import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { ReadOnlyBadge } from '@/components/settings/ReadOnlyBadge'
 import { useSyncStatusStore } from '@/store/sync-status.store'
 import { READ_ONLY_MESSAGE } from '@/lib/workspace-permissions'
@@ -155,6 +157,8 @@ function BudgetCard({
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function BudgetsPage() {
+  // Telefonda kart listesi yerine "kalan" kartı + halka ızgarası (MobileBudgets)
+  const isMobile = useIsMobile()
   const transactions  = useTransactionStore(s => s.transactions)
   const categories    = useCategoryStore(useShallow(s => s.getByScope('expense')))
   const allCategories = useCategoryStore(s => s.categories)
@@ -301,9 +305,18 @@ export default function BudgetsPage() {
       </div>
 
       {/* Grid */}
-      <div className="p-6 flex flex-col gap-4">
-        <TotalBudgetCard ledger={reportTxs} period={selectedPeriod} budgets={rawBudgets} readOnly={readOnly} />
-        {budgets.length === 0 ? (
+      <div className="p-4 lg:p-6 flex flex-col gap-4">
+        {/* Telefonda toplam limit kartı halkaların altında: üstte "kalan" özeti */}
+        {!(isMobile && budgets.length > 0) && (
+          <TotalBudgetCard ledger={reportTxs} period={selectedPeriod} budgets={rawBudgets} readOnly={readOnly} />
+        )}
+        {isMobile && budgets.length > 0 ? (
+          <>
+            <MobileBudgetSummary budgets={budgets} period={selectedPeriod} />
+            <BudgetRingGrid budgets={budgets} />
+            <TotalBudgetCard ledger={reportTxs} period={selectedPeriod} budgets={rawBudgets} readOnly={readOnly} />
+          </>
+        ) : budgets.length === 0 ? (
           <EmptyState
             icon="◎"
             title="Bu ay bütçe tanımlı değil"

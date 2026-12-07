@@ -15,6 +15,7 @@ import { calcAvailableCredit, calcPeriodFlow } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { txHasCategory } from '@/lib/utils/categorySplits'
 import { useCountUp }         from '@/lib/hooks/useCountUp'
+import { useIsMobile }        from '@/lib/hooks/useIsMobile'
 import { getPeriodRangeAt, formatPeriodLabel, periodOffsetFor, today } from '@/lib/utils/date'
 import { useTxFocusStore } from '@/lib/tx-focus'
 import { projectPlannedTransactions } from '@/lib/utils/planned'
@@ -196,6 +197,7 @@ export default function AccountDetailClient({ id }: { id: string }) {
   const animLimit   = useCountUp(account?.creditLimit ?? 0)
   const animIncome  = useCountUp(periodIncome)
   const animExpense = useCountUp(periodExpense)
+  const isMobile    = useIsMobile()
 
   // Alan değişince bu hesap yeni alanda yoksa: aynı adlı hesaba, yoksa (tercihen
   // aynı türdeki) ilk aktif hesaba, o da yoksa Hesaplar'a geç — 404 yerine.
@@ -213,6 +215,28 @@ export default function AccountDetailClient({ id }: { id: string }) {
   const usedPct = account.creditLimit && available !== null
     ? ((account.creditLimit - available) / account.creditLimit) * 100
     : 0
+
+  // Hesap eylemleri: masaüstünde özetin sağ üstünde, telefonda kartın altında
+  const actions = (
+    <>
+      {/* Ekstre sayfanın gövdesinde değil, bu düğmenin açtığı pencerede */}
+      {account.type === 'credit_card' && <CardStatementButton account={account} />}
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => openModal('reconcile-balance', { id })}
+      >
+        Bakiyeyi Eşitle
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => setEditingAccount(account)}
+      >
+        Düzenle
+      </Button>
+    </>
+  )
 
   return (
     <>
@@ -243,55 +267,78 @@ export default function AccountDetailClient({ id }: { id: string }) {
       />
 
       {/* Account summary */}
-      <div className="px-6 lg:px-8 py-5 border-b border-border bg-card flex-shrink-0">
-        {/* Top row: avatar + type badge + edit */}
-        <div className="flex items-start justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <AccountAvatar account={account} size="lg" />
-            <div className="flex flex-col gap-1.5">
-              <div className="text-base font-semibold text-foreground">{account.name}</div>
-              <Badge variant="default">{TYPE_LABELS[account.type]}</Badge>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {/* Ekstre sayfanın gövdesinde değil, bu düğmenin açtığı pencerede */}
-            {account.type === 'credit_card' && <CardStatementButton account={account} />}
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => openModal('reconcile-balance', { id })}
+      <div className="px-4 lg:px-8 py-4 lg:py-5 border-b border-border bg-card flex-shrink-0">
+        {isMobile ? (
+          <>
+            {/* Telefon: hesabın renginde kart (Ara 2026 mobil yeniden tasarım, yön B) */}
+            <div
+              data-testid="account-card-mobile"
+              className="rounded-3xl p-5 mb-3 text-white flex flex-col gap-4"
+              style={{ background: `linear-gradient(135deg, ${account.color}, ${account.color}cc)` }}
             >
-              Bakiyeyi Eşitle
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setEditingAccount(account)}
-            >
-              Düzenle
-            </Button>
-          </div>
-        </div>
-
-        {/* Balance */}
-        <div className={`text-3xl tabular-nums mb-4 text-foreground ${account.balance < 0 ? 'font-bold' : 'font-normal'}`}>
-          {account.balance < 0 ? '−' : ''}{formatCurrency(animBalance, account.currency)}
-        </div>
-
-        {/* Credit card utilisation bar */}
-        {account.type === 'credit_card' && account.creditLimit && (
-          <div className="mb-4">
-            <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
-              <span>Kullanılabilir: {formatCurrency(animAvail, account.currency)}</span>
-              <span>Limit: {formatCurrency(animLimit, account.currency)}</span>
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-base font-semibold truncate">{account.name}</span>
+                <span className="text-sm opacity-85 shrink-0">{TYPE_LABELS[account.type]}</span>
+              </div>
+              <div>
+                <div className="text-sm opacity-85">{account.type === 'credit_card' && account.balance < 0 ? 'Borç' : 'Bakiye'}</div>
+                <div className="text-3xl font-bold tabular-nums truncate">
+                  {account.balance < 0 ? '−' : ''}{formatCurrency(animBalance, account.currency)}
+                </div>
+              </div>
+              {account.type === 'credit_card' && account.creditLimit && (
+                <div>
+                  <div className="h-1.5 bg-white/25 rounded-full overflow-hidden">
+                    <div className="h-full rounded-full bg-white" style={{ width: `${Math.min(usedPct, 100)}%` }} />
+                  </div>
+                  <div className="flex justify-between text-xs opacity-90 mt-1.5 tabular-nums">
+                    <span>Kullanılabilir {formatCurrency(animAvail, account.currency)}</span>
+                    <span>Limit {formatCurrency(animLimit, account.currency)}</span>
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all ${usedPct > 80 ? 'bg-destructive' : usedPct > 60 ? 'bg-orange-500' : 'bg-green-600'}`}
-                style={{ width: `${Math.min(usedPct, 100)}%` }}
-              />
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              {actions}
+            </div>
+          </>
+        ) : (
+          <>
+          {/* Top row: avatar + type badge + edit */}
+          <div className="flex items-start justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <AccountAvatar account={account} size="lg" />
+              <div className="flex flex-col gap-1.5">
+                <div className="text-base font-semibold text-foreground">{account.name}</div>
+                <Badge variant="default">{TYPE_LABELS[account.type]}</Badge>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {actions}
             </div>
           </div>
+
+          {/* Balance */}
+          <div className={`text-3xl tabular-nums mb-4 text-foreground ${account.balance < 0 ? 'font-bold' : 'font-normal'}`}>
+            {account.balance < 0 ? '−' : ''}{formatCurrency(animBalance, account.currency)}
+          </div>
+
+          {/* Credit card utilisation bar */}
+          {account.type === 'credit_card' && account.creditLimit && (
+            <div className="mb-4">
+              <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
+                <span>Kullanılabilir: {formatCurrency(animAvail, account.currency)}</span>
+                <span>Limit: {formatCurrency(animLimit, account.currency)}</span>
+              </div>
+              <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${usedPct > 80 ? 'bg-destructive' : usedPct > 60 ? 'bg-orange-500' : 'bg-green-600'}`}
+                  style={{ width: `${Math.min(usedPct, 100)}%` }}
+                />
+              </div>
+            </div>
+          )}
+          </>
         )}
 
         {/* Period stats — calcPeriodFlow ₺-normalize (baseAmount, S2/S3) bir

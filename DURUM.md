@@ -282,7 +282,11 @@ seçildi. 1. parça: alt menü Ana Sayfa · İşlemler · Bütçe · Ödemeler �
 gecikme rozeti); tek ekleme yolu üst çubuktaki "+" (`MobileTopBar`; yüzen
 düğme `QuickAddFAB` ve başlıktaki mobil "+ İşlem" silindi); telefon ana
 sayfası `MobileDashboard` (kart şeridi, ay özeti, "Dikkat", son işlemler) —
-masaüstü panosu `useIsMobile` ile hiç kurulmaz. 2. parça bekliyor (aşağıda).
+masaüstü panosu `useIsMobile` ile hiç kurulmaz. 2. parça: Bütçeler telefonda
+"kalan" kartı + iki sütun halka ızgarası (`MobileBudgets.tsx`; silme artık
+bütçe detayının Düzenle penceresinde de var), Ödemeler'de bugünden başlayan
+hafta şeridi (`WeekStrip.tsx`) + Toplam/Ödenen/Kalan kutuları, hesap
+detayında hesabın renginde kart başlığı.
 TestFlight (Mac'te kurulan ayrı iOS uygulaması) sonra konuşulacak.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
@@ -290,10 +294,6 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ### Yarım kalan / bekleyen
 
-- **Mobil B, 2. parça:** Bütçe ekranı (üstte "kalan" kartı + 2 sütun halka
-  ızgarası, ok/uyarı/aşıldı renkleri), Ödemeler (hafta şeridi: bugün vurgulu,
-  ödeme günlerinde nokta; Toplam/Ödenen/Kalan özeti + liste), hesap detayında
-  renkli kart başlığı. Görsel referans: tasarım örneğindeki B3/B4/B2.
 - **TestFlight konusu:** kullanıcı "sonra geleceğiz" dedi. iOS uygulaması bu
   depoda değil (bkz. `docs/ios-native-plan.md`).
 
@@ -324,7 +324,8 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ## 3. Sıradaki adım
 
-Mobil B 2. parça (Bütçe halkaları, Ödemeler hafta şeridi, hesap kartı).
+Açık iş yok. Mobil tasarım üzerine kullanıcının geri bildirimi ve TestFlight
+konusu beklenir.
 
 ## 4. Kararlar ve nedenleri
 
