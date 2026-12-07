@@ -177,11 +177,16 @@ export function AccountInsights({
 
   const card = 'rounded-3xl border border-border/70 bg-card p-5'
 
+  const stack = 'contents lg:max-[1759px]:flex lg:max-[1759px]:min-w-0 lg:max-[1759px]:flex-col lg:max-[1759px]:gap-4'
+
   return (
-    /* Sütun akışı (CSS columns): kartlar boy farkı ne olursa olsun alt alta
-       dizilir. Izgara (grid) her satırı en uzun kart kadar yapıyor, kısa kartın
-       altında boşluk kalıyordu (kullanıcı, Ara 2026, MacBook). */
-    <aside className="min-w-0 gap-4 lg:max-[1759px]:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid" aria-label="Hesap içgörüleri" data-testid="account-insights">
+    /* İki bağımsız yığın: her sütun kendi kartlarını alt alta dizer, kısa
+       kartın altında boşluk kalmaz. Izgara (grid) her satırı en uzun kart
+       kadar yapıyordu (kullanıcı, Ara 2026, MacBook). CSS `columns` da denendi:
+       Chrome sütun kenarında taşanı kesiyor, grafik tooltip'i yarım kalıyordu.
+       Tek sütunlu genişlikte yığınlar `contents` olur, kartlar sırayla dizilir. */
+    <aside className="grid min-w-0 grid-cols-1 items-start gap-4 lg:max-[1759px]:grid-cols-2" aria-label="Hesap içgörüleri" data-testid="account-insights">
+      <div className={stack}>
       <AccountBalanceChart account={account} accountTxs={accountTxs} />
 
       <section className={card} aria-labelledby="ins-cat">
@@ -211,6 +216,9 @@ export function AccountInsights({
         )}
       </section>
 
+      </div>
+
+      <div className={stack}>
       {topExpenses.length > 0 && (
         <section className={card} aria-labelledby="ins-top">
           <div className="flex items-baseline justify-between gap-3">
@@ -313,6 +321,7 @@ export function AccountInsights({
           </ul>
         </section>
       )}
+      </div>
     </aside>
   )
 }

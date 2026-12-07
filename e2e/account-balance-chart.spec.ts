@@ -41,10 +41,27 @@ for (const width of [1440, 1280]) {
     await expect(page.getByTestId('account-real-change')).toContainText('enflasyondan arındırılmış')
     await expect(card.locator('svg.recharts-surface').first()).toBeVisible()
 
-    // Kartlar sütun akışında: aynı sütundaki ardışık kartlar arasında 16 px'ten
+    // Sola yakın noktada tooltip kenar çubuğunun altına girmez (kesilmez):
+    // kutu içerik alanının içinde başlar.
+    const surface = card.locator('svg.recharts-surface').first()
+    const sb = (await surface.boundingBox())!
+    await page.mouse.move(sb.x + 20, sb.y + sb.height / 2)
+    const tip = page.locator('.recharts-tooltip-wrapper .rounded-xl').first()
+    await expect(tip).toBeVisible()
+    await page.waitForTimeout(400)
+    const ok = await tip.evaluate(el => {
+      const r = el.getBoundingClientRect()
+      const area = document.querySelector('[data-content-area]')!.getBoundingClientRect()
+      return r.left >= area.left
+    })
+    expect(ok).toBe(true)
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/account-tip-${width}.png`, clip: { x: 0, y: Math.max(0, sb.y - 250), width: sb.x + sb.width + 20, height: sb.height + 300 } })
+    await page.mouse.move(0, 0)
+
+    // Kartlar iki yığında: aynı sütundaki ardışık kartlar arasında 16 px'ten
     // fazla boşluk yok.
     const gaps = await page.getByTestId('account-insights').evaluate(el => {
-      const boxes = [...el.children].map(c => c.getBoundingClientRect()).filter(b => b.height > 0)
+      const boxes = [...el.querySelectorAll(':scope > section, :scope > div > section')].map(c => c.getBoundingClientRect()).filter(b => b.height > 0)
       const out: number[] = []
       for (const b of boxes) {
         const above = boxes.filter(o => o !== b && Math.abs(o.left - b.left) < 2 && o.bottom <= b.top + 1)
@@ -52,6 +69,7 @@ for (const width of [1440, 1280]) {
       }
       return out
     })
+    expect(gaps.length).toBeGreaterThan(0)
     for (const g of gaps) expect(g).toBeLessThanOrEqual(17)
     if (process.env.SHOT_DIR) {
       await page.waitForTimeout(1500)
