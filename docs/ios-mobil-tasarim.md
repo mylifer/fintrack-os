@@ -5,6 +5,24 @@
 not, Mac'teki Claude oturumu içindir: web'de ne yapıldıysa SwiftUI karşılığıyla
 burada. Veri kuralları için `docs/ios-native-plan.md` geçerli.
 
+## Durum (7 Ara 2026)
+
+Uygulandı — `claude/confident-albattani-kvvy8n` dalında (iOS kodu henüz `master`'da
+değil; `claude/clever-davinci-dm7r4v` dalı bu dala alındı). Dosyalar:
+`Views/MainTabView.swift` (sekmeler, üst çubuk, ortak gezinme hedefleri),
+`Views/MenuView.swift` (Tüm Sayfalar), `Views/HomeView.swift` (Ana Sayfa),
+`Views/AccountCard.swift` (hesap / Toplam kartı), `Views/BudgetsView.swift`
+(`BudgetsTabView`, `BudgetRing`), `Views/PaymentsView.swift` (`WeekStrip`),
+`App/Router.swift` (sekme + Menü yolu). Ödeme uyarıları, rozet ve hafta şeridi
+`FinTrackData/Derived.swift`'te arka planda hesaplanır.
+
+Web'den farklar: hesap sırası web'de cihaza özel (localStorage); iOS'ta hesapların
+eklenme sırası. Web'de olmayan "N işlem onay bekliyor" satırı Dikkat'e eklendi
+(eski Özet'teki onay kartının yerine). Widget'lardaki küçük yazılar (11 pt) aynen kaldı.
+
+Ekran görüntüleri: `ios/scripts/screens.txt` (`-tab`, `-page`, `-menu`) → GitHub
+Actions "iOS" iş akışının "ekranlar" eki.
+
 ## Neden bu tasarım
 
 Kullanıcı mobilden memnun değildi: gezinme zor, ekranlar kalabalık. Telefonda en
