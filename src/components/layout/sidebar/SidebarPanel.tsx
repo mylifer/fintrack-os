@@ -22,6 +22,7 @@ import { NAV_GROUPS, activeNavHref, type NavItem } from './nav'
 import { useSidebarData } from './useSidebarData'
 import { NetWorthTrend } from './NetWorthTrend'
 import type { Account } from '@/types'
+import { useSlidingHover } from './useSlidingHover'
 import { useCollapsed, rememberFavoritesHeight, useFavorites, useAccountOrder, applyOrder, moveId, type FavoriteKey } from './useSidebarPrefs'
 import { useAccountStore } from '@/store/accounts.store'
 import { useBudgetStore } from '@/store/budgets.store'
@@ -45,8 +46,12 @@ const rowPad = 'px-2.5 h-9'
 const EASE = 'duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
 /** Daralmış kenar çubuğunun genişliği: ikonların merkezi (12 + 10 + 9 = 31 px) tam ortada. */
 const RAIL_W = 'w-[62px]'
-const rowState = (active: boolean) =>
-  active ? 'bg-secondary text-foreground' : 'text-foreground/85 hover:text-foreground hover:bg-secondary/60'
+const rowState = (active: boolean, slide = false) =>
+  active ? 'bg-secondary text-foreground'
+    // Menü satırlarında hover zemini kayan kutu çizer (useSlidingHover); satırın
+    // kendi zemini olursa ikisi üst üste biner.
+    : slide ? 'text-foreground/85 hover:text-foreground'
+    : 'text-foreground/85 hover:text-foreground hover:bg-secondary/60'
 
 const sectionTitle = 'px-2.5 pt-5 pb-1.5 text-[13px] font-medium text-muted-foreground'
 
@@ -192,6 +197,7 @@ export function SidebarPanel() {
      `flyout`: açık bölümün href'i. `shown`: panelde çizilen bölüm; kapanırken
      içerik boşalmasın diye animasyon bitene kadar son bölüm tutulur. */
   const [flyout, setFlyout] = useState<string | null>(null)
+  const [slideNav, slideBox] = useSlidingHover()
   const [shown, setShown] = useState<string | null>(null)
   if (flyout && flyout !== shown) setShown(flyout)
 
@@ -324,7 +330,8 @@ export function SidebarPanel() {
         title={mini ? item.label : undefined}
         aria-label={mini ? item.label : undefined}
         aria-current={active ? 'page' : undefined}
-        className={`${row} ${rowPad} ${rowState(active)} relative`}
+        data-slide-row
+        className={`${row} ${rowPad} ${rowState(active, true)} relative`}
       >
         <Ico as={NAV_ICONS[item.href] ?? Circle} />
         <span className={`flex-1 min-w-0 truncate ${fade}`}>{item.label}</span>
@@ -369,7 +376,8 @@ export function SidebarPanel() {
         aria-controls="sidebar-flyout"
         title={mini ? item.label : undefined}
         aria-label={mini ? item.label : undefined}
-        className={`${row} ${rowPad} ${rowState(active)} relative`}
+        data-slide-row
+        className={`${row} ${rowPad} ${rowState(active, true)} relative`}
       >
         <Ico as={NAV_ICONS[item.href] ?? Circle} />
         <span className={`flex-1 min-w-0 truncate text-left ${fade}`}>{item.label}</span>
@@ -577,7 +585,9 @@ export function SidebarPanel() {
 
       {/* ── Menü ── */}
       {/* Daralmışken kaydırma çubuğu gizli (fare tekerleği yine kaydırır) */}
-      <nav className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-3 flex flex-col px-3 ${rail ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : ''}`}>
+      <nav ref={slideNav} className={`relative isolate flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-3 flex flex-col px-3 ${rail ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : ''}`}>
+        {/* Kayan hover kutusu (kullanıcı seçimi B): satırların altında, fareyle kayar */}
+        <div ref={slideBox} aria-hidden data-testid="sidebar-slide" className="pointer-events-none absolute left-0 top-0 -z-10 rounded-[9px] bg-secondary/60 opacity-0" />
         {NAV_GROUPS.map((group, gi) => (
           <div key={group.title} className="flex flex-col gap-px">
             {gi > 0 && groupTitle(group.title)}
@@ -615,7 +625,8 @@ export function SidebarPanel() {
                         title={mini ? f.label : undefined}
                         aria-label={mini ? f.label : undefined}
                         aria-current={active ? 'page' : undefined}
-                        className={`${row} ${rowPad} ${rowState(active)} pr-8`}
+                        data-slide-row
+                        className={`${row} ${rowPad} ${rowState(active, true)} pr-8`}
                       >
                         <span className="w-[18px] h-[18px] flex items-center justify-center flex-shrink-0">
                           {f.account
