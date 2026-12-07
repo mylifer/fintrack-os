@@ -1,0 +1,17 @@
+/* ── Favicon adresi ─────────────────────────────────────────────────────────
+   Logolar Google'ın favicon servisinden gelir ama uygulamanın KENDİ sunucusu
+   üzerinden (/api/favicon). Neden: Google yanıtı başka sitenin okumasına izin
+   vermez (CORS başlığı yok); tarayıcıdan doğrudan yüklenen logonun pikselleri
+   okunamıyordu. LogoTile kenar rengini okuyarak beyaz çerçeveyi kaldırır,
+   hesap paleti de logodan renk çıkarır — ikisi de aynı kökten gelen görsel ister. */
+
+const DOMAIN = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
+
+/** Geçerli bir alan adı mı? (küçük harf, IP ve port yok) */
+export function isFaviconDomain(domain: string): boolean {
+  return DOMAIN.test(domain)
+}
+
+export function faviconUrl(domain: string): string {
+  return `/api/favicon?domain=${encodeURIComponent(domain.toLowerCase())}`
+}
