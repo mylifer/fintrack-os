@@ -70,7 +70,7 @@ export function MobileNav() {
               // paletinin arama alanındaki odağı çalıyordu.
               onCloseAutoFocus={e => { if (useCommandPalette.getState().open) e.preventDefault() }}
               className={[
-                'lg:hidden print:hidden fixed inset-x-0 bottom-0 z-[60] flex flex-col max-h-[85dvh]',
+                'lg:hidden print:hidden fixed inset-x-0 bottom-0 z-[60] flex flex-col max-h-[85dvh] overflow-x-hidden',
                 'bg-background border-t border-border rounded-t-2xl shadow-xl outline-none',
                 'pb-[var(--safe-bottom)]',
                 'data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom duration-200',
@@ -128,7 +128,7 @@ function MoreSheetBody({ current, onClose }: { current: string | null; onClose: 
         </button>
       </div>
 
-      <nav aria-label="Tüm sayfalar" className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4">
+      <nav aria-label="Tüm sayfalar" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4">
         {NAV_GROUPS.map(group => (
           <section key={group.title} aria-labelledby={`more-${group.title}`}>
             <h3 id={`more-${group.title}`} className="pt-4 pb-1.5 text-xs font-bold text-muted-foreground">

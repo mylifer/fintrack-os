@@ -35,6 +35,9 @@ test('yatırımlar: dönem filtresi K/Z, değer ve işlem geçmişini değiştir
     usdTry: 40, eurTry: 45, gbpTry: 50, goldGramTry: LIVE, prevGoldGramTry: LIVE - 50, updatedAt: Date.now(),
   } }))
   await page.route('**/api/prices/history**', route => route.fulfill({ json: SERIES }))
+  // Tarayıcı Kapalıçarşı kotasyonunu ayrıca çeker ve sunucunun altınının üstüne
+  // yazar (lib/turkish-gold.ts); CI'da internet var — sabit fiyat bozulmasın.
+  await page.route('**/finans.truncgil.com/**', route => route.abort())
   await openApp(page)
   await page.goto('/investments')
 

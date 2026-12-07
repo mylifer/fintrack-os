@@ -85,3 +85,41 @@ test('telefonda ayarlar: bölüm listesi her kaydırmada elinin altında', async
   expect(pos.section).toBeGreaterThanOrEqual(pos.headerBottom)
   await expect(bar).toContainText('Yedekleme')
 })
+
+/* Pencereler telefonda sağa sola kaymaz (kullanıcı, Ara 2026). İki kaynak:
+   1) iOS, yazısı 16 px'ten küçük alana odaklanınca ekranı büyütür ve büyüyen
+      pencere parmakla yatay kayar → telefonda yazı alanları 16 px;
+   2) overflow-y:auto x eksenini de kaydırılabilir yapar → pencere ve içindeki
+      kaydırma kutuları yatayda kesik (overflow-x hidden). */
+test('telefonda pencereler: yazı alanları 16 px, yatay kaydırma yok', async ({ page }) => {
+  await openApp(page)
+  const check = async (dialog: ReturnType<typeof page.getByRole>) => {
+    await expect(dialog).toBeVisible()
+    const r = await dialog.evaluate(root => {
+      const small: string[] = []
+      const scrollX: string[] = []
+      for (const el of [root as HTMLElement, ...root.querySelectorAll<HTMLElement>('*')]) {
+        const cs = getComputedStyle(el)
+        if (el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]), select, textarea')
+          && el.getBoundingClientRect().width > 0 && parseFloat(cs.fontSize) < 16) small.push(`${el.tagName} ${cs.fontSize}`)
+        if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 1) scrollX.push(el.className.toString().slice(0, 60))
+      }
+      return { small, scrollX }
+    })
+    expect(r.small, '16 px altı yazı alanı').toEqual([])
+    expect(r.scrollX, 'yatay kayan kutu').toEqual([])
+  }
+
+  await page.getByRole('button', { name: 'İşlem ekle' }).click()
+  const tx = page.getByRole('dialog', { name: 'İşlem Ekle' })
+  await check(tx)
+  await page.keyboard.press('Escape')
+
+  await page.goto('/investments')
+  await page.getByRole('button', { name: 'Al', exact: true }).first().click()
+  await check(page.getByRole('dialog', { name: 'Yatırım İşlemi' }))
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Ara', exact: true }).click()
+  await check(page.getByRole('dialog', { name: 'Genel arama' }))
+})

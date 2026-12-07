@@ -110,7 +110,7 @@ export function CashFlowDetailOverlay({ open, from, to, label, transactions, onC
       {/* Panel — sağdan kayar */}
       <div
         ref={panelRef}
-        className={`absolute right-0 top-0 h-full w-full max-w-4xl bg-card shadow-2xl flex flex-col border-l border-border transition-transform duration-300 ease-out ${show ? 'translate-x-0' : 'translate-x-full'}`}
+        className={`absolute right-0 top-0 h-full w-full max-w-4xl bg-card shadow-2xl flex flex-col overflow-x-hidden border-l border-border transition-transform duration-300 ease-out ${show ? 'translate-x-0' : 'translate-x-full'}`}
         role="dialog"
         aria-modal="true"
       >
