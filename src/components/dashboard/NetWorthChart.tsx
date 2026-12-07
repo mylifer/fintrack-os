@@ -17,6 +17,7 @@ import {
   makePriceAt, readHistCache, seriesKeyOf, HIST_CACHE_KEY, type PricePoint,
 } from '@/lib/utils/price-history'
 import type { NWDataPoint, NWTxItem } from './_NetWorthChart'
+import { toTodayMoney, TUFE_LAST_LABEL } from '@/lib/inflation'
 
 /* Tek seferlik tarih biçimleyicileri: toLocaleDateString her çağrıda yeni bir
    Intl.DateTimeFormat kurar; 5 yıllık günlük seride (~1800 nokta) ana sayfa
@@ -365,6 +366,9 @@ export function NetWorthChart() {
         label:     '',
         fullLabel: FMT_FULL.format(d),
         netWorth:  p.netWorth,
+        // Enflasyondan arındırılmış ("bugünün parasıyla") değer — TÜFE verisi
+        // öncesindeki günlerde yok (çizgi orada başlamaz)
+        real:      (() => { const r = toTodayMoney(p.netWorth, p.date); return r === null ? undefined : Math.round(r * 100) / 100 })(),
         delta:     p.delta,
         items:     p.items,
       }
@@ -399,6 +403,11 @@ export function NetWorthChart() {
   const trend   = currentNW - first
   const pct     = first !== 0 ? (trend / Math.abs(first)) * 100 : 0
   const up      = trend >= 0
+  // Gerçek (enflasyondan arındırılmış) değişim: başlangıç değeri bugünün parasına
+  // çevrilir; bugünkü değer zaten bugünün parası (kullanıcı seçimi A, Ara 2026)
+  const firstReal = data[0]?.real
+  const realPct   = firstReal !== undefined && firstReal !== 0 ? ((currentNW - firstReal) / Math.abs(firstReal)) * 100 : null
+  const hasReal   = data.some(d => d.real !== undefined)
   // Seriler yüklenirken trend sayıları da yanlış (canlı-fiyat sabitli) seriden
   // gelir — grafiğiyle birlikte gizlenir
   const hasData = data.length >= 2 && !histLoading
@@ -429,7 +438,7 @@ export function NetWorthChart() {
 
         {/* Sağdaki değişim bloğu (3 satır) veri gelince belirir; yeri baştan
             ayrılır ki kart o anda büyümesin. */}
-        <div className="flex min-h-[54px] items-end justify-between gap-2">
+        <div className="flex min-h-[72px] items-end justify-between gap-2">
           <p className="text-2xl font-semibold tabular-nums leading-none">
             {formatCurrency(currentNW)}
           </p>
@@ -442,6 +451,14 @@ export function NetWorthChart() {
                 {pct >= 0 ? '+' : ''}{pct.toFixed(1)}%
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">{trendLabel}</p>
+              {realPct !== null && (
+                <p className="text-xs text-muted-foreground" data-testid="nw-real-change">
+                  enflasyondan arındırılmış{' '}
+                  <span className={`font-medium tabular-nums ${realPct >= 0 ? 'text-green-500' : 'text-destructive'}`}>
+                    {realPct >= 0 ? '+' : ''}{realPct.toFixed(1)}%
+                  </span>
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -451,7 +468,16 @@ export function NetWorthChart() {
         {histLoading || !chartsReady ? (
           <ChartSkeleton variant="area" height={240} />
         ) : (
-          <Chart data={data} />
+          <>
+            <Chart data={data} />
+            {hasData && hasReal && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 pb-4 text-xs text-muted-foreground" data-testid="nw-legend">
+                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-primary" />Net varlık</span>
+                <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-muted-foreground/60" />Bugünün parasıyla</span>
+                <span>TÜFE {TUFE_LAST_LABEL}&apos;a kadar</span>
+              </div>
+            )}
+          </>
         )}
       </CardContent>
     </Card>

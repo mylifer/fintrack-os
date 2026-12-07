@@ -24,6 +24,8 @@ export interface NWDataPoint {
   label: string      // axis tick — empty string = invisible tick
   fullLabel: string  // tooltip ("Ocak 2024")
   netWorth: number
+  /** Bugünün parasıyla (enflasyondan arındırılmış) net varlık; TÜFE öncesi yok. */
+  real?: number
   delta: number
   items: NWTxItem[]  // günün değişimini açıklayan kalemler
 }
@@ -48,7 +50,7 @@ const GROUPS: { key: NWItemGroup; title: string }[] = [
 function CustomTooltip({ active, payload, coordinate }: TooltipProps) {
   const boxRef = useKeepInViewport()
   if (!active || !payload?.length || !coordinate) return null
-  const { fullLabel, netWorth, delta, items } = payload[0].payload
+  const { fullLabel, netWorth, real, delta, items } = payload[0].payload
   /* Kutu HER ZAMAN imlecin sol üstünde açılır. Recharts'ın kendi yerleşimi
      kutu sığmayınca imlecin öbür yanına atlıyordu; sağ kenara yaklaştıkça
      kutu iki yan arasında sekiyordu. Sarmalayıcı grafiğin köşesine sabit
@@ -64,6 +66,9 @@ function CustomTooltip({ active, payload, coordinate }: TooltipProps) {
     <div ref={boxRef} className="rounded-xl border border-border bg-background/95 backdrop-blur px-3.5 py-2.5 shadow-xl text-xs w-max min-w-[120px] max-w-[min(88vw,26rem)]">
       <p className="text-muted-foreground mb-1.5 font-medium">{fullLabel}</p>
       <p className="text-sm font-semibold tabular-nums">{formatCurrency(netWorth)}</p>
+      {real !== undefined && Math.abs(real - netWorth) >= 1 && (
+        <p className="mt-0.5 text-muted-foreground tabular-nums">Bugünün parasıyla {formatCurrency(real)}</p>
+      )}
       {delta !== 0 && (
         <p className={`mt-1 tabular-nums font-medium ${delta > 0 ? 'text-green-500' : 'text-destructive'}`}>
           {delta > 0 ? '+' : ''}{formatCompact(delta)}
@@ -225,7 +230,7 @@ function NetWorthLineChart({ data }: Props) {
     )
   }
 
-  const values = data.map(d => d.netWorth)
+  const values = data.flatMap(d => (d.real === undefined ? [d.netWorth] : [d.netWorth, d.real]))
   const minVal = Math.min(...values)
   const maxVal = Math.max(...values)
   const ticks  = niceYTicks(minVal, maxVal)
@@ -314,6 +319,21 @@ function NetWorthLineChart({ data }: Props) {
             // (yukarıdaki chartRef callback'i) yapılıyor. Recharts'ın kendi
             // animasyonu kapalı: fiyat güncellemesi ilk boyamayı yarıda kesip
             // şekil-morph'una çeviriyordu ve dashoffset draw'ı bozuyordu.
+            isAnimationActive={false}
+          />
+          {/* Bugünün parasıyla: soluk kesik çizgi, dolgusuz. Ana alandan SONRA
+              gelir — çizim animasyonu ilk .recharts-area-curve'ü (ana çizgi) alır. */}
+          <Area
+            type="monotone"
+            dataKey="real"
+            stroke="currentColor"
+            strokeOpacity={0.45}
+            strokeWidth={1.5}
+            strokeDasharray="5 4"
+            fill="none"
+            dot={false}
+            activeDot={false}
+            connectNulls={false}
             isAnimationActive={false}
           />
         </AreaChart>

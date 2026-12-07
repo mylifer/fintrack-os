@@ -5,6 +5,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { format, parseISO } from 'date-fns'
 import { tr } from 'date-fns/locale'
 import { comparisonRange, type CompareMode } from '@/lib/utils/period-compare'
+import { periodChange } from '@/lib/inflation'
+import type { Transaction } from '@/types'
 import { Header }           from '@/components/layout/Header'
 import { useTransactionStore, useAccountStore, useCategoryStore, useInvestmentStore, useSettingsStore, useDebtStore } from '@/store'
 import { isReconciliation } from '@/lib/utils/reconciliation'
@@ -150,10 +152,9 @@ export default function ReportsPage() {
   // reconciliation entries stripped out. Every income/expense aggregate below
   // (KPIs, cash-flow, category & tag donuts, drill-downs) derives from this, so
   // reconciliation never inflates them.
-  const filteredTxs = useMemo(() =>
-    postedTxs.filter(tx => {
+  const inScope = useCallback((tx: Transaction, range: { from: string; to: string }) => {
       const d = tx.date.slice(0, 10)
-      if (d < dateRange.from || d > dateRange.to) return false
+      if (d < range.from || d > range.to) return false
       if (isReconciliation(tx)) return false
       // Satış anaparası ("… Satışı") her durumda akış toplamlarından hariç
       // (isInvestmentPrincipalTx, calcPeriodFlow içinde) — özsermaye geri dönüşü
@@ -165,9 +166,8 @@ export default function ReportsPage() {
         if (tx.accountId !== accountId && tx.toAccountId !== accountId) return false
       }
       return true
-    }),
-    [postedTxs, dateRange, accountId, includeInvestmentIncome],
-  )
+  }, [accountId, includeInvestmentIncome])
+  const filteredTxs = useMemo(() => postedTxs.filter(tx => inScope(tx, dateRange)), [postedTxs, dateRange, inScope])
 
   const kpi = useMemo(() => {
     // filteredTxs zaten dönem+hesap filtreli ve mutabakat ayıklanmış; calcPeriodFlow
@@ -207,6 +207,25 @@ export default function ReportsPage() {
     () => buildPeriodComparison(postedTxs, categories, dateRange, accountId, prevRange),
     [postedTxs, categories, dateRange, accountId, prevRange],
   )
+
+  // KPI kartlarındaki kıyas: aynı kapsam (hesap, fon getirisi anahtarı,
+  // mutabakat hariç) karşılaştırma döneminde. "gerçekte": önceki dönemin tutarı
+  // bu dönemin parasına çevrilir (kullanıcı seçimi A, Ara 2026). Tüm Zamanlar'da
+  // karşılaştırılacak önceki dönem yok.
+  const kpiCompare = useMemo(() => {
+    if (preset === 'all-time') return null
+    const prevTxs = postedTxs.filter(tx => inScope(tx, prevRange))
+    if (prevTxs.length === 0) return null
+    const prev = calcPeriodFlow(prevTxs, prevRange.from, prevRange.to)
+    const prevNet = prev.income - prev.expense
+    return {
+      label:   compareMode === 'year' ? 'geçen yıla göre' : 'önceki döneme göre',
+      income:  periodChange(kpi.income, prev.income, dateRange, prevRange),
+      expense: periodChange(kpi.expense, prev.expense, dateRange, prevRange),
+      net:     periodChange(kpi.net, prevNet, dateRange, prevRange),
+      prevRate: prev.income > 0 ? (prevNet / prev.income) * 100 : null,
+    }
+  }, [preset, postedTxs, inScope, prevRange, compareMode, kpi, dateRange])
 
   const activeTrendCat  = useMemo(() => {
     if (!trendCatKey) return comparisonData[0] ?? null
@@ -308,6 +327,7 @@ export default function ReportsPage() {
           rateTotal={rateTotal}
           includeInvestmentIncome={includeInvestmentIncome}
           fundPeriodNet={fundPeriodNet}
+          compare={kpiCompare}
         />
 
         {/* ── Charts row 1: Cash Flow (tam genişlik) ────────────────── */}
