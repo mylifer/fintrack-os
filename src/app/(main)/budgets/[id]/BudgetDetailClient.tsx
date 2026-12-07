@@ -52,6 +52,7 @@ export default function BudgetDetailClient({ id }: { id: string }) {
   const budget       = useBudgetStore(s => s.budgets.find(b => b.id === id))
   const ready        = useBudgetStore(s => s.ready)
   const update       = useBudgetStore(s => s.update)
+  const remove       = useBudgetStore(s => s.remove)
   const transactions = useTransactionStore(s => s.transactions)
   const categories   = useCategoryStore(s => s.categories)
   const expenseCategories = useCategoryStore(useShallow(s => s.getByScope('expense')))
@@ -526,6 +527,15 @@ export default function BudgetDetailClient({ id }: { id: string }) {
               Güncelle
             </Button>
             <Button variant="secondary" onClick={() => setShowEdit(false)} fullWidth>İptal</Button>
+            {/* Telefonda bütçe listesi yalnız halkalardan oluşuyor; silme burada */}
+            <Button
+              variant="ghost"
+              fullWidth
+              className="text-destructive hover:text-destructive"
+              onClick={async () => { setShowEdit(false); await remove(id); router.push('/budgets') }}
+            >
+              Bütçeyi sil
+            </Button>
           </div>
         </div>
       </Modal>

@@ -19,6 +19,8 @@ import {
 } from '@/lib/payments/schedule'
 import { EmptyBox, MonthNav, Segmented, SumItem, TargetMark, dayMonth, fmtAmount, monthTitle } from './bits'
 import { ListView } from './views/ListView'
+import { WeekStrip } from './WeekStrip'
+import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { MatrixView } from './views/MatrixView'
 import { PaymentEditModal } from '../PaymentEditModal'
 import { PayModal } from '../PayModal'
@@ -73,6 +75,8 @@ export function PaymentBoard() {
   const { view, setView } = usePaymentsView()
 
   const todayStr = today()
+  // Telefonda hafta şeridi + üç kutulu özet (Ara 2026 mobil yeniden tasarım)
+  const isMobile = useIsMobile()
   const currentMonth = monthOf(todayStr)
 
   const [month, setMonth]             = useState<MonthKey>(currentMonth)
@@ -163,7 +167,37 @@ export function PaymentBoard() {
           />
         ) : (
           <>
+            {isMobile && (
+              <WeekStrip
+                targets={shown} occurrences={occurrences} transactions={transactions}
+                cardPayments={cardPayments} todayStr={todayStr} currentMonth={currentMonth}
+              />
+            )}
+
             {/* ── Özet şeridi ─────────────────────────────────────────── */}
+            {isMobile ? (
+              <div className="rounded-2xl border border-border bg-card overflow-hidden" data-testid="payment-summary-mobile">
+                <div className="grid grid-cols-3 gap-2 px-4 py-3">
+                  <SumItem label="Toplam" value={formatCurrency(summary.totalTry)} />
+                  <SumItem label="Ödenen" value={formatCurrency(summary.paidTry)} className="text-green-600" />
+                  <SumItem label="Kalan" value={formatCurrency(summary.remainingTry)} />
+                </div>
+                {(overdueCount > 0 || summary.unknownCount > 0) && (
+                  <p className="px-4 pb-2.5 -mt-1 text-xs text-muted-foreground">
+                    {overdueCount > 0 && (
+                      <span className="text-destructive font-medium">
+                        {overdueCount} gecikmiş{overdueTry > 0 ? ` · ${formatCurrency(overdueTry)}` : ''}
+                      </span>
+                    )}
+                    {overdueCount > 0 && summary.unknownCount > 0 && ' · '}
+                    {summary.unknownCount > 0 && `${summary.unknownCount} ödemenin tutarı girilmedi`}
+                  </p>
+                )}
+                <div className="h-1 bg-secondary" aria-hidden>
+                  <div className="h-full bg-green-500 transition-[width]" style={{ width: `${paidPct}%` }} />
+                </div>
+              </div>
+            ) : (
             <div className="rounded-xl border border-border/60 bg-card overflow-hidden">
               <div className="px-5 py-3.5 flex flex-wrap items-center gap-x-8 gap-y-3">
                 <SumItem label={`${monthTitle(month)} ödemeleri`} value={formatCurrency(summary.totalTry)} strong />
@@ -193,6 +227,7 @@ export function PaymentBoard() {
                 <div className="h-full bg-green-500 transition-[width]" style={{ width: `${paidPct}%` }} />
               </div>
             </div>
+            )}
 
             {/* ── Araç çubuğu ─────────────────────────────────────────── */}
             <div className="flex flex-wrap items-center gap-2">
