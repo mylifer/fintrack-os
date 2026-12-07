@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { formatCompact, formatCurrency } from '@/lib/utils/currency'
 import { today } from '@/lib/utils/date'
 import { AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts'
+import { PortalTooltip } from '@/components/charts/PortalTooltip'
 import type { AssetGroup, PricePoint } from '@/app/api/prices/history/route'
 import { periodPnl, type CashFlow } from '@/lib/utils/period-pnl'
 
@@ -312,28 +313,46 @@ export function PriceHistoryChart({
     return map
   }, [buyPoints, fetchFrom, chartData])
 
-  // For month-labeled periods, only the first date of each calendar month gets a label
+  // MAX'ta seri iki yıldan kısaysa (kapanan pozisyonlar çoğu zaman öyle)
+  // yalnız yıl yazmak eksende "2026 2026 2026…" tekrarı yapıyordu: ay + yıl.
+  const firstDate = chartData[0]?.date
+  const lastDate  = chartData[chartData.length - 1]?.date
+  const shortMax  = period === 'MAX' && !!firstDate && !!lastDate
+    && (Date.parse(lastDate) - Date.parse(firstDate)) / 86_400_000 < 730
+  const monthLabeled = period === '3A' || period === '1Y' || shortMax
+  // Ay etiketli görünümlerde yalnız her ayın ilk günü etiketlenir; MAX'ta
+  // etiketler sığsın diye gerekirse her N ayda bir (etiket ~70 px).
   const labelDates = useMemo((): Set<string> => {
-    if (period !== '3A' && period !== '1Y') return new Set()
+    if (!monthLabeled) return new Set()
+    const firsts: string[] = []
     const seen = new Set<string>()
-    const result = new Set<string>()
     for (const row of chartData) {
       const monthKey = row.date.slice(0, 7)
-      if (!seen.has(monthKey)) {
-        seen.add(monthKey)
-        result.add(row.date)
-      }
+      if (!seen.has(monthKey)) { seen.add(monthKey); firsts.push(row.date) }
     }
-    return result
-  }, [period, chartData])
+    const step = shortMax ? Math.max(1, Math.ceil(firsts.length / Math.max(1, Math.floor(chartW / 70)))) : 1
+    const picked = firsts.filter((_, i) => i % step === 0)
+    // Serinin en baştaki noktası eksenin tam kenarında: ortalanan etiket
+    // yarısı dışarıda kesiliyordu ("ğu 26"). Yeterli etiket varsa atlanır.
+    if (shortMax && picked.length >= 3 && picked[0] === chartData[0]?.date) picked.shift()
+    return new Set(picked)
+  }, [monthLabeled, shortMax, chartData, chartW])
 
   // ── Tick formatter (closed over period) ─────────────────────────
-  const tickFmt = useMemo(() => {
-    if (period !== '3A' && period !== '1Y') {
+  // useMemo yok: React Compiler kendisi önbellekler (elle memo derlemeyi bozuyordu)
+  const tickFmt = ((): ((iso: string) => string) => {
+    if (shortMax) {
+      return (iso: string) => {
+        if (!labelDates.has(iso)) return ''
+        const [y, m] = iso.split('-')
+        return `${TR_MONTHS[parseInt(m) - 1] ?? ''} ${y.slice(2)}`
+      }
+    }
+    if (!monthLabeled) {
       return (iso: string) => fmtAxisDate(iso, period)
     }
     return (iso: string) => labelDates.has(iso) ? fmtAxisDate(iso, period) : ''
-  }, [period, labelDates])
+  })()
 
   // ── Derived display values ───────────────────────────────────────
   const color  = COLORS[asset]
@@ -478,18 +497,22 @@ export function PriceHistoryChart({
 
             <XAxis
               dataKey="date"
-              tick={{ fill: '#71717a', fontSize: 9, fontFamily: 'inherit' }}
+              tick={{ fill: '#71717a', fontSize: 12, fontFamily: 'inherit' }}
               tickLine={false}
               axisLine={false}
               tickFormatter={tickFmt}
-              interval={period === '3A' || period === '1Y' ? 0 : 'preserveStartEnd'}
-              minTickGap={period === '3A' || period === '1Y' ? 0 : TICK_GAP[period]}
+              interval={monthLabeled ? 0 : 'preserveStartEnd'}
+              minTickGap={monthLabeled ? 0 : TICK_GAP[period]}
             />
 
             <Tooltip
               cursor={{ stroke: color, strokeWidth: 1, strokeOpacity: 0.25 }}
-              content={({ active, payload, label: lbl }) => {
-                if (!active || !payload?.length) return null
+              // Kutu PortalTooltip ile kartın dışına çizilir (kart ve tablo
+              // kapsayıcıları onu alttan kesiyordu); recharts'ın kendi
+              // sarmalayıcısı boş kalır.
+              wrapperStyle={{ visibility: 'hidden' }}
+              content={({ active, payload, label: lbl, coordinate }) => {
+                if (!active || !payload?.length || !coordinate) return null
                 const date = lbl as string
                 const buys = buyMarkers.get(date)
                 const rowIdx = chartData.findIndex(r => r.date === date)
@@ -521,11 +544,12 @@ export function PriceHistoryChart({
                 const rowPnl = row && rowIdx > 0 ? pnlUntil(row) : null
 
                 return (
+                  <PortalTooltip anchor={containerRef} x={coordinate.x ?? 0} y={coordinate.y ?? 0}>
                   <div style={{
                     background: '#ffffff', border: '1px solid #e4e4e7',
                     borderRadius: 6, padding: '8px 12px', minWidth: 155,
                   }}>
-                    <div style={{ fontSize: 9, color: '#71717a', marginBottom: 5, textTransform: '', letterSpacing: '0.08em' }}>
+                    <div style={{ fontSize: 12, color: '#71717a', marginBottom: 5 }}>
                       {fmtTooltipDate(date)}
                     </div>
 
@@ -534,23 +558,23 @@ export function PriceHistoryChart({
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                           <svg width="12" height="6"><line x1="0" y1="3" x2="12" y2="3" stroke={color} strokeWidth="2" /></svg>
                           <div>
-                            <div style={{ fontSize: 8, color: '#71717a', marginBottom: 1 }}>Portföy</div>
+                            <div style={{ fontSize: 12, color: '#71717a', marginBottom: 1 }}>Portföy</div>
                             <div style={{ fontSize: 14, fontWeight: 700, color: '#18181b', fontVariantNumeric: 'tabular-nums' }}>
                               {formatCompact(row.realValue)}
                               {dayVal !== null && dayVal !== 0 && (
-                                <span style={{ marginLeft: 5, fontSize: 10, fontWeight: 700, color: dayVal >= 0 ? 'var(--color-green-600, #16a34a)' : '#dc2626' }}>
+                                <span style={{ marginLeft: 5, fontSize: 12, fontWeight: 700, color: dayVal >= 0 ? 'var(--color-green-600, #16a34a)' : '#dc2626' }}>
                                   {dayVal >= 0 ? '▲' : '▼'}{formatCompact(Math.abs(dayVal))}
                                   {dayValPct !== null && ` (%${Math.abs(dayValPct).toFixed(2)})`}
                                 </span>
                               )}
                             </div>
                             {prevClose !== null && (
-                              <div style={{ fontSize: 9, color: '#71717a', fontVariantNumeric: 'tabular-nums', marginTop: 1 }}>
+                              <div style={{ fontSize: 12, color: '#71717a', fontVariantNumeric: 'tabular-nums', marginTop: 1 }}>
                                 Önceki gün kapanış: <span style={{ fontWeight: 600, color: '#52525b' }}>{formatCompact(prevClose)}</span>
                               </div>
                             )}
                             {rowPnl && (
-                              <div style={{ fontSize: 9, color: '#71717a', fontVariantNumeric: 'tabular-nums', marginTop: 1 }}>
+                              <div style={{ fontSize: 12, color: '#71717a', fontVariantNumeric: 'tabular-nums', marginTop: 1 }}>
                                 Dönem K/Z:{' '}
                                 <span style={{ fontWeight: 700, color: rowPnl.pnl >= 0 ? 'var(--color-green-600, #16a34a)' : '#dc2626' }}>
                                   {rowPnl.pnl >= 0 ? '+' : '−'}{formatCurrency(Math.abs(rowPnl.pnl))}
@@ -564,11 +588,11 @@ export function PriceHistoryChart({
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <svg width="12" height="6"><line x1="0" y1="3" x2="12" y2="3" stroke={PRICE_COLOR} strokeWidth="1.5" strokeDasharray="3 2" /></svg>
                           <div>
-                            <div style={{ fontSize: 8, color: '#71717a', marginBottom: 1 }}>{RAW_PRICE_LABEL[asset]}</div>
+                            <div style={{ fontSize: 12, color: '#71717a', marginBottom: 1 }}>{RAW_PRICE_LABEL[asset]}</div>
                             <div style={{ fontSize: 12, fontWeight: 600, color: '#18181b', fontVariantNumeric: 'tabular-nums' }}>
                               ₺{fmtPrice(row.realRawPrice)}
                               {dayPct !== null && dayPct !== 0 && (
-                                <span style={{ marginLeft: 5, fontSize: 10, fontWeight: 700, color: dayPct >= 0 ? 'var(--color-green-600, #16a34a)' : '#dc2626' }}>
+                                <span style={{ marginLeft: 5, fontSize: 12, fontWeight: 700, color: dayPct >= 0 ? 'var(--color-green-600, #16a34a)' : '#dc2626' }}>
                                   {dayPct >= 0 ? '▲' : '▼'}{Math.abs(dayPct).toFixed(2)}%
                                 </span>
                               )}
@@ -582,10 +606,10 @@ export function PriceHistoryChart({
                       <div style={{ borderTop: '1px solid #e4e4e7', marginTop: 7, paddingTop: 7, display: 'flex', flexDirection: 'column', gap: 5 }}>
                         {buys.map((b, i) => (
                           <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                            <span style={{ fontSize: 9, marginTop: 1 }}>🛒</span>
+                            <span style={{ fontSize: 12, marginTop: 1 }}>🛒</span>
                             <div>
-                              <div style={{ fontSize: 9, color: '#71717a', fontWeight: 600, lineHeight: 1.3 }}>{b.description}</div>
-                              <div style={{ fontSize: 11, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color }}>
+                              <div style={{ fontSize: 12, color: '#71717a', fontWeight: 600, lineHeight: 1.3 }}>{b.description}</div>
+                              <div style={{ fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color }}>
                                 {formatCompact(b.totalCost)}
                               </div>
                             </div>
@@ -594,6 +618,7 @@ export function PriceHistoryChart({
                       </div>
                     )}
                   </div>
+                  </PortalTooltip>
                 )
               }}
             />
