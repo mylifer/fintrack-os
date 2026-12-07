@@ -175,6 +175,10 @@ export default function DashboardPage() {
     return getPeriodRangeAt(periodType, periodOffset)
   }, [customActive, customFrom, customTo, periodType, periodOffset])
 
+  // Net varlık grafiği özel aralıkta yalnız o aralığı gösterir; nesne her
+  // render'da yeniden kurulmasın (grafiğin useMemo'su boşa çalışmasın).
+  const nwCustomRange = useMemo(() => customActive ? { from, to } : null, [customActive, from, to])
+
   // Gezinti/özel aralık yokken (offset 0) canlı dönem — fon getirisinde 'Bugün'
   // kısayolu yalnız burada geçerli, geçmiş günler tarihsel seriden hesaplanır.
   const isCurrentPeriod = !customActive && periodOffset === 0
@@ -471,7 +475,7 @@ export default function DashboardPage() {
             customRange={customActive ? { from, to } : null}
             periodLabel={prefix}
           />
-          <NetWorthChart />
+          <NetWorthChart customRange={nwCustomRange} />
         </div>
 
         {/* ── Accounts + Recent Transactions ──────────────────── */}

@@ -93,6 +93,7 @@ export function PeriodTabs({ rightSlot, nav, custom, value, onChange }: {
               <input
                 type="date"
                 value={custom.from}
+                aria-label="Başlangıç tarihi"
                 onChange={e => custom.onChange({ from: e.target.value })}
                 className={dateInputCls}
               />
@@ -100,6 +101,7 @@ export function PeriodTabs({ rightSlot, nav, custom, value, onChange }: {
               <input
                 type="date"
                 value={custom.to}
+                aria-label="Bitiş tarihi"
                 onChange={e => custom.onChange({ to: e.target.value })}
                 className={dateInputCls}
               />
