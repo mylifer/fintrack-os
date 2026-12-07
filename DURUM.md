@@ -303,6 +303,21 @@ Odak) sayfa filtresini izler: `PriceHistoryChart`'a `range` verilir, kendi
 1H/1A/3A düğmeleri gizlenir; Tüm Zamanlar = ilk alımdan bugüne. Kapanan
 Pozisyonlar grafiği kendi düğmeleriyle kalır.
 
+**Hesap belge arşivi (7 Ara 2026).** Ekstre Yükle'de onaylanan ekstrenin
+asıl dosyası (PDF / CSV / Excel / ekran görüntüleri) hesabın arşivine gider
+(`src/lib/account-documents.ts`, migration `0032_account_documents.sql`):
+özel `statements` kovası, `account_documents` tablosu, SHA-256 ile aynı dosya
+ikinci kez yüklenmez, dosya üzerine yazılamaz (kovada UPDATE yok), "Doğrula"
+özeti yeniden hesaplar. Satırda bankanın beyan ettiği rakamlar (`summary`:
+dönem borcu, asgari, devir, dönem başı/sonu bakiyesi, satır toplamı, ekstrenin
+kendi içindeki tutarlılığı) durur — ileride uyuşmazlık incelemesi bunlarla
+başlar. Arayüz: hesap detayında "Belgeler" penceresi (liste, elle belge ekle,
+aç / indir / doğrula / sil), Yüklenen Ekstreler detayında "Asıl belge".
+Kişisel (paylaşılan alanda da yalnız yükleyen görür). Hesap silinince dosyalar
+da silinir. Arşivleme hatası ekstre onayını bozmaz; bitiş ekranında söylenir.
+E2E testi Supabase'i sahte oturum çereziyle taklit eder
+(`e2e/account-documents.spec.ts`).
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 
@@ -326,6 +341,11 @@ içgörü sütunu ve widget'lar (#108 – #110).
   Ayarlar → Bildirimler'de aç/kapat + deneme. iPhone'da ana ekrana ekli
   uygulama şart. Kurulumdan sonra gerçek telefonda deneme bildirimi
   doğrulanmadı — doğrulanınca bu madde silinir.
+- **Belge arşivi (0032) — kurulum kullanıcıda.** Kod canlıda; Supabase SQL
+  Editor'da `supabase/migrations/0032_account_documents.sql` çalıştırılana
+  kadar "Belgeler" penceresi "sunucu tarafı hazır değil" der. Kurulumdan sonra
+  gerçek bir ekstreyle denenmedi — denenince bu madde silinir. Kurulumdan
+  önce onaylanan ekstrelerin asılları arşivde yok; "Asıl belge" ile eklenir.
 - **TÜFE verisi aylık güncellenir:** `src/lib/inflation/tufe-data.ts` (kaynak
   TCMB Tüketici Fiyatları sayfası; TÜİK her ayın 3'ünde açıklar). Yeni ayın
   aylık % değeri dizinin sonuna eklenir, `TUFE_LAST` güncellenir. Güncellenmezse
