@@ -13,6 +13,9 @@ Mac'e devir içindir — Mac'teki oturum buradan devam eder.
 - Kurulum: Mac'ten Xcode ile telefona doğrudan. Ücretsiz Apple kimliği → 7 günde bir yeniden
   yükleme; 99 $/yıl Apple Developer → 1 yıl.
 
+**Ek (7 Ara 2026):** telefon tasarımı için `docs/ios-mobil-tasarim.md`'ye bak — sekmeler,
+Ana Sayfa, Bütçe ve Ödemeler ekranları web'deki yön B ile aynı olacak.
+
 ## İlk aşama
 
 1. Giriş: e-posta + şifre, TOTP iki adımlı doğrulama (web'de var: Ayarlar → Hesap).
