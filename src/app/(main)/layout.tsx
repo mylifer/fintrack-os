@@ -35,7 +35,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             arkasından görünür. Masaüstünde yüksekliği 0. */}
         <div aria-hidden className="lg:hidden print:hidden fixed top-0 left-0 right-0 z-40 h-[var(--safe-top)] bg-background" />
         <Sidebar />
-        <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
+        {/* data-content-area: grafik tooltip'leri kenar çubuğunun altına girmesin diye sınır (useKeepInViewport) */}
+        <div data-content-area className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
           <MobileTopBar />
           {children}
         </div>

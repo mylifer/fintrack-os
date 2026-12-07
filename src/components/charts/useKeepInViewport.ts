@@ -6,7 +6,7 @@ import { useCallback, useRef } from 'react'
    _NetWorthChart.tsx için yazıldı; özet grafiği (FlowOverview) de kullanır.
    AGENTS.md kuralı: useState/useLayoutEffect ile çözülmeye çalışılmaz. */
 
-/** Tooltip'i pencere içinde tutar.
+/** Tooltip'i pencere (solda: içerik alanı) içinde tutar.
  *
  *  allowEscapeViewBox tooltip'in grafiğin sınırını aşmasına izin verir — uzun
  *  kalem listesi kesilmesin diye gerekli — ama bu kez PENCEREYİ aşabiliyor:
@@ -43,9 +43,14 @@ export function useKeepInViewport() {
       // hesaplanır, yoksa imleç ortaya dönünce eski kaydırma yapışık kalır.
       el.style.transform = 'translate(0px, 0px)'
       const r = el.getBoundingClientRect()
+      // Sol sınır pencere değil içerik alanı: kenar çubuğu tooltip'in üstünde
+      // durur, sola yakın noktada kutu onun altına girip kesiliyordu (hesap
+      // detayındaki dar bakiye grafiği, kullanıcı Ara 2026).
+      const area = el.closest('[data-content-area]')
+      const minLeft = Math.max(0, area?.getBoundingClientRect().left ?? 0) + EDGE
       let x = 0, y = 0
       if (r.right > window.innerWidth - EDGE) x = window.innerWidth - EDGE - r.right
-      if (r.left + x < EDGE) x = EDGE - r.left
+      if (r.left + x < minLeft) x = minLeft - r.left
       if (r.bottom > window.innerHeight - EDGE) y = window.innerHeight - EDGE - r.bottom
       if (r.top + y < EDGE) y = EDGE - r.top
       el.style.transform = `translate(${x}px, ${y}px)`

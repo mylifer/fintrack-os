@@ -265,8 +265,10 @@ zemin o renk, okunamazsa beyaz.
 sütununun ilk kartı hesaba özel bakiye grafiği (`AccountBalanceChart`, ana
 sayfa net varlık grafiğiyle aynı çizim; TL hesapta "bugünün parasıyla" çizgisi).
 Günlük bakiye `src/lib/reports/account-balance.ts`'te güncel bakiyeden geriye
-yürünerek bulunur. Kartlar ızgara yerine sütun akışıyla (CSS `columns`) dizilir;
-ızgara kısa kartların altında boşluk bırakıyordu (kullanıcı, MacBook).
+yürünerek bulunur. Kartlar iki bağımsız yığında dizilir (ızgara kısa kartların altında boşluk
+bırakıyordu; CSS `columns` tooltip'i sütun kenarında kesiyordu). Grafik
+tooltip'leri solda kenar çubuğuna değil içerik alanına (`data-content-area`)
+yaslanır.
 
 **Menü sadeleştirme reddedildi (6 Ara 2026):** Raporlar + İstatistikler ve
 Tekrarlayan + Abonelikler birleştirmesi için A/B/C örnekleri gösterildi;
