@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import UIKit
 import AppIntents
 import FinTrackCore
 
@@ -31,9 +32,13 @@ struct Provider: TimelineProvider {
 
 // MARK: - Biçim
 
-private let accent = Color(red: 0.23, green: 0.42, blue: 0.96)  // Orbit mavisi (#3B6CF6, simgeyle aynı)
-private let expenseRed = Color(red: 0.86, green: 0.24, blue: 0.24)
-private let incomeGreen = Color(red: 0.13, green: 0.66, blue: 0.36)
+// Web ile aynı renkler (globals.css): mürekkep aksan, gelir/gider yeşil/kırmızı
+private func dyn(_ l: UIColor, _ d: UIColor) -> Color { Color(UIColor { $0.userInterfaceStyle == .dark ? d : l }) }
+private let accent = dyn(UIColor(red: 0.094, green: 0.094, blue: 0.106, alpha: 1), UIColor(red: 0.98, green: 0.98, blue: 0.98, alpha: 1))
+private let expenseRed = dyn(UIColor(red: 0.863, green: 0.149, blue: 0.149, alpha: 1), UIColor(red: 0.984, green: 0.443, blue: 0.522, alpha: 1))
+private let incomeGreen = dyn(UIColor(red: 0.086, green: 0.639, blue: 0.290, alpha: 1), UIColor(red: 0.431, green: 0.906, blue: 0.718, alpha: 1))
+/// Aksan zeminindeki ikon (mürekkebin tersi)
+private let onAccent = dyn(.white, UIColor(red: 0.04, green: 0.04, blue: 0.04, alpha: 1))
 private let warn = Color(red: 0.96, green: 0.62, blue: 0.04)
 
 private func money(_ v: Double, _ s: WidgetSnapshot) -> String {
@@ -192,7 +197,7 @@ struct MediumView: View {
                     Link(destination: URL(string: "fintrack://add")!) {
                         Image(systemName: "plus")
                             .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(onAccent)
                             .frame(width: 28, height: 28)
                             .background(accent, in: Circle())
                     }
@@ -244,7 +249,7 @@ struct LargeView: View {
                 Link(destination: URL(string: "fintrack://add")!) {
                     Image(systemName: "plus")
                         .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(onAccent)
                         .frame(width: 34, height: 34)
                         .background(accent, in: Circle())
                 }

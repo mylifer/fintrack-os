@@ -7,7 +7,7 @@ import FinTrackData
 ///   2. Bu ay: Gelir / Gider / Kalan bütçe
 ///   3. Dikkat: aşılan bütçeler, yaklaşan ödemeler, onay bekleyen tekrarlayanlar
 ///   4. Son eklenen işlemler
-/// Grafikler, raporlar ve dönem seçimi Menü'de.
+///   5. Grafikler: harcama dağılımı, son 6 ay, net varlık (detayları Menü'de)
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -16,6 +16,7 @@ struct HomeView: View {
     private var month: MonthYear { .current() }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 SyncErrorBanner().padding(.horizontal, 16)
@@ -23,8 +24,18 @@ struct HomeView: View {
                 monthStats.padding(.horizontal, 16)
                 AttentionList().padding(.horizontal, 16)
                 recent.padding(.horizontal, 16)
+                HomeCharts().padding(.horizontal, 16).id("charts")
             }
             .padding(.vertical, 12)
+        }
+        #if DEBUG
+        .task {
+            // Ekran görüntüsü için: -homecharts grafiklere kaydırır
+            guard ProcessInfo.processInfo.arguments.contains("-homecharts") else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            proxy.scrollTo("charts", anchor: .top)
+        }
+        #endif
         }
         .background(Theme.backdrop.ignoresSafeArea())
         .refreshable { await model.refresh() }

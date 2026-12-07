@@ -64,7 +64,7 @@ struct CategoriesManageView: View {
                                 .tint(row.cat.isArchived ? Theme.income : .orange)
                         }
                         if CategoryDraft.level(row.cat.id, model.categories) < 2 && !row.cat.isArchived {
-                            Button("Alt ekle") { editing = CategoryRoute(parentId: row.cat.id) }.tint(Theme.tint)
+                            Button("Alt ekle") { editing = CategoryRoute(parentId: row.cat.id) }.tint(Theme.planned)
                         }
                     }
                 }
@@ -245,7 +245,7 @@ struct PeopleManageView: View {
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(p.isArchived ? "Geri getir" : "Arşivle") { setArchived(p, !p.isArchived) }
                             .tint(p.isArchived ? Theme.income : .orange)
-                        Button("Yeniden adlandır") { nameText = p.name; renaming = p }.tint(Theme.tint)
+                        Button("Yeniden adlandır") { nameText = p.name; renaming = p }.tint(Theme.planned)
                     }
                 }
             } footer: {
@@ -333,7 +333,7 @@ struct WorkspacesManageView: View {
                     }
                     .swipeActions(edge: .trailing) {
                         if model.isOwner(w) {
-                            Button("Yeniden adlandır") { nameText = w.name; renaming = w }.tint(Theme.tint)
+                            Button("Yeniden adlandır") { nameText = w.name; renaming = w }.tint(Theme.planned)
                         }
                     }
                 }

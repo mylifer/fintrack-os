@@ -40,6 +40,7 @@ struct MenuView: View {
             NavGroup(title: "Genel", items: [
                 Item(label: "Ana Sayfa", icon: "house", target: .tab(.home)),
                 Item(label: "Hesaplar", icon: "building.columns", target: .page(.accounts)),
+                Item(label: "Borçlar", icon: "arrow.left.arrow.right", target: .page(.debts)),
                 Item(label: "İşlemler", icon: "list.bullet.rectangle", target: .tab(.transactions)),
                 Item(label: "Kategoriler", icon: "square.grid.2x2", target: .page(.categories)),
                 Item(label: "Etiketler", icon: "tag", target: .page(.tags)),
@@ -205,6 +206,7 @@ struct MenuPageView: View {
     var body: some View {
         switch page {
         case .accounts: AccountsView()
+        case .debts: DebtsPage()
         case .categories: CategoriesManageView()
         case .tags: TagsView()
         case .people: PeopleManageView()

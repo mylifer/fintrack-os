@@ -294,3 +294,68 @@ struct DebtPaySheet: View {
         }
     }
 }
+
+/// Borçlar sayfası (web /debts): açık borçlar, alacaklar, kapananlar.
+struct DebtsPage: View {
+    @Environment(AppModel.self) private var model
+    @State private var adding = false
+    @State private var showSettled = false
+
+    private var openOwe: [Debt] { model.debts.filter { $0.owe && !$0.isSettled }.sorted { $0.remaining > $1.remaining } }
+    private var openOwed: [Debt] { model.debts.filter { !$0.owe && !$0.isSettled }.sorted { $0.remaining > $1.remaining } }
+    private var settled: [Debt] { model.debts.filter(\.isSettled) }
+
+    var body: some View {
+        List {
+            if !openOwe.isEmpty || !openOwed.isEmpty {
+                Section {
+                    HStack(spacing: 8) {
+                        StatBox(label: "Borcum", value: Fmt.currency(Calc.debtBurden(model.debts)), color: Theme.expense)
+                        StatBox(label: "Alacağım", value: Fmt.currency(Money.sum(openOwed) { $0.remaining }), color: Theme.income)
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+            if !openOwe.isEmpty {
+                Section("Borçlarım") {
+                    ForEach(openOwe) { d in NavigationLink(value: d) { DebtRow(debt: d) } }
+                }
+            }
+            if !openOwed.isEmpty {
+                Section("Alacaklarım") {
+                    ForEach(openOwed) { d in NavigationLink(value: d) { DebtRow(debt: d) } }
+                }
+            }
+            if !settled.isEmpty {
+                Section {
+                    DisclosureGroup("Kapanan borçlar (\(settled.count))", isExpanded: $showSettled) {
+                        ForEach(settled) { d in NavigationLink(value: d) { DebtRow(debt: d) } }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .overlay {
+            if model.debts.isEmpty {
+                ContentUnavailableView {
+                    Label("Borç yok", systemImage: "arrow.left.arrow.right")
+                } description: {
+                    Text("Kredi, kişisel borç ya da alacaklarını buradan takip et.")
+                } actions: {
+                    Button("Borç / alacak ekle") { adding = true }.buttonStyle(.borderedProminent).foregroundStyle(Theme.onAccent)
+                }
+            }
+        }
+        .refreshable { await model.refresh() }
+        .orbitBackdrop()
+        .navigationTitle("Borçlar")
+        .sheet(isPresented: $adding) { DebtFormView(editing: nil) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { adding = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Borç / alacak ekle")
+            }
+        }
+    }
+}

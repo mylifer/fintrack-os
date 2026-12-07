@@ -15,33 +15,35 @@ struct TransactionRow: View {
             icon
         } title: {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(title).font(.body).lineLimit(1)
+                // Başlık + rozetler (web CardTxRow): İade, Tekrarlayan / Planlı, Onay bekliyor
+                HStack(spacing: 6) {
+                    Text(title).font(.subheadline.weight(.medium)).lineLimit(1)
                     if t.receipt != nil {
                         Image(systemName: "paperclip").font(.caption).foregroundStyle(.secondary)
                             .accessibilityLabel("Fiş ekli")
                     }
+                    if isRefund { Pill(text: "İade", color: Theme.income) }
+                    if showsBadge, let b = badge { Pill(text: b.0, color: b.1) }
                 }
-                HStack(spacing: 4) {
-                    Text(subtitle).lineLimit(1)
-                    if showsBadge, let badge {
-                        Text("·")
-                        Text(badge).foregroundStyle(Theme.planned).lineLimit(1).fixedSize()
-                    }
+                if !meta.isEmpty {
+                    Text(meta.joined(separator: " · "))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
         } trailing: {
             Text(amountText)
-                .font(.body.monospacedDigit().weight(.semibold))
+                .font(.subheadline.monospacedDigit().weight(.medium))
                 .foregroundStyle(amountColor)
                 .lineLimit(1)
         }
         .padding(.vertical, 2)
-        .opacity(Calc.isPosted(t) ? 1 : 0.7)
+        .opacity(Calc.isPosted(t) ? 1 : 0.75)
         .accessibilityElement(children: .combine)
     }
+
+    private var isRefund: Bool { t.type == .expense && t.amount < 0 }
 
     private var category: FinTrackCore.Category? { model.category(t.categoryId) }
 
@@ -56,58 +58,78 @@ struct TransactionRow: View {
         }
     }
 
+    /// Transferin yolu: "Kaynak → Hedef"
+    private var transferPath: String {
+        "\(model.account(t.accountId)?.name ?? "?") → \(model.account(t.toAccountId)?.name ?? "?")"
+    }
+
     private var title: String {
         if !t.description.isEmpty { return t.description }
-        if t.type == .transfer {
-            return "\(model.account(t.accountId)?.name ?? "?") → \(model.account(t.toAccountId)?.name ?? "?")"
-        }
+        if t.type == .transfer { return "Transfer" }
         return category?.name ?? t.type.label
     }
 
-    private var subtitle: String {
+    /// Alt satır (web metaItems sırası): taksit · hesap (transferde kaynak → hedef) ·
+    /// kategori · kişi. Planlı / onay bekleyende tarih en başta (gün başlığı yok).
+    private var meta: [String] {
         var parts: [String] = []
-        if t.type == .transfer {
-            if !t.description.isEmpty {
-                parts.append("\(model.account(t.accountId)?.name ?? "?") → \(model.account(t.toAccountId)?.name ?? "?")")
-            }
-        } else {
-            if let c = category, !t.description.isEmpty,
-               c.name.lowercased(with: Locale(identifier: "tr_TR")) != t.description.lowercased(with: Locale(identifier: "tr_TR")) {
-                parts.append(c.name)
-            }
-            if let p = model.person(t.recipientId) ?? model.person(t.familyMemberId) { parts.append(p.name) }
-            if perspectiveAccountId == nil, let a = model.account(t.accountId) { parts.append(a.name) }
-        }
+        if !Calc.isPosted(t) || Calc.awaitsApproval(t) { parts.append(DateUtil.display(t.date, "d MMM")) }
         if let i = t.installIndex, let n = t.installTotal { parts.append("\(i)/\(n) taksit") }
-        // Planlı / onay bekleyen bölümünde gün başlığı yok: tarih satırda
-        if !Calc.isPosted(t) || Calc.awaitsApproval(t) { parts.insert(DateUtil.display(t.date, "d MMM"), at: 0) }
-        return parts.joined(separator: " · ")
+        if t.type == .transfer {
+            parts.append(transferPath)
+        } else {
+            if perspectiveAccountId == nil, let a = model.account(t.accountId) { parts.append(a.name) }
+            if let c = category, !(t.description.isEmpty && title == c.name) {
+                let n = t.categorySplits?.count ?? 0
+                parts.append(n > 1 ? "\(c.name) +\(n - 1)" : c.name)
+            }
+            if let p = model.person(t.recipientId) { parts.append(p.name) }
+            if let p = model.person(t.familyMemberId) { parts.append(p.name) }
+        }
+        return parts
     }
 
-    private var badge: String? {
-        if t.plannedRecurringId != nil { return "Tekrarlayan" }
-        if Calc.awaitsApproval(t) { return "Onay bekliyor" }
-        if !Calc.isPosted(t) { return "Planlı" }
+    private var badge: (String, Color)? {
+        if t.plannedRecurringId != nil { return ("Tekrarlayan", Theme.planned) }
+        if Calc.awaitsApproval(t) { return ("Onay bekliyor", Theme.warning) }
+        if !Calc.isPosted(t) { return ("Planlı", Theme.planned) }
         return nil
     }
 
-    /// Transferde hesap bakış açısı yoksa işaretsiz; varsa gelen +, giden −.
+    /// Gelir ve iade +, gider −; transfer hesap bakış açısı yoksa işaretsiz (gelen +, giden −).
     private var sign: Double {
         switch t.type {
         case .income: 1
-        case .expense: -1
+        case .expense: isRefund ? 1 : -1
         case .transfer:
             if let p = perspectiveAccountId { p == t.toAccountId ? 1 : -1 } else { 0 }
         }
     }
 
     private var amountText: String {
-        sign == 0 ? Fmt.currency(t.amount, t.currency) : Fmt.signed(sign * t.amount, t.currency)
+        sign == 0 ? Fmt.currency(abs(t.amount), t.currency) : Fmt.signed(sign * abs(t.amount), t.currency)
     }
 
+    /// Web: gelir/iade yeşil, transfer soluk, gider metin rengi; planlı mavi
     private var amountColor: Color {
         if !Calc.isPosted(t) { return Theme.planned }
         if sign > 0 { return Theme.income }
+        if t.type == .transfer && sign == 0 { return .secondary }
         return .primary
+    }
+}
+
+/// Küçük rozet (web: rounded-sm bg-…/10 text-xs font-medium)
+struct Pill: View {
+    let text: String
+    let color: Color
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(color)
+            .padding(.horizontal, 5).padding(.vertical, 1)
+            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .lineLimit(1)
+            .fixedSize()
     }
 }

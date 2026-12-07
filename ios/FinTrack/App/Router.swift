@@ -3,7 +3,7 @@ import FinTrackCore
 
 /// Menü'deki ("Tüm Sayfalar") sekme dışı sayfalar. Web `sidebar/nav.ts` grupları.
 enum MenuPage: String, Hashable, CaseIterable {
-    case accounts, categories, tags, people
+    case accounts, debts, categories, tags, people
     case investments, reports, monthly, statistics, forecast
     case goals, recurring, subscriptions, cardCalendar
 }

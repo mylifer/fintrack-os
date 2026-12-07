@@ -53,7 +53,7 @@ struct InvestmentsView: View {
                     } description: {
                         Text("Altın, döviz, fon, hisse ya da kripto alımı ekleyin.")
                     } actions: {
-                        Button("Alım ekle") { trade = TradeRoute(type: "buy") }.buttonStyle(.borderedProminent)
+                        Button("Alım ekle") { trade = TradeRoute(type: "buy") }.buttonStyle(.borderedProminent).foregroundStyle(Theme.onAccent)
                     }
                 }
             }

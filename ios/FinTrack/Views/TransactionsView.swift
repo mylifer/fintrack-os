@@ -299,7 +299,7 @@ struct TransactionList: View {
                         .swipeActions(edge: .leading) {
                             if Calc.awaitsApproval(t) {
                                 Button { approve(t) } label: { Label("Onayla", systemImage: "checkmark") }
-                                    .tint(Theme.accent)
+                                    .tint(Theme.income)
                             }
                             if !t.isLinked {
                                 Button { router.duplicate(t) } label: {

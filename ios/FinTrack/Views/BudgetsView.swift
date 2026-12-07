@@ -186,7 +186,7 @@ struct BudgetProgressRow: View {
 
     private var color: Color {
         switch state.status {
-        case .ok: Theme.accent
+        case .ok: BudgetColors.ok
         case .warning: Theme.warning
         case .exceeded: Theme.expense
         }

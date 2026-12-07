@@ -164,7 +164,7 @@ struct TagsView: View {
                     ForEach(list) { t in
                         NavigationLink(value: TagRoute(key: t.key, tag: t.tag)) { row(t) }
                             .swipeActions {
-                                Button("Yeniden adlandır") { newName = t.tag; renaming = t }.tint(Theme.tint)
+                                Button("Yeniden adlandır") { newName = t.tag; renaming = t }.tint(Theme.planned)
                             }
                             .contextMenu {
                                 Button { newName = t.tag; renaming = t } label: { Label("Yeniden adlandır", systemImage: "pencil") }

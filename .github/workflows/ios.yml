@@ -65,6 +65,8 @@ jobs:
           shot() { # ad, argümanlar…
             name=$1; shift
             xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
+            # "-koyu" ile biten adlar koyu modda çekilir
+            case "$name" in *-koyu) xcrun simctl ui "$udid" appearance dark ;; *) xcrun simctl ui "$udid" appearance light ;; esac
             to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo "$@" >/dev/null || echo "launch zaman aşımı: $name"
             sleep 6
             to 30 xcrun simctl io "$udid" screenshot "shots/$name.png" >/dev/null 2>&1 && echo "✓ $name"

@@ -80,7 +80,7 @@ struct AccountsView: View {
                 } description: {
                     Text("Nakit, banka ya da kredi kartı hesabı ekleyin.")
                 } actions: {
-                    Button("Hesap ekle") { addingAccount = true }.buttonStyle(.borderedProminent)
+                    Button("Hesap ekle") { addingAccount = true }.buttonStyle(.borderedProminent).foregroundStyle(Theme.onAccent)
                 }
             }
         }

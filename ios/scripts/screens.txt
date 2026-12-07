@@ -25,3 +25,8 @@
 23-etiketler|-tab transactions -tags
 24-kilit|-lock -noautounlock
 25-ana-sayfa-gizli|-hideamounts
+26-ana-sayfa-grafikler|-homecharts
+27-borclar|-page debts
+28-ana-sayfa-koyu|
+29-islemler-koyu|-tab transactions
+30-butce-koyu|-tab budgets

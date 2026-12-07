@@ -1,27 +1,40 @@
 import SwiftUI
 import FinTrackCore
 
-/// Orbit görünümü uygulama simgesinden (Mercek, ios/Design): grafik mavisi aksan
-/// (#3B6CF6), üstte açık mavi, aşağı doğru nötre inen zemin. Gelir yeşil, gider
-/// kırmızı, planlı/gelecek sky.
+/// Web ile aynı görünüm dili (`src/app/globals.css`, "Zinc New York"): arayüz
+/// mürekkep tonunda (açıkta neredeyse-siyah, koyuda neredeyse-beyaz), kırık-beyaz
+/// sayfa üstünde beyaz kartlar. Renk yalnız anlam taşır: gelir yeşili, gider
+/// kırmızısı, gelecek/planlı mavisi, uyarı turuncusu.
 enum Theme {
-    /// Dolgu/ikon/ray için simgedeki grafik mavisi; üstündeki yazı beyaz.
-    static let accent = Color(hex: "#3B6CF6")
-    /// Metin ve düğme tonu (tint): açık zeminde koyu mavi, koyu zeminde açık mavi.
-    static let tint = Color("AccentColor")
-    static let onAccent = Color.white
-    /// Zeminin üst tonu (simgedeki açık mavi); koyu modda gece mavisi.
-    static let backdropTop = Color(UIColor { t in
-        t.userInterfaceStyle == .dark ? UIColor(red: 0.07, green: 0.10, blue: 0.22, alpha: 1)
-                                      : UIColor(red: 0.88, green: 0.92, blue: 0.99, alpha: 1)
-    })
-    /// Ekran zemini: üstte açık mavi, ortadan sonra sistemin gruplu zemini (alt ekranlarla uyumlu).
-    static var backdrop: LinearGradient {
-        LinearGradient(colors: [backdropTop, Color(.systemGroupedBackground)], startPoint: .top, endPoint: .center)
+    private static func dynamic(_ light: String, _ dark: String) -> Color {
+        Color(UIColor { t in UIColor(Color(hex: t.userInterfaceStyle == .dark ? dark : light)) })
     }
-    static let income = Color(red: 0.13, green: 0.66, blue: 0.36)
-    static let expense = Color(red: 0.86, green: 0.24, blue: 0.24)
+
+    /// Birincil aksan (web --primary): dolgu ve vurgulu düğmeler
+    static let accent = dynamic("#18181B", "#FAFAFA")
+    /// Metin ve düğme tonu (tint) — aksanla aynı mürekkep
+    static let tint = accent
+    /// Aksan zeminindeki yazı (web --primary-foreground)
+    static let onAccent = dynamic("#FFFFFF", "#0A0A0A")
+    /// Sayfa zemini (web --background)
+    static let background = dynamic("#F7F7F6", "#0A0A0A")
+    /// Kart yüzeyi (web --card)
+    static let card = dynamic("#FFFFFF", "#151515")
+    /// İnce kenarlık (web --border)
+    static let border = Color(UIColor { t in
+        t.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.14) : UIColor(red: 0.894, green: 0.894, blue: 0.906, alpha: 1)
+    })
+    /// Soluk yüzey (web --secondary / --muted): rozet, çubuk zemini, seçili olmayan gün
+    static let muted = dynamic("#F4F4F5", "#27272A")
+    /// Ekran zemini (eski adıyla) — artık düz, web --background
+    static var backdrop: Color { background }
+    /// Gelir / pozitif (web --cf-income; koyuda "Nane")
+    static let income = dynamic("#16A34A", "#6EE7B7")
+    /// Gider / negatif / aşım (web --cf-expense)
+    static let expense = dynamic("#DC2626", "#FB7185")
+    /// Gelecek / planlı (web sky-500)
     static let planned = Color(hex: "#0EA5E9")
+    /// Uyarı / onay bekliyor (web amber/orange-500)
     static let warning = Color(hex: "#F59E0B")
 }
 
@@ -136,24 +149,25 @@ struct SplashView: View {
 }
 
 extension View {
-    /// Ana ekran zemini (simgeyle uyumlu açık mavi geçiş); listelerin kendi zemini gizlenir.
+    /// Ekran zemini (web --background); listelerin kendi zemini gizlenir.
     func orbitBackdrop() -> some View {
         scrollContentBackground(.hidden)
-            .background(Theme.backdrop.ignoresSafeArea())
+            .background(Theme.background.ignoresSafeArea())
     }
 
     /// Kenarlıklı, 16 pt köşeli yüzey (telefon ana sayfası, bütçe ve ödeme ekranları; web
     /// `rounded-2xl border bg-card`). İç boşluk çağıranda.
     func panel(radius: CGFloat = 16) -> some View {
-        background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        background(Theme.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5))
+                .strokeBorder(Theme.border, lineWidth: 1))
     }
 
     /// Katmanlı kart yüzeyi (web --card).
     func card() -> some View {
         padding(16)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
     }
 }
 
