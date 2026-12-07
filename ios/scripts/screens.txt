@@ -1,0 +1,22 @@
+# CI ekran görüntüleri: ad|başlatma argümanları (-demo her zaman eklenir)
+01-ozet|
+02-islemler|-tab transactions
+03-hesaplar|-tab accounts
+04-yatirimlar|-tab investments
+05-plan|-tab budgets
+06-hizli-ekle|-quickadd
+07-odeme-takibi|-tab accounts -payments
+08-tahmin|-tab accounts -forecast
+09-ayarlar|-settings
+10-istatistik|-stats
+11-kart-takvimi|-tab accounts -cardcalendar
+12-yeni-hesap|-tab accounts -newaccount
+13-yeni-borc|-tab accounts -newdebt
+14-yatirim-sat|-tab investments -trade
+15-tekrarlayan|-tab budgets -plan recurring
+16-kategoriler|-settings -manage categories
+17-kisiler|-settings -manage people
+18-alanlar|-settings -manage workspaces
+19-toplu-duzenle|-tab transactions -bulk
+20-etiketler|-tab transactions -tags
+21-kilit|-lock -noautounlock
