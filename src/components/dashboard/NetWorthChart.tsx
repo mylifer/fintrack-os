@@ -16,15 +16,9 @@ import type { Transaction, InvestmentAsset, InvestmentTransaction } from '@/type
 import {
   makePriceAt, readHistCache, seriesKeyOf, HIST_CACHE_KEY, type PricePoint,
 } from '@/lib/utils/price-history'
-import type { NWDataPoint, NWTxItem } from './_NetWorthChart'
-import { toTodayMoney, TUFE_LAST_LABEL } from '@/lib/inflation'
-
-/* Tek seferlik tarih biçimleyicileri: toLocaleDateString her çağrıda yeni bir
-   Intl.DateTimeFormat kurar; 5 yıllık günlük seride (~1800 nokta) ana sayfa
-   açılışını ~0,7 sn donduruyordu (Ara 2026 hız ölçümü). */
-const FMT_FULL  = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
-const FMT_DAY   = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' })
-const FMT_MONTH = new Intl.DateTimeFormat('tr-TR', { month: 'short' })
+import type { NWTxItem } from './_NetWorthChart'
+import { TUFE_LAST_LABEL } from '@/lib/inflation'
+import { buildChartPoints } from './nw-series'
 
 const Chart = dynamic(() => import('./_NetWorthChart'), {
   ssr: false,
@@ -353,48 +347,7 @@ export function NetWorthChart() {
     const windowDays = RANGE_DAYS[range]
     const window = windowDays ? dailyData.slice(-windowDays) : dailyData
 
-    // X ekseni dataKey'i benzersiz `date`; `label` yalnızca tick metni. Boş
-    // etiketli günler tick'lenmez — seyreltme burada yapılır ve en fazla ~8
-    // etiket kalır (uzun aralıklarda ay etiketleri üst üste binmesin).
-    const monthLabels = window.length > 40
-    const withYear    = window.length > 366
-
-    const data = window.map((p): NWDataPoint => {
-      const d = parseLocalDate(p.date)
-      return {
-        date:      p.date,
-        label:     '',
-        fullLabel: FMT_FULL.format(d),
-        netWorth:  p.netWorth,
-        // Enflasyondan arındırılmış ("bugünün parasıyla") değer — TÜFE verisi
-        // öncesindeki günlerde yok (çizgi orada başlamaz)
-        real:      (() => { const r = toTodayMoney(p.netWorth, p.date); return r === null ? undefined : Math.round(r * 100) / 100 })(),
-        delta:     p.delta,
-        items:     p.items,
-      }
-    })
-
-    if (!monthLabels) {
-      // ≤40 nokta: her step. güne "12 Tem"
-      const step = Math.max(1, Math.ceil(data.length / 8))
-      for (let i = 0; i < data.length; i += step) {
-        data[i].label = FMT_DAY.format(parseLocalDate(data[i].date))
-      }
-    } else {
-      // >40 nokta: ay başları; ay sayısı 8'i aşarsa her step. ay
-      const monthStarts: number[] = []
-      let seenMonth = ''
-      data.forEach((p, i) => {
-        const mk = p.date.slice(0, 7)
-        if (mk !== seenMonth) { seenMonth = mk; monthStarts.push(i) }
-      })
-      const step = Math.max(1, Math.ceil(monthStarts.length / 8))
-      for (let j = 0; j < monthStarts.length; j += step) {
-        const i = monthStarts[j]
-        data[i].label = FMT_MONTH.format(parseLocalDate(data[i].date))
-          + (withYear ? ` '${data[i].date.slice(2, 4)}` : '')
-      }
-    }
+    const data = buildChartPoints(window.map(p => ({ date: p.date, value: p.netWorth, delta: p.delta, items: p.items })), true)
 
     return { data, trendLabel: TREND_LABEL[range] }
   }, [dailyData, range])

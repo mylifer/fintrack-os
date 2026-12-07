@@ -261,6 +261,13 @@ etkilenmez, yalnız önceki oran yazılır. Kod: `src/lib/inflation/`.
 (`src/lib/colors/logoEdge.ts`): saydam kenarda zemin yok, tek renk kenarda
 zemin o renk, okunamazsa beyaz.
 
+**Hesap bakiye grafiği ve kart dizilişi** — Hesap detayındaki içgörü
+sütununun ilk kartı hesaba özel bakiye grafiği (`AccountBalanceChart`, ana
+sayfa net varlık grafiğiyle aynı çizim; TL hesapta "bugünün parasıyla" çizgisi).
+Günlük bakiye `src/lib/reports/account-balance.ts`'te güncel bakiyeden geriye
+yürünerek bulunur. Kartlar ızgara yerine sütun akışıyla (CSS `columns`) dizilir;
+ızgara kısa kartların altında boşluk bırakıyordu (kullanıcı, MacBook).
+
 **Menü sadeleştirme reddedildi (6 Ara 2026):** Raporlar + İstatistikler ve
 Tekrarlayan + Abonelikler birleştirmesi için A/B/C örnekleri gösterildi;
 kullanıcı "mevcut haliyle kalsın dokunma" dedi. Menü yapısı yeniden önerilmez.

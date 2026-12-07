@@ -103,6 +103,17 @@ function CustomTooltip({ active, payload, coordinate }: TooltipProps) {
 
 // Returns tick values as multiples of 50K covering [minVal, maxVal], capped at 6 ticks
 function niceYTicks(minVal: number, maxVal: number): number[] {
+  // Küçük aralık (ör. tek hesabın bakiyesi, kullanıcı talebi Ara 2026): 50 bin
+  // adımlar grafiği düz bir çizgiye çevirirdi → aralığa göre 1/2/2,5/5×10ⁿ adım.
+  const span = maxVal - minVal || Math.abs(maxVal) || 1
+  if (span < 250_000) {
+    const raw = span / 4
+    const mag = 10 ** Math.floor(Math.log10(raw))
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(v => v >= raw)!
+    const out: number[] = []
+    for (let v = Math.floor(minVal / step) * step; v <= Math.ceil(maxVal / step) * step + step / 2; v += step) out.push(Math.round(v * 100) / 100)
+    return out
+  }
   const BASE = 50_000
   const lo = Math.floor(minVal / BASE) * BASE
   const hi = Math.ceil(maxVal / BASE) * BASE
