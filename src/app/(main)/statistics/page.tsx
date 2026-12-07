@@ -67,7 +67,9 @@ export default function StatisticsPage() {
   // aynı gelir/gideri göstersin (bkz. DetailedStats.period).
   const includeFundGain = useSettingsStore(s => s.includeFundGain)
 
-  const [preset,     setPreset]     = useState<Preset>('this-month')
+  // Her açılışta Tüm Zamanlar (kullanıcı talebi, Ara 2026; Hesaplar ve
+  // İşlemler gibi). Seçim sayfaya özel, sayfadan çıkınca unutulur.
+  const [preset,     setPreset]     = useState<Preset>('all-time')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo,   setCustomTo]   = useState('')
   const [accountId,  setAccountId]  = useState('all')
@@ -139,6 +141,7 @@ export default function StatisticsPage() {
             <button
               key={p.key}
               onClick={() => setPreset(p.key)}
+              aria-pressed={preset === p.key}
               className={[
                 'px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap',
                 preset === p.key ? 'bg-secondary text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground rounded-xl',
