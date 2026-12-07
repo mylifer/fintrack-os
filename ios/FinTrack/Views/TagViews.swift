@@ -59,7 +59,7 @@ struct TagChip: View {
             Text(tag).lineLimit(1)
             if let onRemove {
                 Button(action: onRemove) {
-                    Image(systemName: "xmark").font(.caption2.weight(.bold))
+                    Image(systemName: "xmark").font(.caption.weight(.bold))
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
@@ -228,7 +228,7 @@ struct TagsView: View {
                     if t.expense > 0 { Text("−\(Fmt.whole(t.expense))").foregroundStyle(Theme.expense) }
                     if t.income > 0 { Text("+\(Fmt.whole(t.income))").foregroundStyle(Theme.income) }
                 }
-                .font(.caption2.monospacedDigit())
+                .font(.caption.monospacedDigit())
                 .lineLimit(1)
             }
         }

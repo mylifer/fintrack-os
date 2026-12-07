@@ -6,6 +6,10 @@ import FinTrackCore
 /// hesaplamak takılma yaratıyordu). Girdiler değer tipleri: yarış yok.
 public struct Derived: Sendable {
     public struct MonthFlow: Sendable { public var month: MonthYear; public var flow: Calc.Flow }
+    public struct PaymentDay: Hashable, Sendable { public var open = 0; public var paid = 0 }
+
+    /// Ana sayfadaki ödeme uyarısı ufku (gün)
+    public static let paymentHorizonDays = 15
 
     public var month: MonthYear
     /// Hesaplandığı gün ("gecikmiş", "bugün" gibi değerler güne bağlı)
@@ -26,6 +30,13 @@ public struct Derived: Sendable {
     /// Ödeme Takibi: bu ayın özeti ve önceki aylardan gecikmiş sayısı
     public var paymentSummary: PaymentSummary
     public var paymentCarryOverdue: Int
+    /// Telefon ana sayfası "Dikkat": son günü 15 gün içinde olan (gecikmişler
+    /// dahil) ödenecek satırlar — web MobileDashboard ile aynı süzgeç
+    public var paymentAlerts: [PaymentRow]
+    /// Ödemeler sekmesi rozeti: gecikmiş + son günü bugün olan (web paymentAlertCount)
+    public var paymentBadge: Int
+    /// Hafta şeridi: gün (yyyy-MM-dd) → ödenecek / ödenmiş satır sayısı (bu ay + gelecek ay)
+    public var paymentDays: [String: PaymentDay]
     /// Hızlı ekleme önerileri için açıklama dizini
     public var suggestionIndex: Suggestions.Index
     /// Kullanılan etiketler (işlem sayısı ↓) — web aggregateTags
@@ -55,10 +66,33 @@ public struct Derived: Sendable {
         return h.finalize()
     }
 
-    static func paymentBoard(_ i: Input, month: String) -> (summary: PaymentSummary, carry: Int) {
+    struct PaymentInfo {
+        var summary: PaymentSummary
+        var carry: Int
+        var alerts: [PaymentRow]
+        var badge: Int
+        var days: [String: PaymentDay]
+    }
+
+    static func paymentBoard(_ i: Input, month: String) -> PaymentInfo {
         let rows = AppModel.paymentRows(accounts: i.accounts, debts: i.debts, plans: i.plans, occurrences: i.occurrences,
                                         transactions: i.transactions, balances: i.balances, fx: i.fx, month: month)
-        return (PaymentSchedule.summarizeRows(rows.monthRows, fx: i.fx), rows.carryRows.count)
+        // Yedi günlük şerit ve 15 günlük ufuk ay sonunu aşabilir: gelecek ayın satırları da
+        let next = AppModel.paymentRows(accounts: i.accounts, debts: i.debts, plans: i.plans, occurrences: i.occurrences,
+                                        transactions: i.transactions, balances: i.balances, fx: i.fx,
+                                        month: PaymentSchedule.shiftMonth(month, 1)).monthRows
+        let upToNow = rows.carryRows + rows.monthRows
+        let alerts = (upToNow + next)
+            .filter { $0.isActionable && !$0.outOfRange && $0.daysLeft <= paymentHorizonDays }
+            .sorted { $0.daysLeft < $1.daysLeft }
+        let badge = upToNow.filter { $0.isActionable && !$0.outOfRange && $0.daysLeft <= 0 }.count
+        var days: [String: PaymentDay] = [:]
+        for r in rows.monthRows + next {
+            if r.isActionable { days[r.dueDate, default: PaymentDay()].open += 1 }
+            else if r.state == .paid { days[r.dueDate, default: PaymentDay()].paid += 1 }
+        }
+        return PaymentInfo(summary: PaymentSchedule.summarizeRows(rows.monthRows, fx: i.fx), carry: rows.carryRows.count,
+                           alerts: alerts, badge: badge, days: days)
     }
 
     static func compute(_ i: Input) -> Derived {
@@ -91,6 +125,9 @@ public struct Derived: Sendable {
             cards: cards,
             paymentSummary: board.summary,
             paymentCarryOverdue: board.carry,
+            paymentAlerts: board.alerts,
+            paymentBadge: board.badge,
+            paymentDays: board.days,
             suggestionIndex: Suggestions.Index(i.transactions),
             tags: Tags.aggregate(i.transactions, fx: i.fx))
     }

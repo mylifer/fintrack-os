@@ -159,7 +159,7 @@ struct SubscriptionRow: View {
                     Text(group.name).lineLimit(1)
                     if let p = group.priceChange {
                         Text("Zam +%\(p.pct.rounded().safeInt)")
-                            .font(.caption2.bold())
+                            .font(.caption.bold())
                             .padding(.horizontal, 6).padding(.vertical, 1)
                             .foregroundStyle(Theme.warning)
                             .background(Theme.warning.opacity(0.15), in: Capsule())
@@ -171,7 +171,7 @@ struct SubscriptionRow: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(Fmt.currency(group.latestAmount, group.currency))
                     .font(.body.monospacedDigit().weight(.semibold))
-                Text("son ödeme").font(.caption2).foregroundStyle(.secondary)
+                Text("son ödeme").font(.caption).foregroundStyle(.secondary)
             }
         }
     }

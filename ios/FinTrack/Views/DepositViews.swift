@@ -21,7 +21,7 @@ struct DepositSummary: View {
                 HStack(spacing: 6) {
                     Text("Vadeli mevduat").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     Text(p.matured ? "Vade doldu" : "\(p.daysLeft) gün kaldı")
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background((p.matured ? Theme.warning : Color.secondary).opacity(0.15), in: Capsule())
                         .foregroundStyle(p.matured ? Theme.warning : .secondary)
@@ -31,7 +31,7 @@ struct DepositSummary: View {
                     cell("Vade sonu tutarı", money(p.maturityValue), .primary)
                 }
                 Text("%\(Deposit.rateText(t.rate)) · \(DateUtil.display(t.start)) – \(DateUtil.display(t.end)) (\(p.days) gün) · stopaj %\(Deposit.rateText(t.taxPct)) · bugüne kadar \(money(p.accruedNet))")
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary)
                 if let done {
                     doneLabel(done)
                 } else if p.matured {
@@ -67,7 +67,7 @@ struct DepositSummary: View {
 
     private func cell(_ label: String, _ value: String, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }

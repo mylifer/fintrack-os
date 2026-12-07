@@ -2,87 +2,63 @@ import SwiftUI
 import FinTrackCore
 import FinTrackData
 
-enum PlanSection: String, CaseIterable {
-    case budgets, goals, recurring, subscriptions
+/// Menü → Hedefler (eski Plan sekmesinin Hedef bölümü)
+struct GoalsPage: View {
+    @Environment(AppModel.self) private var model
+    @State private var newGoal = false
 
-    var label: String {
-        switch self {
-        case .budgets: "Bütçe"
-        case .goals: "Hedef"
-        case .recurring: "Tekrarlayan"
-        case .subscriptions: "Abonelik"
-        }
+    var body: some View {
+        GoalsContent()
+            .refreshable { await model.refresh() }
+            .orbitBackdrop()
+            .navigationTitle("Hedefler")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { newGoal = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Hedef ekle")
+                }
+            }
+            .sheet(isPresented: $newGoal) { GoalFormView(editing: nil) }
     }
 }
 
-/// Plan sekmesi: bütçeler, birikim hedefleri, tekrarlayan işlemler, abonelikler.
-struct PlanView: View {
+/// Menü → Tekrarlayan
+struct RecurringPage: View {
     @Environment(AppModel.self) private var model
-    @Environment(Router.self) private var router
-    @State private var month = MonthYear.current()
-    @State private var newGoal = false
     @State private var newRecurring = false
-    @State private var newBudget = false
 
     var body: some View {
-        @Bindable var router = router
-        NavigationStack {
-            Group {
-                switch router.planSection {
-                case .budgets: BudgetsContent(month: $month)
-                case .goals: GoalsContent()
-                case .recurring: RecurringContent()
-                case .subscriptions: SubscriptionsContent()
-                }
-            }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                Picker("Bölüm", selection: $router.planSection) {
-                    ForEach(PlanSection.allCases, id: \.self) { s in
-                        Text(s.label).tag(s)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(.bar)
-            }
+        RecurringContent()
             .refreshable { await model.refresh() }
             .orbitBackdrop()
-            .navigationTitle("Plan")
+            .navigationTitle("Tekrarlayan")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if router.planSection == .goals {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { newGoal = true } label: { Image(systemName: "plus") }
-                            .accessibilityLabel("Hedef ekle")
-                    }
-                }
-                if router.planSection == .budgets {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { newBudget = true } label: { Image(systemName: "plus") }
-                            .accessibilityLabel("Bütçe ekle")
-                    }
-                }
-                if router.planSection == .recurring {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { newRecurring = true } label: { Image(systemName: "plus") }
-                            .accessibilityLabel("Tekrarlayan ekle")
-                    }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { newRecurring = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Tekrarlayan ekle")
                 }
             }
-            .navigationDestination(for: Budget.self) { BudgetDetailView(budget: $0, month: month) }
-            .navigationDestination(for: RecurringTransaction.self) { RecurringDetailView(template: $0) }
-            .navigationDestination(for: SubscriptionKey.self) { SubscriptionDetailView(key: $0.key) }
-            .sheet(isPresented: $newGoal) { GoalFormView(editing: nil) }
             .sheet(isPresented: $newRecurring) { RecurringFormView(editing: nil) }
-            .sheet(isPresented: $newBudget) { BudgetFormView(editing: nil) }
             .onAppear {
                 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("-newrecurring") { newRecurring = true }
-                if ProcessInfo.processInfo.arguments.contains("-newbudget") { newBudget = true }
                 #endif
             }
-        }
+    }
+}
+
+/// Menü → Abonelikler
+struct SubscriptionsPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        SubscriptionsContent()
+            .refreshable { await model.refresh() }
+            .orbitBackdrop()
+            .navigationTitle("Abonelikler")
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -179,7 +155,7 @@ struct GoalCard: View {
             ProgressView(value: progress.percent, total: 100).tint(color)
             Text(status).font(.caption).foregroundStyle(progress.overdue ? Theme.expense : .secondary)
             HStack {
-                Text(source).font(.caption2).foregroundStyle(.tertiary)
+                Text(source).font(.caption).foregroundStyle(.tertiary)
                 Spacer()
                 if let onAdjust {
                     Button("Ekle / Çıkar", action: onAdjust)
@@ -211,7 +187,7 @@ struct GoalCard: View {
     }
 
     private func badge(_ text: String, _ color: Color) -> some View {
-        Text(text).font(.caption2.bold())
+        Text(text).font(.caption.bold())
             .padding(.horizontal, 7).padding(.vertical, 2)
             .foregroundStyle(color)
             .background(color.opacity(0.14), in: Capsule())

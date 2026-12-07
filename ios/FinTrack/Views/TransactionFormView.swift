@@ -610,10 +610,10 @@ struct TransactionFormView: View {
 
     private func interestCell(_ title: String, _ value: String, _ color: Color, _ sub: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title.uppercased(with: Locale(identifier: "tr_TR"))).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
             Text(value).font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.7)
-            Text(sub).font(.caption2).foregroundStyle(.secondary)
+            Text(sub).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)

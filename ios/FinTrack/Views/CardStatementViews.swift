@@ -17,7 +17,7 @@ struct StatusPill: View {
     let status: StatementStatus
     var body: some View {
         Text(status.label)
-            .font(.caption2.bold())
+            .font(.caption.bold())
             .padding(.horizontal, 7).padding(.vertical, 2)
             .foregroundStyle(status.color)
             .background(status.color.opacity(0.14), in: Capsule())
@@ -78,7 +78,7 @@ struct CardStatementSummary: View {
                     Text(Fmt.currency(r.open.total, account.currency))
                         .font(.subheadline.weight(.semibold).monospacedDigit())
                     Text("\(DateUtil.display(r.open.period.to, "d MMM")) kesim")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let last = r.statements.first {
@@ -90,7 +90,7 @@ struct CardStatementSummary: View {
                         Text(Fmt.currency(last.total, account.currency))
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                         Text(last.dueDate.map { "Son ödeme \(DateUtil.display($0, "d MMM"))" } ?? "Son ödeme günü girilmemiş")
-                            .font(.caption2).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -193,7 +193,7 @@ struct CardStatementsView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label(t)).font(.subheadline).lineLimit(1)
-                    Text(DateUtil.display(t.date, "d MMM")).font(.caption2).foregroundStyle(.secondary)
+                    Text(DateUtil.display(t.date, "d MMM")).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Text(t.type == .income ? "−" + Fmt.currency(t.amount, t.currency) : Fmt.currency(t.amount, t.currency))

@@ -53,7 +53,7 @@ struct TxFilter: Equatable {
 
 struct TransactionsView: View {
     @Environment(AppModel.self) private var model
-    @Binding var quickAdd: Bool
+    @Environment(Router.self) private var router
     @State private var query = ""
     @State private var filter = TxFilter()
     @AppStorage("fintrack.showPlanned") private var showPlanned = true
@@ -64,8 +64,8 @@ struct TransactionsView: View {
     @State private var bulkEditing = false
 
     var body: some View {
-        NavigationStack {
-            let list = filtered
+        let list = filtered
+        Group {
             TransactionList(transactions: list, editing: $editing, pendingDelete: $pendingDelete,
                             header: (filter.isActive || !query.isEmpty) && !list.isEmpty ? AnyView(totals(list)) : nil)
                 .overlay {
@@ -90,7 +90,6 @@ struct TransactionsView: View {
                 .navigationTitle("İşlemler")
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { filterMenu }
-                    ToolbarItem(placement: .topBarTrailing) { AddButton(isPresented: $quickAdd) }
                 }
                 .transactionEditor($editing)
                 .deleteConfirmation($pendingDelete, errorMessage: $errorMessage)
@@ -98,7 +97,13 @@ struct TransactionsView: View {
                 .sheet(isPresented: $bulkEditing) { BulkEditSheet(transactions: exportList) }
                 // Kişi ve etiket alana özgü: alan değişince süzgeçte asılı kalmasın
                 .onChange(of: model.activeWorkspaceId) { filter.personId = nil; filter.tagKey = nil }
-                .navigationDestination(for: TagRoute.self) { TagTransactionsView(route: $0) }
+                // Menü aramasından ya da Ana Sayfa "Dikkat"ten gelen süzgeç
+                .onChange(of: router.transactionQuery, initial: true) { _, q in
+                    if let q { query = q; router.transactionQuery = nil }
+                }
+                .onChange(of: router.transactionPendingOnly, initial: true) { _, on in
+                    if on { filter = TxFilter(); filter.pendingOnly = true; router.transactionPendingOnly = false }
+                }
                 .onAppear {
                     #if DEBUG
                     let args = ProcessInfo.processInfo.arguments
@@ -274,7 +279,7 @@ struct TransactionList: View {
         List {
             if let header { Section { header } }
             ForEach(sections, id: \.id) { section in
-                Section(section.title) {
+                Section {
                     ForEach(section.items) { t in
                         Button { editing = t } label: {
                             TransactionRow(t: t, perspectiveAccountId: perspectiveAccountId)
@@ -325,11 +330,18 @@ struct TransactionList: View {
                             }
                         }
                     }
+                } header: {
+                    // Tarih başlıkları: 12 pt, orta kalınlık, soluk, büyük harfsiz
+                    Text(section.title)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .textCase(nil)
                 }
             }
             loadMore
         }
         .listStyle(.insetGrouped)
+        .textCase(nil)
         .sheet(item: $refunding) { RefundSheet(original: $0) }
     }
 

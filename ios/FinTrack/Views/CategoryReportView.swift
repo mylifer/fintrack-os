@@ -112,13 +112,13 @@ struct CategoryReportView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(node.category?.name ?? (indent ? "Genel" : "Kategorisiz")).lineLimit(1)
                     if node.previous > 0 || node.amount > 0 {
-                        change(node.amount, node.previous, suffix: nil).font(.caption2)
+                        change(node.amount, node.previous, suffix: nil).font(.caption)
                     }
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(Fmt.currency(node.amount)).font(.subheadline.monospacedDigit().weight(.semibold))
-                    Text("%\((share * 100).rounded().safeInt)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    Text("%\((share * 100).rounded().safeInt)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
             ProgressView(value: share).tint(color)
@@ -131,12 +131,12 @@ struct CategoryReportView: View {
     /// Geçen aya göre değişim; giderde artış kırmızı, gelirde yeşil.
     @ViewBuilder private func change(_ now: Double, _ before: Double, suffix: String?) -> some View {
         if before <= 0 {
-            Text("yeni").font(.caption2).foregroundStyle(.secondary)
+            Text("yeni").font(.caption).foregroundStyle(.secondary)
         } else {
             let pct = (now - before) / before * 100
             let up = pct >= 0
             if abs(pct) < 0.5 {
-                Text("değişmedi").font(.caption2).foregroundStyle(.secondary)
+                Text("değişmedi").font(.caption).foregroundStyle(.secondary)
             } else {
                 let good = type == .expense ? !up : up
                 HStack(spacing: 3) {

@@ -2,8 +2,8 @@ import SwiftUI
 import FinTrackCore
 import FinTrackData
 
-/// Ödeme Takibi (web /payments liste görünümü): kart ekstreleri ve kredi
-/// taksitleri ay ay. "Öde" web payRow: ödeme işlemi + ayın kaydı "ödendi".
+/// Ödemeler sekmesi (web /payments liste görünümü + telefon hafta şeridi): kart
+/// ekstreleri ve kredi taksitleri ay ay. "Öde" web payRow: ödeme işlemi + ayın kaydı "ödendi".
 /// Satıra basılı tutun / kaydırın: düzenle, atla, ödendiyi geri al, sıfırla.
 struct PaymentsView: View {
     @Environment(AppModel.self) private var model
@@ -32,8 +32,13 @@ struct PaymentsView: View {
         let setup = board.targets.filter { $0.isActive && $0.needsSetup }
         List {
             Section {
-                monthSwitcher
-                summaryView(summary, carry: board.carryRows)
+                VStack(spacing: 12) {
+                    WeekStrip(days: model.derived?.paymentDays ?? [:])
+                    monthSwitcher
+                    summaryView(summary, carry: board.carryRows)
+                }
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
             }
             if !setup.isEmpty {
                 Section {
@@ -52,6 +57,13 @@ struct PaymentsView: View {
             section("Ayın geri kalanı", board.monthRows.filter { $0.isActionable && ($0.timing == .later || $0.timing == .done) })
             section("Ödenenler", board.monthRows.filter { $0.state == .paid || $0.state == .clear }, done: true)
             section("Atlananlar", board.monthRows.filter { $0.state == .skipped }, done: true)
+            if !board.targets.isEmpty {
+                Section {
+                    Button { showTracking = true } label: {
+                        Label("Takip edilen kartlar ve borçlar", systemImage: "slider.horizontal.3")
+                    }
+                }
+            }
         }
         .listStyle(.insetGrouped)
         .overlay {
@@ -61,18 +73,12 @@ struct PaymentsView: View {
             }
         }
         .refreshable { await model.refresh() }
-        .navigationTitle("Ödeme Takibi")
-        .navigationBarTitleDisplayMode(.inline)
+        .orbitBackdrop()
+        .navigationTitle("Ödemeler")
         .sheet(item: $paying) { PayRowSheet(row: $0) }
         .sheet(item: $editingRow) { PaymentEditSheet(row: $0) }
         .sheet(item: $settingsTarget) { PlanSettingsSheet(target: $0.target) }
         .sheet(isPresented: $showTracking) { TrackingListSheet(month: month) }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showTracking = true } label: { Image(systemName: "slider.horizontal.3") }
-                    .accessibilityLabel("Takip edilenler")
-            }
-        }
         .confirmationDialog("Ödendi işareti kaldırılsın mı?", isPresented: Binding(get: { unpaying != nil },
                                                                                 set: { if !$0 { unpaying = nil } }),
                             titleVisibility: .visible) {
@@ -93,13 +99,17 @@ struct PaymentsView: View {
 
     private var monthSwitcher: some View {
         HStack {
-            Button { month = PaymentSchedule.shiftMonth(month, -1) } label: { Image(systemName: "chevron.left") }
-                .accessibilityLabel("Önceki ay")
+            Button { month = PaymentSchedule.shiftMonth(month, -1) } label: {
+                Image(systemName: "chevron.left").frame(width: 44, height: 32)
+            }
+            .accessibilityLabel("Önceki ay")
             Spacer()
             Text(title(month)).font(.headline)
             Spacer()
-            Button { month = PaymentSchedule.shiftMonth(month, 1) } label: { Image(systemName: "chevron.right") }
-                .accessibilityLabel("Sonraki ay")
+            Button { month = PaymentSchedule.shiftMonth(month, 1) } label: {
+                Image(systemName: "chevron.right").frame(width: 44, height: 32)
+            }
+            .accessibilityLabel("Sonraki ay")
         }
         .buttonStyle(.borderless)
     }
@@ -109,44 +119,33 @@ struct PaymentsView: View {
         return p.count == 2 ? DateUtil.monthTitle(MonthYear(month: p[1], year: p[0])) : m
     }
 
+    /// Seçilen ayın Toplam / Ödenen / Kalan kutuları ve altında kısa notlar
     private func summaryView(_ s: PaymentSummary, carry: [PaymentRow]) -> some View {
         let carryOverdue = carry.count
         let carryTry = Money.sum(carry) { model.fx.toBaseTry($0.remaining, $0.target.currency) }
-        return VStack(alignment: .leading, spacing: 10) {
-            AdaptiveStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Bu ay ödenecek").font(.caption).foregroundStyle(.secondary)
-                    Text(Fmt.currency(s.totalTry)).font(.title2.bold().monospacedDigit())
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Kalan").font(.caption).foregroundStyle(.secondary)
-                    Text(Fmt.currency(s.remainingTry)).font(.headline.monospacedDigit())
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .foregroundStyle(s.remainingTry > 0 ? Color.primary : Theme.income)
-                }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                StatBox(label: "Toplam", value: Fmt.currency(s.totalTry))
+                StatBox(label: "Ödenen", value: Fmt.currency(s.paidTry), color: Theme.income)
+                StatBox(label: "Kalan", value: Fmt.currency(s.remainingTry))
             }
-            ProgressView(value: min(s.paidTry, max(s.totalTry, 0.01)), total: max(s.totalTry, 0.01))
-                .tint(Theme.income)
-            AdaptiveStack(spacing: 14) {
-                Text("Ödenen \(Fmt.currency(s.paidTry))")
+            VStack(alignment: .leading, spacing: 4) {
                 if s.overdueCount + carryOverdue > 0 {
                     Text("Gecikmiş \(s.overdueCount + carryOverdue) · \(Fmt.currency(Money.add(s.overdueTry, carryTry)))")
                         .foregroundStyle(Theme.expense)
                 }
+                if s.unknownCount > 0 {
+                    Text("\(s.unknownCount) ödemenin tutarı girilmedi (satıra basılı tutup Düzenle).")
+                        .foregroundStyle(Theme.warning)
+                }
+                if let next = s.next {
+                    Text("Sıradaki: \(next.target.name) · \(DateUtil.display(next.dueDate, "d MMM"))\(next.amount.map { " · " + Fmt.currency($0, next.target.currency) } ?? "")")
+                        .foregroundStyle(.secondary)
+                }
             }
             .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
-            if s.unknownCount > 0 {
-                Text("\(s.unknownCount) ödemenin tutarı girilmedi (satıra basılı tutup Düzenle).")
-                    .font(.caption).foregroundStyle(Theme.warning)
-            }
-            if let next = s.next {
-                Text("Sıradaki: \(next.target.name) · \(DateUtil.display(next.dueDate, "d MMM"))\(next.amount.map { " · " + Fmt.currency($0, next.target.currency) } ?? "")")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            .padding(.horizontal, 4)
         }
-        .padding(.vertical, 4)
     }
 
     @ViewBuilder
@@ -268,7 +267,7 @@ struct PaymentRowView: View {
                 Text(row.target.name)
                 pill
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)
-                if let note = amountNote { Text(note).font(.caption2).foregroundStyle(.secondary) }
+                if let note = amountNote { Text(note).font(.caption).foregroundStyle(.secondary) }
                 HStack {
                     Text(amountText).font(.subheadline.monospacedDigit().weight(.semibold))
                     Spacer()
@@ -293,7 +292,7 @@ struct PaymentRowView: View {
                 pill
                 Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 if let note = amountNote {
-                    Text(note).font(.caption2).foregroundStyle(.secondary)
+                    Text(note).font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 6)
@@ -385,7 +384,7 @@ struct PaymentRowView: View {
                 }
             }
         }()
-        return Text(text).font(.caption2.bold())
+        return Text(text).font(.caption.bold())
             .padding(.horizontal, 6).padding(.vertical, 2)
             .foregroundStyle(color)
             .background(color.opacity(0.14), in: Capsule())
@@ -393,4 +392,46 @@ struct PaymentRowView: View {
     }
 }
 
-struct PaymentsRoute: Hashable {}
+/// Bugünden başlayan 7 gün (web `WeekStrip.tsx`): bugün koyu zeminli; altta nokta —
+/// ödenecek varsa turuncu, yalnız ödenmiş varsa yeşil. Gelecek ayın günleri de sayılır.
+struct WeekStrip: View {
+    let days: [String: Derived.PaymentDay]
+
+    private static let names = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cts"]
+
+    var body: some View {
+        let cal = DateUtil.calendar
+        let start = cal.startOfDay(for: Date())
+        let dates = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+        HStack(spacing: 6) {
+            ForEach(Array(dates.enumerated()), id: \.offset) { i, d in
+                let e = days[DateUtil.day(d)]
+                let today = i == 0
+                VStack(spacing: 2) {
+                    Text(Self.names[cal.component(.weekday, from: d) - 1])
+                        .font(.caption)
+                        .foregroundStyle(today ? Color(.systemBackground).opacity(0.8) : .secondary)
+                    Text("\(cal.component(.day, from: d))")
+                        .font(.body.bold().monospacedDigit())
+                        .foregroundStyle(today ? Color(.systemBackground) : .primary)
+                    Circle()
+                        .fill((e?.open ?? 0) > 0 ? Theme.warning : (e?.paid ?? 0) > 0 ? Theme.income : .clear)
+                        .frame(width: 6, height: 6)
+                        .padding(.top, 2)
+                }
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background(today ? Color.primary : Color(.tertiarySystemFill),
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label(d, e))
+            }
+        }
+    }
+
+    private func label(_ d: Date, _ e: Derived.PaymentDay?) -> String {
+        var s = DateUtil.display(DateUtil.day(d), "d MMMM EEEE")
+        if let e, e.open > 0 { s += ": \(e.open) ödeme" } else if let e, e.paid > 0 { s += ": ödendi" }
+        return s
+    }
+}

@@ -24,7 +24,7 @@ struct DebtRow: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(Fmt.currency(debt.remaining))
                         .font(.body.monospacedDigit().weight(.semibold))
-                    Text("kalan").font(.caption2).foregroundStyle(.secondary)
+                    Text("kalan").font(.caption).foregroundStyle(.secondary)
                 }
             }
             ProgressView(value: debt.progress, total: 100)
@@ -164,7 +164,7 @@ struct DebtDetailView: View {
         case .overdue: ("Gecikti", Theme.expense)
         case .pending: ("Bekliyor", .secondary)
         }
-        return Text(text).font(.caption2.bold())
+        return Text(text).font(.caption.bold())
             .padding(.horizontal, 6).padding(.vertical, 2)
             .foregroundStyle(color)
             .background(color.opacity(0.14), in: Capsule())

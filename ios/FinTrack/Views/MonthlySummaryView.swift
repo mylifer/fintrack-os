@@ -203,7 +203,7 @@ struct MonthlySummaryView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     Text(name(c.categoryId)).lineLimit(1)
-                    Text("%\(share.rounded().safeInt)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    Text("%\(share.rounded().safeInt)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 Text("\(Fmt.whole(c.prevAmount)) · \(Fmt.whole(c.yearAmount))")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
@@ -226,7 +226,7 @@ struct MonthlySummaryView: View {
             Text(value).font(.headline.monospacedDigit()).foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.7)
             VStack(alignment: .leading, spacing: 1) { extra() }
-                .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -252,10 +252,10 @@ struct MonthlySummaryView: View {
         if let change {
             let r = change.rounded().safeInt
             Text(r == 0 ? "=" : "\(r > 0 ? "▲" : "▼") %\(abs(r))")
-                .font(.caption2.monospacedDigit())
+                .font(.caption.monospacedDigit())
                 .foregroundStyle(r == 0 ? Color.secondary : r > 0 ? Theme.expense : Theme.income)
         } else {
-            Text("yeni").font(.caption2).foregroundStyle(.secondary)
+            Text("yeni").font(.caption).foregroundStyle(.secondary)
         }
     }
 

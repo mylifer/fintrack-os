@@ -138,7 +138,7 @@ enum Reminders {
 
     private static func url(_ u: AppModel.Upcoming) -> String {
         switch u.kind {
-        case .cardDue: "fintrack://accounts"
+        case .cardDue: "fintrack://payments"
         case .recurring, .planned: "fintrack://summary"
         }
     }

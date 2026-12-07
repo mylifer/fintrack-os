@@ -149,7 +149,7 @@ private struct CycleRow: View {
                 dateRow("Son ödeme", due, custom: cycle.dueCustom, shifted: cycle.dueShifted) { onChange(nil, $0) }
             }
             if cycle.invalid {
-                Text("Kesim, son ödemeden önce olmalı").font(.caption2).foregroundStyle(Theme.expense)
+                Text("Kesim, son ödemeden önce olmalı").font(.caption).foregroundStyle(Theme.expense)
             }
         }
         .padding(.vertical, 2)
@@ -163,8 +163,8 @@ private struct CycleRow: View {
                        displayedComponents: .date)
                 .labelsHidden()
                 .environment(\.locale, Locale(identifier: "tr_TR"))
-            if custom { Text("özel").font(.caption2.bold()).foregroundStyle(Theme.planned) }
-            else if shifted { Text("tatil kaydı").font(.caption2).foregroundStyle(.secondary) }
+            if custom { Text("özel").font(.caption.bold()).foregroundStyle(Theme.planned) }
+            else if shifted { Text("tatil kaydı").font(.caption).foregroundStyle(.secondary) }
         }
     }
 }

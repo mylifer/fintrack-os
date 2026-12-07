@@ -2,14 +2,16 @@ import SwiftUI
 import FinTrackCore
 import FinTrackData
 
+/// Hesaplar ve borçlar (Menü → Hesaplar). Gezinme kabı Menü'nün yığını.
 struct AccountsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
     @State private var showArchived = false
     @State private var showSettled = false
-    @State private var path = NavigationPath()
     @State private var addingAccount = false
     @State private var addingDebt = false
     @State private var cardCalendar = false
+    @State private var debugOpened = false
 
     private var openOwe: [Debt] { model.debts.filter { $0.owe && !$0.isSettled }.sorted { $0.remaining > $1.remaining } }
     private var openOwed: [Debt] { model.debts.filter { !$0.owe && !$0.isSettled }.sorted { $0.remaining > $1.remaining } }
@@ -24,96 +26,86 @@ struct AccountsView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                Section {
-                    NetWorthBreakdown()
-                }
+        List {
+            Section {
+                NetWorthBreakdown()
+            }
 
-                Section {
-                    if model.accounts.contains(where: { $0.type == .credit_card && !$0.isArchived }) || model.debts.contains(where: { $0.owe && !$0.isSettled }) {
-                        NavigationLink(value: PaymentsRoute()) { PaymentsLinkRow() }
-                    }
-                    NavigationLink(value: ForecastRoute()) {
-                        HStack(spacing: 12) {
-                            IconBadge(symbol: "chart.line.uptrend.xyaxis", color: Theme.tint, size: 36)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Nakit akışı tahmini")
-                                Text("Önümüzdeki aylarda bakiye").font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-
-                ForEach(groups, id: \.type) { g in
-                    Section(g.type.label) {
-                        ForEach(g.items) { a in
-                            NavigationLink(value: a) { AccountRow(account: a) }
-                        }
-                    }
-                }
-                if !openOwe.isEmpty {
-                    Section {
-                        ForEach(openOwe) { d in NavigationLink(value: d) { DebtRow(debt: d) } }
-                    } header: {
-                        sectionHeader("Borçlarım", Fmt.currency(Calc.debtBurden(model.debts)))
-                    }
-                }
-                if !openOwed.isEmpty {
-                    Section {
-                        ForEach(openOwed) { d in NavigationLink(value: d) { DebtRow(debt: d) } }
-                    } header: {
-                        sectionHeader("Alacaklarım", Fmt.currency(Money.sum(openOwed) { $0.remaining }))
-                    }
-                }
-                if !settled.isEmpty {
-                    Section {
-                        DisclosureGroup("Kapanan borçlar (\(settled.count))", isExpanded: $showSettled) {
-                            ForEach(settled) { d in NavigationLink(value: d) { DebtRow(debt: d) } }
+            Section {
+                NavigationLink(value: ForecastRoute()) {
+                    HStack(spacing: 12) {
+                        IconBadge(symbol: "chart.line.uptrend.xyaxis", color: Theme.tint, size: 36)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Nakit akışı tahmini")
+                            Text("Önümüzdeki aylarda bakiye").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
             }
-            .listStyle(.insetGrouped)
-            .overlay {
-                if model.accounts.isEmpty {
-                    ContentUnavailableView {
-                        Label("Hesap yok", systemImage: "building.columns")
-                    } description: {
-                        Text("Nakit, banka ya da kredi kartı hesabı ekleyin.")
-                    } actions: {
-                        Button("Hesap ekle") { addingAccount = true }.buttonStyle(.borderedProminent)
+
+            ForEach(groups, id: \.type) { g in
+                Section(g.type.label) {
+                    ForEach(g.items) { a in
+                        NavigationLink(value: a) { AccountRow(account: a) }
                     }
                 }
             }
-            .refreshable { await model.refresh() }
-            .orbitBackdrop()
-            .navigationTitle("Hesaplar")
-            .navigationDestination(for: Account.self) { AccountDetailView(account: $0) }
-            .navigationDestination(for: Debt.self) { DebtDetailView(debt: $0) }
-            .navigationDestination(for: CardStatementsRoute.self) { CardStatementsView(accountId: $0.accountId) }
-            .navigationDestination(for: PaymentsRoute.self) { _ in PaymentsView() }
-            .navigationDestination(for: ForecastRoute.self) { _ in ForecastView() }
-            .onAppear(perform: openDebugAccount)
-            .sheet(isPresented: $addingAccount) { AccountFormView(editing: nil) }
-            .navigationDestination(isPresented: $cardCalendar) { CardCalendarView() }
-            .sheet(isPresented: $addingDebt) { DebtFormView(editing: nil) }
-            .toolbar {
+            if !openOwe.isEmpty {
+                Section {
+                    ForEach(openOwe) { d in NavigationLink(value: d) { DebtRow(debt: d) } }
+                } header: {
+                    sectionHeader("Borçlarım", Fmt.currency(Calc.debtBurden(model.debts)))
+                }
+            }
+            if !openOwed.isEmpty {
+                Section {
+                    ForEach(openOwed) { d in NavigationLink(value: d) { DebtRow(debt: d) } }
+                } header: {
+                    sectionHeader("Alacaklarım", Fmt.currency(Money.sum(openOwed) { $0.remaining }))
+                }
+            }
+            if !settled.isEmpty {
+                Section {
+                    DisclosureGroup("Kapanan borçlar (\(settled.count))", isExpanded: $showSettled) {
+                        ForEach(settled) { d in NavigationLink(value: d) { DebtRow(debt: d) } }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .overlay {
+            if model.accounts.isEmpty {
+                ContentUnavailableView {
+                    Label("Hesap yok", systemImage: "building.columns")
+                } description: {
+                    Text("Nakit, banka ya da kredi kartı hesabı ekleyin.")
+                } actions: {
+                    Button("Hesap ekle") { addingAccount = true }.buttonStyle(.borderedProminent)
+                }
+            }
+        }
+        .refreshable { await model.refresh() }
+        .orbitBackdrop()
+        .navigationTitle("Hesaplar")
+        .onAppear(perform: openDebugAccount)
+        .sheet(isPresented: $addingAccount) { AccountFormView(editing: nil) }
+        .navigationDestination(isPresented: $cardCalendar) { CardCalendarView() }
+        .sheet(isPresented: $addingDebt) { DebtFormView(editing: nil) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { addingAccount = true } label: { Label("Hesap ekle", systemImage: "building.columns") }
+                    Button { addingDebt = true } label: { Label("Borç / alacak ekle", systemImage: "arrow.left.arrow.right") }
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("Ekle")
+            }
+            if model.accounts.contains(where: \.isArchived) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button { addingAccount = true } label: { Label("Hesap ekle", systemImage: "building.columns") }
-                        Button { addingDebt = true } label: { Label("Borç / alacak ekle", systemImage: "arrow.left.arrow.right") }
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel("Ekle")
-                }
-                if model.accounts.contains(where: \.isArchived) {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Toggle(isOn: $showArchived) { Image(systemName: "archivebox") }
-                            .toggleStyle(.button)
-                            .accessibilityLabel("Arşivlenmiş hesapları göster")
-                    }
+                    Toggle(isOn: $showArchived) { Image(systemName: "archivebox") }
+                        .toggleStyle(.button)
+                        .accessibilityLabel("Arşivlenmiş hesapları göster")
                 }
             }
         }
@@ -121,24 +113,27 @@ struct AccountsView: View {
 }
 
 extension AccountsView {
-    /// DEBUG: `-account <id>` hesap detayını açar (simülatör ekran doğrulaması)
+    /// DEBUG (`-page accounts` ile): `-account <id>` hesap detayını açar (simülatör ekran doğrulaması)
     fileprivate func openDebugAccount() {
         #if DEBUG
+        guard !debugOpened else { return }
+        debugOpened = true
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-newaccount") { addingAccount = true }
         if args.contains("-newdebt") { addingDebt = true }
         if args.contains("-cardcalendar") { cardCalendar = true; return }
-        if path.isEmpty, args.contains("-payments") { path.append(PaymentsRoute()); return }
-        if path.isEmpty, args.contains("-forecast") { path.append(ForecastRoute()); return }
-        if path.isEmpty, let i = args.firstIndex(of: "-debt"), i + 1 < args.count,
+        // Menü yığını: [Hesaplar] — bir kez, daha derine inilmemişken
+        guard router.menuPath.count == 1 else { return }
+        if args.contains("-forecast") { router.menuPath.append(ForecastRoute()); return }
+        if let i = args.firstIndex(of: "-debt"), i + 1 < args.count,
            let d = model.debts.first(where: { $0.id == args[i + 1] }) {
-            path.append(d)
+            router.menuPath.append(d)
             return
         }
-        guard path.isEmpty, let i = args.firstIndex(of: "-account"), i + 1 < args.count,
+        guard let i = args.firstIndex(of: "-account"), i + 1 < args.count,
               let a = model.account(args[i + 1]) else { return }
-        path.append(a)
-        if args.contains("-statements") { path.append(CardStatementsRoute(accountId: a.id)) }
+        router.menuPath.append(a)
+        if args.contains("-statements") { router.menuPath.append(CardStatementsRoute(accountId: a.id)) }
         // `-processdeposit`: vade sonu faizini işle (yenile) — yazma yolunu doğrula
         if args.contains("-processdeposit") { Task { try? await model.processDeposit(a, renew: true) } }
         #endif
@@ -263,35 +258,8 @@ struct AccountDetailView: View {
         let balance = model.balances[account.id] ?? account.initialBalance
         let txs = self.txs
         TransactionList(transactions: txs, perspectiveAccountId: account.id,
-                        editing: $editing, pendingDelete: $pendingDelete)
-            .safeAreaInset(edge: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(account.type.label).font(.caption).foregroundStyle(.secondary)
-                    Text(Fmt.currency(balance, account.currency))
-                        .font(.system(size: 30, weight: .bold).monospacedDigit())
-                        .foregroundStyle(balance < 0 ? Theme.expense : .primary)
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                    if account.type != .credit_card { BalanceSparkline(account: account) }
-                    if account.type == .savings {
-                        DepositSummary(accountId: account.id)
-                    }
-                    if account.type == .credit_card, let limit = account.creditLimit {
-                        let avail = Calc.availableCredit(account, balance: balance, model.transactions)
-                        ProgressView(value: min(max(limit - avail, 0), limit), total: max(limit, 1))
-                            .tint(Theme.accent)
-                        Text("Limit \(Fmt.currency(limit, account.currency)) · Kullanılabilir \(Fmt.currency(avail, account.currency))")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    if account.type == .credit_card {
-                        Divider().padding(.vertical, 4)
-                        CardStatementSummary(account: account)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .background(.bar)
-            }
+                        editing: $editing, pendingDelete: $pendingDelete,
+                        header: AnyView(header(account, balance: balance)))
             .overlay {
                 if txs.isEmpty { ContentUnavailableView("Bu hesapta işlem yok", systemImage: "tray") }
             }
@@ -319,27 +287,34 @@ struct AccountDetailView: View {
             .transactionEditor($editing)
             .deleteConfirmation($pendingDelete, errorMessage: $errorMessage)
     }
-}
 
-/// Hesaplar ekranında Ödeme Takibi girişi: bu ayın kalanı ve gecikmiş sayısı.
-struct PaymentsLinkRow: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let (s, carry): (PaymentSummary, Int) = {
-            if let d = model.derived { return (d.paymentSummary, d.paymentCarryOverdue) }
-            let board = model.paymentBoard(month: String(DateUtil.today().prefix(7)))
-            return (PaymentSchedule.summarizeRows(board.monthRows, fx: model.fx), board.carryRows.count)
-        }()
-        let overdue = s.overdueCount + carry
-        HStack(spacing: 12) {
-            IconBadge(symbol: "calendar.badge.checkmark", color: Theme.planned, size: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Ödeme Takibi")
-                Text(overdue > 0 ? "\(overdue) gecikmiş ödeme" : "Bu ay kalan \(Fmt.currency(s.remainingTry))")
-                    .font(.caption)
-                    .foregroundStyle(overdue > 0 ? Theme.expense : .secondary)
+    /// Başlık: Ana Sayfa'daki hesap kartının aynısı (hesabın renginde); altında
+    /// hesaba özgü ayrıntılar (bakiye grafiği, mevduat, kart limiti ve ekstre).
+    private func header(_ account: Account, balance: Double) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            AccountCardView(account: account)
+            VStack(alignment: .leading, spacing: 8) {
+                if account.type != .credit_card { BalanceSparkline(account: account) }
+                if account.type == .savings {
+                    DepositSummary(accountId: account.id)
+                }
+                if account.type == .credit_card, let limit = account.creditLimit {
+                    let avail = Calc.availableCredit(account, balance: balance, model.transactions)
+                    ProgressView(value: min(max(limit - avail, 0), limit), total: max(limit, 1))
+                        .tint(Theme.accent)
+                    Text("Limit \(Fmt.currency(limit, account.currency)) · Kullanılabilir \(Fmt.currency(avail, account.currency))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if account.type == .credit_card {
+                    Divider().padding(.vertical, 4)
+                    CardStatementSummary(account: account)
+                }
             }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .panel()
         }
+        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+        .listRowBackground(Color.clear)
     }
 }

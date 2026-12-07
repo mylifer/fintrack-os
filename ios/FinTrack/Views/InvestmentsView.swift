@@ -16,8 +16,9 @@ struct InvestmentsView: View {
         .sorted { $0.value > $1.value }
     }
 
+    // Gezinme kabı Menü'nün yığını (Menü → Yatırımlar)
     var body: some View {
-        NavigationStack {
+        Group {
             List {
                 if !model.holdings.isEmpty {
                     Section { summary } footer: { pricesFooter }

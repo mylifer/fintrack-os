@@ -35,7 +35,7 @@ struct PendingCard: View {
                     if t.id != txs.last?.id { Divider() }
                 }
                 Text("Onaylanan işlem tarihinde bakiyeye girer.")
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
@@ -171,7 +171,7 @@ struct UpcomingCard: View {
                     NavigationLink(value: ForecastRoute()) {
                         HStack(spacing: 2) {
                             Text("Tahmin")
-                            Image(systemName: "chevron.right").font(.caption2.bold())
+                            Image(systemName: "chevron.right").font(.caption.bold())
                         }
                         .font(.subheadline)
                     }
@@ -194,7 +194,7 @@ struct UpcomingCard: View {
         HStack(spacing: 12) {
             VStack(spacing: 0) {
                 Text(DateUtil.display(u.date, "d")).font(.headline.monospacedDigit())
-                Text(DateUtil.display(u.date, "MMM")).font(.caption2).foregroundStyle(.secondary)
+                Text(DateUtil.display(u.date, "MMM")).font(.caption).foregroundStyle(.secondary)
             }
             .frame(width: 36)
             VStack(alignment: .leading, spacing: 2) {
@@ -237,7 +237,7 @@ struct UpcomingCard: View {
         switch u.kind {
         case .recurring: router.openPlan(.recurring)
         case .planned: editing = model.transactions.first { $0.id == u.refId }
-        case .cardDue: router.tab = .accounts
+        case .cardDue: router.select(.payments)
         }
     }
 }

@@ -12,6 +12,11 @@ struct FinTrackApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        #if DEBUG
+        // Örnek veriyle ekran doğrulaması: `-hideamounts` tutarları gizli açar (her açılışta yeniden)
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-demo") { UserDefaults.standard.set(args.contains("-hideamounts"), forKey: "fintrack.amountsHidden") }
+        #endif
         Fmt.amountsHidden = UserDefaults.standard.bool(forKey: "fintrack.amountsHidden")
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
         CSVFile.cleanUp()
@@ -33,6 +38,8 @@ struct FinTrackApp: App {
                 .environment(lock)
                 .environment(router)
                 .tint(Theme.tint)
+                // Liste bölüm başlıkları büyük harfsiz (web kuralı: etiketler küçük harf, 12 pt)
+                .textCase(nil)
                 .onOpenURL { router.open($0) }
                 #if DEBUG
                 // `-openurl <url>`: bağlantı/kısayol yönlendirmesini simülatörde dene

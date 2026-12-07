@@ -87,12 +87,12 @@ struct StatisticsView: View {
                 .environment(\.locale, Locale(identifier: "tr_TR"))
                 HStack {
                     VStack(alignment: .leading) {
-                        Text("En yüksek").font(.caption2).foregroundStyle(.secondary)
+                        Text("En yüksek").font(.caption).foregroundStyle(.secondary)
                         Text(Fmt.whole(hi)).font(.caption.monospacedDigit())
                     }
                     Spacer()
                     VStack(alignment: .trailing) {
-                        Text("Bugün").font(.caption2).foregroundStyle(.secondary)
+                        Text("Bugün").font(.caption).foregroundStyle(.secondary)
                         Text(Fmt.whole(pts.last?.value ?? 0)).font(.caption.monospacedDigit().bold())
                     }
                 }
@@ -124,7 +124,7 @@ struct StatisticsView: View {
 
     private func stat(_ label: String, _ v: Double) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(.secondary)
             Text(Fmt.whole(v)).font(.caption.monospacedDigit())
         }
     }
@@ -142,7 +142,7 @@ struct StatisticsView: View {
                         }
                         ProgressView(value: min(it.pct, 100), total: 100).tint(Color(hex: it.color))
                         Text(String(format: "%%%.1f", it.pct).replacingOccurrences(of: ".", with: ","))
-                            .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
             }

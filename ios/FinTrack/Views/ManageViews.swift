@@ -51,7 +51,7 @@ struct CategoriesManageView: View {
                             let i = Icons.category(row.cat.icon)
                             IconBadge(symbol: i.symbol, emoji: i.emoji, color: Color(hex: row.cat.color), size: 28)
                             Text(row.cat.name).foregroundStyle(row.cat.isArchived ? .secondary : .primary)
-                            if row.cat.isArchived { Text("arşiv").font(.caption2).foregroundStyle(.secondary) }
+                            if row.cat.isArchived { Text("arşiv").font(.caption).foregroundStyle(.secondary) }
                             Spacer()
                             let kw = CategoryDraft.keywords(row.cat)
                             if !kw.isEmpty { Image(systemName: "wand.and.stars").font(.caption).foregroundStyle(.secondary) }
@@ -239,7 +239,7 @@ struct PeopleManageView: View {
                     } label: {
                         HStack {
                             Text(p.name).foregroundStyle(p.isArchived ? .secondary : .primary)
-                            if p.isArchived { Text("arşiv").font(.caption2).foregroundStyle(.secondary) }
+                            if p.isArchived { Text("arşiv").font(.caption).foregroundStyle(.secondary) }
                         }
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -484,7 +484,7 @@ struct WorkspaceSharingView: View {
                                   message: Text("Orbit'te \"\(workspace.name)\" alanına katıl")) {
                             Label("Bağlantıyı gönder", systemImage: "square.and.arrow.up")
                         }
-                        Text(link.absoluteString).font(.caption2.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(link.absoluteString).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                     } else {
                         Button { createLink() } label: { Label("Davet bağlantısı oluştur", systemImage: "link") }
                             .disabled(busy)

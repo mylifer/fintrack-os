@@ -142,6 +142,14 @@ extension View {
             .background(Theme.backdrop.ignoresSafeArea())
     }
 
+    /// Kenarlıklı, 16 pt köşeli yüzey (telefon ana sayfası, bütçe ve ödeme ekranları; web
+    /// `rounded-2xl border bg-card`). İç boşluk çağıranda.
+    func panel(radius: CGFloat = 16) -> some View {
+        background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5))
+    }
+
     /// Katmanlı kart yüzeyi (web --card).
     func card() -> some View {
         padding(16)
