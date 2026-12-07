@@ -6,6 +6,7 @@ import './globals.css'
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { cn } from "@/lib/utils";
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar'
+import { UpdateWatcher } from '@/components/pwa/UpdateWatcher'
 import { SidebarVariantProvider } from '@/components/layout/SidebarVariantProvider'
 import { SIDEBAR_VARIANT_COOKIE, parseSidebarVariant } from '@/lib/sidebar-variant'
 import { InvestmentsViewProvider } from '@/components/layout/InvestmentsViewProvider'
@@ -82,6 +83,7 @@ export default async function RootLayout({
           </InvestmentsViewProvider>
         </SidebarVariantProvider>
         <ServiceWorkerRegistrar />
+        <UpdateWatcher />
         <SpeedInsights />
       </body>
     </html>
