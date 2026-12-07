@@ -51,7 +51,11 @@ def ensure_bundle_id(identifier: str, name: str):
         fail(f"App Store Connect anahtarı reddedildi (Key ID {os.environ['ASC_KEY_ID']}). ASC_KEY_P8 bu Key ID'li "
              "Team Keys anahtarının dosyası olmalı; Individual Keys anahtarı çalışmaz.")
     if st == 403:
-        fail("Anahtarın yetkisi yetmiyor: App Store Connect → Users and Access → Integrations'ta 'Admin' rolüyle yeni anahtar açın.")
+        # Apple'ın kendi açıklaması: yetki mi, onaylanmamış sözleşme mi (ikisi de 403 döner)
+        detail = "; ".join(f"{e.get('code', '')}: {e.get('detail', '')}" for e in res.get("errors", []))
+        fail("Anahtarın yetkisi yetmiyor ya da Apple yeni bir sözleşme onayı bekliyor "
+             f"(Apple: {detail or 'açıklama yok'}). Sözleşme ise: developer.apple.com → Account'ta onaylayın; "
+             "yetki ise: App Store Connect → Users and Access → Integrations'ta 'Admin' rolüyle yeni anahtar açın.")
     for d in res.get("data", []):
         if d["attributes"]["identifier"] == identifier:
             print(f"✓ paket kimliği kayıtlı: {identifier}")
