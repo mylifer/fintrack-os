@@ -13,7 +13,6 @@ export const SETTINGS_SECTIONS = [
   { id: 'uygulama',          label: 'Uygulama',          icon: IC.info },
   { id: 'hesap',             label: 'Hesap',             icon: IC.user },
   { id: 'gizlilik',          label: 'Gizlilik',          icon: IC.lock },
-  { id: 'bildirimler',       label: 'Bildirimler',       icon: IC.bell },
   { id: 'gorunum',           label: 'Görünüm',           icon: IC.swatch },
   { id: 'islem-kurallari',   label: 'İşlem Kuralları',   icon: IC.bolt },
   { id: 'fon-stopaji',       label: 'Fon Stopajı',       icon: IC.receipt },
