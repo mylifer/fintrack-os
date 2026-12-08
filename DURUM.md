@@ -19,6 +19,14 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**iOS alt sekmeler ve gezinme (8 Ara 2026)** — Alt sekmeler: Ana Sayfa, İşlemler,
+Bütçe, Yatırımlar, Menü. Ödeme Takibi Menü'de (`MenuPage.payments`); bekleyen
+ödeme rozeti Menü sekmesinde. Her sekmenin yolu `Router.stacks[tab]` (TabPath)
+nesnesinde. Yatırımlar ikinci açılışta ~30 sn takılıyordu: iç sayfadaki
+`navigationDestination(for: String.self)` kaldırıldı, `InvestmentAssetRoute`
+köke (`appDestinations`) taşındı. CI ölçümü (`-perfnav`): Yatırımlar → detay →
+geri → tekrar aç, üç turda 0,2 sn altında.
+
 Her PR'da CI'ın üç kontrolü (`check`, `e2e`, `database`) yeşildi, squash merge
 edildi ve Vercel üretim deploy'u **success** döndü.
 
@@ -547,6 +555,11 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
   `deployments?sha=<merge>&environment=Production` durumu `success`.
 
 ## 6. Denenip vazgeçilenler
+
+- **iOS: itilen sayfada `navigationDestination` kaydetmek** ya da NavigationStack
+  yolunu her çizimde yeni `Binding(get:set:)` ile vermek. İkisi birlikte yığını
+  döngüye sokuyor (Yatırımlar ~30 sn). Hedefler yalnız `appDestinations()`'ta,
+  yol `TabPath` nesnesine `@Bindable` ile bağlanır.
 
 - **Tooltip'i React state ile konumlandırmak.** `useLayoutEffect` + `useState`
   ile kaydırma hesaplamak çalışmadı. Üç sebep: (a) recharts tooltip bileşenini
