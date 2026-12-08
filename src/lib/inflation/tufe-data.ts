@@ -4,9 +4,11 @@
    Aylıklar zincirlenerek kurulan endeksin 12 aylık değişimi, TCMB'nin yıllık
    sütunuyla her ayda en çok 0,04 puan farklı (yuvarlama).
 
-   GÜNCELLEME: TÜİK her ayın 3'ünde bir önceki ayı açıklar. Yeni ayın aylık %
-   değeri dizinin sonuna eklenir ve TUFE_LAST güncellenir (inflation.test.ts
-   ay sayısını TUFE_LAST'tan denetler). */
+   GÜNCELLEME: TÜİK her ayın 3'ünde bir önceki ayı açıklar. Uygulama yeni ayı
+   KENDİLİĞİNDEN alır (lib/inflation/refresh.ts → /api/tufe → TCMB sayfası;
+   localStorage'da saklanır). Bu dosya yalnız taban veridir; ara sıra elle
+   uzatılabilir: yeni ayın aylık % değeri dizinin sonuna eklenir ve TUFE_LAST
+   güncellenir (inflation.test.ts ay sayısını TUFE_LAST'tan denetler). */
 
 export const TUFE_FIRST = '2005-01'
 export const TUFE_LAST = '2026-11'

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, type ReactNode } from 'react'
+import { refreshTufe } from '@/lib/inflation/refresh'
 import { useAccountStore, useTransactionStore, useInvestmentStore, useUIStore } from '@/store'
 import { useWorkspaceStore } from '@/store/workspace.store'
 import { startAutoSync, guardUserSwitch, lastPullWasAuthoritative, withLocalOnlyPulls, type SyncTable } from '@/lib/sync/engine'
@@ -48,6 +49,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await guardUserSwitch()
 
       const prices = fetchPrices()
+      // Yeni ayın TÜFE'si açıklanmış ama gömülü veride yoksa TCMB'den al
+      // (eksik ay yoksa istek atmaz; bkz. lib/inflation/refresh.ts).
+      void refreshTufe()
 
       // Yerel-önce açılış: bu cihazda veri varsa ekran önce onunla dolar
       // (buluta gidilmez, milisaniyeler sürer); buluttan tam uzlaştırma
