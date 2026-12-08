@@ -97,11 +97,13 @@ struct NetWorthLine: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(Fmt.currency(last)).font(.title3.weight(.semibold).monospacedDigit()).countUp(last)
+                    .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
                 let diff = Money.sub(last, first)
                 Text("\(diff >= 0 ? "+" : "−")\(Fmt.currency(abs(diff)))")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(diff >= 0 ? Theme.income : Theme.expense)
-                Text("tüm zamanlarda").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Text("tüm zamanlarda").font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Chart {
                 ForEach(Array(points.enumerated()), id: \.offset) { _, p in
