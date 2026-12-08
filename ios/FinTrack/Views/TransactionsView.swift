@@ -286,7 +286,9 @@ struct TransactionList: View {
     /// (20 bin satırda saniyeler). Önce son `pageSize`, istenirse fazlası.
     @State private var limit = TransactionList.pageSize
     @State private var refunding: Transaction?
-    static let pageSize = 400
+    /// İlk açılışta kurulan satır sayısı (400'de ilk açılış ~0,5 sn bekletiyordu);
+    /// sona yaklaşınca sıradaki parça kendiliğinden eklenir
+    static let pageSize = 150
 
     /// Gelecek/onay bekleyen satırlar en üstte ayrı bölümde. Kimlik gün anahtarı
     /// ("yyyy-MM-dd"): sırasız girdide aynı gün iki kez gelse de bölümler birleşir.
@@ -387,6 +389,8 @@ struct TransactionList: View {
                     Label("Daha eski işlemleri göster (\(rest) kaldı)", systemImage: "chevron.down.circle")
                         .frame(maxWidth: .infinity)
                 }
+                // Liste sonuna gelince kendiliğinden devam et
+                .onAppear { limit += TransactionList.pageSize * 2 }
             }
         }
     }
