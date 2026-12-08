@@ -119,8 +119,47 @@ const ACCOUNT_TYPE: Record<string, string> = {
   credit_card: 'Kredi Kartı', investment: 'Yatırım', loan: 'Kredi',
 }
 
+/* Telefon ve masaüstü ana sayfası ayrı bileşenler: telefonda masaüstünün
+   dönem akışı, önceki dönem net varlığı (tüm işlemler × hesaplar), son
+   eklenenler sıralaması ve TEFAS geçmiş istekleri hiç çalışmaz. Sunucu
+   render'ında genişlik bilinmediği için masaüstü ağacı CSS ile de gizlenir. */
 export default function DashboardPage() {
-  const isMobile = useIsMobile()
+  return useIsMobile() ? <MobileHome /> : <DesktopDashboard />
+}
+
+/* Telefon: yalnız MobileDashboard'ın istediği üç değer hesaplanır. */
+function MobileHome() {
+  const transactions = useTransactionStore(s => s.transactions)
+  const accounts     = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
+  const prices       = useInvestmentStore(s => s.prices)
+  const fundPrices   = useInvestmentStore(s => s.fundPrices)
+  const investTxs    = useInvestmentStore(s => s.transactions)
+  const fetchPrices  = useInvestmentStore(s => s.fetchPrices)
+  const allDebts     = useDebtStore(s => s.debts)
+  const includeFundGain = useSettingsStore(s => s.includeFundGain)
+  useEffect(() => {
+    fetchPrices()
+    return everyMinute(fetchPrices)
+  }, [fetchPrices])
+  const investValue = useMemo(
+    () => (prices ? computeHoldings(investTxs, prices, fundPrices).reduce((s, h) => s + h.currentValue, 0) : 0),
+    [investTxs, prices, fundPrices],
+  )
+  const reportTxs = useMemo(() => collapseInstallments(transactions), [transactions])
+  const flowTxs = useMemo(
+    () => includeFundGain ? reportTxs : reportTxs.filter(t => !isRealizedInvestmentPnlTx(t)),
+    [reportTxs, includeFundGain],
+  )
+  const netWorth = calcNetWorth(accounts, prices) + investValue - calcDebtBurden(allDebts)
+  return (
+    <>
+      <MonthRecap />
+      <MobileDashboard netWorth={netWorth} flowTxs={flowTxs} reportTxs={reportTxs} />
+    </>
+  )
+}
+
+function DesktopDashboard() {
   const openModal      = useUIStore(s => s.openModal)
   const periodType     = useUIStore(s => s.periodType)
   const selectedPeriod = useUIStore(s => s.selectedPeriod)
@@ -361,17 +400,6 @@ export default function DashboardPage() {
     } finally {
       setGeneratingId(null)
     }
-  }
-
-  // Telefon: ayrı, sade bir ana sayfa (MobileDashboard). Sunucu render'ında
-  // genişlik bilinmediği için masaüstü ağacı CSS ile de telefonda gizlenir.
-  if (isMobile) {
-    return (
-      <>
-        <MonthRecap />
-        <MobileDashboard netWorth={netWorth} flowTxs={flowTxs} reportTxs={reportTxs} />
-      </>
-    )
   }
 
   return (

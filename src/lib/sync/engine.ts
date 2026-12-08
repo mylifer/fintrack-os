@@ -119,7 +119,9 @@ function toSnapshot(table: SyncTable, row: Record<string, unknown>): Record<stri
   const strip = COMPUTED[table] ?? []
   const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(row)) {
-    if (k === 'user_id' || strip.includes(k)) continue
+    // synced_at (0037) sunucu damgasıdır; istemci göndermez (migration'dan
+    // önceki bir bulutta sütun yoktur ve gönderilmesi push'u kırardı).
+    if (k === 'user_id' || k === 'synced_at' || strip.includes(k)) continue
     out[k] = v === undefined ? null : v   // undefined → null so cleared fields propagate
   }
   // deleted_at is ALWAYS explicit in the payload: an entity object that simply
@@ -741,6 +743,7 @@ export async function guardUserSwitch(): Promise<void> {
   if (prev && prev !== uid) {
     console.warn('[sync:user-switch] farklı hesap girişi — önceki hesabın yerel kalıntıları temizleniyor')
     for (const t of Object.values(DEXIE)) await t.clear()
+    resetPullCursors()
     const entries = (await db._outbox.toArray()) as OutboxRow[]
     for (const e of entries) {
       if (e.ownerId !== uid) await db._outbox.delete(e.id)
@@ -796,6 +799,7 @@ export async function purgeWorkspacesLocal(workspaceIds: string[]): Promise<numb
         .map(r => r.id)
       if (doomed.length) { await t.bulkDelete(doomed); removed += doomed.length }
     }
+    resetPullCursors()
     const pending = await db._outbox.toArray()
     const stale = pending.filter(e => {
       const snap = e.snapshot as { id?: string; workspaceId?: string }
@@ -827,6 +831,8 @@ export async function dropReadOnlyPending(workspaceIds: string[]): Promise<numbe
       await db._outbox.delete(e.id)
     }
   })
+  // Silinen yerel satırlar bulut sürümüyle geri gelsin: sıradaki çekiş tam olur
+  resetPullCursors()
   void refreshSyncStatus()
   return pending.length
 }
@@ -835,6 +841,63 @@ export async function dropReadOnlyPending(workspaceIds: string[]): Promise<numbe
 
 const PAGE = 1000
 
+/* ── Artımlı çekiş imleci (0037) ─────────────────────────────────────────
+   Her tablo için "buluttan en son hangi synced_at'e kadar okundu" bilgisi.
+   Sonraki çekiş yalnız ondan yeni satırları ister (birkaç dakikalık örtüşmeyle:
+   damgası erken alınıp geç commit edilen satır kaçmasın). Tam çekiş yine
+   yapılır: imleç yoksa, yerel tablo boşsa, kapsam (kullanıcı, paylaşılan ve
+   salt okuma alanları) değiştiyse ve günde bir kez — "bulutta olmayan yerel
+   satırı yeniden kuyruğa alma" denetimi yalnız tam çekişte yapılabilir.
+   synced_at sütunu yoksa (migration uygulanmadı) bu oturumda hep tam çekilir. */
+const CURSOR_KEY = 'fintrack.pullCursor.v1'
+const FULL_PULL_EVERY_MS = 24 * 60 * 60 * 1000
+const CURSOR_OVERLAP_MS = 5 * 60 * 1000
+type PullCursor = { scope: string; at: string | null; fullAt: number }
+let syncedAtUnavailable = false
+
+function cursorScope(userId: string): string {
+  return [userId, [...getMemberWorkspaceIds()].sort().join(','), [...getReadOnlyWorkspaceIds()].sort().join(',')].join('|')
+}
+
+function readCursors(): Record<string, PullCursor> {
+  try {
+    const v = JSON.parse(localStorage.getItem(CURSOR_KEY) ?? '{}')
+    return v && typeof v === 'object' ? v as Record<string, PullCursor> : {}
+  } catch { return {} }
+}
+
+function writeCursor(table: SyncTable, c: PullCursor | null): void {
+  try {
+    const all = readCursors()
+    if (c) all[table] = c
+    else delete all[table]
+    localStorage.setItem(CURSOR_KEY, JSON.stringify(all))
+  } catch { /* storage kapalı: her çekiş tam olur */ }
+}
+
+/** Bütün imleçleri siler — yerel satırlar çekiş dışında silindiğinde (alan
+ *  temizliği, kullanıcı değişimi) sıradaki çekiş tam olsun. */
+export function resetPullCursors(): void {
+  syncedAtUnavailable = false
+  try { localStorage.removeItem(CURSOR_KEY) } catch { /* yok say */ }
+}
+
+function maxSyncedAt(rows: Record<string, unknown>[], prev: string | null): string | null {
+  let best = prev
+  let bestMs = prev ? Date.parse(prev) : -Infinity
+  for (const r of rows) {
+    const v = r.synced_at
+    if (typeof v !== 'string') continue
+    const ms = Date.parse(v)
+    if (Number.isFinite(ms) && ms > bestMs) { best = v; bestMs = ms }
+  }
+  return best
+}
+
+function isMissingColumn(error: { code?: string; message: string }): boolean {
+  return error.code === '42703' || /synced_at/.test(error.message)
+}
+
 // Tombstones ARE fetched (no deleted_at filter): a remote deletion must arrive
 // as a positive `deleted_at` row, never be inferred from absence — absence can
 // also mean "this row's push failed", and treating that as a deletion is how
@@ -842,7 +905,8 @@ const PAGE = 1000
 async function fetchAllRows(
   table: SyncTable,
   userId: string,
-): Promise<{ rows: Record<string, unknown>[]; complete: boolean }> {
+  since: string | null = null,
+): Promise<{ rows: Record<string, unknown>[]; complete: boolean; noCursorColumn?: boolean }> {
   const acc: Record<string, unknown>[] = []
   let lastId: string | null = null
   for (;;) {
@@ -860,9 +924,11 @@ async function fetchAllRows(
     // arasında başka cihaz satır eklerse sıra kayar ve bir satır İKİ sayfanın
     // arasında kalıp hiç okunmazdı (denetim #23). Burada çekiş başında var olan
     // hiçbir satır atlanamaz.
+    if (since !== null) query = query.gt('synced_at', since)
     if (lastId !== null) query = query.gt('id', lastId)
     const { data, error } = await query.order('id', { ascending: true }).limit(PAGE)
     if (error) {
+      if (since !== null && isMissingColumn(error)) return { rows: acc, complete: false, noCursorColumn: true }
       // Tablo bulutta yok (migration bekliyor): çekiş eksik sayılır, yerel
       // satırlar aynen kullanılır; yazmalar da kuyrukta sayaçsız bekler.
       if (isMissingTable(error)) tablesMissingInCloud.add(table)
@@ -911,6 +977,40 @@ function isLocalNewer(
   return Number.isFinite(l) && Number.isFinite(c) && l > c
 }
 
+/* ── Yerel-önce açılış ───────────────────────────────────────────────────
+   Uygulama açılırken ekran buluttan tam çekişi beklemesin diye store'lar önce
+   bu cihazdaki (Dexie) veriyle doldurulur; ardından olağan uzlaştıran çekiş
+   arkada koşar ve store'ları tazeler (bkz. DataProvider). Bu kipteki çekiş
+   buluta HİÇ gitmez ve YETKİLİ SAYILMAZ: boş yerel kümeye bakıp varsayılan
+   üreten akışlar (varsayılan kategori/çalışma alanı) ve tek seferlik geçişler
+   bu turda çalışmaz, gerçek çekişi bekler. */
+let localOnlyDepth = 0
+
+export async function withLocalOnlyPulls<T>(fn: () => Promise<T>): Promise<T> {
+  localOnlyDepth++
+  try { return await fn() } finally { localOnlyDepth-- }
+}
+
+export function isLocalOnlyPull(): boolean {
+  return localOnlyDepth > 0
+}
+
+/** Bulut satırı yereldekiyle birebir aynı mı? Bulutun taşıdığı her alan
+ *  yerelde aynı değerdeyse yeniden yazmak gereksiz (her açılışta binlerce
+ *  satır IndexedDB'ye baştan yazılıyordu). Dizi/nesne alanları JSON ile
+ *  karşılaştırılır; tek bir fark satırı yazdırır. */
+function sameAsLocal(cloudRow: Record<string, unknown>, localRow: Record<string, unknown> | undefined): boolean {
+  if (!localRow) return false
+  for (const [k, v] of Object.entries(cloudRow)) {
+    const l = localRow[k]
+    if (v === l) continue
+    if ((v === null || v === undefined) && (l === null || l === undefined)) continue
+    if (v !== null && l !== null && typeof v === 'object' && typeof l === 'object' && JSON.stringify(v) === JSON.stringify(l)) continue
+    return false
+  }
+  return true
+}
+
 export function lastPullWasAuthoritative(table: SyncTable): boolean {
   return pullAuthoritative.get(table) ?? false
 }
@@ -944,6 +1044,8 @@ export async function reconcilingPull<T>(table: SyncTable): Promise<T[]> {
   // yarıda patlarsa tablo yetkisiz kalır.
   pullAuthoritative.set(table, false)
 
+  if (localOnlyDepth > 0) return scoped((await t.toArray()).filter(isLive)) as unknown as T[]
+
   const userId = await getUserId()
   if (!userId) {
     pullAuthoritative.set(table, true)   // yalnız yerel mod — yerel küme tek gerçek
@@ -951,7 +1053,21 @@ export async function reconcilingPull<T>(table: SyncTable): Promise<T[]> {
   }
 
   const fetchStartedAt = Date.now()
-  const { rows: cloudRows, complete } = await fetchAllRows(table, userId)
+  const scope = cursorScope(userId)
+  const cursor = readCursors()[table]
+  const delta = !syncedAtUnavailable
+    && !!cursor && cursor.scope === scope && cursor.at !== null
+    && fetchStartedAt - cursor.fullAt < FULL_PULL_EVERY_MS
+    && (await t.count()) > 0
+  const since = delta ? new Date(Date.parse(cursor!.at!) - CURSOR_OVERLAP_MS).toISOString() : null
+
+  let fetched = await fetchAllRows(table, userId, since)
+  if (fetched.noCursorColumn) {
+    syncedAtUnavailable = true
+    fetched = await fetchAllRows(table, userId)
+  }
+  const { rows: cloudRows, complete } = fetched
+  const isDelta = delta && !fetched.noCursorColumn
 
   if (!complete) {
     return scoped((await t.toArray()).filter(isLive)) as unknown as T[]
@@ -972,6 +1088,7 @@ export async function reconcilingPull<T>(table: SyncTable): Promise<T[]> {
     const pending = new Map(pendingEntries.map(e => [e.entityId, e]))
     const localRows = await t.toArray()
     const localById = new Map(localRows.map(r => [r.id as string, r as unknown as Record<string, unknown>]))
+    const toPut: Row[] = []
     for (const row of cloudRows) {
       const p = pending.get(row.id as string)
       if (p) {
@@ -994,8 +1111,13 @@ export async function reconcilingPull<T>(table: SyncTable): Promise<T[]> {
       // gönderirdi (düzenleme kaybı). Yerel satır olduğu gibi kalır/döner.
       const lr = localById.get(row.id as string)
       if (lr && isLocalNewer(table, row as unknown as Record<string, unknown>, lr, fetchStartedAt)) continue
-      await t.put(row as unknown as { id: string })
+      if (sameAsLocal(row, lr)) continue                  // değişmemiş — yeniden yazılmaz
+      toPut.push(row as unknown as Row)
     }
+    if (toPut.length) await t.bulkPut(toPut as unknown as { id: string }[])
+    // Artımlı çekişte bulut kümesinin tamamı elimizde değil: "bulutta yok"
+    // kararı verilemez, yeniden kuyruğa alma günlük tam çekişte yapılır.
+    if (isDelta) return
     const readOnly = table === 'workspaces' ? [] : getReadOnlyWorkspaceIds()
     for (const lr of localRows) {
       // Salt okuma alanının (0028) satırı buluta itilemez — sunucu reddeder ve
@@ -1010,6 +1132,11 @@ export async function reconcilingPull<T>(table: SyncTable): Promise<T[]> {
   })
 
   pullAuthoritative.set(table, true)
+  writeCursor(table, {
+    scope,
+    at: maxSyncedAt(cloudRows, isDelta ? cursor!.at : null),
+    fullAt: isDelta ? cursor!.fullAt : fetchStartedAt,
+  })
 
   if (deletionsWon > 0) {
     useSyncStatusStore.getState().notify(

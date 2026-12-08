@@ -1,13 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import { IconBell } from '@tabler/icons-react'
 import {
   useNotifications, getActionableCount, useNotificationsStore,
   hasUnseenBudgetAlert, currentBudgetAlertKeys,
 } from '@/store/notifications.store'
-import { NotificationPanel } from './NotificationPanel'
+// Panel yalnız zile basınca yüklenir; her sayfanın açılış paketinde değil.
+const NotificationPanel = dynamic(() => import('./NotificationPanel').then(m => m.NotificationPanel), { ssr: false })
 
 /* Zil ikonu + aksiyon bekleyen bildirim sayacı. Header'ın sağ aksiyon alanına
    mount edilir — Header her sayfada olduğundan tek noktadan tüm sayfalarda

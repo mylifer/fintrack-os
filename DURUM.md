@@ -365,7 +365,25 @@ doğruluğu, hız, güvenlik) inceleme yapıldı; kullanıcı 1. ve 2. grubu se�
   ve Abonelikler'in altında "Tekrarlayan giderlerin"; telefon Menü'sü alt
   menüdeki ve alt sayfaları tekrarlamaz; telefonda Ayarlar önce bölüm listesi,
   `#bölüm` ile tek bölüm (geri tuşu listeye döner).
-- 4. grup (açılış hızı) kullanıcıyla konuşulacak.
+- 4. grup (açılış hızı, 8 Ara 2026):
+  - 4A (#189): önericinin ikonları tek tek yüklenir (`CategoryIcon` →
+    `LAZY_ICONS`; şablonlu `import()` denendi, Turbopack 6000 ikonun yükleyici
+    listesini ~210 KB gz her sayfaya koydu — kullanılmaz); işlem formu, iade,
+    mutabakat, arama gövdesi (`PaletteBody`), bildirim paneli `next/dynamic`;
+    ana sayfa `MobileHome` / `DesktopDashboard` diye ayrı. Açılış JS sayfa başı
+    ~35–55 KB gz küçüldü.
+  - 4B (#190): yerel-önce açılış — cihazda veri varsa store'lar önce Dexie'den
+    (`withLocalOnlyPulls`, buluta gitmez, yetkili sayılmaz), sonra uzlaştıran
+    çekiş arkada; `reconcilingPull` değişmeyen satırı yazmaz, kalanı `bulkPut`.
+  - 4C: artımlı çekiş. Migration 0037 her eşitleme tablosuna sunucu damgalı
+    `synced_at` (+ `zz_stamp_synced_at` tetiği, keep_newer_row'dan sonra koşar;
+    reddedilen yazma damga almaz). İstemci tablo başına imleç tutar
+    (`fintrack.pullCursor.v1`, localStorage) ve `synced_at > imleç − 5 dk` ister.
+    Tam çekiş: imleç yok, yerel tablo boş, kapsam (kullanıcı/paylaşılan/salt
+    okuma alanları) değişti, imleçler sıfırlandı (alan temizliği, kullanıcı
+    değişimi) ya da son tam çekişten 24 saat geçti. "Bulutta olmayan yerel satırı
+    yeniden kuyruğa alma" yalnız tam çekişte. Sütun yoksa oturum boyunca tam
+    çekilir; push yükü `synced_at` taşımaz.
 
 **Ortak fiyat kaydı (8 Ara 2026, migration 0036 canlı veritabanına uygulandı)**
 — web ve iOS aynı dakikada aynı kur/altın fiyatını kullanır: o dakikada fiyatı

@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import { db } from '@/lib/db'
 import { isLive } from '@/lib/sync/tombstone'
-import { localUpsert, localPatch, reconcilingPull, lastPullWasAuthoritative, purgeWorkspacesLocal, dropReadOnlyPending } from '@/lib/sync/engine'
+import { localUpsert, localPatch, reconcilingPull, lastPullWasAuthoritative, purgeWorkspacesLocal, dropReadOnlyPending, isLocalOnlyPull } from '@/lib/sync/engine'
 import {
   getPersistedActiveWorkspaceId, setActiveWorkspaceId, setDefaultWorkspaceId,
   getMemberWorkspaceIds, setMemberWorkspaceIds, getReadOnlyWorkspaceIds, setReadOnlyWorkspaceIds,
@@ -107,8 +107,9 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
   },
 
   load: async () => {
-    // Üyelikler ÖNCE: çekiş filtresi (engine) paylaşılan alanları bunlardan bilir
-    await get().syncSharing()
+    // Üyelikler ÖNCE: çekiş filtresi (engine) paylaşılan alanları bunlardan bilir.
+    // Yerel-önce açılış turunda buluta gidilmez; bilinen üyeliklerle devam.
+    if (!isLocalOnlyPull()) await get().syncSharing()
 
     let rows: Workspace[]
     try {

@@ -150,16 +150,93 @@ export const TABLER_MAP: Record<string, TablerIcon> = {
 export { COLOR_PALETTE, DEFAULT_ICON, DEFAULT_COLOR }
 
 /* ── Dynamic fallback for icons not in the static map ───────────── */
+/* Otomatik ikon önericisinin (category-icon-suggest) ve eski Noto eşleşmesinin
+   seçip statik haritada olmayan ikonları TEK TEK yüklenir (ikon başına ~1 KB).
+   Eskiden bunlar için 6000+ ikonluk paketin tamamı (~500 KB gz) iniyordu.
+   Yalnız simge seçiciden elle seçilmiş nadir bir ikon tam paketi yükler.
+   Emoji ve ikon adına benzemeyen değerler hiç yükleme yapmaz.
+   Not: şablonlu import (`icons/${ad}.mjs`) denendi; Turbopack 6000 ikonun
+   yükleyici listesini (~210 KB gz) her sayfanın açılış paketine koyuyor. */
+type IconModule = { default: TablerIcon }
+const LAZY_ICONS: Record<string, () => Promise<IconModule>> = {
+  'ad': () => import('@tabler/icons-react/dist/esm/icons/IconAd.mjs'),
+  'alert-triangle': () => import('@tabler/icons-react/dist/esm/icons/IconAlertTriangle.mjs'),
+  'apple': () => import('@tabler/icons-react/dist/esm/icons/IconApple.mjs'),
+  'arrows-exchange': () => import('@tabler/icons-react/dist/esm/icons/IconArrowsExchange.mjs'),
+  'bath': () => import('@tabler/icons-react/dist/esm/icons/IconBath.mjs'),
+  'beach': () => import('@tabler/icons-react/dist/esm/icons/IconBeach.mjs'),
+  'bed': () => import('@tabler/icons-react/dist/esm/icons/IconBed.mjs'),
+  'bread': () => import('@tabler/icons-react/dist/esm/icons/IconBread.mjs'),
+  'building-estate': () => import('@tabler/icons-react/dist/esm/icons/IconBuildingEstate.mjs'),
+  'building-monument': () => import('@tabler/icons-react/dist/esm/icons/IconBuildingMonument.mjs'),
+  'building-skyscraper': () => import('@tabler/icons-react/dist/esm/icons/IconBuildingSkyscraper.mjs'),
+  'building-store': () => import('@tabler/icons-react/dist/esm/icons/IconBuildingStore.mjs'),
+  'bulb': () => import('@tabler/icons-react/dist/esm/icons/IconBulb.mjs'),
+  'burger': () => import('@tabler/icons-react/dist/esm/icons/IconBurger.mjs'),
+  'cake': () => import('@tabler/icons-react/dist/esm/icons/IconCake.mjs'),
+  'calendar-repeat': () => import('@tabler/icons-react/dist/esm/icons/IconCalendarRepeat.mjs'),
+  'cloud': () => import('@tabler/icons-react/dist/esm/icons/IconCloud.mjs'),
+  'coins': () => import('@tabler/icons-react/dist/esm/icons/IconCoins.mjs'),
+  'cup': () => import('@tabler/icons-react/dist/esm/icons/IconCup.mjs'),
+  'currency-bitcoin': () => import('@tabler/icons-react/dist/esm/icons/IconCurrencyBitcoin.mjs'),
+  'currency-dollar': () => import('@tabler/icons-react/dist/esm/icons/IconCurrencyDollar.mjs'),
+  'device-mobile': () => import('@tabler/icons-react/dist/esm/icons/IconDeviceMobile.mjs'),
+  'device-watch': () => import('@tabler/icons-react/dist/esm/icons/IconDeviceWatch.mjs'),
+  'egg-fried': () => import('@tabler/icons-react/dist/esm/icons/IconEggFried.mjs'),
+  'eyeglass': () => import('@tabler/icons-react/dist/esm/icons/IconEyeglass.mjs'),
+  'gavel': () => import('@tabler/icons-react/dist/esm/icons/IconGavel.mjs'),
+  'glass-full': () => import('@tabler/icons-react/dist/esm/icons/IconGlassFull.mjs'),
+  'horse-toy': () => import('@tabler/icons-react/dist/esm/icons/IconHorseToy.mjs'),
+  'ice-cream': () => import('@tabler/icons-react/dist/esm/icons/IconIceCream.mjs'),
+  'id': () => import('@tabler/icons-react/dist/esm/icons/IconId.mjs'),
+  'license': () => import('@tabler/icons-react/dist/esm/icons/IconLicense.mjs'),
+  'luggage': () => import('@tabler/icons-react/dist/esm/icons/IconLuggage.mjs'),
+  'map-pin': () => import('@tabler/icons-react/dist/esm/icons/IconMapPin.mjs'),
+  'masks-theater': () => import('@tabler/icons-react/dist/esm/icons/IconMasksTheater.mjs'),
+  'palette': () => import('@tabler/icons-react/dist/esm/icons/IconPalette.mjs'),
+  'paw': () => import('@tabler/icons-react/dist/esm/icons/IconPaw.mjs'),
+  'plant-2': () => import('@tabler/icons-react/dist/esm/icons/IconPlant2.mjs'),
+  'receipt-tax': () => import('@tabler/icons-react/dist/esm/icons/IconReceiptTax.mjs'),
+  'report-money': () => import('@tabler/icons-react/dist/esm/icons/IconReportMoney.mjs'),
+  'robot': () => import('@tabler/icons-react/dist/esm/icons/IconRobot.mjs'),
+  'scissors': () => import('@tabler/icons-react/dist/esm/icons/IconScissors.mjs'),
+  'shoe': () => import('@tabler/icons-react/dist/esm/icons/IconShoe.mjs'),
+  'swimming': () => import('@tabler/icons-react/dist/esm/icons/IconSwimming.mjs'),
+  'tent': () => import('@tabler/icons-react/dist/esm/icons/IconTent.mjs'),
+  'test-pipe': () => import('@tabler/icons-react/dist/esm/icons/IconTestPipe.mjs'),
+  'trash': () => import('@tabler/icons-react/dist/esm/icons/IconTrash.mjs'),
+  'truck-delivery': () => import('@tabler/icons-react/dist/esm/icons/IconTruckDelivery.mjs'),
+  'vaccine': () => import('@tabler/icons-react/dist/esm/icons/IconVaccine.mjs'),
+  'wash-machine': () => import('@tabler/icons-react/dist/esm/icons/IconWashMachine.mjs'),
+}
+const loadedIcons = new Map<string, TablerIcon>()
 let allTablerIcons: Record<string, TablerIcon> | null = null
-let loadPromise: Promise<void> | null = null
+let allPromise: Promise<void> | null = null
+const pending = new Map<string, Promise<void>>()
+const TABLER_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 function ensureAllTablerIcons(): Promise<void> {
-  if (!loadPromise) {
-    loadPromise = import('@tabler/icons-react')
+  if (!allPromise) {
+    allPromise = import('@tabler/icons-react')
       .then(mod => { allTablerIcons = mod as unknown as Record<string, TablerIcon> })
-      .catch(() => { loadPromise = null })
+      .catch(() => { allPromise = null })
   }
-  return loadPromise
+  return allPromise
+}
+
+function ensureTablerIcon(name: string): Promise<void> {
+  if (loadedIcons.has(name) || !TABLER_NAME.test(name)) return Promise.resolve()
+  const lazy = Object.hasOwn(LAZY_ICONS, name) ? LAZY_ICONS[name] : null
+  if (!lazy) return ensureAllTablerIcons()
+  let p = pending.get(name)
+  if (!p) {
+    p = lazy()
+      .then(mod => { loadedIcons.set(name, mod.default) })
+      .catch(() => {})
+      .finally(() => { pending.delete(name) })
+    pending.set(name, p)
+  }
+  return p
 }
 
 export function tablerComponentName(kebab: string): string {
@@ -168,10 +245,9 @@ export function tablerComponentName(kebab: string): string {
 
 export function resolveTablerIcon(name: string): TablerIcon | null {
   if (Object.hasOwn(TABLER_MAP, name)) return TABLER_MAP[name]
-  if (allTablerIcons) {
-    const ic = allTablerIcons[tablerComponentName(name)]
-    return ic != null ? ic : null
-  }
+  const one = loadedIcons.get(name)
+  if (one) return one
+  if (allTablerIcons) return allTablerIcons[tablerComponentName(name)] ?? null
   return null
 }
 
@@ -208,7 +284,7 @@ export function CategoryIcon({ icon, color = DEFAULT_COLOR, size = 16, className
   useEffect(() => {
     if (syncIcon || Object.hasOwn(ICON_MAP, resolvedIcon)) return
     let alive = true
-    ensureAllTablerIcons().then(() => {
+    ensureTablerIcon(resolvedIcon).then(() => {
       const ic = resolveTablerIcon(resolvedIcon)
       if (alive && ic) setLoaded({ name: resolvedIcon, icon: ic })
     })
