@@ -342,7 +342,8 @@ doğruluğu, hız, güvenlik) inceleme yapıldı; kullanıcı 1. ve 2. grubu se�
   `statement_drafts`'ta "updatedAt" **timestamptz**, ötekilerde metin — yeni
   SQL türe göre yazmalı); üyenin geri yüklemesi paylaşılan alanın ödeme
   planı/hedef/kuralını silmez; Ayarlar'da "Borç Ödemelerini Doğrula" ve "Döviz
-  Hesabındaki Yatırım Kayıtlarını Onar" (eskiden açılışta sessizdi) onarımları;
+  Hesabındaki Yatırım Kayıtlarını Onar" (eskiden açılışta sessizdi) onarımları
+  (kullanıcı 8 Ara 2026'da ikisini de taradı: onarılacak kayıt yok);
   hesap silme penceresi öteki hesaplardaki bakiye farkını gösterir; "Tüm Veriyi
   Sil" aileyle paylaşılan alanlara dokunmaz, taslak/geçmiş/belge arşivini de
   siler; sahibin geri yüklemesinde paylaşılan alan uyarısı.
@@ -426,7 +427,9 @@ içgörü sütunu ve widget'lar (#108 – #110).
   `docs/ios-mobil-tasarim.md`. Mac'teki oturumda uygulanacak.
 
 - **Telefon bildirimleri (#159) — kurulum kullanıcıda.** Kod canlıda ama
-  kapalı: Supabase'de `0031_push_notifications.sql` çalıştırılmalı ve Vercel'e
+  kapalı. Supabase tarafı TAMAM: `0031_push_notifications.sql` canlıda (8 Ara
+  2026 Claude doğruladı: iki tablo, RLS + `_own` / `_mfa_required` politikaları,
+  indeksler, anon erişimi yok). Kalan: Vercel'e
   `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (site
   adresi), `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` girilmeli. Nasıl çalışır:
   istemci `src/lib/push/reminders.ts` ile önümüzdeki 35 günün hatırlatmalarını
