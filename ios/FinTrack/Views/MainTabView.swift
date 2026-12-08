@@ -54,6 +54,18 @@ struct MainTabView: View {
         .sensoryFeedback(.selection, trigger: router.tab)
         #if DEBUG
         .task {
+            // `-openafter <sayfa>` / `-pushafter <sayfa>`: açılıştan sonra sayfayı Menü'deki
+            // (openPage) ya da ana sayfa bağlantısındaki (push) yoldan aç — ekran görüntüsüyle
+            // gezinmenin çalıştığı denetlenir
+            let args = ProcessInfo.processInfo.arguments
+            for flag in ["-openafter", "-pushafter"] {
+                guard let i = args.firstIndex(of: flag), i + 1 < args.count,
+                      let p = MenuPage(rawValue: args[i + 1]) else { continue }
+                try? await Task.sleep(for: .seconds(2))
+                if flag == "-openafter" { router.openPage(p) } else { router.push(p) }
+            }
+        }
+        .task {
             guard PerfProbe.enabled else { return }
             await PerfProbe().run(router: router, model: model)
         }
@@ -78,12 +90,14 @@ private struct TabStack<Root: View>: View, Equatable {
     var body: some View {
         let r = router
         let t = tab
+        // Gövde `paths`'i okumaz: yalnız bağlamanın kendisi okur (NavigationStack onu
+        // güncellerken izlenir). Okusaydı, iç sayfa yeni bir hedef türü kaydedip yolu
+        // yeniden yazdığında yığın baştan çizilir, yol yine yazılır… döngü (Yatırımlar
+        // ~30 sn açılıyordu). Aynı yol yeniden yazılmaz.
         NavigationStack(path: Binding(get: { r.paths[t] ?? NavigationPath() },
-                                      set: { r.paths[t] = $0 })) {
+                                      set: { new in if r.paths[t] != new { r.paths[t] = new } })) {
             root().mainToolbar().appDestinations()
         }
-        // Programla açılan sayfalar (Menü, Dikkat) bu yığını güncellesin
-        .onChange(of: r.paths[t]?.count) { _, _ in }
     }
 }
 

@@ -37,3 +37,7 @@
 35-ana-sayfa-katmanli|-homestyle layered
 36-ana-sayfa-katmanli-alt|-homestyle layered -homecharts
 37-ana-sayfa-widget-koyu|-homestyle widgets
+38-gecis-yatirimlar|-openafter investments
+39-gecis-hesaplar|-pushafter accounts
+40-gecis-raporlar|-openafter reports
+41-gecis-yatirimlar-push|-pushafter investments

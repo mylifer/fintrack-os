@@ -116,7 +116,10 @@ final class PerfProbe: NSObject {
     private var last: CFTimeInterval = 0
     private var maxGap: CFTimeInterval = 0
 
-    static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-perftabs") }
+    static var enabled: Bool {
+        let a = ProcessInfo.processInfo.arguments
+        return a.contains("-perftabs") || a.contains("-perfnav")
+    }
 
     @objc private func tick(_ l: CADisplayLink) {
         if last > 0 { maxGap = max(maxGap, l.timestamp - last) }
@@ -140,6 +143,25 @@ final class PerfProbe: NSObject {
         try? await Task.sleep(for: .seconds(3))
         let sampler = StallSampler(mainThread: pthread_self())
         sampler.start()
+        // `-perfnav`: Menü'den sayfa açılışı (Yatırımlar, Hesaplar, Raporlar) ve geri dönüş
+        if ProcessInfo.processInfo.arguments.contains("-perfnav") {
+            for round in 1...2 {
+                for p in [MenuPage.investments, .accounts, .reports, .monthly] {
+                    maxGap = 0; last = 0
+                    let t0 = CACurrentMediaTime()
+                    router.openPage(p)
+                    try? await Task.sleep(for: .milliseconds(2500))
+                    log("tur\(round) aç \(p.rawValue): en uzun kare aralığı \(Int(maxGap * 1000)) ms, bekleme \(Int((CACurrentMediaTime() - t0) * 1000)) ms")
+                    router.select(.home)
+                    try? await Task.sleep(for: .milliseconds(1000))
+                }
+            }
+            sampler.stop()
+            sampler.report(log)
+            link.invalidate()
+            log("bitti")
+            exit(0)
+        }
         let order: [MainTabView.Tab] = [.transactions, .budgets, .payments, .home]
         for round in 1...3 {
             for t in order {
