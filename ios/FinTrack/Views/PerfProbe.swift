@@ -1,12 +1,115 @@
 #if DEBUG
 import SwiftUI
 import QuartzCore
+import Darwin
 import FinTrackData
 
-/// Sekme geçişi donma ölçümü (yalnız DEBUG, `-perftabs`): uygulama sekmeleri
-/// kendisi sırayla değiştirir; her geçişten sonraki en uzun kare aralığını
-/// (ana akışın donduğu süre) yazar ve kapanır. CI'da `simctl launch --console-pty`
-/// ile okunur.
+// Donma örnekleyicisi: ana akış 80 ms'den uzun yanıt vermezse, ana akışa sinyal
+// gönderilip o anki çağrı yığını kaydedilir. Sonunda en çok görülen uygulama
+// fonksiyonları yazılır (yalnız DEBUG, `-perftabs`).
+nonisolated(unsafe) private let perfFrames = UnsafeMutablePointer<UnsafeMutableRawPointer?>.allocate(capacity: 96)
+nonisolated(unsafe) private var perfFrameCount: Int32 = 0
+nonisolated(unsafe) private var perfSampled: Int32 = 0
+nonisolated(unsafe) private var perfPending: Int32 = 0
+
+private typealias DemangleFn = @convention(c) (UnsafePointer<CChar>?, Int, UnsafeMutablePointer<CChar>?,
+                                               UnsafeMutablePointer<Int>?, UInt32) -> UnsafeMutablePointer<CChar>?
+
+private final class StallSampler: @unchecked Sendable {
+    private let mainThread: pthread_t
+    private var running = true
+    private let lock = NSLock()
+    private var inclusive: [String: Int] = [:]
+    private var leaf: [String: Int] = [:]
+    private(set) var samples = 0
+    private var names: [UInt: String] = [:]
+    private let demangle: DemangleFn? = {
+        guard let p = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "swift_demangle") else { return nil }
+        return unsafeBitCast(p, to: DemangleFn.self)
+    }()
+
+    init(mainThread: pthread_t) {
+        self.mainThread = mainThread
+        signal(SIGUSR2) { _ in
+            perfFrameCount = backtrace(perfFrames, 96)
+            perfSampled = 1
+        }
+    }
+
+    func start() {
+        let t = Thread { [self] in loop() }
+        t.qualityOfService = .userInteractive
+        t.start()
+    }
+
+    func stop() { lock.lock(); running = false; lock.unlock() }
+
+    private var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
+
+    private func loop() {
+        while isRunning {
+            perfPending = 1
+            DispatchQueue.main.async { perfPending = 0 }
+            usleep(80_000)
+            // Ana akış 80 ms'dir boşalmadı: donma sürerken 40 ms'de bir örnekle
+            while perfPending == 1, isRunning {
+                perfSampled = 0
+                pthread_kill(mainThread, SIGUSR2)
+                var waited = 0
+                while perfSampled == 0, waited < 50 { usleep(1_000); waited += 1 }
+                if perfSampled == 1 { record() }
+                usleep(40_000)
+            }
+        }
+    }
+
+    private func name(_ addr: UnsafeMutableRawPointer) -> String? {
+        let key = UInt(bitPattern: addr)
+        if let n = names[key] { return n.isEmpty ? nil : n }
+        var info = Dl_info()
+        var out = ""
+        if dladdr(addr, &info) != 0, let f = info.dli_fname, String(cString: f).contains("FinTrack"),
+           let s = info.dli_sname {
+            var text = String(cString: s)
+            if let d = demangle, let r = d(s, strlen(s), nil, nil, 0) {
+                text = String(cString: r)
+                free(r)
+            }
+            out = String(text.prefix(220))
+        }
+        names[key] = out
+        return out.isEmpty ? nil : out
+    }
+
+    private func record() {
+        let n = Int(perfFrameCount)
+        var seen = Set<String>()
+        var first: String?
+        for i in 0..<n {
+            guard let a = perfFrames[i], let s = name(a) else { continue }
+            if s.contains("StallSampler") || s.contains("PerfProbe") { continue }
+            if first == nil { first = s }
+            seen.insert(s)
+        }
+        lock.lock()
+        samples += 1
+        for s in seen { inclusive[s, default: 0] += 1 }
+        if let first { leaf[first, default: 0] += 1 }
+        lock.unlock()
+    }
+
+    func report(_ log: (String) -> Void) {
+        lock.lock(); defer { lock.unlock() }
+        log("örnek sayısı \(samples) (her biri ~40 ms donma)")
+        for (s, c) in inclusive.sorted(by: { $0.value > $1.value }).prefix(40) { log("  kapsayan \(c): \(s)") }
+        for (s, c) in leaf.sorted(by: { $0.value > $1.value }).prefix(15) { log("  en üstte \(c): \(s)") }
+        inclusive = [:]; leaf = [:]; samples = 0
+    }
+}
+
+/// Sekme geçişi donma ölçümü: uygulama sekmeleri kendisi sırayla değiştirir;
+/// her geçişten sonraki en uzun kare aralığını yazar, sonunda donma örneklerini
+/// özetler ve kapanır. CI'da `simctl launch --console-pty` ile okunur.
 @MainActor
 final class PerfProbe: NSObject {
     private var link: CADisplayLink?
@@ -35,6 +138,8 @@ final class PerfProbe: NSObject {
         }
         log("hazır \(Int((CACurrentMediaTime() - start) * 1000)) ms, işlem \(model.transactions.count)")
         try? await Task.sleep(for: .seconds(3))
+        let sampler = StallSampler(mainThread: pthread_self())
+        sampler.start()
         let order: [MainTabView.Tab] = [.transactions, .budgets, .payments, .home]
         for round in 1...3 {
             for t in order {
@@ -43,9 +148,15 @@ final class PerfProbe: NSObject {
                 let t0 = CACurrentMediaTime()
                 router.tab = t
                 try? await Task.sleep(for: .milliseconds(1500))
-                log("tur\(round) \(t.rawValue): en uzun donma \(Int(maxGap * 1000)) ms (ölçüm \(Int((CACurrentMediaTime() - t0) * 1000)) ms)")
+                log("tur\(round) \(t.rawValue): en uzun kare aralığı \(Int(maxGap * 1000)) ms, bekleme \(Int((CACurrentMediaTime() - t0) * 1000)) ms")
             }
         }
+        // Hiç dokunmadan bekleme: sürekli çalışan bir iş var mı
+        let t0 = CACurrentMediaTime()
+        try? await Task.sleep(for: .seconds(3))
+        log("boşta 3 sn bekleme \(Int((CACurrentMediaTime() - t0) * 1000)) ms")
+        sampler.stop()
+        sampler.report(log)
         link.invalidate()
         log("bitti")
         exit(0)
