@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("fintrack.amountsHidden") private var amountsHidden = false
     @AppStorage(LogoPrefs.key) private var onlineLogos = true
+    @AppStorage(HomeStyle.key) private var homeStyle = HomeStyle.airy.rawValue
     @State private var confirmSignOut = false
     @State private var remindersOn = Reminders.isEnabled
     @State private var remindersDenied = false
@@ -35,6 +36,16 @@ struct SettingsView: View {
                         .pickerStyle(.inline)
                         .labelsHidden()
                     }
+                }
+
+                Section {
+                    Picker("Ana sayfa", selection: $homeStyle) {
+                        ForEach(HomeStyle.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                } header: {
+                    Text("Görünüm")
+                } footer: {
+                    Text((HomeStyle(rawValue: homeStyle) ?? .airy).summary)
                 }
 
                 Section("Düzenle") {
