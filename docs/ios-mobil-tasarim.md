@@ -5,6 +5,24 @@
 not, Mac'teki Claude oturumu içindir: web'de ne yapıldıysa SwiftUI karşılığıyla
 burada. Veri kuralları için `docs/ios-native-plan.md` geçerli.
 
+## Durum (7 Ara 2026)
+
+Uygulandı — `claude/confident-albattani-kvvy8n` dalında (iOS kodu henüz `master`'da
+değil; `claude/clever-davinci-dm7r4v` dalı bu dala alındı). Dosyalar:
+`Views/MainTabView.swift` (sekmeler, üst çubuk, ortak gezinme hedefleri),
+`Views/MenuView.swift` (Tüm Sayfalar), `Views/HomeView.swift` (Ana Sayfa),
+`Views/AccountCard.swift` (hesap / Toplam kartı), `Views/BudgetsView.swift`
+(`BudgetsTabView`, `BudgetRing`), `Views/PaymentsView.swift` (`WeekStrip`),
+`App/Router.swift` (sekme + Menü yolu). Ödeme uyarıları, rozet ve hafta şeridi
+`FinTrackData/Derived.swift`'te arka planda hesaplanır.
+
+Web'den farklar: hesap sırası web'de cihaza özel (localStorage); iOS'ta hesapların
+eklenme sırası. Web'de olmayan "N işlem onay bekliyor" satırı Dikkat'e eklendi
+(eski Özet'teki onay kartının yerine). Widget'lardaki küçük yazılar (11 pt) aynen kaldı.
+
+Ekran görüntüleri: `ios/scripts/screens.txt` (`-tab`, `-page`, `-menu`) → GitHub
+Actions "iOS" iş akışının "ekranlar" eki.
+
 ## Neden bu tasarım
 
 Kullanıcı mobilden memnun değildi: gezinme zor, ekranlar kalabalık. Telefonda en
@@ -128,3 +146,23 @@ altında işlem listesi.
    Ödemeler (§5), hesap detayı (§6).
 3. Her adımı simülatörde ve kullanıcının iPhone'unda ekran görüntüsüyle göster;
    web'deki sayılarla kıyasla.
+
+## Güncelleme (9 Ara 2026) — görünüm ve işlev makyajı
+
+- **Renkler:** web "Zinc New York" paleti (açık/koyu), `Theme.swift`.
+- **Logolar:** banka logoları uygulamayla gelir (`bank-*` görselleri); bilinen
+  marka/abonelik/alıcı logoları Google favicon servisinden (Ayarlar → Gizlilik →
+  "Çevrimiçi logolar", varsayılan açık; yalnız sabit alan adları gider).
+  İşlem satırı sırası web `TxIcon` ile aynı: transferde hedef hesap → abonelik
+  markası → açıklamadaki marka → alıcı → kategori simgesi.
+- **Menü:** alttan açılan sayfa yerine soldan kayan çekmece (web kenar çubuğu):
+  marka + çalışma alanı, arama, gruplu liste, bulunulan sayfa vurgulu, Ayarlar.
+  Çekmeceden açılan sayfa bulunulan sekmenin yığınına gelir (`Router.paths`).
+  Ayrı arama sayfası: sayfa, hesap, kategori, kişi ve işlem sonuçları.
+- **Dönem:** `DatePeriod` + `PeriodBar` (Gün/Hafta/Ay/Yıl/Tümü, ‹ ›) İşlemler,
+  hesap detayı ve Yatırımlar'da; altında Gelir/Gider/Transfer + oran çubuğu.
+- **Yatırımlar:** gerçekleşen / gerçekleşmemiş K/Z, yıllık getiri (XIRR),
+  kapanan pozisyonlar, işlem geçmişi, sıralama, ağırlık (`InvestmentReturns`).
+  Dönemlik fiyat etkisi için fiyat geçmişi gerekir; iOS'ta henüz yok.
+- **Hareket:** tutarlar yuvarlanarak değişir (`countUp`), bölümler belirerek
+  gelir (`reveal`), grafikler çizilerek açılır (`drawIn`), bütçe halkaları dolar.
