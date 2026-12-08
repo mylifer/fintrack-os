@@ -121,6 +121,63 @@ export function CardStatementButton({ account }: { account: Account }) {
   )
 }
 
+/** Kart detayında sayfada duran ödeme kartı: ödenmemiş son ekstrenin kalanı,
+ *  son ödeme tarihi ve "Bu ekstreyi öde" (Ödeme Takibi'nin ödeme penceresini
+ *  açar; ödeme orada kaydedilir ve takip güncellenir). Ödenecek ekstre yoksa
+ *  çizilmez. Son ödeme günü girilmemişse önce onu girmeye yönlendirir. */
+export function CardDueCard({ account }: { account: Account }) {
+  const { result, plan } = useCardStatements(account)
+  const last = result.statements[0]
+  if (!last || !(last.status === 'open' || last.status === 'partial' || last.status === 'overdue')) return null
+  const remaining = toMajor(Math.max(0, toMinor(last.total) - toMinor(last.paid)))
+  if (remaining <= 0) return null
+  const money = (n: number) => formatCurrency(n, account.currency)
+  const overdue = last.status === 'overdue'
+  const daysLeft = last.dueDate
+    ? Math.round((Date.parse(last.dueDate) - Date.parse(today())) / 86_400_000)
+    : null
+  const when = daysLeft === null ? null
+    : daysLeft < 0 ? `${-daysLeft} gün gecikti`
+      : daysLeft === 0 ? 'bugün son gün'
+        : `${daysLeft} gün kaldı`
+
+  return (
+    <div className="px-6 lg:px-8 py-4 border-b border-border bg-card flex-shrink-0" data-testid="card-due">
+      <div className={cn(
+        'flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3',
+        overdue ? 'bg-destructive/10' : 'bg-muted/60',
+      )}>
+        <div className="min-w-0">
+          <div className="text-xs font-medium text-muted-foreground">
+            Son ekstre · {fmtDay(last.period.from)} – {fmtDay(last.period.to)}
+          </div>
+          <div className="mt-0.5 text-xl font-semibold tabular-nums">{money(remaining)}</div>
+          <div className={cn('text-sm', overdue ? 'text-destructive font-medium' : 'text-muted-foreground')}>
+            {last.dueDate
+              ? <>Son ödeme {formatDate(last.dueDate, 'd MMMM')}{when ? ` · ${when}` : ''}</>
+              : 'Son ödeme günü girilmemiş'}
+            {last.minPayment !== null ? ` · asgari ${money(last.minPayment)}` : ''}
+          </div>
+        </div>
+        {plan?.dayOfMonth
+          ? (
+            <Link
+              href={`/payments?ode=${encodeURIComponent(`card:${account.id}`)}`}
+              className="inline-flex items-center h-9 px-4 rounded-xl bg-foreground text-background text-sm font-medium hover:opacity-90 transition-opacity"
+            >
+              Bu ekstreyi öde
+            </Link>
+          )
+          : (
+            <Link href="/payments" className="text-sm font-medium text-primary hover:underline">
+              Son ödeme gününü gir
+            </Link>
+          )}
+      </div>
+    </div>
+  )
+}
+
 type Result = ReturnType<typeof useCardStatements>['result']
 
 function StatementBody({ account, result, hasDueDay }: { account: Account; result: Result; hasDueDay: boolean }) {

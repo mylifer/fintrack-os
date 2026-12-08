@@ -56,3 +56,49 @@ test('geçmişten tekrarlayan önerisi ve abonelik zammı', async ({ page }, tes
   await page.waitForTimeout(1500)
   await expect(page.getByRole('button', { name: 'Gizle', exact: true })).toHaveCount(0)
 })
+
+/* Abonelikler ↔ Tekrarlayan birleşmez ama birbirini gösterir (kullanıcı
+   kararı, Ara 2026): aboneliğe denk gelen şablon iki sayfada da bağlantılı,
+   abonelik olmayan gider şablonları Abonelikler'in altında listelenir. */
+test('abonelik ve tekrarlayan birbirine bağlantı verir', async ({ page }, testInfo) => {
+  await openApp(page)
+  const dlg = await createAccount(page, 'Ana Hesap')
+  await dlg.getByRole('button', { name: 'Kaydet' }).click()
+  await expect(page.getByText('Ana Hesap').first()).toBeVisible()
+  await importCsv(page, testInfo, [
+    'TARİH;AÇIKLAMA;TUTAR;ETİKETLER',
+    `${trDate(monthsAgo(1))};NETFLIX.COM;-229,99;abonelik`,
+  ].join('\n'), 1)
+
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+    const acc = await new Promise<{ id: string; workspaceId?: string }>(r => {
+      const q = db.transaction('accounts').objectStore('accounts').getAll()
+      q.onsuccess = () => r((q.result as { id: string; name: string; workspaceId?: string }[]).find(a => a.name === 'Ana Hesap')!)
+    })
+    const ts = new Date().toISOString()
+    const next = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10)
+    await new Promise((res, rej) => {
+      const t = db.transaction('recurringTransactions', 'readwrite')
+      const base = { type: 'expense', currency: 'TRY', accountId: acc.id, frequency: 'monthly', startDate: next, nextDueDate: next, isActive: true, createdAt: ts, updatedAt: ts, workspaceId: acc.workspaceId }
+      t.objectStore('recurringTransactions').put({ ...base, id: crypto.randomUUID(), name: 'Netflix', description: 'Netflix', amount: 229.99 })
+      t.objectStore('recurringTransactions').put({ ...base, id: crypto.randomUUID(), name: 'Spor Salonu', description: 'Spor Salonu', amount: 1500 })
+      t.oncomplete = res; t.onerror = rej
+    })
+  })
+  await page.reload()
+  await page.waitForTimeout(1500)
+
+  await page.goto('/subscriptions')
+  await expect(page.getByTestId('subscription-recurring-badge')).toContainText('Tekrarlayan ·')
+  const others = page.getByTestId('subscriptions-recurring')
+  await expect(others).toContainText('Spor Salonu')
+  await expect(others).not.toContainText('Netflix')
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/subs-link.png`, fullPage: true })
+
+  await page.goto('/recurring')
+  const link = page.getByTestId('recurring-subscription-link')
+  await expect(link).toHaveCount(1)
+  await link.click()
+  await expect(page).toHaveURL(/\/subscriptions\/brand%3Anetflix$/)
+})

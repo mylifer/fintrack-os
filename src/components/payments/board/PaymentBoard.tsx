@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { Header } from '@/components/layout/Header'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { usePaymentsView } from '@/components/layout/PaymentsViewProvider'
@@ -9,12 +10,14 @@ import {
   useAccountStore, useDebtStore, useInvestmentStore, usePaymentsStore, useTransactionStore,
 } from '@/store'
 import { PAYMENTS_VIEWS } from '@/lib/payments-view'
+import { bankRuleFor, nominalDueDay } from '@/lib/payments/bank-rules'
+import type { Account } from '@/types'
 import { formatCurrency } from '@/lib/utils/currency'
 import { today } from '@/lib/utils/date'
 import { addMoney } from '@/lib/utils/money'
 import { isPosted } from '@/lib/utils/calculations'
 import {
-  assignCardPayments, buildSchedule, buildTargets, monthKeys, monthOf, shiftMonth, summarizeRows,
+  assignCardPayments, buildSchedule, buildTargets, isActionable, monthKeys, monthOf, shiftMonth, summarizeRows,
   type MonthKey, type PaymentRow, type PaymentTarget,
 } from '@/lib/payments/schedule'
 import { EmptyBox, MonthNav, Segmented, SumItem, TargetMark, dayMonth, fmtAmount, monthTitle } from './bits'
@@ -131,11 +134,30 @@ export function PaymentBoard() {
   const findRow = (ref: RowRef | null) =>
     ref ? rows.find(r => r.target.key === ref.targetKey && r.month === ref.month) ?? null : null
   const editRow = findRow(editRef)
-  const payRow  = findRow(payRef)
+  // ?ode=card:<id> — kart detayındaki "Bu ekstreyi öde" düğmesinden gelir:
+  // kartın en eski ödenmemiş satırı (bu ay ya da gelecek ay vadeli olabilir)
+  // için ödeme penceresi doğrudan açılır.
+  const odeKey = useSearchParams().get('ode')
+  const [odeDone, setOdeDone] = useState(false)
+  const autoPayRow = useMemo(() => {
+    if (!odeKey || odeDone || !accountsReady || !txReady || !paymentsReady) return null
+    const t = targets.find(x => x.key === odeKey)
+    if (!t || t.needsSetup) return null
+    return buildSchedule({
+      targets: [t], occurrences, transactions, from: t.startMonth, to: shiftMonth(currentMonth, 1), todayStr, cardPayments,
+    }).filter(isActionable).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0] ?? null
+  }, [odeKey, odeDone, accountsReady, txReady, paymentsReady, targets, occurrences, transactions, currentMonth, todayStr, cardPayments])
+  const payRow  = findRow(payRef) ?? autoPayRow
   const settingsTarget = targets.find(t => t.key === settingsKey) ?? null
 
   const openEdit = (r: PaymentRow) => setEditRef(refOf(r))
   const openPay  = (r: PaymentRow) => { setEditRef(null); setPayRef(refOf(r)) }
+  // Önerilen son ödeme günü: plan günü + kartta kesim farkı (her ay kesimden
+  // hesaplansın; ay uzunluğu ve tatil kuralı döngüden gelir).
+  const acceptSuggestedDue = async (account: Account, day: number, gap: number) => {
+    await usePaymentsStore.getState().savePlan('card', account.id, { dayOfMonth: day })
+    if (account.dueGapDays == null) await useAccountStore.getState().update(account.id, { dueGapDays: gap })
+  }
   const openSettings = (t: PaymentTarget) => { setEditRef(null); setManagerOpen(false); setSettingsKey(t.key) }
 
   const loading = !accountsReady || !txReady || !paymentsReady
@@ -265,7 +287,11 @@ export function PaymentBoard() {
                 <div className="flex flex-wrap gap-2">
                   {setupTargets.map(t => {
                     const found = detectedCounts[t.key] ?? 0
+                    const sd = t.account?.statementDay
+                    const gap = t.account?.dueGapDays ?? (t.account ? bankRuleFor(t.account.name).gapDays : null)
+                    const suggested = sd && gap ? nominalDueDay(sd, gap) : null
                     return (
+                      <div key={t.key} className="inline-flex flex-wrap items-center gap-1.5 max-w-full">
                       <button
                         key={t.key}
                         type="button"
@@ -277,6 +303,20 @@ export function PaymentBoard() {
                         {found > 0 && <span className="text-muted-foreground whitespace-nowrap">· {found} ödeme bulundu</span>}
                         <span className="text-amber-600 whitespace-nowrap">· ödeme gününü gir</span>
                       </button>
+                      {/* Kartta kesim günü varsa son ödeme günü önerilir; kendiliğinden
+                          yazılmaz (kesim 1 çoğu kartta formun varsayılanı), tek
+                          dokunuşla onaylanır. */}
+                      {suggested !== null && t.account && (
+                        <button
+                          type="button"
+                          data-testid="due-suggest"
+                          onClick={() => acceptSuggestedDue(t.account!, suggested, gap!)}
+                          className="inline-flex items-center min-h-8 px-3 rounded-lg bg-foreground text-background text-xs font-medium hover:opacity-90 transition-opacity whitespace-nowrap"
+                        >
+                          Kesim {sd} → her ayın {suggested}. günü · Kaydet
+                        </button>
+                      )}
+                      </div>
                     )
                   })}
                 </div>
@@ -311,7 +351,7 @@ export function PaymentBoard() {
         onPay={openPay}
         onSettings={openSettings}
       />
-      <PayModal row={payRow} accounts={accounts} onClose={() => setPayRef(null)} />
+      <PayModal row={payRow} accounts={accounts} onClose={() => { setPayRef(null); setOdeDone(true) }} />
       <PlanSettingsModal target={settingsTarget} accounts={accounts} onClose={() => setSettingsKey(null)} />
       <TrackingManagerModal
         open={managerOpen}

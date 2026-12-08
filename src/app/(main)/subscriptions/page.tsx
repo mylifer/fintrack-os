@@ -8,10 +8,11 @@ import { Card, CardContent } from '@/components/ui/card'
 import { EmptyState }        from '@/components/ui/EmptyState'
 import { BrandLogo }         from '@/components/subscriptions/BrandLogo'
 import { SubscriptionHistory } from '@/components/subscriptions/SubscriptionHistory'
-import { useTransactionStore, useInvestmentStore } from '@/store'
-import { summarize }         from '@/lib/utils/subscriptions'
+import { useTransactionStore, useInvestmentStore, useRecurringStore } from '@/store'
+import { linkRecurringToSubscriptions, summarize } from '@/lib/utils/subscriptions'
+import { amountAt } from '@/lib/utils/recurring-amount'
 import { formatCurrency }    from '@/lib/utils/currency'
-import { formatDate, daysUntil } from '@/lib/utils/date'
+import { formatDate, daysUntil, today } from '@/lib/utils/date'
 import { toBaseTry }         from '@/lib/utils/fx'
 
 /* ── Sort control ──────────────────────────────────────────────────── */
@@ -41,12 +42,27 @@ export default function SubscriptionsPage() {
   const prices = useInvestmentStore(s => s.prices)
 
   const [sort, setSort] = useState<SortKey>('cost')
+  const recurring = useRecurringStore(s => s.recurring)
 
   const { groups, serviceCount, monthTotalTry, monthlyEstimateTry } = useMemo(
     () => summarize(transactions),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [transactions, prices],
   )
+
+  // Tekrarlayan ile bağ (kayıtlar ayrı kalır): aboneliğe denk gelen şablon
+  // satırda rozet olur; denk gelmeyen gider şablonları altta ayrıca listelenir.
+  const { recByGroup, otherRecurring } = useMemo(() => {
+    const links = linkRecurringToSubscriptions(recurring, groups)
+    const recByGroup = new Map<string, (typeof recurring)[number]>()
+    for (const r of recurring) {
+      const g = links.get(r.id)
+      if (g && (r.isActive || !recByGroup.has(g.key))) recByGroup.set(g.key, r)
+    }
+    const otherRecurring = recurring.filter(r => r.type === 'expense' && r.isActive && !r.deleted_at && !links.has(r.id))
+    return { recByGroup, otherRecurring }
+  }, [recurring, groups])
+  const todayStr = today()
 
   // Son 90 günde gelen zamlar — satırlarda rozet, üstte toplu uyarı
   const recentRises = useMemo(
@@ -151,6 +167,17 @@ export default function SubscriptionsPage() {
                             {g.count} ödeme
                           </span>
                         )}
+                        {recByGroup.get(g.key) && (
+                          <span
+                            data-testid="subscription-recurring-badge"
+                            className="text-xs font-medium text-primary px-1.5 py-0.5 rounded-md bg-primary/10 whitespace-nowrap flex-shrink-0"
+                            title="Tekrarlayan İşlemler'de kayıtlı"
+                          >
+                            {recByGroup.get(g.key)!.isActive
+                              ? `Tekrarlayan · ${formatDate(recByGroup.get(g.key)!.nextDueDate, 'd MMM')}`
+                              : 'Tekrarlayan · duraklatıldı'}
+                          </span>
+                        )}
                         {g.priceChange && (
                           <span
                             className="text-xs font-semibold text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded-md bg-amber-500/10 tabular-nums flex-shrink-0"
@@ -192,6 +219,31 @@ export default function SubscriptionsPage() {
               </CardContent>
             </Card>
           </>
+        )}
+
+        {/* ── Tekrarlayan giderler (abonelik olarak işaretlenmemiş) ──── */}
+        {otherRecurring.length > 0 && (
+          <section data-testid="subscriptions-recurring">
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-xs font-medium text-muted-foreground">
+                Tekrarlayan giderlerin — {otherRecurring.length}
+              </div>
+              <Link href="/recurring" className="text-xs font-medium text-primary hover:underline">Tekrarlayan&apos;da yönet</Link>
+            </div>
+            <Card className="gap-0 py-0">
+              <CardContent className="p-0 divide-y divide-border">
+                {otherRecurring.map(r => (
+                  <Link key={r.id} href="/recurring" className="flex items-center gap-3 px-4 sm:px-5 py-3 hover:bg-accent/50 transition-colors">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium text-foreground truncate">{r.name}</div>
+                      <div className="text-xs text-muted-foreground">sıradaki {formatDate(r.nextDueDate, 'd MMM')}</div>
+                    </div>
+                    <span className="text-sm font-medium tabular-nums">{formatCurrency(Math.abs(amountAt(r, todayStr)), r.currency)}</span>
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          </section>
         )}
       </div>
     </>

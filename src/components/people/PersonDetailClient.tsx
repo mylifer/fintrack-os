@@ -187,6 +187,7 @@ export default function PersonDetailClient({ id, role, backHref, backLabel }: Pr
         <TransactionList
           dense
           heightClass="h-[calc(100dvh-160px)]"
+          pageScroll
           transactions={listTxs}
           projectedIds={projectedIds}
           showAccount

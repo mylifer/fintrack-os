@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import Link from 'next/link'
 import { IconX } from '@tabler/icons-react'
 import { Header }             from '@/components/layout/Header'
 import { Button }             from '@/components/ui/button'
@@ -10,12 +11,14 @@ import { Badge }              from '@/components/ui/Badge'
 import { Modal }              from '@/components/ui/Modal'
 import { SelectField }        from '@/components/ui/Select'
 import { CurrencyInput }      from '@/components/ui/CurrencyInput'
+import { MonthPicker }        from '@/components/ui/MonthPicker'
 import {
   useRecurringStore, useAccountStore, useCategoryStore, useUIStore, useTransactionStore,
 } from '@/store'
 import { useRecurringSuggestionsStore } from '@/store/recurring-suggestions.store'
 import { detectRecurring, suggestionToRecurring, type RecurringSuggestion } from '@/lib/utils/recurring-detect'
 import { approveRecurring }   from '@/lib/utils/recurring-actions'
+import { groupSubscriptions, linkRecurringToSubscriptions, type SubscriptionGroup } from '@/lib/utils/subscriptions'
 import { amountAt, amountSteps, nextChangeAfter, next12Months, normalizeChanges, type AmountStep } from '@/lib/utils/recurring-amount'
 import { formatCurrency, parseCurrencyInput, formatCurrencyInputLive } from '@/lib/utils/currency'
 import { compareCategoriesByName } from '@/lib/utils/categories'
@@ -114,8 +117,14 @@ export default function RecurringPage() {
 
   const openAdd = () => openModal('add-recurring')
 
+  // Abonelikler sayfasıyla bağ: şablon bir aboneliğe denk geliyorsa satırda
+  // ona giden bağlantı durur (kayıtlar birleşmez).
+  const subLinks = useMemo(
+    () => linkRecurringToSubscriptions(recurring, groupSubscriptions(transactions)),
+    [recurring, transactions],
+  )
   const rowProps = (r: RecurringTransaction) => ({
-    r, todayStr, accounts, categories,
+    r, todayStr, accounts, categories, subscription: subLinks.get(r.id),
     selected: !isMobile && selected?.id === r.id,
     onSelect: () => setSelectedId(r.id),
   })
@@ -240,9 +249,11 @@ function RowIcon({ r, categories }: { r: Pick<RecurringTransaction, 'categoryId'
 /* ── Liste satırı ───────────────────────────────────────────────────── */
 
 function ListRow({
-  r, todayStr, accounts, categories, selected, onSelect, due = false, children,
+  r, todayStr, accounts, categories, selected, onSelect, due = false, children, subscription,
 }: {
   r: RecurringTransaction
+  /** Bu şablona denk gelen abonelik (Abonelikler sayfası) */
+  subscription?: SubscriptionGroup
   todayStr: string
   accounts: Account[]
   categories: Category[]
@@ -272,7 +283,20 @@ function ListRow({
     >
       <RowIcon r={r} categories={categories} />
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-semibold text-foreground truncate">{r.name}</div>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-sm font-semibold text-foreground truncate">{r.name}</span>
+          {subscription && (
+            <Link
+              href={`/subscriptions/${encodeURIComponent(subscription.key)}`}
+              onClick={e => e.stopPropagation()}
+              data-testid="recurring-subscription-link"
+              className="flex-shrink-0 text-xs font-medium px-1.5 py-0.5 rounded-md bg-primary/10 text-primary hover:bg-primary/15"
+              title="Abonelikler sayfasında aç"
+            >
+              Abonelik ↗
+            </Link>
+          )}
+        </div>
         <div className="text-xs text-muted-foreground truncate">
           {FREQ_LABEL[r.frequency]}
           {account && <> · {account.name}</>}
@@ -550,9 +574,7 @@ function AmountSchedule({
     <div className="rounded-xl border border-dashed border-border bg-muted/30 p-3 flex flex-col gap-2" data-testid="amount-change-form">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {!isBase && (
-          <Field label="Hangi aydan itibaren">
-            <input type="month" className={fieldCls} value={from} onChange={e => setFrom(e.target.value)} />
-          </Field>
+          <MonthPicker label="Hangi aydan itibaren" value={from} onChange={setFrom} />
         )}
         <Field label={isBase ? 'Başlangıç tutarı' : 'Yeni tutar'}>
           <CurrencyInput value={amountStr} onChange={setAmountStr} currency={r.currency} placeholder="0,00" aria-label={isBase ? 'Başlangıç tutarı' : 'Yeni tutar'} />
