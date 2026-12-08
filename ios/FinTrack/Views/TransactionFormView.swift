@@ -660,11 +660,11 @@ struct TransactionFormView: View {
             ?? accounts.first?.id
     }
 
-    /// "6 × ₺1.666,67" — artan kuruşlar ilk taksitlerde (web splitMoney)
+    /// "6 × ₺1.666,67" — artan kuruşların tamamı 1. taksitte (web splitInstallments)
     private var installmentSummary: String {
         let cur = account?.currency ?? .TRY
         guard draft.amount > 0 else { return "Toplam tutarı girin; aylık taksitler eşit bölünür." }
-        let parts = Money.split(draft.amount, installmentCount)
+        let parts = Money.splitInstallments(draft.amount, installmentCount)
         let first = parts.first ?? 0, rest = parts.last ?? 0
         let head = first == rest ? "\(installmentCount) × \(Fmt.currency(rest, cur))"
                                  : "İlk taksit \(Fmt.currency(first, cur)), sonra \(installmentCount - 1) × \(Fmt.currency(rest, cur))"

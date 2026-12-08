@@ -10,8 +10,16 @@ public enum Calc {
     // MARK: Onay kapısı / işlenmiş satır
 
     /// Satır onay kapısında mı? Taksit satırları beklemez (installGroupId ile tanınır).
+    /// Tarihi oluşturulduğu günden ÖNCE olan 'pending' satır gerçek bir onay
+    /// bekleyişi değildir: ileri tarihli kaydın sonradan geçmişe çekilmesinden
+    /// kalmış damgadır (web stampFromEdit) — kapıdan çıkar.
     public static func awaitsApproval(_ t: Transaction) -> Bool {
-        t.approvalStatus == .pending && !t.isInstallment && t.installGroupId == nil
+        t.approvalStatus == .pending && !t.isInstallment && t.installGroupId == nil && !stampFromEdit(t)
+    }
+
+    static func stampFromEdit(_ t: Transaction) -> Bool {
+        let created = String(t.createdAt.prefix(10))
+        return created.count == 10 && !t.date.isEmpty && String(t.date.prefix(10)) < created
     }
 
     /// Tarihi gelmiş VE onay beklemeyen satır bakiyeye girer (tek doğruluk kaynağı).
@@ -96,7 +104,9 @@ public enum Calc {
     }
 
     public static func isInvestmentPrincipal(_ t: Transaction) -> Bool {
-        t.icon != nil && (t.description.hasSuffix("Alımı") || t.description.hasSuffix("Satışı"))
+        // Satış satırı sonunda açıklayıcı parantez taşıyabilir: "… Satışı (maliyet; satış bedeli ₺…)"
+        t.icon != nil && (t.description.hasSuffix("Alımı")
+                          || t.description.range(of: #"Satışı( \([^()]*\))?$"#, options: .regularExpression) != nil)
     }
 
     public static func isDebtPrincipal(_ t: Transaction) -> Bool {

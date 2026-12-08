@@ -68,8 +68,12 @@ public struct MonthlySummary: Sendable {
 
     /// `reportTransactions`: taksitleri toplanmış liste (AppModel.reportTransactions).
     public static func build(_ reportTransactions: [Transaction], month my: MonthYear, fx: FX,
+                             includeRealizedPnl: Bool = true,
                              asOf: String = DateUtil.today()) -> MonthlySummary {
-        let ledger = Calc.excludeFuture(reportTransactions, asOf: asOf).filter { !Calc.isReconciliation($0) }
+        // web: "Fon getirileri dahil" kapalıysa satış kâr/zarar satırları sayılmaz
+        let ledger = Calc.excludeFuture(reportTransactions, asOf: asOf).filter {
+            !Calc.isReconciliation($0) && (includeRealizedPnl || !Statistics.isRealizedInvestmentPnl($0))
+        }
 
         let range = DateUtil.monthRange(my)
         let daysInMonth = Int(range.to.suffix(2)) ?? 30

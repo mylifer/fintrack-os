@@ -215,7 +215,9 @@ struct CategoryReportView: View {
                               ids: Set(now.keys.filter { !known.contains($0) })))
         }
         nodes = nodes.filter { $0.amount > 0 }.sorted { $0.amount > $1.amount }
-        return (nodes, Money.sum(now.map(\.value)), Money.sum(prev.map(\.value)))
+        // web report-data: toplam yalnız pozitif kategorilerden — yalnız iadesi olan
+        // kategori toplamı düşürüp payları %100'ün üstüne çıkarmasın
+        return (nodes, Money.sum(now.map(\.value).filter { $0 > 0 }), Money.sum(prev.map(\.value).filter { $0 > 0 }))
     }
 }
 

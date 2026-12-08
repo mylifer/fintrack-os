@@ -9,11 +9,12 @@ struct MonthlySummaryRoute: Hashable {}
 /// bütçe sonuçları ve en büyük giderler. Yalnız okur.
 struct MonthlySummaryView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage("fintrack.includeFundGain") private var includeFundGain = true
     @State private var month = MonthlySummary.defaultMonth()
     @State private var cached: (key: String, month: MonthYear, value: MonthlySummary, budgets: [Calc.BudgetState])?
 
     /// derivedStamp her veri değişikliğinden sonraki türetimde artar
-    private var key: String { "\(month.year)-\(month.month)|\(model.derivedStamp)|\(model.budgetsSignature)|\(DateUtil.today())" }
+    private var key: String { "\(month.year)-\(month.month)|\(model.derivedStamp)|\(model.budgetsSignature)|\(DateUtil.today())|\(includeFundGain)" }
     private var isCurrent: Bool { month == .current() }
 
     var body: some View {
@@ -59,13 +60,13 @@ struct MonthlySummaryView: View {
             if cached != nil { try? await Task.sleep(for: .milliseconds(150)) }
             guard !Task.isCancelled else { return }
             let txs = model.reportTransactions, fx = model.fx, my = month, k = key
-            let budgets = model.budgets, categories = model.categories
+            let budgets = model.budgets, categories = model.categories, pnl = includeFundGain
             let (value, states) = await Task.detached(priority: .userInitiated) {
                 // web: yalnız aylık bütçeler, en çok kullanılan önce
                 let states = budgets.filter { $0.period == "monthly" }
                     .map { Calc.enrichBudget($0, txs, my, categories: categories, fx: fx) }
                     .sorted { $0.percentUsed > $1.percentUsed }
-                return (MonthlySummary.build(txs, month: my, fx: fx), states)
+                return (MonthlySummary.build(txs, month: my, fx: fx, includeRealizedPnl: pnl), states)
             }.value
             guard !Task.isCancelled else { return }
             cached = (k, my, value, states)

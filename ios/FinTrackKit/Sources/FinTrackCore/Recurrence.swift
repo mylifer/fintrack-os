@@ -106,7 +106,7 @@ public enum Recurrence {
             let id = transactionId(templateId: r.id, date: date)
             if existingIds.contains(id) { continue }
             var raw: JSONObject = [
-                "id": .string(id), "type": .string(r.type.rawValue), "amount": .number(r.amount),
+                "id": .string(id), "type": .string(r.type.rawValue), "amount": .number(r.amount(at: date)),
                 "currency": .string(r.currency.rawValue), "date": .string(date),
                 "accountId": .string(r.accountId), "toAccountId": JSONValue(r.toAccountId),
                 "categoryId": JSONValue(r.categoryId), "description": .string(r.description),
@@ -116,7 +116,7 @@ public enum Recurrence {
                 "createdAt": .string(now), "updatedAt": .string(now), "deleted_at": .null,
                 "workspaceId": JSONValue(workspaceId),
             ]
-            if let snap = fx.baseSnapshot(r.amount, r.currency) { raw["amountTry"] = .number(snap) }
+            if let snap = fx.baseSnapshot(r.amount(at: date), r.currency) { raw["amountTry"] = .number(snap) }
             txs.append(Transaction(raw: raw))
         }
         var t = r
@@ -140,13 +140,13 @@ public enum Recurrence {
         planned(templates, today: today, horizon: horizon, existingIds: existingIds).map { r, d in
             var raw: JSONObject = [
                 "id": .string(transactionId(templateId: r.id, date: d)), "type": .string(r.type.rawValue),
-                "amount": .number(r.amount), "currency": .string(r.currency.rawValue), "date": .string(d),
+                "amount": .number(r.amount(at: d)), "currency": .string(r.currency.rawValue), "date": .string(d),
                 "accountId": .string(r.accountId), "toAccountId": JSONValue(r.toAccountId),
                 "categoryId": JSONValue(r.categoryId), "description": .string(r.description),
                 "notes": JSONValue(r.notes), "isInstallment": .bool(false),
                 "createdAt": .string(d), "systemKind": "planned-recurring", "recurringId": .string(r.id),
             ]
-            if let snap = fx.baseSnapshot(r.amount, r.currency) { raw["amountTry"] = .number(snap) }
+            if let snap = fx.baseSnapshot(r.amount(at: d), r.currency) { raw["amountTry"] = .number(snap) }
             return Transaction(raw: raw)
         }
     }

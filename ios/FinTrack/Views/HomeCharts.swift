@@ -65,7 +65,9 @@ struct HomeCharts: View {
             }, fx: model.fx)
         }
         var byTop: [String: Double] = [:]
-        for (catId, amount) in byCategory {
+        // web report-data: yalnız iadesi harcamasını aşan (≤ 0) kategoriler önce düşer,
+        // sonra üst kategoriye toplanır — iade kardeş kategorinin harcamasını yemez
+        for (catId, amount) in byCategory where amount > 0 {
             var c = model.category(catId)
             var seen: Set<String> = []
             while let cur = c, seen.insert(cur.id).inserted, let p = cur.parentId, let parent = model.category(p) { c = parent }

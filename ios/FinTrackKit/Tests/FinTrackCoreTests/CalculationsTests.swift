@@ -53,6 +53,8 @@ struct MoneyTests {
         #expect(Money.split(1000, 3) == [333.34, 333.33, 333.33])
         #expect(Money.split(0.05, 3) == [0.02, 0.02, 0.01])
         #expect(Money.sum(Money.split(4999.99, 12)) == 4999.99)
+        #expect(Money.splitInstallments(15413, 9) == [1712.60] + Array(repeating: 1712.55, count: 8))
+        #expect(Money.splitInstallments(100, 6) == [16.70, 16.66, 16.66, 16.66, 16.66, 16.66])
     }
 }
 
@@ -73,6 +75,9 @@ struct PostedTests {
         #expect(Calc.isPosted(tx(["date": "2026-01-10", "approvalStatus": "approved"]), asOf: "2026-01-15"))
         #expect(Calc.isPosted(tx(["date": "2026-01-10", "approvalStatus": nil]), asOf: "2026-01-15"))
         #expect(!Calc.isPosted(tx(["date": "2026-01-16", "approvalStatus": "approved"]), asOf: "2026-01-15"))
+        // web stampFromEdit: ileri tarihli kayıt geçmişe çekilmiş → damga kalıntısı, bakiyeye girer
+        #expect(Calc.isPosted(tx(["date": "2026-01-01", "createdAt": "2026-01-05T09:00:00Z", "approvalStatus": "pending"]),
+                              asOf: "2026-01-15"))
     }
     @Test func installmentsSkipGate() {
         let inst: JSONObject = ["approvalStatus": "pending", "isInstallment": true, "installGroupId": "G"]

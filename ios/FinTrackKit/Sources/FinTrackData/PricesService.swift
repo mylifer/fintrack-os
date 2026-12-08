@@ -177,7 +177,7 @@ public enum PricesService {
 
     // MARK: Yahoo (hisse / kripto)
 
-    struct Chart { var name: String; var price: Double; var prevPrice: Double?; var date: String; var points: [PricePoint] = [] }
+    struct Chart { var name: String; var price: Double; var prevPrice: Double?; var date: String; var points: [PricePoint] = []; var prevDate: String? = nil }
 
     /// `query`: "range=5d" ya da geçmiş seri için "period1=…&period2=…" (web fetchYahooChart)
     static func yahooChart(_ symbol: String, query: String = "range=5d") async -> Chart? {
@@ -201,11 +201,12 @@ public enum PricesService {
         }
         let date = (meta["regularMarketTime"] as? Double).map(localDay) ?? DateUtil.today()
         if byDate[date] == nil { byDate[date] = price }
-        let prev = byDate.filter { $0.key < date }.max { $0.key < $1.key }?.value
+        let prevEntry = byDate.filter { $0.key < date }.max { $0.key < $1.key }
+        let prev = prevEntry?.value
         let name = ((meta["shortName"] as? String) ?? (meta["longName"] as? String) ?? symbol)
             .trimmingCharacters(in: .whitespaces)
         let points = byDate.sorted { $0.key < $1.key }.map { PricePoint(date: $0.key, price: $0.value) }
-        return Chart(name: name, price: price, prevPrice: prev, date: date, points: points)
+        return Chart(name: name, price: price, prevPrice: prev, date: date, points: points, prevDate: prevEntry?.key)
     }
 
     static func marketQuote(_ asset: String, usdTry: Chart?) async -> PriceBook.Quote? {
@@ -215,7 +216,10 @@ public enum PricesService {
             return .init(name: c.name, price: c.price, prevPrice: c.prevPrice, date: c.date)
         }
         guard let c = await yahooChart("\(sym)-USD"), let fx = usdTry else { return nil }
-        let prevFx = fx.prevPrice ?? fx.price
+        // web fetchMarketQuote: önceki kripto kapanışı KENDİ mumunun günündeki kurla
+        // (kripto hafta sonu işlem görür, kur görmez)
+        let prevFx = c.prevDate.flatMap { d in fx.points.isEmpty ? nil : PriceHistory.value(fx.points, on: d) }
+            ?? fx.prevPrice ?? fx.price
         let name = c.name.replacingOccurrences(of: #"\s+USD$"#, with: "", options: [.regularExpression, .caseInsensitive])
         return .init(name: name, price: c.price * fx.price, prevPrice: c.prevPrice.map { $0 * prevFx }, date: c.date)
     }

@@ -82,17 +82,20 @@ public enum Statistics {
         }
     }
 
-    /// Kategori yolu "Üst > Alt" (web resolveCategoryPath, en çok 3 seviye)
+    /// Kategori yolu "Üst > Alt" (web resolveCategoryPath: en çok 5 üst, döngü korumalı)
     public static func categoryPath(_ id: String, _ cats: [Category]) -> String {
-        var names: [String] = []
-        var cur = cats.first { $0.id == id }
+        guard let start = cats.first(where: { $0.id == id }) else { return "Kategorisiz" }
+        var names = [start.name]
+        var seen: Set<String> = [start.id]
+        var cur = start
         var depth = 0
-        while let c = cur, depth < 3 {
-            names.insert(c.name, at: 0)
-            cur = c.parentId.flatMap { p in cats.first { $0.id == p } }
+        while let pid = cur.parentId, depth < 5 {
+            guard let parent = cats.first(where: { $0.id == pid }), seen.insert(parent.id).inserted else { break }
+            names.insert(parent.name, at: 0)
+            cur = parent
             depth += 1
         }
-        return names.isEmpty ? "Kategorisiz" : names.joined(separator: " > ")
+        return names.joined(separator: " > ")
     }
 
     public static func compute(reportTransactions: [Transaction], from: String, to: String, accountId: String?,
@@ -119,7 +122,9 @@ public enum Statistics {
         }
         c.total = txs.count
 
-        let days = max(1, Deposit.daysBetween(effFrom, to) + 1)
+        // web elapsedPeriodDays: bitiş min(dönem sonu, bugün) — "Bu ay"ın 8. gününde 31'e bölünmez
+        let end = String(to.prefix(10)) < asOf ? String(to.prefix(10)) : asOf
+        let days = max(1, Deposit.daysBetween(effFrom, end) + 1)
         func avg(_ total: Double) -> Average {
             Average(total: total, daily: total / Double(days),
                     monthly: total / max(1, Double(days) / 30.44), yearly: total / max(1, Double(days) / 365))

@@ -39,6 +39,8 @@ public enum PaymentEdits {
     public struct Writes: Sendable {
         public var occurrences: [PaymentOccurrence] = []
         public var plan: PaymentPlan?
+        /// Kartın son ödeme günü elle değişti → hesaptaki kesim farkı silinir (web syncCardDueDay)
+        public var account: Account?
         public init(occurrences: [PaymentOccurrence] = [], plan: PaymentPlan? = nil) {
             self.occurrences = occurrences
             self.plan = plan
@@ -85,7 +87,8 @@ public enum PaymentEdits {
     public static func resetOverrides(_ row: PaymentRow, existing: [PaymentOccurrence], workspaceId: String?,
                                       now: String) -> PaymentOccurrence? {
         guard let occ = row.occurrence else { return nil }
-        if occ.status == nil && (occ.note ?? "").isEmpty {
+        // Aya özel kesim tarihi de ayın kaydında durur: kayıt silinirse o da gider (web)
+        if occ.status == nil && (occ.note ?? "").isEmpty && (occ.statementDate ?? "").isEmpty {
             return tombstone(row.target.kind, row.target.id, row.month, existing: existing, now: now)
         }
         return patched(row.target.kind, row.target.id, row.month,
@@ -137,7 +140,7 @@ public enum PaymentEdits {
                                    accounts: [Account], fx: FX, workspaceId: String?, now: String,
                                    today: String = DateUtil.today()) -> Writes {
         let target = row.target
-        let defaultDue = PaymentSchedule.dueDateFor(row.month, target.dayOfMonth ?? Int(row.dueDate.suffix(2)) ?? 1)
+        let defaultDue = defaultDueDate(target, row.month, fallbackDay: Int(row.dueDate.suffix(2)) ?? 1)
         let note: JSONValue = values.note.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : .string($0) } ?? .null
         var w = Writes()
         if scope == .month {
@@ -149,7 +152,7 @@ public enum PaymentEdits {
             ]
             // Web ile aynı: yazılacak yamada hiçbir özel değer kalmadıysa (hesabı boşa
             // çekmek de varsayılana dönmektir) kayıt tutulmaz
-            let empty = patch.values.allSatisfy { $0 == .null }
+            let empty = patch.values.allSatisfy { $0 == .null } && (row.occurrence?.statementDate ?? "").isEmpty
             if empty && row.occurrence?.status == nil {
                 if let t = tombstone(target.kind, target.id, row.month, existing: occurrences, now: now) { w.occurrences = [t] }
                 return w
@@ -165,6 +168,7 @@ public enum PaymentEdits {
         w.plan = plan(target, ["amount": JSONValue(values.amount), "fromAccountId": JSONValue(values.fromAccountId),
                                "dayOfMonth": day.map { .number(Double($0)) } ?? .null, "updatedAt": .string(now)],
                       plans: plans, workspaceId: workspaceId, now: now)
+        w.account = syncCardDueDay(target, day, accounts: accounts, now: now)
         if let occ = row.occurrence {
             let patch: [String: JSONValue] = occ.status == "paid"
                 ? ["note": note]
@@ -195,7 +199,33 @@ public enum PaymentEdits {
             "isActive": .bool(values.isActive), "notes": notes?.isEmpty == false ? .string(notes!) : .null,
             "updatedAt": .string(now),
         ], plans: plans, workspaceId: workspaceId, now: now)
+        w.account = syncCardDueDay(target, values.dayOfMonth, accounts: accounts, now: now)
         return w
+    }
+
+    /// Satırın varsayılan son ödeme tarihi (web defaultDueDate): kartta kart döngüsünden
+    /// (kesim + fark, tatil kuralı), değilse planın günü.
+    static func defaultDueDate(_ target: PaymentTarget, _ month: String, fallbackDay: Int) -> String {
+        let day = target.dayOfMonth ?? fallbackDay
+        if target.kind == .card, let acc = target.account {
+            return CardCycles.cardCycle(BankRules.resolveCardDays(account: acc, plan: target.plan).days, month).dueDate
+                ?? PaymentSchedule.dueDateFor(month, day)
+        }
+        return PaymentSchedule.dueDateFor(month, day)
+    }
+
+    /// Kartın son ödeme günü elle değişince: hesapta kesim + fark kayıtlıysa döngü
+    /// planın gününü yok sayar — fark silinir (sabit gün modu). Girilen gün zaten
+    /// kesim + farkın nominal günüyse fark korunur (web syncCardDueDay).
+    static func syncCardDueDay(_ target: PaymentTarget, _ day: Int?, accounts: [Account], now: String) -> Account? {
+        guard target.kind == .card, let day, day != target.dayOfMonth,
+              let acc = accounts.first(where: { $0.id == target.id }) ?? target.account,
+              let gap = acc.dueGapDays else { return nil }
+        if let sd = acc.statementDay, day == BankRules.nominalDueDay(sd, gap) { return nil }
+        var raw = acc.raw
+        raw["dueGapDays"] = .null
+        raw["updatedAt"] = .string(now)
+        return Account(raw: raw)
     }
 
     /// Takibi aç / kapat (web setTracking)

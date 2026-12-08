@@ -145,11 +145,25 @@ struct RecurringIcon: View {
 
 extension RecurringTransaction {
     /// Gelir +, gider −, transfer işaretsiz (işlem satırlarıyla aynı).
+    /// Bekleyen dönemin tutarı o dönemin ayına göre, diğerlerinde bugünkü tutar (web amountAt)
+    var amountNow: Double {
+        let today = DateUtil.today()
+        return amount(at: nextDueDate <= today ? nextDueDate : today)
+    }
+
+    /// "Mar 2027'den ₺32.500" — sıradaki tutar değişikliği (web nextChangeAfter)
+    var nextChangeText: String? {
+        guard isActive else { return nil }
+        let today = DateUtil.today()
+        guard let c = nextChange(after: nextDueDate <= today ? nextDueDate : today) else { return nil }
+        return "\(DateUtil.display(c.from + "-01", "MMM yyyy"))'den \(Fmt.currency(abs(c.amount), currency))"
+    }
+
     var signedAmountText: String {
         switch type {
-        case .income: Fmt.signed(amount, currency)
-        case .expense: Fmt.signed(-amount, currency)
-        case .transfer: Fmt.currency(amount, currency)
+        case .income: Fmt.signed(amountNow, currency)
+        case .expense: Fmt.signed(-amountNow, currency)
+        case .transfer: Fmt.currency(amountNow, currency)
         }
     }
 }

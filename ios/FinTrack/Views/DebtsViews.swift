@@ -22,9 +22,10 @@ struct DebtRow: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(Fmt.currency(debt.remaining))
+                    // web: kapanan borçta ödenen tutar + "tamamı ödendi"
+                    Text(Fmt.currency(debt.isSettled ? debt.paidAmount : debt.remaining))
                         .font(.body.monospacedDigit().weight(.semibold))
-                    Text("kalan").font(.caption).foregroundStyle(.secondary)
+                    Text(debt.isSettled ? "tamamı ödendi" : "kalan").font(.caption).foregroundStyle(.secondary)
                 }
             }
             ProgressView(value: debt.progress, total: 100)
@@ -303,7 +304,10 @@ struct DebtsPage: View {
 
     private var openOwe: [Debt] { model.debts.filter { $0.owe && !$0.isSettled }.sorted { $0.remaining > $1.remaining } }
     private var openOwed: [Debt] { model.debts.filter { !$0.owe && !$0.isSettled }.sorted { $0.remaining > $1.remaining } }
-    private var settled: [Debt] { model.debts.filter(\.isSettled) }
+    /// web: en yeni başlangıç tarihi önce, eşitse en yeni kayıt önce
+    private var settled: [Debt] {
+        model.debts.filter(\.isSettled).sorted { ($0.startDate, $0.createdAt) > ($1.startDate, $1.createdAt) }
+    }
 
     var body: some View {
         List {

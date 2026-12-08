@@ -7,8 +7,8 @@ import FinTrackData
 /// sayıları, en çok harcanan / gelen kategoriler ve alıcılar.
 struct StatisticsView: View {
     @Environment(AppModel.self) private var model
-    @AppStorage("fintrack.includeFundGain") private var includeFundGain = false
-    @State private var preset: Statistics.Preset = .thisMonth
+    @AppStorage("fintrack.includeFundGain") private var includeFundGain = true   // web varsayılanı
+    @State private var preset: Statistics.Preset = .allTime                               // web varsayılanı
     @State private var customFrom = Date()
     @State private var customTo = Date()
     @State private var accountId: String?

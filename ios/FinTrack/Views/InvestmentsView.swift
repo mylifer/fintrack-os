@@ -11,6 +11,8 @@ struct InvestmentsView: View {
     @State private var period = DatePeriod(.all)
     @AppStorage("fintrack.investSort") private var sortRaw = HoldingSort.value.rawValue
     @State private var showAllTx = false
+    /// Dönem başı/sonu fiyatları için geçmiş seriler (web usePeriodStats)
+    @State private var periodHistories: [String: [PricePoint]] = [:]
 
     enum HoldingSort: String, CaseIterable {
         case value, pnl, pnlPct, day, cost, name
@@ -39,15 +41,42 @@ struct InvestmentsView: View {
         .sorted { $0.value > $1.value }
     }
 
+    /// web shared.ts dayPct: (fiyat − önceki) / önceki
+    private func dayPct(_ h: Holding) -> Double? {
+        guard let prev = model.prices.prevPrice(h.asset), prev > 0, h.currentPrice > 0 else { return nil }
+        return (h.currentPrice - prev) / prev * 100
+    }
+
     private func sorted(_ hs: [Holding]) -> [Holding] {
         switch sort {
         case .value: hs.sorted { $0.currentValue > $1.currentValue }
         case .pnl: hs.sorted { $0.pnl > $1.pnl }
         case .pnlPct: hs.sorted { $0.pnlPercent > $1.pnlPercent }
-        case .day: hs.sorted { ($0.dayChange ?? -.infinity) > ($1.dayChange ?? -.infinity) }
+        case .day: hs.sorted { (dayPct($0) ?? -.infinity) > (dayPct($1) ?? -.infinity) }   // web: yüzdeye göre
         case .cost: hs.sorted { $0.totalCost > $1.totalCost }
         case .name: hs.sorted { Asset.label($0.asset).localizedCompare(Asset.label($1.asset)) == .orderedAscending }
         }
+    }
+
+    /// Seçili dönemin K/Z'si (web usePeriodStats): dönem başı değer, dönem içi
+    /// alım/satım akışları, Modified Dietz yüzdesi. Tüm zamanlarda nil.
+    private var periodTotals: PeriodTotals? {
+        guard let r = period.range() else { return nil }
+        return InvestmentPeriod.totals(model.investments, from: r.from, to: r.to, today: DateUtil.today(),
+                                       prices: model.prices, histories: periodHistories,
+                                       liveDaily: period.kind == .daily && period.offset == 0)
+    }
+
+    private func loadPeriodHistories() async {
+        guard let r = period.range() else { periodHistories = [:]; return }
+        let today = DateUtil.today()
+        let lead = TRHolidays.addDaysIso(r.from, -InvestmentPeriod.leadDays)
+        var dates = [lead, InvestmentPeriod.dayBefore(r.from)]
+        if r.to < today { dates.append(r.to) }
+        let assets = Set(model.investments.filter { $0.isLive && String($0.date.prefix(10)) <= r.to }.map(\.asset))
+        let h = await PriceHistoryService.fetch(assets: assets, dates: dates, today: today)
+        guard !Task.isCancelled else { return }
+        periodHistories = h
     }
 
     private var periodTxs: [InvestmentTransaction] {
@@ -168,6 +197,7 @@ struct InvestmentsView: View {
             }
         }
         .sheet(item: $trade) { r in InvestmentTradeView(initialType: r.type, initialAsset: r.asset) }
+        .task(id: period) { await loadPeriodHistories() }
         .onAppear {
             #if DEBUG
             let args = ProcessInfo.processInfo.arguments
@@ -183,13 +213,17 @@ struct InvestmentsView: View {
     }
 
     private var summary: some View {
-        let cost = Money.sum(priced) { $0.totalCost }
-        let value = Money.sum(priced) { $0.currentValue }
-        let pnl = Money.sub(value, cost)
+        // web InvestmentBoard: dönemde toplamlar dönem hesabından (dönem içinde
+        // tamamen satılanların kârı da K/Z'ye girer)
+        let pt = periodTotals
+        let cost = pt?.cost ?? Money.sum(priced) { $0.totalCost }
+        let value = pt?.value ?? Money.sum(priced) { $0.currentValue }
+        let pnl = pt?.pnl ?? Money.sub(value, cost)
+        let pnlNote = pt.map { $0.pnlPct.map { p in String(format: "%@%%%.1f", p < 0 ? "−" : "+", abs(p)).replacingOccurrences(of: ".", with: ",") } } ?? percentText(pnl, of: cost)
         let withPrev = priced.filter { $0.dayChange != nil }
         let day = withPrev.isEmpty ? nil : Money.sum(withPrev) { $0.dayChange ?? 0 }
         let dayBase = Money.sum(withPrev) { $0.currentValue - ($0.dayChange ?? 0) }
-        let missing = model.holdings.filter { !$0.hasPrice }.count
+        let missing = pt?.missing ?? model.holdings.filter { !$0.hasPrice }.count
         return VStack(alignment: .leading, spacing: 12) {
             Text("Portföy değeri").font(.subheadline).foregroundStyle(.secondary)
             Text(Fmt.currency(value))
@@ -198,8 +232,8 @@ struct InvestmentsView: View {
                 .countUp(value)
             HStack(alignment: .top, spacing: 8) {
                 metric("Maliyet", Fmt.currency(cost), .primary)
-                metric("Kâr/Zarar", Fmt.signed(pnl), pnl >= 0 ? Theme.income : Theme.expense,
-                       note: percentText(pnl, of: cost))
+                metric(pt == nil ? "Kâr/Zarar" : "Dönem K/Z", Fmt.signed(pnl), pnl >= 0 ? Theme.income : Theme.expense,
+                       note: pnlNote)
                 if let day {
                     metric("Bugün", Fmt.signed(day), day >= 0 ? Theme.income : Theme.expense,
                            note: percentText(day, of: dayBase))
@@ -240,20 +274,19 @@ struct InvestmentsView: View {
             }
             .padding(.vertical, 4)
         } else {
-            let txs = periodTxs
-            let buys = Money.sum(txs.filter { $0.type == "buy" }) { $0.quantity * $0.pricePerUnit }
-            let sells = Money.sum(txs.filter { $0.type == "sell" }) { $0.quantity * $0.pricePerUnit }
-            VStack(alignment: .leading, spacing: 12) {
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
-                          alignment: .leading, spacing: 14) {
-                    metric("Gerçekleşen K/Z", hasSales ? Fmt.signed(realized) : "—", tone(hasSales ? realized : nil),
-                           note: hasSales ? "\(inPeriod.count) satış" : "Bu dönemde satış yok")
-                    metric("İşlem", "\(txs.count)", .primary)
-                    metric("Alım", Fmt.currency(buys), .primary)
-                    metric("Satış", Fmt.currency(sells), .primary)
-                }
-                Text("Eldeki varlıkların kâr/zararı bugünkü fiyatla hesaplanır; dönemlik fiyat etkisi için web'deki portföy grafiğine bak.")
-                    .font(.caption).foregroundStyle(.secondary)
+            // web ReturnsPanel dönem görünümü: fiyat etkisi = dönem K/Z − dönemdeki satış kârı
+            let periodPnl = periodTotals?.pnl ?? 0
+            let priceEffect = Money.sub(periodPnl, realized)
+            let allPriced = model.holdings.allSatisfy(\.hasPrice)
+            let xirr = allPriced ? InvestmentReturns.investmentXirr(model.investments, currentValue: model.investValue) : nil
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                      alignment: .leading, spacing: 14) {
+                metric("Gerçekleşen K/Z", hasSales ? Fmt.signed(realized) : "—", tone(hasSales ? realized : nil),
+                       note: hasSales ? "\(inPeriod.count) satış" : "Bu dönemde satış yok")
+                metric("Fiyat etkisi", Fmt.signed(priceEffect), tone(priceEffect))
+                metric("Dönem K/Z", Fmt.signed(periodPnl), tone(periodPnl))
+                metric("Yıllık getiri (tüm zamanlar)", rateText(xirr), tone(xirr),
+                       note: xirr == nil ? "30 günden kısa geçmiş ya da eksik fiyat" : "XIRR")
             }
             .padding(.vertical, 4)
         }
@@ -502,7 +535,9 @@ struct InvestmentDetailView: View {
                 }
                 let total = Money.add(realized, unrealized)
                 row("Toplam K/Z", Fmt.signed(total), total >= 0 ? Theme.income : Theme.expense)
-                let xirr = InvestmentReturns.investmentXirr(txs, currentValue: holding?.currentValue ?? 0)
+                // web ReturnsPanel: elde tutulup fiyatı olmayan varlıkta getiri hesaplanmaz
+                let xirr = holding.map { !$0.hasPrice } == true ? nil
+                    : InvestmentReturns.investmentXirr(txs, currentValue: holding?.currentValue ?? 0)
                 row("Yıllık getiri (XIRR)", rateText(xirr), xirr == nil ? .secondary : (xirr ?? 0) >= 0 ? Theme.income : Theme.expense)
             }
             Section {

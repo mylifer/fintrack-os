@@ -245,8 +245,9 @@ public enum Forecast {
         //    tarihinde işaretli TRY farkı olarak.
         var events: [RawEvent] = []
         for r in recurring where r.isActive {
-            guard let d = delta(r.type, fx.toBaseTry(r.amount, r.currency), r.accountId, r.toAccountId) else { continue }
             for occ in Recurrence.occurrences(r, asOf: horizonEnd) where occ > today {
+                // web: her dönem KENDİ tutarıyla (amountAt — "şu aydan itibaren" adımları)
+                guard let d = delta(r.type, fx.toBaseTry(r.amount(at: occ), r.currency), r.accountId, r.toAccountId) else { continue }
                 events.append(RawEvent(date: occ, delta: d, name: r.name, type: flow(d), source: .recurring, sourceId: r.id))
             }
         }
@@ -311,7 +312,7 @@ public enum Forecast {
         //    eşdeğeri (nakit modunda sınırı aşan transferler de — ör. kart ödemesi —
         //    farkın işaretine göre sınıflanır).
         var drivers: [ForecastDriver] = recurring.filter(\.isActive).compactMap { r in
-            guard let d = delta(r.type, fx.toBaseTry(r.amount, r.currency), r.accountId, r.toAccountId) else { return nil }
+            guard let d = delta(r.type, fx.toBaseTry(r.amount(at: today), r.currency), r.accountId, r.toAccountId) else { return nil }
             return ForecastDriver(id: r.id, name: r.name, type: flow(d),
                                   monthlyTry: Money.mul(abs(d), monthlyFactor(r.frequency)))
         }

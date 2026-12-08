@@ -1270,6 +1270,9 @@ public final class AppModel {
                 if first { try await write(o, in: \.paymentOccurrences); first = false }
                 else { await writeFollowUp(o, in: \.paymentOccurrences) }
             }
+            if let a = w.account {
+                if first { try await write(a, in: \.accounts) } else { await writeFollowUp(a, in: \.accounts) }
+            }
         }
     }
 

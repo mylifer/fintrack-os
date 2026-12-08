@@ -473,7 +473,7 @@ struct RecurringContent: View {
         let live = model.recurring.filter(\.isActive)
         func monthly(_ r: RecurringTransaction) -> Double {
             let f: Double = switch r.frequency { case .daily: 30.4375; case .weekly: 4.34524; case .monthly: 1; case .yearly: 1.0 / 12 }
-            return Money.mul(model.fx.toBaseTry(r.amount, r.currency), f)
+            return Money.mul(model.fx.toBaseTry(r.amount(at: DateUtil.today()), r.currency), f)
         }
         let out = Money.sum(live.filter { $0.type == .expense }, monthly)
         let inc = Money.sum(live.filter { $0.type == .income }, monthly)
@@ -573,7 +573,8 @@ struct RecurringRow: View {
     }
 
     private var subtitle: String {
-        r.isActive ? "\(r.frequency.label) · \(DateUtil.display(r.nextDueDate, "d MMM"))" : r.frequency.label
+        let base = r.isActive ? "\(r.frequency.label) · \(DateUtil.display(r.nextDueDate, "d MMM"))" : r.frequency.label
+        return r.nextChangeText.map { "\(base) · \($0)" } ?? base
     }
 }
 
@@ -606,7 +607,8 @@ struct RecurringDetailView: View {
     var body: some View {
         List {
             Section {
-                LabeledContent("Tutar", value: Fmt.currency(r.amount, r.currency))
+                LabeledContent("Tutar", value: Fmt.currency(r.amountNow, r.currency))
+                if let c = r.nextChangeText { LabeledContent("Değişecek", value: c) }
                 LabeledContent("Sıklık", value: r.frequency.label)
                 LabeledContent("Tür", value: r.type.label)
                 if let a = model.account(r.accountId) { LabeledContent(r.type == .transfer ? "Kaynak" : "Hesap", value: a.name) }

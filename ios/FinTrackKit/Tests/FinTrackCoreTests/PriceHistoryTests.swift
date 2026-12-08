@@ -47,3 +47,55 @@ final class PriceHistoryTests: XCTestCase {
                        ["2024-11-10", "2024-11-30", "2024-12-31"])
     }
 }
+
+/// Web installments.ts groupCategorySplits
+final class InstallmentCollapseSplitTests: XCTestCase {
+    func testSplitsSumAcrossInstallments() {
+        let rows = (1...12).map { i in
+            Transaction(raw: ["id": .string("t\(i)"), "type": "expense", "amount": 1000, "currency": "TRY",
+                              "date": .string(String(format: "2026-%02d-01", i)), "accountId": "a", "description": "x",
+                              "isInstallment": true, "installGroupId": "G", "installIndex": .number(Double(i)),
+                              "categoryId": "m", "createdAt": "", "updatedAt": "",
+                              "categorySplits": .array([.object(["categoryId": "m", "amount": 500]),
+                                                         .object(["categoryId": "g", "amount": 500])])])
+        }
+        let c = Installments.collapse(rows)
+        XCTAssertEqual(c.count, 1)
+        XCTAssertEqual(c[0].categorySplits?.map(\.amount), [6000, 6000])
+    }
+}
+
+/// Web recurring-amount.ts amountAt
+final class RecurringAmountChangeTests: XCTestCase {
+    func testAmountStepsFromMonth() {
+        let r = RecurringTransaction(raw: ["id": "r", "amount": 30000, "startDate": "2026-01-05",
+                                           "amountChanges": .array([.object(["from": "2027-03", "amount": 32500]),
+                                                                    .object(["from": "bozuk", "amount": 1])])])
+        XCTAssertEqual(r.amount(at: "2027-02-05"), 30000)
+        XCTAssertEqual(r.amount(at: "2027-03-05"), 32500)
+        XCTAssertEqual(r.nextChange(after: "2026-12-08")?.from, "2027-03")
+    }
+}
+
+/// Web period-pnl.ts / board/period.ts
+final class InvestmentPeriodTests: XCTestCase {
+    func testSaleIsNotALoss() {
+        // Başta 10.000, dönemde 1.000 kazanç, 500 satış → bitiş 10.500; K/Z 1.000
+        let r = InvestmentPeriod.periodPnl(startDate: "2026-11-30", startValue: 10_000, endDate: "2026-12-31",
+                                           endValue: 10_500, flows: [CashFlow(date: "2026-12-15", amount: -500)])
+        XCTAssertEqual(r.pnl, 1000, accuracy: 1e-9)
+    }
+
+    func testAssetStatsUsesStartAndEndPrice() {
+        func inv(_ type: String, _ q: Double, _ p: Double, _ d: String) -> InvestmentTransaction {
+            InvestmentTransaction(raw: ["id": .string(type + d), "type": .string(type), "asset": "USD", "quantity": .number(q),
+                                        "pricePerUnit": .number(p), "date": .string(d), "createdAt": .string(d + "T10:00:00Z")])
+        }
+        let txs = [inv("buy", 100, 30, "2026-01-10"), inv("buy", 100, 42, "2026-12-10")]
+        let s = InvestmentPeriod.assetStats("USD", txs, from: "2026-12-01", to: "2026-12-31", start: 40, end: 43,
+                                            endDate: "2026-12-20")
+        // 200 × 43 − 100 × 40 − 4.200 alım = 400
+        XCTAssertEqual(s?.pnl ?? 0, 400, accuracy: 1e-9)
+        XCTAssertEqual(s?.costEnd ?? 0, 7200, accuracy: 1e-9)
+    }
+}

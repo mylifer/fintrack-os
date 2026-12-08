@@ -16,6 +16,12 @@ public enum RecurringFrequency: String, CaseIterable, Sendable {
     }
 }
 
+public struct RecurringAmountChange: Hashable, Sendable {
+    public var from: String     // YYYY-MM
+    public var amount: Double
+    public var note: String?
+}
+
 public struct RecurringTransaction: SyncRecord, Hashable {
     public static let table = "recurring_transactions"
     public var raw: JSONObject
@@ -227,5 +233,41 @@ public enum DeterministicID {
         let variant = String((Int(String(hex[16]), radix: 16)! & 0x3) | 0x8, radix: 16)
         func s(_ a: Int, _ b: Int) -> String { String(hex[a..<b]) }
         return "\(s(0, 8))-\(s(8, 12))-4\(s(13, 16))-\(variant)\(s(17, 20))-\(s(20, 32))"
+    }
+}
+
+/* ── Tutar takvimi — web recurring-amount.ts ─────────────────────────────────
+   `amount` başlangıç tutarıdır; `amountChanges` "şu aydan itibaren şu tutar"
+   adımlarıdır. Bir dönemin tutarı, ayı o dönemin ayına eşit ya da önce olan
+   SON adımdır; adım yoksa `amount`. */
+extension RecurringTransaction {
+    /// Ay sırasıyla, ay başına tek adım (aynı ayda son yazılan kazanır), kuruşa yuvarlı
+    public var amountChanges: [RecurringAmountChange] {
+        var byMonth: [String: RecurringAmountChange] = [:]
+        for v in raw["amountChanges"]?.array ?? [] {
+            guard case .object(let o) = v, let from = o.str("from"), let amt = o.num("amount"), amt.isFinite,
+                  from.range(of: #"^\d{4}-\d{2}$"#, options: .regularExpression) != nil else { continue }
+            let note = o.str("note")?.trimmingCharacters(in: .whitespaces)
+            byMonth[from] = RecurringAmountChange(from: from, amount: Money.toMajor(Money.toMinor(amt)),
+                                                  note: note?.isEmpty == false ? note : nil)
+        }
+        return byMonth.values.sorted { $0.from < $1.from }
+    }
+
+    /// Verilen tarihteki (ISO gün ya da YYYY-MM) dönemin tutarı (web amountAt)
+    public func amount(at date: String) -> Double {
+        let month = String(date.prefix(7))
+        var a = amount
+        for c in amountChanges {
+            if c.from > month { break }
+            a = c.amount
+        }
+        return a
+    }
+
+    /// Tarihten sonraki ilk tutar değişikliği (web nextChangeAfter)
+    public func nextChange(after date: String) -> RecurringAmountChange? {
+        let month = String(date.prefix(7))
+        return amountChanges.first { $0.from > month }
     }
 }

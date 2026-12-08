@@ -297,7 +297,8 @@ struct AccountDetailView: View {
 
     /// Seçili dönemde bu hesabın gerçekleşmiş işlemleri (özet kutuları için)
     private var periodTxs: [Transaction] {
-        let own = model.transactions.filter { Calc.touchesAccount($0, account.id) }
+        // web AccountDetailClient: taksitli alım satın alma ayına toplu yazılır (collapseInstallments)
+        let own = Installments.collapse(model.transactions.filter { Calc.touchesAccount($0, account.id) }, fx: model.fx)
         guard let r = period.range() else { return own }
         return own.filter { DateUtil.isInRange($0.date, r.from, r.to) }
     }

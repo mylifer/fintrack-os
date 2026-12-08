@@ -30,6 +30,8 @@ public enum Installments {
             var raw = head.raw
             raw["amount"] = .number(Money.toMajor(amountMinor))
             raw["amountTry"] = .number(Money.toMajor(baseMinor))
+            if let sp = groupCategorySplits(head, rows) { raw["categorySplits"] = TransactionDraft.splitsJSON(sp) }
+            else { raw["categorySplits"] = .null }
             raw["installTotal"] = .number(Double(head.installTotal ?? rows.count))
             raw.removeValue(forKey: "installIndex")
             collapsed[gid] = Transaction(raw: raw)
@@ -42,6 +44,38 @@ public enum Installments {
             if emitted.insert(g).inserted { out.append(collapsed[g]!) }
         }
         return out
+    }
+}
+
+extension Installments {
+    /// Kategori payları grup toplamına taşınır (web groupCategorySplits): her
+    /// taksitin payları O TAKSİTİN tutarına göre ölçeklidir; baş satırın payını
+    /// devralmak son kategoriye neredeyse tüm alışverişi yüklüyordu. Paylar
+    /// kategori bazında taksitler boyunca toplanır; tutmazsa baş satırın
+    /// oranlarıyla toplama ölçeklenir.
+    static func groupCategorySplits(_ head: Transaction, _ rows: [Transaction]) -> [CategorySplit]? {
+        guard let hs = head.categorySplits, hs.count >= 2 else { return head.categorySplits }
+        let amountMinor = rows.reduce(0) { $0 + Money.toMinor($1.amount) }
+        var order = hs.map(\.categoryId)
+        var byCat: [String: Int] = [:]
+        for s in hs { byCat[s.categoryId] = 0 }
+        var ok = true
+        for t in rows {
+            let parts: [CategorySplit]
+            if let sp = t.categorySplits, !sp.isEmpty { parts = sp }
+            else if let c = t.categoryId, !c.isEmpty { parts = [CategorySplit(categoryId: c, amount: t.amount)] }
+            else { parts = [] }
+            if parts.isEmpty { ok = false; break }
+            for s in parts {
+                if byCat[s.categoryId] == nil { order.append(s.categoryId) }
+                byCat[s.categoryId, default: 0] += Money.toMinor(s.amount)
+            }
+        }
+        if ok, byCat.values.reduce(0, +) == amountMinor {
+            let merged = order.compactMap { c in byCat[c].flatMap { $0 != 0 ? CategorySplit(categoryId: c, amount: Money.toMajor($0)) : nil } }
+            return merged.count > 1 ? merged : nil
+        }
+        return Refund.rescaleSplits(hs, to: Money.toMajor(amountMinor))
     }
 }
 
@@ -77,7 +111,7 @@ extension Installments {
         let description = draft.description.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !description.isEmpty else { throw InstallmentError.description }
         let notes = draft.notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        let amounts = Money.split(draft.amount, count)
+        let amounts = Money.splitInstallments(draft.amount, count)
         let tags = draft.tagsForWrite()   // web: taksitler formun etiketlerini taşır
         let start = DateUtil.calendar.startOfDay(for: draft.date)
         return (0..<count).map { i in
@@ -152,7 +186,7 @@ extension Installments {
         let existingMinor = existing.reduce(0) { $0 + Money.toMinor(abs($1.amount)) }
         let amounts = count == existing.count && existingMinor == Money.toMinor(total)
             ? existing.map { abs($0.amount) }
-            : Money.split(total, count)
+            : Money.splitInstallments(total, count)
         let notes = draft.notes.trimmingCharacters(in: .whitespacesAndNewlines)
         let hadSub = Subscriptions.hasSubscriptionTag(head.tags)
         let tags = draft.tagsForWrite(hadSubscription: hadSub)

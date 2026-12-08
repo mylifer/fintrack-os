@@ -50,6 +50,19 @@ public enum Money {
     }
 }
 
+extension Money {
+    /// Taksit bölüşümü — Türk bankalarının kuralı (web splitInstallments): her taksit
+    /// kuruşa aşağı yuvarlanır, artan kuruşların TAMAMI 1. taksite eklenir.
+    /// 15.413,00 / 9 → [1.712,60, 1.712,55 × 8].
+    public static func splitInstallments(_ total: Double, _ count: Int) -> [Double] {
+        guard count > 1 else { return count == 1 ? [total] : [] }
+        let totalMinor = toMinor(total)
+        let per = totalMinor / count          // Int bölme: sıfıra doğru (Math.trunc)
+        let first = totalMinor - per * (count - 1)
+        return [toMajor(first)] + Array(repeating: toMajor(per), count: count - 1)
+    }
+}
+
 extension Double {
     /// Veriden gelen sayıyı Int'e güvenle çevir (NaN/∞ → 0, aşırılar sınırlı)
     public var safeInt: Int { Money.safeInt(self) }
