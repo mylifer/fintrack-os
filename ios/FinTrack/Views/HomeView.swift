@@ -5,13 +5,15 @@ import FinTrackData
 /// Telefon ana sayfası (web `MobileDashboard.tsx`, mobil yön B). Yalnız dört bölüm:
 ///   1. Kart şeridi: önce Toplam (net varlık), sonra her hesap
 ///   2. Bu ay: Gelir / Gider / Kalan bütçe
-///   3. Dikkat: aşılan bütçeler, yaklaşan ödemeler, onay bekleyen tekrarlayanlar
-///   4. Son eklenen işlemler
+///   3. Son eklenen işlemler
+///   4. Dikkat: aşılan bütçeler, yaklaşan ödemeler, onay bekleyen tekrarlayanlar
 ///   5. Grafikler: harcama dağılımı, son 6 ay, net varlık (detayları Menü'de)
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @State private var editing: Transaction?
+    /// "Son işlemler"de gelecek tarihli (planlı) işlemler — varsayılan kapalı (web recentShowFuture)
+    @AppStorage("fintrack.recentShowFuture") private var showFuture = false
 
     private var month: MonthYear { .current() }
 
@@ -22,8 +24,9 @@ struct HomeView: View {
                 SyncErrorBanner().padding(.horizontal, 16)
                 CardStrip().reveal()
                 monthStats.padding(.horizontal, 16).reveal(delay: 0.05)
-                AttentionList().padding(.horizontal, 16).reveal(delay: 0.1)
-                recent.padding(.horizontal, 16).reveal(delay: 0.15)
+                // Önce son işlemler, sonra Dikkat (kullanıcı talebi, 8 Ara 2026)
+                recent.padding(.horizontal, 16).reveal(delay: 0.1)
+                AttentionList().padding(.horizontal, 16).reveal(delay: 0.15)
                 HomeCharts().padding(.horizontal, 16).id("charts").reveal(delay: 0.2)
             }
             .padding(.vertical, 12)
@@ -72,6 +75,13 @@ struct HomeView: View {
             HStack {
                 Text("Son işlemler").font(.headline)
                 Spacer()
+                Button { withAnimation(.snappy) { showFuture.toggle() } } label: {
+                    Label("Gelecek işlemler", systemImage: showFuture ? "checkmark.square.fill" : "square")
+                        .font(.caption.weight(.medium))
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityValue(showFuture ? "Açık" : "Kapalı")
+                .padding(.trailing, 8)
                 Button("Tümü") { router.select(.transactions) }
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -98,10 +108,13 @@ struct HomeView: View {
         }
     }
 
-    /// Ekleme zamanına göre son 5 kayıt (web RecentList) — sıralamadan, tek geçişte
+    /// Ekleme zamanına göre son 5 kayıt (web RecentList) — sıralamadan, tek geçişte.
+    /// Gelecek tarihli (planlı) satırlar kutu işaretlenmedikçe atlanır.
     private var recentTransactions: [Transaction] {
         var top: [Transaction] = []
-        for t in model.transactions where top.count < 5 || t.createdAt > (top.last?.createdAt ?? "") {
+        let today = DateUtil.today()
+        for t in model.transactions where (showFuture || String(t.date.prefix(10)) <= today)
+            && (top.count < 5 || t.createdAt > (top.last?.createdAt ?? "")) {
             let i = top.firstIndex { t.createdAt > $0.createdAt } ?? top.count
             top.insert(t, at: i)
             if top.count > 5 { top.removeLast() }

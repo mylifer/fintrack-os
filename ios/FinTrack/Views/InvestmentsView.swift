@@ -342,6 +342,10 @@ struct ClosedPositionRow: View {
                 }
                 Text("\(DateUtil.display(c.firstBuy, "d MMM yy")) – \(DateUtil.display(c.lastSell, "d MMM yy")) · \(c.daysHeld) gün")
                     .font(.caption).foregroundStyle(.secondary)
+                // Aktif pozisyondaki maliyet/değer karşılığı: toplam alış ve satış (web ClosedPositions)
+                Text("Alış \(Fmt.currency(c.bought)) · Satış \(Fmt.currency(c.sold))")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -495,6 +499,9 @@ struct InvestmentDetailView: View {
         model.investments.filter { $0.asset == asset }
             .sorted { $0.date != $1.date ? $0.date > $1.date : $0.createdAt > $1.createdAt }
     }
+    private var closed: ClosedPosition? {
+        InvestmentReturns.closedPositions(model.investments).first { $0.asset == asset }
+    }
     private var quoteName: String? {
         switch Asset.kind(asset) {
         case .fund: model.prices.quotes[Asset.code(asset)]?.name
@@ -522,6 +529,33 @@ struct InvestmentDetailView: View {
                     }
                 } header: {
                     if let quoteName { Text(quoteName).textCase(nil) }
+                }
+            }
+            if holding == nil, let c = closed {
+                // Tamamı satılmış varlık: aktif pozisyon özetinin karşılığı (web ClosedPositions)
+                Section {
+                    row("Dönem", "\(DateUtil.display(c.firstBuy, "d MMM yyyy")) – \(DateUtil.display(c.lastSell, "d MMM yyyy"))")
+                    row("Elde tutma", "\(c.daysHeld) gün")
+                    row("Toplam alış", Fmt.currency(c.bought))
+                    row("Toplam satış", Fmt.currency(c.sold))
+                    row("Satılanın maliyeti", Fmt.currency(c.soldCost))
+                    row("Gerçekleşen K/Z", "\(Fmt.signed(c.realized)) \(percent(c.realized, of: c.soldCost))",
+                        c.realized >= 0 ? Theme.income : Theme.expense)
+                    row("Son satış fiyatı", Fmt.currency(c.lastSellPrice))
+                    let price = model.prices.price(asset)
+                    if price > 0, c.lastSellPrice > 0 {
+                        row("Güncel fiyat", Fmt.currency(price))
+                        let ch = price - c.lastSellPrice
+                        row("Satıştan beri", percent(ch, of: c.lastSellPrice).trimmingCharacters(in: CharacterSet(charactersIn: "()")),
+                            ch >= 0 ? Theme.income : Theme.expense)
+                    }
+                    row("İşlem sayısı", "\(c.txCount)")
+                } header: {
+                    HStack(spacing: 6) {
+                        Text("Kapanan pozisyon")
+                        if let quoteName { Text("· " + quoteName).lineLimit(1) }
+                    }
+                    .textCase(nil)
                 }
             }
             Section("Getiri") {
