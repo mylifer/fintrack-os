@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import FinTrackCore
 import FinTrackData
 
@@ -23,15 +24,21 @@ extension AccountType {
     }
 }
 
-/// Hesabın kendi renginde kart: üstte ad + tür, altta alt yazı ve büyük bakiye.
+/// Hesabın renginde kart: üstte ad + tür, altta alt yazı ve büyük bakiye.
+/// Renk banka logosundan çıkarılır (web useAccountPalette): kart ikonuyla aynı
+/// tonda olsun. Logo yoksa bankanın bilinen rengi, o da yoksa hesabın rengi.
 /// Ana Sayfa kart şeridinde ve hesap detayının başlığında aynı görünüm.
 struct AccountCardView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(LogoPrefs.key) private var online = true
     let account: Account
+    @State private var loaded: (key: String, image: UIImage)?
 
     var body: some View {
         let balance = model.balances[account.id] ?? account.initialBalance
-        let color = Color(hex: account.color)
+        let src = AccountLogo.source(account, online: online)
+        let image = src.flatMap { s in loaded?.key == s.key ? loaded?.image : AccountLogo.cachedImage(s) }
+        let color = Color(hex: AccountLogo.tint(account, src: src, image: image))
         CardShell(background: LinearGradient(colors: [color, color.opacity(0.8)],
                                              startPoint: .topLeading, endPoint: .bottomTrailing)) {
             HStack(alignment: .center, spacing: 8) {
@@ -48,6 +55,11 @@ struct AccountCardView: View {
                 .countUp(balance)
         }
         .accessibilityElement(children: .combine)
+        .task(id: src?.key) {
+            // Favicon henüz inmemişse indirilir; gelince renk logodan güncellenir
+            guard let src, AccountLogo.cachedImage(src) == nil, let img = await AccountLogo.image(src) else { return }
+            loaded = (src.key, img)
+        }
     }
 
     /// Kredi kartında "Borç" / "Bakiye" + limit varsa kullanılabilir (web AccountCard)
