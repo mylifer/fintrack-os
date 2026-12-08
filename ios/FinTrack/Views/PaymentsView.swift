@@ -94,7 +94,11 @@ struct PaymentsView: View {
         .alert("Kaydedilemedi", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("Tamam", role: .cancel) {}
         } message: { Text(errorMessage ?? "") }
-        .task(id: cacheKey) { cached = (cacheKey, model.paymentBoard(month: month)) }
+        .task(id: cacheKey) {
+            // Sekmeye her dönüşte değil, yalnız anahtar değişince
+            guard cached?.0 != cacheKey else { return }
+            cached = (cacheKey, model.paymentBoard(month: month))
+        }
     }
 
     private var monthSwitcher: some View {

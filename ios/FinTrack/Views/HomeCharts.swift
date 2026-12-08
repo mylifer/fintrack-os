@@ -9,6 +9,18 @@ struct HomeCharts: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @State private var netWorth: [(date: String, value: Double)] = []
+    @State private var computedKey: Int?
+
+    private var netWorthKey: Int {
+        var h = Hasher()
+        h.combine(model.transactions.count)
+        h.combine(model.accounts.count)
+        h.combine(model.investments.count)
+        h.combine(model.priceHistories.count)
+        h.combine(model.prices.updatedAt)
+        h.combine(model.derivedStamp)
+        return h.finalize()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
@@ -30,10 +42,21 @@ struct HomeCharts: View {
                 }
             }
         }
-        .task(id: model.transactions.count &+ model.accounts.count &+ model.investments.count &+ model.priceHistories.count &+ (model.prices.updatedAt?.hashValue ?? 0)) {
-            netWorth = NetWorthHistory.allTime(accounts: model.accounts, balances: model.balances,
-                                               transactions: model.transactions, investments: model.investments,
-                                               prices: model.prices, debts: model.debts, fx: model.fx, histories: model.priceHistories)
+        .task(id: netWorthKey) {
+            // Sekmeye her dönüşte değil, yalnız veri değişince; ana akışı kilitlemesin diye arka planda
+            let key = netWorthKey
+            guard key != computedKey else { return }
+            let accounts = model.accounts, balances = model.balances, txs = model.transactions
+            let investments = model.investments, prices = model.prices, debts = model.debts
+            let fx = model.fx, histories = model.priceHistories
+            let result = await Task.detached(priority: .userInitiated) {
+                NetWorthHistory.allTime(accounts: accounts, balances: balances, transactions: txs,
+                                        investments: investments, prices: prices, debts: debts, fx: fx,
+                                        histories: histories)
+            }.value
+            guard !Task.isCancelled else { return }
+            netWorth = result
+            computedKey = key
         }
     }
 
