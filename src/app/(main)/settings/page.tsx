@@ -11,7 +11,6 @@ import { WorkspaceManager } from '@/components/settings/WorkspaceManager'
 import { SharingSettings } from '@/components/settings/SharingSettings'
 import { AccountSettings } from '@/components/settings/AccountSettings'
 import { PrivacySettings } from '@/components/settings/PrivacySettings'
-import { PushSettings } from '@/components/settings/PushSettings'
 import { InvestmentsViewSettings } from '@/components/settings/InvestmentsViewSettings'
 import { FundTaxSettings } from '@/components/settings/FundTaxSettings'
 import { ActivityLogCard } from '@/components/settings/ActivityLogCard'
@@ -217,11 +216,6 @@ export default function SettingsPage() {
         <section id="gizlilik" className={`${vis('gizlilik')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* Gizlilik — tutarları gizle, çevrimiçi logo, PIN kilidi */}
           <PrivacySettings />
-        </section>
-
-        <section id="bildirimler" className={`${vis('bildirimler')}scroll-mt-40 lg:scroll-mt-28`}>
-          {/* Bildirimler — telefon (Web Push) hatırlatmaları */}
-          <PushSettings />
         </section>
 
         <section id="gorunum" className={`${vis('gorunum')}scroll-mt-40 lg:scroll-mt-28 flex flex-col gap-6`}>

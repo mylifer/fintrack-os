@@ -90,28 +90,7 @@ export function clearBrowserStorage(): void {
   }
 }
 
-/** Bu cihazın telefon bildirimi aboneliğini bırakır: sunucudaki kaydı siler
- *  (oturum hâlâ açıkken) ve tarayıcı aboneliğini iptal eder. Çıkışta ve
- *  kullanıcı değişiminde çağrılır; yoksa önceki kullanıcının hatırlatmaları
- *  (kart adları, tutarlar) bu cihaza gelmeye devam ediyordu. Hata yutulur. */
-async function dropPushSubscription(): Promise<void> {
-  try {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
-    const reg = await navigator.serviceWorker.getRegistration('/')
-    const sub = await reg?.pushManager?.getSubscription()
-    if (!sub) return
-    // Kayıt başka kullanıcınınsa RLS siler/göremez; abonelik yine de iptal
-    // edilir ve sunucu eski uca gönderemez (410 → kayıt temizlenir).
-    await Promise.resolve(supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)).catch(() => {})
-    await sub.unsubscribe()
-  } catch (err) {
-    console.error('[auth:dropPushSubscription]', err)
-  }
-}
-
 export async function clearLocalData(): Promise<void> {
-  await dropPushSubscription()
-
   // SIRA ÖNEMLİ — storage ÖNCE, Dexie SONRA.
   // Eskiden tersiydi: Dexie temizliği reddederse (başka bir sekme DB'yi tutuyor,
   // versiyon yükseltmesi bloklanmış) `await Promise.all(...)` fırlatıyor ve

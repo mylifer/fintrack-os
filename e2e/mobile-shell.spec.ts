@@ -54,14 +54,14 @@ test('telefonda hiçbir sayfa yatay kaymıyor', async ({ page }) => {
   expect(overflowing, 'yatay kayan sayfalar').toEqual([])
 })
 
-/* Telefonda Ayarlar (Ara 2026): 13 bölüm alt alta çok uzundu. Önce bölüm
+/* Telefonda Ayarlar (Ara 2026): 12 bölüm alt alta çok uzundu. Önce bölüm
    listesi gelir, dokununca yalnız o bölüm açılır; geri tuşu ve "Tüm ayarlar"
    listeye döner, #bölüm bağlantısı doğrudan o bölümü açar. */
 test('telefonda ayarlar: önce bölüm listesi, dokununca tek bölüm', async ({ page }) => {
   await openApp(page)
   await page.goto('/settings')
   const index = page.getByTestId('settings-index')
-  await expect(index.getByRole('link')).toHaveCount(13)
+  await expect(index.getByRole('link')).toHaveCount(12)
   await expect(page.locator('#yedekleme')).toBeHidden()
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/settings-index-390.png` })
 

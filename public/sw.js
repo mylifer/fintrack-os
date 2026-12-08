@@ -159,35 +159,3 @@ self.addEventListener('fetch', (event) => {
   }
   // Geri kalan her şey (JS chunk dışı, webmanifest, vs.) doğrudan ağa
 })
-
-// ── Telefon bildirimleri (Web Push) ──────────────────────────────────────────
-// Sunucu (/api/push/send, /api/push/test) şifreli { title, body, url, tag } yollar.
-self.addEventListener('push', (event) => {
-  let data = {}
-  try { data = event.data ? event.data.json() : {} } catch { data = { body: event.data && event.data.text() } }
-  const title = data.title || 'FinTrack'
-  event.waitUntil(self.registration.showNotification(title, {
-    body: data.body || '',
-    tag: data.tag || undefined,
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
-    data: { url: typeof data.url === 'string' && /^\/(?!\/)/.test(data.url) ? data.url : '/dashboard' },
-  }))
-})
-
-// Bildirime dokununca: açık bir pencere varsa ona odaklanıp sayfaya git, yoksa aç.
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close()
-  const url = (event.notification.data && event.notification.data.url) || '/dashboard'
-  event.waitUntil((async () => {
-    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    for (const w of wins) {
-      if (new URL(w.url).origin === self.location.origin) {
-        await w.focus()
-        if ('navigate' in w) await w.navigate(url).catch(() => {})
-        return
-      }
-    }
-    await self.clients.openWindow(url)
-  })())
-})
