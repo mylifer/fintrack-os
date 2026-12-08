@@ -12,7 +12,6 @@ import { SharingSettings } from '@/components/settings/SharingSettings'
 import { AccountSettings } from '@/components/settings/AccountSettings'
 import { PrivacySettings } from '@/components/settings/PrivacySettings'
 import { PushSettings } from '@/components/settings/PushSettings'
-import { AppearanceSettings } from '@/components/settings/AppearanceSettings'
 import { InvestmentsViewSettings } from '@/components/settings/InvestmentsViewSettings'
 import { FundTaxSettings } from '@/components/settings/FundTaxSettings'
 import { ActivityLogCard } from '@/components/settings/ActivityLogCard'
@@ -218,9 +217,6 @@ export default function SettingsPage() {
         </section>
 
         <section id="gorunum" className="scroll-mt-40 lg:scroll-mt-28 flex flex-col gap-6">
-          {/* Görünüm — kenar çubuğu varyantı */}
-          <AppearanceSettings />
-
           {/* Görünüm — Yatırımlar sayfası düzeni */}
           <InvestmentsViewSettings />
         </section>

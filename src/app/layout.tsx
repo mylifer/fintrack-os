@@ -7,8 +7,6 @@ import { SpeedInsights } from '@vercel/speed-insights/next';
 import { cn } from "@/lib/utils";
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar'
 import { UpdateWatcher } from '@/components/pwa/UpdateWatcher'
-import { SidebarVariantProvider } from '@/components/layout/SidebarVariantProvider'
-import { SIDEBAR_VARIANT_COOKIE, parseSidebarVariant } from '@/lib/sidebar-variant'
 import { InvestmentsViewProvider } from '@/components/layout/InvestmentsViewProvider'
 import { INVESTMENTS_VIEW_COOKIE, parseInvestmentsView } from '@/lib/investments-view'
 import { PaymentsViewProvider } from '@/components/layout/PaymentsViewProvider'
@@ -53,12 +51,9 @@ export default async function RootLayout({
   // dynamic rendering, which is required for nonce-based CSP.
   const nonce = (await headers()).get('x-nonce') ?? undefined
 
-  // Kenar çubuğu görünümü çerezden okunur, böylece sunucu doğru varyantı basar;
-  // istemcide düzeltme (ve görünür sıçrama) gerekmez.
-  // Aynı gerekçeyle Yatırımlar görünümü de çerezden okunur (Ayarlar'dan ya da
-  // sayfadaki seçiciden değiştirilebiliyor).
+  // Yatırımlar ve Ödemeler görünümü çerezden okunur, böylece sunucu doğru
+  // görünümü basar; istemcide düzeltme (ve görünür sıçrama) gerekmez.
   const cookieStore = await cookies()
-  const sidebarVariant  = parseSidebarVariant(cookieStore.get(SIDEBAR_VARIANT_COOKIE)?.value)
   const investmentsView = parseInvestmentsView(cookieStore.get(INVESTMENTS_VIEW_COOKIE)?.value)
   const paymentsView    = parsePaymentsView(cookieStore.get(PAYMENTS_VIEW_COOKIE)?.value)
   // Kenar çubuğundaki Favoriler bloğunun son ölçülen boyu: hesaplar yüklenene
@@ -75,13 +70,11 @@ export default async function RootLayout({
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('fintrack-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}` }}
         />
-        <SidebarVariantProvider initial={sidebarVariant}>
-          <InvestmentsViewProvider initial={investmentsView}>
-            <PaymentsViewProvider initial={paymentsView}>
-              {children}
-            </PaymentsViewProvider>
-          </InvestmentsViewProvider>
-        </SidebarVariantProvider>
+        <InvestmentsViewProvider initial={investmentsView}>
+          <PaymentsViewProvider initial={paymentsView}>
+            {children}
+          </PaymentsViewProvider>
+        </InvestmentsViewProvider>
         <ServiceWorkerRegistrar />
         <UpdateWatcher />
         <SpeedInsights />

@@ -11,7 +11,7 @@ import { withCurrentAmount } from '@/lib/utils/recurring-amount'
 import { today } from '@/lib/utils/date'
 import type { Transaction, TransactionType, CurrencyCode, RecurringTransaction, Category, CategorySplit, Account, Debt } from '@/types'
 import {
-  rememberAddedDate, toAmountStr, validateTransactionForm,
+  rememberAddedDate, rememberLastAccount, toAmountStr, validateTransactionForm,
   type Tab, type TxForm, type RecForm,
 } from './form-model'
 import type { TransactionFormState } from './useTransactionFormState'
@@ -185,6 +185,7 @@ export function useTransactionSubmit({
         await useTransactionStore.getState().addCrossWorkspaceTransfer(input)
       }
       rememberAddedDate(form.date)
+      if (!editingTx) rememberLastAccount(form.accountId)
       closeModal()
     } catch (err) {
       console.error('[transaction:cross-workspace-transfer]', err)
@@ -451,6 +452,7 @@ export function useTransactionSubmit({
         })
       }
       rememberAddedDate(formData.date)
+      rememberLastAccount(formData.accountId)
       const isDebtPay = (tab === 'transfer' || tab === 'income') && form.isDebtPayment && !!formData.debtId
       if (isDebtPay && formData.debtId) {
         await useDebtStore.getState().recordPayment(formData.debtId, amountTry)

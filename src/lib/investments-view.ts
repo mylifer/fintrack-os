@@ -1,6 +1,5 @@
 /* ── Yatırımlar görünüm tercihi ──────────────────────────────────────────────
-   Kenar çubuğu varyantıyla AYNI kalıp (bkz. lib/sidebar-variant.ts): tercih
-   ÇEREZDE tutulur, localStorage'da değil. Kök layout zaten dinamik (headers()
+   Tercih ÇEREZDE tutulur, localStorage'da değil. Kök layout zaten dinamik (headers()
    okuyor), böylece sunucu ilk HTML'i doğru görünümle basar; localStorage olsaydı
    sunucu varsayılanı basar, hidrasyondan sonra seçili görünüme atlardı — sayfa
    her açılışta görünür biçimde sıçrardı.

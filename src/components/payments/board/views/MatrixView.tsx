@@ -151,12 +151,12 @@ export function MatrixView({
             <tr>
               <td className="sticky left-0 z-10 bg-card pl-4 pr-3 py-2 leading-tight">
                 <span className="block text-xs font-semibold">Aylık toplam</span>
-                <span className="block text-[10.5px] text-muted-foreground">kalan</span>
+                <span className="block text-xs text-muted-foreground">kalan</span>
               </td>
               {monthTotals.map((s, i) => (
                 <td key={months[i]} className={`px-1 py-2 text-center leading-tight ${months[i] === selectedMonth ? 'bg-primary/5' : ''}`}>
                   <span className="block tabular-nums text-[12px] font-semibold">{formatWhole(s.totalTry)}</span>
-                  <span className={`block tabular-nums text-[10.5px] ${s.overdueCount ? 'text-destructive font-semibold' : 'text-muted-foreground'}`}>
+                  <span className={`block tabular-nums text-xs ${s.overdueCount ? 'text-destructive font-semibold' : 'text-muted-foreground'}`}>
                     {s.remainingTry > 0 ? formatWhole(s.remainingTry) : '—'}
                   </span>
                 </td>
@@ -213,7 +213,7 @@ function Cell({ row, onClick }: { row: PaymentRow; onClick: () => void }) {
       <span className={`block tabular-nums text-[12.5px] font-semibold truncate ${quiet ? 'text-muted-foreground' : ''}`}>
         {cellAmount(row)}
       </span>
-      <span className="flex items-center gap-1 text-[10.5px] text-muted-foreground">
+      <span className="flex items-center gap-1 text-xs text-muted-foreground">
         <span className="tabular-nums">
           {Number(row.dueDate.slice(8, 10))}{dueMonth !== row.month ? ` ${monthShort(dueMonth)}` : ''}
         </span>

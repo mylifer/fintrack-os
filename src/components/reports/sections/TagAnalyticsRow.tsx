@@ -16,8 +16,11 @@ export function TagAnalyticsRow({
   tagSliceIdx: number | null
   setTagSliceIdx: React.Dispatch<React.SetStateAction<number | null>>
 }) {
+  // Dönemde etiketli gider yoksa iki boş kart göstermek yerine bölüm hiç
+  // çizilmez (kullanıcı geri bildirimi, Ara 2026: boş kartlar raporu uzatıyordu).
+  if (!isLoading && tagData.length === 0) return null
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" data-testid="tag-analytics">
 
       {/* Etiket Dağılımı */}
       <Card className="overflow-hidden gap-0 py-0">

@@ -38,7 +38,7 @@ function CustomTooltip({ active, payload, label }: ChartTooltipProps) {
 // sağlar (bkz. globals.css).
 
 // Ortak eksen bileşenleri — bar ve line grafik aynı ölçeği kullanır.
-const AXIS_TICK = { fontSize: 11, fill: 'var(--muted-foreground)' } as const
+const AXIS_TICK = { fontSize: 12, fill: 'var(--muted-foreground)' } as const
 // İade ağırlıklı bir dönemde gelir/gider toplamı negatife düşebilir;
 // varsayılan [0, auto] domain negatif değerleri kırpar.
 const Y_DOMAIN = [(dataMin: number) => Math.min(0, dataMin), 'auto'] as const

@@ -85,7 +85,7 @@ export function BalanceTrendChartInner({ data }: { data: TrendPoint[] }) {
           )}
           <XAxis
             dataKey="label"
-            tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+            tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
             axisLine={false}
             tickLine={false}
           />
@@ -93,7 +93,7 @@ export function BalanceTrendChartInner({ data }: { data: TrendPoint[] }) {
             domain={[yMin, yMax]}
             ticks={ticks}
             tickFormatter={v => tickLabel(v as number)}
-            tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+            tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
             axisLine={false}
             tickLine={false}
             width={60}

@@ -6,13 +6,9 @@ import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import { ReadOnlyBadge } from '@/components/settings/ReadOnlyBadge'
 import { Input } from '@/components/ui/Input'
 
-/* `dense`: Kompakt kenar çubuğunun 44px'lik üst şeridi için. Orada tetikleyici
-   logonun hemen yanında durduğu için çerçevesiz hali uygulama başlığı gibi
-   okunuyor, tıklanabilir olduğu anlaşılmıyor — bu yüzden kenarlık, hafif zemin
-   ve daha belirgin bir ok veriyoruz. Rafine varyantı olduğu gibi kalır.
-   `brand`: Sade kenar çubuğunun başlığı — logo karesi, iri alan adı ve
+/* `brand`: Sade kenar çubuğunun başlığı — logo karesi, iri alan adı ve
    yukarı/aşağı oku; tetikleyici aynı zamanda uygulamanın başlığıdır. */
-export function WorkspaceSwitcher({ dense = false, brand = false }: { dense?: boolean; brand?: boolean }) {
+export function WorkspaceSwitcher({ brand = false }: { brand?: boolean }) {
   const workspaces = useWorkspaceStore(s => s.workspaces)
   const activeId    = useWorkspaceStore(s => s.activeId)
   const ready        = useWorkspaceStore(s => s.ready)
@@ -96,12 +92,7 @@ export function WorkspaceSwitcher({ dense = false, brand = false }: { dense?: bo
         aria-expanded={open}
         className={brand
           ? 'w-full flex items-center gap-2.5 text-left px-1.5 py-1 rounded-lg hover:bg-secondary transition-colors disabled:opacity-60'
-          : [
-          'w-full flex items-center gap-1.5 text-left transition-colors disabled:opacity-60',
-          dense
-            ? 'h-7 px-2 rounded-md border border-border bg-secondary/50 hover:bg-secondary'
-            : 'px-2.5 py-2 rounded-lg hover:bg-muted',
-        ].join(' ')}
+          : 'w-full flex items-center gap-1.5 text-left transition-colors disabled:opacity-60 px-2.5 py-2 rounded-lg hover:bg-muted'}
       >
         {brand && (
           <span className="w-6 h-6 rounded-[7px] bg-primary text-primary-foreground flex items-center justify-center text-[13px] font-bold select-none flex-shrink-0" aria-hidden>
@@ -120,7 +111,7 @@ export function WorkspaceSwitcher({ dense = false, brand = false }: { dense?: bo
         <svg
           fill="none" stroke="currentColor" strokeWidth={2}
           viewBox="0 0 24 24" width={13} height={13}
-          className={`flex-shrink-0 transition-transform duration-200 ${dense ? 'opacity-80' : 'opacity-50'}`}
+          className={`flex-shrink-0 transition-transform duration-200 opacity-50`}
           style={{ transform: open ? 'rotate(180deg)' : 'none' }}
           aria-hidden
         >

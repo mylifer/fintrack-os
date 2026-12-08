@@ -250,7 +250,7 @@ function NetWorthLineChart({ data }: Props) {
   // Etiketli günler açık tick listesi olarak verilir (dataKey benzersiz `date`
   // olduğundan hangi günlerin etiketleneceğini `label` alanı belirler)
   const labelOf = new Map(data.map(p => [p.date, p.label]))
-  const xTicks  = data.filter(p => p.label !== '').map(p => p.date)
+  const xTicks  = spaceTicks(data)
 
   return (
     <div ref={chartRef} className="w-full px-4">
@@ -278,7 +278,7 @@ function NetWorthLineChart({ data }: Props) {
             dy={6}
             interval={0}
             padding={{ left: 16, right: 16 }}
-            tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.5 }}
+            tick={{ fontSize: 12, fill: 'currentColor', opacity: 0.5 }}
           />
           <YAxis
             orientation="right"
@@ -288,7 +288,7 @@ function NetWorthLineChart({ data }: Props) {
             ticks={ticks}
             domain={[ticks[0] ?? 0, ticks[ticks.length - 1] ?? 1]}
             tickFormatter={v => formatAxisCompact(v as number)}
-            tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.5 }}
+            tick={{ fontSize: 12, fill: 'currentColor', opacity: 0.5 }}
           />
           {showRef && (
             <ReferenceLine
@@ -354,3 +354,19 @@ function NetWorthLineChart({ data }: Props) {
 }
 
 export default memo(NetWorthLineChart)
+
+/** Etiketli günlerin indeksleri; aralık ortadan başlıyorsa ilk ay etiketi
+ *  ikinciye çok yakın düşüp üst üste biniyordu ("MayHaz"). Tipik aralığın
+ *  yarısından yakın duran etiket düşer (yenisi kalır). */
+function spaceTicks(data: { date: string; label: string }[]): string[] {
+  const idx = data.flatMap((p, i) => (p.label !== '' ? [i] : []))
+  if (idx.length < 3) return idx.map(i => data[i].date)
+  const gaps = idx.slice(1).map((v, i) => v - idx[i]).sort((a, b) => a - b)
+  const typical = gaps[Math.floor(gaps.length / 2)]
+  const kept: number[] = []
+  for (const i of idx) {
+    if (kept.length && i - kept[kept.length - 1] < typical * 0.5) kept[kept.length - 1] = i
+    else kept.push(i)
+  }
+  return kept.map(i => data[i].date)
+}

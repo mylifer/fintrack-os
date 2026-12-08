@@ -206,7 +206,7 @@ export function PortfolioValueChart({
             <YAxis domain={['auto', 'auto']} width={0} />
             <XAxis
               dataKey="date"
-              tick={{ fill: '#71717a', fontSize: 9, fontFamily: 'inherit' }}
+              tick={{ fill: '#71717a', fontSize: 12, fontFamily: 'inherit' }}
               tickLine={false}
               axisLine={false}
               tickFormatter={(v: string) => fmtAxis(v, period)}

@@ -206,7 +206,7 @@ export default function ForecastAreaChart({ points, shortfallDate, events = [], 
             interval={0}
             tickFormatter={d => formatDate(d as string, tickFmt)}
             padding={{ left: 16, right: 16 }}
-            tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.5 }}
+            tick={{ fontSize: 12, fill: 'currentColor', opacity: 0.5 }}
           />
           <YAxis
             orientation="right"
@@ -216,7 +216,7 @@ export default function ForecastAreaChart({ points, shortfallDate, events = [], 
             ticks={ticks}
             domain={[ticks[0] ?? 0, ticks[ticks.length - 1] ?? 1]}
             tickFormatter={v => formatAxisCompact(v as number)}
-            tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.5 }}
+            tick={{ fontSize: 12, fill: 'currentColor', opacity: 0.5 }}
           />
           {showZeroRef && (
             <ReferenceLine y={0} stroke="var(--destructive)" strokeOpacity={0.45} strokeDasharray="4 4" />
@@ -227,7 +227,7 @@ export default function ForecastAreaChart({ points, shortfallDate, events = [], 
               stroke="currentColor"
               strokeOpacity={0.3}
               strokeDasharray="4 4"
-              label={{ value: 'Bugün', position: 'insideTop', fontSize: 9, fill: 'currentColor', opacity: 0.5 }}
+              label={{ value: 'Bugün', position: 'insideTop', fontSize: 12, fill: 'currentColor', opacity: 0.5 }}
             />
           )}
           <Tooltip
