@@ -39,7 +39,11 @@ export const useAccountStore = create<AccountState>()((set, get) => ({
     // column — seed a placeholder; DataProvider.recomputeBalances corrects it.
     try {
       const raw = await reconcilingPull<Account>('accounts')
-      const accounts = raw.map(a => ({ ...a, balance: a.initialBalance ?? 0 }))
+      // Yeniden yüklemede (yerel-önce açılışın bulut turu, canlı senkron) bilinen
+      // hesabın hesaplanmış bakiyesi korunur: recomputeBalances birazdan
+      // tazeler; aradaki an grafikler/kartlar açılış bakiyesini görmesin.
+      const prev = new Map(get().accounts.map(a => [a.id, a.balance]))
+      const accounts = raw.map(a => ({ ...a, balance: prev.get(a.id) ?? a.initialBalance ?? 0 }))
       set({ accounts, loading: false })
     } catch (err) {
       console.error('[accounts:load]', err)

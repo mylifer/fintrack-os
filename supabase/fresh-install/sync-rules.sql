@@ -451,7 +451,8 @@ begin
   for c in
     select column_name, data_type from information_schema.columns
      where table_schema = 'public' and table_name = tbl
-       and column_name not in ('user_id', 'deleted_at')
+       -- synced_at (0037) sunucu damgasıdır: geri yüklemede yeniden damgalanır
+       and column_name not in ('user_id', 'deleted_at', 'synced_at')
      order by ordinal_position
   loop
     v := case
@@ -855,3 +856,52 @@ do $$ begin
   end if;
 end $$;
 \echo ok - toplam bütçe: period total kabul edilir (CHECK yok); iki cihazın limiti tek satırda birleşir
+
+-- ============================================================================
+-- synced_at (0037): sunucu damgalı artımlı çekiş imleci
+-- ============================================================================
+-- Yeni satır damga alır; istemcinin gönderdiği değer yok sayılır
+begin; :asA
+insert into transactions (id, user_id, type, amount, currency, date, "accountId", description, "isInstallment", "createdAt", "updatedAt", deleted_at, "workspaceId", synced_at)
+values ('sync-cursor-1', auth.uid(), 'expense', 100, 'TRY', '2026-10-01', 'a1', 'ilk', false, '2026-10-01', '2026-10-01T10:00:00.000Z', null, 'wsA-genel', '2000-01-01')
+on conflict (id) do update set amount = excluded.amount, "updatedAt" = excluded."updatedAt", synced_at = excluded.synced_at;
+commit;
+create temp table _s as select synced_at as t0 from transactions where id = 'sync-cursor-1';
+do $$ begin
+  if (select t0 from _s) < now() - interval '1 minute' then
+    raise exception 'synced_at: istemcinin eski değeri yazıldı (%)', (select t0 from _s);
+  end if;
+end $$;
+
+-- Eski damgalı (keep_newer_row'un reddettiği) yazma imleci ilerletmez
+begin; :asA
+insert into transactions (id, user_id, type, amount, currency, date, "accountId", description, "isInstallment", "createdAt", "updatedAt", deleted_at, "workspaceId")
+values ('sync-cursor-1', auth.uid(), 'expense', 50, 'TRY', '2026-10-01', 'a1', 'eski', false, '2026-10-01', '2026-10-01T09:00:00.000Z', null, 'wsA-genel')
+on conflict (id) do update set amount = excluded.amount, "updatedAt" = excluded."updatedAt";
+commit;
+do $$ begin
+  if (select amount from transactions where id = 'sync-cursor-1') <> 100 then raise exception 'synced_at: eski yazma kazandı'; end if;
+  if (select synced_at from transactions where id = 'sync-cursor-1') <> (select t0 from _s) then
+    raise exception 'synced_at: reddedilen yazma damgayı değiştirdi';
+  end if;
+end $$;
+
+-- Gerçek düzenleme imleci ilerletir
+begin; :asA
+update transactions set amount = 120, "updatedAt" = '2026-10-01T11:00:00.000Z' where id = 'sync-cursor-1';
+commit;
+do $$ begin
+  if (select synced_at from transactions where id = 'sync-cursor-1') <= (select t0 from _s) then
+    raise exception 'synced_at: düzenleme damgayı ilerletmedi';
+  end if;
+end $$;
+
+-- 13 tablonun hepsinde sütun ve tetik var
+do $$ begin
+  if (select count(distinct event_object_table) from information_schema.triggers
+       where trigger_name = 'zz_stamp_synced_at') <> 13 then
+    raise exception 'synced_at: tetik 13 tabloda değil';
+  end if;
+end $$;
+drop table _s;
+\echo ok - synced_at: sunucu damgalar; reddedilen yazma damgayı değiştirmez, düzenleme ilerletir
