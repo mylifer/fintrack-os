@@ -90,12 +90,14 @@ private struct TabStack<Root: View>: View, Equatable {
     var body: some View {
         let r = router
         let t = tab
+        // Gövde `paths`'i okumaz: yalnız bağlamanın kendisi okur (NavigationStack onu
+        // güncellerken izlenir). Okusaydı, iç sayfa yeni bir hedef türü kaydedip yolu
+        // yeniden yazdığında yığın baştan çizilir, yol yine yazılır… döngü (Yatırımlar
+        // ~30 sn açılıyordu). Aynı yol yeniden yazılmaz.
         NavigationStack(path: Binding(get: { r.paths[t] ?? NavigationPath() },
-                                      set: { r.paths[t] = $0 })) {
+                                      set: { new in if r.paths[t] != new { r.paths[t] = new } })) {
             root().mainToolbar().appDestinations()
         }
-        // Programla açılan sayfalar (Menü, Dikkat) bu yığını güncellesin
-        .onChange(of: r.paths[t]?.count) { _, _ in }
     }
 }
 

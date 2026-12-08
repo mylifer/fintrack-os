@@ -80,7 +80,7 @@ jobs:
 
       - name: Sekme geçiş ölçümü
         working-directory: ios
-        timeout-minutes: 12
+        timeout-minutes: 18
         continue-on-error: true
         # Uygulama -perftabs ile sekmeleri kendisi değiştirir, her geçişteki en uzun
         # donmayı "PERF" satırı olarak yazar (Debug derleme: süreler cihazdakinden uzundur,
@@ -92,11 +92,11 @@ jobs:
           d=json.load(sys.stdin)["devices"]
           print([x for v in d.values() for x in v][0]["udid"])')
           xcrun simctl ui "$udid" appearance light
-          for v in "" "-stress"; do
+          for v in "-perftabs" "-perftabs -stress" "-perfnav" "-perfnav -stress"; do
             xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
             echo "== varyant: [$v]"
             # shellcheck disable=SC2086
-            to 240 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo -perftabs $v 2>&1 | grep "PERF" || echo "çıktı yok"
+            to 240 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo $v 2>&1 | grep "PERF" || echo "çıktı yok"
           done
 
       - name: Ekran görüntüleri (günlükte, küçültülmüş)
