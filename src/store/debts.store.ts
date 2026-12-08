@@ -6,7 +6,8 @@ import type { Debt, DebtWithRemaining } from '@/types'
 import { enrichDebt } from '@/lib/utils/calculations'
 import { isDueSoon } from '@/lib/utils/date'
 import { isLive } from '@/lib/sync/tombstone'
-import { localUpsert, localPatch, softDelete } from '@/lib/sync/engine'
+import { localUpsert, localPatch, softDelete, localBatch, type BatchOp } from '@/lib/sync/engine'
+import type { DebtPaidFix } from '@/lib/utils/debt-ledger'
 import { rowInActiveWorkspace } from '@/lib/workspace-context'
 import { loadEntities } from './entity-helpers'
 import { useUndoStore, type RemoveOptions } from './undo.store'
@@ -38,6 +39,9 @@ interface DebtState {
   ) => Map<string, Partial<Debt>>
   /** Yazılmış yamaları bellekteki listeye uygular (outbox'a yazmaz). */
   applyLocal: (patches: Map<string, Partial<Debt>>) => void
+  /** Ödenen toplamı defterdeki ödemelerden az kalmış borçları düzeltir
+   *  (Ayarlar → Veri Yönetimi; geri alınabilir). Düzeltilen borç sayısı. */
+  repairPaidAmounts: (fixes: readonly DebtPaidFix[]) => Promise<number>
   getActive: () => DebtWithRemaining[]
   getDueSoon: (days?: number) => DebtWithRemaining[]
 }
@@ -116,6 +120,24 @@ export const useDebtStore = create<DebtState>()((set, get) => ({
     const patch = { paidAmount, isSettled }
     await localPatch('debts', id, patch)
     set(s => ({ debts: s.debts.map(d => d.id === id ? { ...d, ...patch } : d) }))
+  },
+
+  repairPaidAmounts: async (fixes) => {
+    if (fixes.length === 0) return 0
+    const ops: BatchOp[] = fixes.map(f => ({ kind: 'patch', table: 'debts', id: f.debt.id, patch: f.patch }))
+    const undoOps: BatchOp[] = fixes.map(f => ({
+      kind: 'patch', table: 'debts', id: f.debt.id,
+      patch: { paidAmount: f.debt.paidAmount, paidInstallments: f.debt.paidInstallments ?? 0, isSettled: f.debt.isSettled },
+    }))
+    await localBatch(ops)
+    const byId = new Map(fixes.map(f => [f.debt.id, f.patch]))
+    set(s => ({ debts: s.debts.map(d => (byId.has(d.id) ? { ...d, ...byId.get(d.id) } : d)) }))
+    useUndoStore.getState().pushUndo(`${fixes.length} borcun ödenen tutarı düzeltildi`, async () => {
+      await localBatch(undoOps, { source: 'undo' })
+      const prev = new Map(fixes.map(f => [f.debt.id, f.debt]))
+      set(s => ({ debts: s.debts.map(d => prev.get(d.id) ?? d) }))
+    })
+    return fixes.length
   },
 
   paymentPatches: (changes, sign, extraDebts) => {

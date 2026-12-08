@@ -112,6 +112,20 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
     [txs, account],
   )
 
+  // Silinecek transferlerin ÖTEKİ hesaplara etkisi: bu hesapla yapılan
+  // transferler de silindiği için karşı hesapların bakiyesi değişir (ör. eski
+  // karta yapılmış ödemeler silinince vadesiz hesap o kadar artar). Kullanıcı
+  // bunu silmeden önce görmeli.
+  const allAccounts = useAccountStore(s => s.accounts)
+  const otherImpacts = useMemo(() => {
+    if (!account) return []
+    const linked = excludeFuture(txs).filter(t => t.accountId === account.id || t.toAccountId === account.id)
+    return allAccounts
+      .filter(a => a.id !== account.id)
+      .map(a => ({ account: a, delta: -computeTransactionEffect(a, linked) }))
+      .filter(x => Math.abs(x.delta) >= 0.005)
+  }, [account, txs, allAccounts])
+
   function applyUrl() {
     const url = iconUrl.trim()
     if (url) { setIcon(url); setIconUrl('') }
@@ -483,6 +497,25 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
             <p className="text-xs text-muted-foreground">
               Bu hesaba bağlı <span className="font-semibold text-destructive">{txCount} işlem</span> de birlikte silinecek.
             </p>
+          )}
+
+          {otherImpacts.length > 0 && (
+            <div className="rounded-lg border border-border bg-secondary/40 p-3 text-xs" data-testid="account-delete-impacts">
+              <p className="font-medium text-foreground mb-1.5">Öteki hesapların bakiyesi de değişecek</p>
+              <p className="text-muted-foreground mb-2">
+                Bu hesapla yapılan transferler (ör. karta yapılan ödemeler) de silinir; karşı hesaplarda şu fark oluşur:
+              </p>
+              <ul className="flex flex-col gap-1">
+                {otherImpacts.map(({ account: a, delta }) => (
+                  <li key={a.id} className="flex items-center justify-between gap-3">
+                    <span className="truncate">{a.name}</span>
+                    <span className={`tabular-nums font-medium ${delta > 0 ? 'text-green-600' : 'text-destructive'}`}>
+                      {delta > 0 ? '+' : ''}{formatCurrency(delta, a.currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
 
           {/* Confirmation input */}

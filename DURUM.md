@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 7 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 8 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -328,6 +328,26 @@ başlangıç tutarıdır; bir tarihteki tutar `amountAt(r, tarih)` ile okunur
 (`src/lib/utils/recurring-amount.ts`) — onay, planlanan, tahmin, bildirim ve
 ana sayfa bunu kullanır. Daha önce oluşmuş işlemler değişmez. Test:
 `e2e/recurring-amount-schedule.spec.ts`.
+
+**Kapsamlı değerlendirme (7–8 Ara 2026).** Dört alanda (kullanım, para
+doğruluğu, hız, güvenlik) inceleme yapıldı; kullanıcı 1. ve 2. grubu seçti.
+- 1. grup (#181): `statement_drafts` MFA (0034, CI her tabloda MFA arar);
+  borç eklenirken girilen ödenmiş tutar en eski taksitleri kapatır
+  (`paidVia: 'prior'`, sahte "Gecikti" yok); masaüstü ana sayfa bütçe
+  bağımlılığı; dövizli işlem düzenlemesinde tutar değişmediyse TL damgası
+  korunur; çıkışta push aboneliği bırakılır; ağ hatası eşitleme denemesinden
+  düşmez.
+- 2. grup: geri yükleme satırları geri yükleme anıyla damgalar (istemci
+  `stampForRestore` + 0035 `_restore_tombstone`; üretimde `transactions` ve
+  `statement_drafts`'ta "updatedAt" **timestamptz**, ötekilerde metin — yeni
+  SQL türe göre yazmalı); üyenin geri yüklemesi paylaşılan alanın ödeme
+  planı/hedef/kuralını silmez; Ayarlar'da "Borç Ödemelerini Doğrula" ve "Döviz
+  Hesabındaki Yatırım Kayıtlarını Onar" (eskiden açılışta sessizdi) onarımları;
+  hesap silme penceresi öteki hesaplardaki bakiye farkını gösterir; "Tüm Veriyi
+  Sil" aileyle paylaşılan alanlara dokunmaz, taslak/geçmiş/belge arşivini de
+  siler; sahibin geri yüklemesinde paylaşılan alan uyarısı.
+- Kalan öneriler (3. ve 4. grup: günlük kullanım, açılış hızı) kullanıcıyla
+  konuşulacak. Rapor: değerlendirme sohbeti, 7 Ara 2026.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

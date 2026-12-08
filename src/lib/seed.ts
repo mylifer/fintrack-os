@@ -5,6 +5,8 @@ import { localBulkUpsert } from '@/lib/sync/engine'
 import { rowInActiveWorkspace } from '@/lib/workspace-context'
 import { isLive } from '@/lib/sync/tombstone'
 import { createCloudBackup } from '@/lib/auto-backup'
+import { sharedOwnedWorkspaceIds } from '@/lib/sharing'
+import { removeAllDocuments } from '@/lib/account-documents'
 import type {
   Account, Transaction, Budget, Debt,
   Person, RecurringTransaction, InvestmentTransaction,
@@ -506,18 +508,26 @@ export async function clearAllData(): Promise<void> {
     // buluttan gelen `deleted_at` satırından öğrenir (yokluğa göre silme
     // kaldırıldı). Sert silinen satırlar başka bir cihazın yerel kopyasında
     // "buluta hiç ulaşmamış" gibi görünüp yeniden push edilirdi.
+    //
+    // "updatedAt" da damgalanır: öteki cihaz yerelde daha yeni sandığı kaydı
+    // diriltmesin. Aileyle paylaşılan alanların (sahibi benim, başka üye de
+    // var) kayıtlarına DOKUNULMAZ — onlar aile üyelerinin de girdileridir.
+    // Paylaşım bilgisi okunamazsa silme iptal edilir (yanlışlıkla aileninkini
+    // silmektense hiç silmemek).
+    const shared = await sharedOwnedWorkspaceIds()
+    if (shared === null) throw new Error('Paylaşılan alan bilgisi alınamadı; silme iptal edildi. Bağlantını kontrol edip tekrar dene.')
     const ts = new Date().toISOString()
+    const notShared = `("${shared.join('","')}")`
+    const wipe = (table: string) => {
+      const q = supabase.from(table).update({ deleted_at: ts, updatedAt: ts }).eq('user_id', userId).is('deleted_at', null)
+      return shared.length ? q.or(`workspaceId.is.null,workspaceId.not.in.${notShared}`) : q
+    }
     const results = await Promise.all([
-      supabase.from('transactions').update({ deleted_at: ts }).eq('user_id', userId),
-      supabase.from('accounts').update({ deleted_at: ts }).eq('user_id', userId),
-      supabase.from('budgets').update({ deleted_at: ts }).eq('user_id', userId),
-      supabase.from('debts').update({ deleted_at: ts }).eq('user_id', userId),
-      supabase.from('investment_transactions').update({ deleted_at: ts }).eq('user_id', userId),
-      supabase.from('people').update({ deleted_at: ts }).eq('user_id', userId),
-      supabase.from('recurring_transactions').update({ deleted_at: ts }).eq('user_id', userId),
-      supabase.from('payment_plans').update({ deleted_at: ts }).eq('user_id', userId),
-      supabase.from('payment_occurrences').update({ deleted_at: ts }).eq('user_id', userId),
-      supabase.from('savings_goals').update({ deleted_at: ts }).eq('user_id', userId),
+      ...['transactions', 'accounts', 'budgets', 'debts', 'investment_transactions', 'people',
+        'recurring_transactions', 'payment_plans', 'payment_occurrences', 'savings_goals',
+        'transaction_history', 'activity_log'].map(wipe),
+      // Ekstre taslakları kişiseldir (alan paylaşımına girmez)
+      supabase.from('statement_drafts').update({ deleted_at: ts, updatedAt: ts }).eq('user_id', userId).is('deleted_at', null),
     ])
     // Bulut tombstone'u başarısızsa kullanıcıya "silindi" denmemeli; yerel
     // veri de bu yüzden ANCAK bulut silmesi başarıyla bittikten sonra
@@ -526,6 +536,14 @@ export async function clearAllData(): Promise<void> {
     const failed = results.find(r => r.error)
     if (failed?.error) {
       throw new Error(`Buluttaki veriler silinemedi: ${failed.error.message}`)
+    }
+    // Hesap belge arşivi (ekstrelerin asılları) da silinir — paylaşılan alan
+    // yoksa: belgeler hesaba bağlıdır ve paylaşılan alandaki hesaplar kalıyor.
+    if (shared.length === 0) {
+      const docs = await supabase.from('account_documents').update({ deleted_at: ts, updatedAt: ts })
+        .eq('user_id', userId).is('deleted_at', null)
+      if (docs.error) console.error('[clearAllData:documents]', docs.error.message)
+      else await removeAllDocuments().catch(err => console.error('[clearAllData:documents]', err))
     }
   }
 
@@ -543,5 +561,7 @@ export async function clearAllData(): Promise<void> {
   // silinmiş hesaba koşullu kural artık tutmaz, silinmiş alıcı eylemi atlanır (ruleOutcome).
   // Birikim hedefleri hesaplara bağlanabilir — hesaplar silinince yetim kalmasın.
   await db.savingsGoals.clear()
+  await db.transactionHistory.clear()
+  await db.activityLog.clear()
   await db._outbox.clear() // discard pending mutations — this is an explicit wipe
 }

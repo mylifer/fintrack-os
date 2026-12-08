@@ -5,7 +5,7 @@ import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { db } from '@/lib/db'
 import { getUserId } from '@/lib/auth'
 import {
-  cloudReplaceAll, replaceOutboxTables, OUTBOX_RESTORED_TABLES, externalIconHosts, stripExternalIcons,
+  cloudReplaceAll, replaceOutboxTables, stampForRestore, OUTBOX_RESTORED_TABLES, externalIconHosts, stripExternalIcons,
   type BackupData,
 } from '@/lib/backup-sync'
 import {
@@ -13,6 +13,7 @@ import {
   readSnapshot, totalRecords, BACKUP_KIND_LABELS, type CloudBackupMeta,
 } from '@/lib/auto-backup'
 import { reloadAllStores } from '@/lib/reload-stores'
+import { sharedOwnedWorkspaceIds } from '@/lib/sharing'
 import { getMemberWorkspaceIds } from '@/lib/workspace-context'
 import { useWorkspaceStore } from '@/store/workspace.store'
 
@@ -194,6 +195,21 @@ export function BackupManager() {
   const [preview,     setPreview]     = useState<BackupFile | null>(null)
   // F6: dış adresli hesap ikonları varsayılan olarak ayıklanır (bkz. backup-sync)
   const [keepExternalIcons, setKeepExternalIcons] = useState(false)
+  // Aileyle paylaştığım alanlar: geri yükleme onları da yedekteki hâline
+  // döndürür (aile üyelerinin sonradan girdikleri dahil) — önizlemede uyarılır.
+  const [sharedFor, setSharedFor] = useState<{ preview: unknown; ids: string[] } | null>(null)
+  const workspaces = useWorkspaceStore(s => s.workspaces)
+  useEffect(() => {
+    if (!preview) return
+    let alive = true
+    sharedOwnedWorkspaceIds().then(ids => {
+      if (alive && ids) setSharedFor({ preview, ids })
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [preview])
+  const sharedNames = preview && sharedFor?.preview === preview
+    ? sharedFor.ids.map(id => workspaces.find(w => w.id === id)?.name ?? 'Paylaşılan alan')
+    : []
   const [fileName,    setFileName]    = useState('')
   const [error,       setError]       = useState('')
   const [success,     setSuccess]     = useState('')
@@ -410,9 +426,9 @@ export function BackupManager() {
       return
     }
 
-    const data = keepExternalIcons
+    const data = stampForRestore(keepExternalIcons
       ? preview.data as BackupData
-      : stripExternalIcons(preview.data as BackupData)
+      : stripExternalIcons(preview.data as BackupData))
 
     let snapshot: BackupData
     try {
@@ -475,8 +491,9 @@ export function BackupManager() {
         // Not committed → roll back local to the snapshot, and best-effort restore
         // the cloud to it too so a later load() stays consistent.
         try {
-          await writeDexie(snapshot)
-          await cloudReplaceAll(snapshot, userId).catch(e => console.error('[backup:cloud-rollback]', e))
+          const back = stampForRestore(snapshot)
+          await writeDexie(back)
+          await cloudReplaceAll(back, userId).catch(e => console.error('[backup:cloud-rollback]', e))
           await reloadStores().catch(e => console.error('[backup:reload-after-rollback]', e))
         } catch (rollbackErr) {
           console.error('[backup:rollback]', rollbackErr)
@@ -618,6 +635,12 @@ export function BackupManager() {
                 <p className="text-xs text-destructive font-medium">
                   Bu işlem geri alınamaz. Mevcut tüm verileriniz silinecek ve yedeğinizdeki veriler yüklenecek.
                 </p>
+                {sharedNames.length > 0 && (
+                  <p className="text-xs text-destructive" data-testid="restore-shared-warning">
+                    Aileyle paylaştığın alanlar da ({sharedNames.join(', ')}) yedekteki hâline döner: aile üyelerinin
+                    yedekten sonra girdiği kayıtlar silinir.
+                  </p>
+                )}
                 <div className="flex gap-2">
                   <button
                     onClick={() => { setPreview(null); setFileName('') }}
