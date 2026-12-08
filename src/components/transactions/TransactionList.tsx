@@ -1654,6 +1654,9 @@ export function TransactionList({
     overscan: 12,
     getItemKey,
     enabled: !winMode,
+    // Ekran genişliği değişince (masaüstü ↔ telefon) ölçüm render sırasında
+    // gelip flushSync uyarısı düşürebiliyordu; pencere türündeki gibi kapalı.
+    useFlushSync: false,
   })
   const windowVirtualizer = useWindowVirtualizer({
     count: rows.length,
