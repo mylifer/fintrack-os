@@ -29,16 +29,19 @@ struct MainTabView: View {
             })
         ZStack(alignment: .leading) {
             TabView(selection: selection) {
-                stack(.home) { HomeView() }
+                // Her sekme ayrı ve eşitlenebilir: sekme değişince MainTabView yeniden çizilir,
+                // ama diğer sekmelerin ekranları baştan değerlendirilmez (eskiden her geçişte
+                // dört sekmenin gövdesi de çalışıyor, İşlemler listesi baştan süzülüyordu)
+                TabStack(tab: .home) { HomeView() }.equatable()
                     .tabItem { Label("Ana Sayfa", systemImage: "house") }
                     .tag(Tab.home)
-                stack(.transactions) { TransactionsView() }
+                TabStack(tab: .transactions) { TransactionsView() }.equatable()
                     .tabItem { Label("İşlemler", systemImage: "list.bullet.rectangle") }
                     .tag(Tab.transactions)
-                stack(.budgets) { BudgetsTabView() }
+                TabStack(tab: .budgets) { BudgetsTabView() }.equatable()
                     .tabItem { Label("Bütçe", systemImage: "chart.pie") }
                     .tag(Tab.budgets)
-                stack(.payments) { PaymentsView() }
+                TabStack(tab: .payments) { PaymentsView() }.equatable()
                     .tabItem { Label("Ödemeler", systemImage: "calendar.badge.checkmark") }
                     .badge(model.derived?.paymentBadge ?? 0)
                     .tag(Tab.payments)
@@ -60,12 +63,27 @@ struct MainTabView: View {
         .sheet(isPresented: $router.quickAdd) { QuickAddSheet() }
     }
 
-    private func stack<V: View>(_ t: Tab, @ViewBuilder _ root: () -> V) -> some View {
+}
+
+/// Bir sekmenin gezinme yığını. Eşitliği yalnız sekmeye bakar: üst görünüm (sekme
+/// çubuğu) yeniden çizilince bu sekme atlanır; kendi okuduğu veri (gezinme yolu,
+/// ekranın gözlediği model alanları) değişince yine kendisi güncellenir.
+private struct TabStack<Root: View>: View, Equatable {
+    let tab: MainTabView.Tab
+    @ViewBuilder let root: () -> Root
+    @Environment(Router.self) private var router
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.tab == b.tab }
+
+    var body: some View {
         let r = router
-        return NavigationStack(path: Binding(get: { r.paths[t] ?? NavigationPath() },
-                                             set: { r.paths[t] = $0 })) {
+        let t = tab
+        NavigationStack(path: Binding(get: { r.paths[t] ?? NavigationPath() },
+                                      set: { r.paths[t] = $0 })) {
             root().mainToolbar().appDestinations()
         }
+        // Programla açılan sayfalar (Menü, Dikkat) bu yığını güncellesin
+        .onChange(of: r.paths[t]?.count) { _, _ in }
     }
 }
 

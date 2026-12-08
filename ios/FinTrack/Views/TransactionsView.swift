@@ -5,7 +5,7 @@ import FinTrackCore
 import FinTrackData
 
 /// İşlem listesi süzgeci: dönem, tür, hesap, kategori, kişi, etiket.
-struct TxFilter: Equatable {
+struct TxFilter: Hashable {
     var type: TransactionType?
     var accountId: String?
     /// Kategori (alt kategorileriyle birlikte)
@@ -48,9 +48,32 @@ struct TransactionsView: View {
     @State private var errorMessage: String?
     @State private var showTags = false
     @State private var bulkEditing = false
+    /// Süzülmüş liste önbelleği: veri, arama ve süzgeç değişmedikçe aynı dizi döner.
+    /// Her çizimde 1.700+ satırı süzüp yeni dizi üretmek ve SwiftUI'nin onu eskisiyle
+    /// satır satır karşılaştırması sekme geçişlerini donduruyordu.
+    @State private var cache = ListCache()
+
+    final class ListCache {
+        var key: Int?
+        var list: [Transaction] = []
+        var exportKey: Int?
+        var export: [Transaction] = []
+    }
+
+    private func cacheKey(planned: Bool) -> Int {
+        var h = Hasher()
+        h.combine(model.dataVersion)
+        h.combine(model.activeWorkspaceId)
+        h.combine(query)
+        h.combine(filter)
+        h.combine(period)
+        h.combine(planned && showPlanned)
+        h.combine(DateUtil.today())
+        return h.finalize()
+    }
 
     var body: some View {
-        let list = filtered
+        let list = cachedFiltered
         Group {
             TransactionList(transactions: list, editing: $editing, pendingDelete: $pendingDelete,
                             header: AnyView(summaryHeader(list)))
@@ -80,7 +103,7 @@ struct TransactionsView: View {
                 .transactionEditor($editing)
                 .deleteConfirmation($pendingDelete, errorMessage: $errorMessage)
                 .navigationDestination(isPresented: $showTags) { TagsView() }
-                .sheet(isPresented: $bulkEditing) { BulkEditSheet(transactions: exportList) }
+                .sheet(isPresented: $bulkEditing) { BulkEditSheet(transactions: cachedExport) }
                 // Kişi ve etiket alana özgü: alan değişince süzgeçte asılı kalmasın
                 .onChange(of: model.activeWorkspaceId) { filter.personId = nil; filter.tagKey = nil }
                 // Menü aramasından ya da Ana Sayfa "Dikkat"ten gelen süzgeç
@@ -104,6 +127,24 @@ struct TransactionsView: View {
                     #endif
                 }
         }
+    }
+
+    private var cachedFiltered: [Transaction] {
+        let key = cacheKey(planned: true)
+        if cache.key != key {
+            cache.list = filtered
+            cache.key = key
+        }
+        return cache.list
+    }
+
+    private var cachedExport: [Transaction] {
+        let key = cacheKey(planned: false)
+        if cache.exportKey != key {
+            cache.export = exportList
+            cache.exportKey = key
+        }
+        return cache.export
     }
 
     private var filtered: [Transaction] {
@@ -204,7 +245,7 @@ struct TransactionsView: View {
             Divider()
             Button { bulkEditing = true } label: { Label("Görünenleri toplu düzenle", systemImage: "checklist") }
             Button { showTags = true } label: { Label("Etiketler", systemImage: "tag") }
-            ShareLink(item: CSVFile(transactions: exportList, categories: model.categories,
+            ShareLink(item: CSVFile(transactions: cachedExport, categories: model.categories,
                                     accounts: model.accounts, name: csvName),
                       preview: SharePreview("Orbit işlemleri")) {
                 Label("CSV olarak paylaş", systemImage: "square.and.arrow.up")
