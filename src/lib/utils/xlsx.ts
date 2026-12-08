@@ -26,13 +26,16 @@ export function isLegacyXls(bytes: ArrayBuffer): boolean {
   return b.length === 4 && b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0
 }
 
+/** Açılmış XML toplamı için üst sınır (gerçek ekstre birkaç MB). */
+const MAX_XML_BYTES = 100 * 1024 * 1024
+
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 
 function decodeXml(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
     if (e[0] === '#') {
       const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)
-      return Number.isFinite(code) ? String.fromCodePoint(code) : m
+      return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m
     }
     return ENTITIES[e.toLowerCase()] ?? m
   })
@@ -78,7 +81,17 @@ function firstSheetPath(files: Record<string, Uint8Array>): string {
 export function readXlsxRows(bytes: ArrayBuffer): string[][] {
   let files: Record<string, Uint8Array>
   try {
-    files = unzipSync(new Uint8Array(bytes))
+    // Yalnız gereken XML dosyaları ve makul açılmış boyut: içi şişirilmiş
+    // (zip bombası) dosya sekmeyi kilitlemesin.
+    let total = 0
+    files = unzipSync(new Uint8Array(bytes), {
+      filter: f => {
+        if (!f.name.startsWith('xl/') || !/\.(xml|rels)$/.test(f.name)) return false
+        total += f.originalSize
+        if (f.originalSize > MAX_XML_BYTES || total > MAX_XML_BYTES) throw new Error('too large')
+        return true
+      },
+    })
   } catch {
     throw new Error('Excel dosyası açılamadı (bozuk ya da şifreli olabilir).')
   }

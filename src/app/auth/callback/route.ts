@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import type { EmailOtpType } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
+import { safeNext } from '@/lib/safe-next'
 
 /* ── E-posta bağlantılarının dönüş noktası ────────────────────────────────────
    Supabase'in gönderdiği kayıt doğrulama, şifre sıfırlama ve e-posta değişikliği
@@ -17,18 +18,12 @@ import { NextResponse, type NextRequest } from 'next/server'
    Supabase izinli listede olmayan bir yönlendirmeyi Site URL'e düşürdüğünde
    `next` kaybolur, proxy kodu buraya taşır ve akış yine doğru sayfada biter. */
 
-/** Açık yönlendirmeyi engeller: yalnızca aynı origin'de, / ile başlayan yol. */
-function safeNext(raw: string | null): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return '/dashboard'
-  return raw
-}
-
 export async function GET(request: NextRequest) {
   const params    = request.nextUrl.searchParams
   const code      = params.get('code')
   const tokenHash = params.get('token_hash')
   const type      = params.get('type') as EmailOtpType | null
-  let next        = safeNext(params.get('next'))
+  let next        = safeNext(params.get('next'), request.nextUrl.origin)
 
   const pending: { name: string; value: string; options: CookieOptions }[] = []
   const pendingHeaders: Record<string, string> = {}

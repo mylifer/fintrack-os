@@ -2,25 +2,13 @@
 
 No vulnerabilities found.
 
-## Scope note
+## Recon notes (2026-12-08)
 
-Phase 1 recon found **zero XML parsing sites**, so Phase 2 (taint tracing) and
-Phase 3 (merge) were skipped per the skill's zero-findings early exit.
+No XML parser library is installed or used: no `xml2js`, `fast-xml-parser`, `@xmldom/xmldom`, `libxmljs`, `sax`, `DOMParser`/`parseFromString` or `XMLHttpRequest.responseXML` anywhere in `src/` or `public/sw.js`. There is nothing that can resolve a DTD or an external entity.
 
-### Verification performed
-- No XML parsing libraries in `package.json` (no `xml2js`, `libxmljs`, `fast-xml-parser`,
-  `sax`, `xmldom`, `@xmldom/xmldom`, `cheerio`, etc.). The only `dom` matches are `react-dom`.
-- No `DOMParser`, `parseFromString`, `XMLSerializer`, or `SAXParser` usage in `src/`.
-- No `text/xml` / `application/xml` content-type handling and no `<!DOCTYPE>` / `<!ENTITY>`
-  construction anywhere in application code.
-- **TEFAS integration verified** (`src/lib/server/tefas-api.ts`, `src/lib/tefas.ts`,
-  `src/app/api/prices/tefas/route.ts`): the upstream call is `POST` to
-  `https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir` with a JSON body, and the
-  response is consumed via `res.json()` — **not XML or CSV**. No XML/CSV parsing exists.
-- The other three market-data routes (`/api/prices`, `/api/prices/history`,
-  `/api/brand-logo`) likewise parse all third-party responses with `res.json()`.
-  The `parse()` symbol in `src/app/api/prices/route.ts` is a local helper that reads
-  keys from a JSON object, not an XML parser.
+The two XML/HTML-ish readers are regex-based:
 
-XXE requires an XML parser processing attacker-influenced input; FinTrack OS parses no
-XML on any code path, so the XXE attack surface is nonexistent.
+- `src/lib/utils/xlsx.ts` (client-side statement import): `fflate.unzipSync` and then regex extraction of `<t>`/`<c>`/`<v>` content. `decodeXml()` only maps the five predefined entities and numeric character references; `<!DOCTYPE>`/`<!ENTITY>` declarations are ignored and never expanded. The file comes from the user's own device and is parsed in their own browser. Not XXE. (Side note, not XXE: `String.fromCodePoint` throws a `RangeError` on a numeric reference above 0x10FFFF, and `unzipSync` has no decompressed-size cap. Both can only fail the user's own import.)
+- `src/lib/inflation/tcmb.ts` (`/api/tufe`, server-side): `parseTcmbTufe()` runs a fixed regex over the HTML fetched from the hardcoded `TCMB_TUFE_URL`. It extracts only digits and does no entity or DTD processing. Not XXE.
+
+`pdfjs-dist` (client-side PDF parsing) has its own XFA XML parser, which does not fetch external entities and runs in the user's browser. Not in scope.

@@ -1,20 +1,28 @@
-# RCE Analysis Results: FinTrack OS
+# RCE Analysis Results
 
-## Executive Summary
-- Dangerous sinks analyzed: 0
-- Vulnerable: 0
-- Likely Vulnerable: 0
-- Not Vulnerable: N/A
-- Needs Manual Review: 0
+No vulnerabilities found.
 
-## Findings
+## Scope notes
 
-No remote code execution surface found.
+These locations were searched:
+- `src/` (including `src/proxy.ts`, `src/app/api/**`, `src/app/auth/callback/route.ts` and `src/lib/server/**`)
+- `public/sw.js`
+- `scripts/`
+- the root config files
 
-- **No command execution**: repo-wide search found no `child_process`, `execSync`, `exec(`, `spawn`, or shell invocation in `src/`.
-- **No dynamic code evaluation**: no `eval(`, `new Function(`, or `vm.runIn*` with user input. The only `eval` reference is a comment in `src/proxy.ts` explaining why the CSP allows `unsafe-eval` **in dev only** (React dev tooling); it is not added in production.
-- **No unsafe deserialization**: the backup import path (`BackupManager.tsx`) uses `JSON.parse` followed by `validateBackup(...)`. `JSON.parse` does not execute code, and the parsed object is validated before use and written only to the importing user's own local IndexedDB. No prototype-pollution-to-RCE gadget chain is invoked.
-- **No dynamic `require`/`import()`** driven by user input.
+### OS command sinks
+There are none. Nothing uses `child_process`, `exec`/`execSync`/`spawn`, `shelljs` or `execa`. The only script, `scripts/copy-ocr-assets.mjs`, is a build-time file copy with no shell call.
 
-## Notes
-- Ensure `validateBackup` enforces a strict schema (allowed keys, types, sizes) so a malformed import cannot corrupt local state. This is a data-integrity safeguard, not an RCE fix — there is no code-execution path today.
+### Code evaluation sinks
+- There are no `eval(`, `new Function(`, `vm.run*` calls, string-argument `setTimeout`/`setInterval` calls, or `require(var)`.
+- Every dynamic `import()` in `src/` uses a string literal.
+- The only `new Worker(...)` is the fixed pdf.js worker URL (`src/lib/statement-import/pdf-text.ts:72`).
+- `'unsafe-eval'` is added to the CSP only in dev (`src/proxy.ts:60`).
+
+### Unsafe deserialization sinks
+There are none. No `js-yaml`, `node-serialize` or `serialize-javascript` is used. Untrusted input is parsed with `JSON.parse` or Zod, and files are parsed in the browser with pdf.js, tesseract or fflate.
+- pdfjs-dist is v6.4.299, which postdates the fix for CVE-2024-4367 (font-matrix eval).
+- That CVE would be a client-side issue anyway, not server RCE.
+
+### Database
+The plpgsql dynamic SQL is covered in `sast/sqli-results.md`. Its identifiers and values are bound safely, and no function runs user-supplied code.

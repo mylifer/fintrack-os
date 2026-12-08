@@ -1,27 +1,11 @@
-# SSTI Analysis Results: FinTrack OS
+# SSTI Analysis Results
 
 No vulnerabilities found.
 
-## Verification Notes
+## Recon notes (2026-12-08)
 
-FinTrack OS is a Next.js 16 / React 19 App-Router SPA with a thin backend. There is
-**no server-side template engine** in the stack, so there is no SSTI attack surface.
+No server-side template engine exists. `package.json` has no EJS, Nunjucks, Handlebars, Pug, Mustache, Liquid, Eta, or lodash `_.template`. The repo has no `.hbs`/`.ejs`/`.njk`/`.pug`/`.liquid`/`.tmpl` files, and there are no `renderString`/`compile` calls, `new Function(...)` or `eval(...)` in `src/` or `public/sw.js`. (The only hit is a CSP comment in `src/proxy.ts`.)
 
-Phase 1 recon (structural search) found **0 candidate rendering sites**:
+All rendering is React/JSX: Next.js App Router server components and client components. Its output is escaped by default, so it is not a template-string evaluator. Any raw-HTML sinks there are XSS scope, not SSTI. Server routes (`src/app/api/**`, `src/app/auth/callback/route.ts`) return only `NextResponse.json(...)` or `NextResponse.redirect(...)`. Supabase email templates are not kept in this repo (`supabase/` holds only `migrations/` and `fresh-install/`).
 
-- `package.json` declares no template-engine dependency (checked: EJS, Nunjucks,
-  Handlebars, Pug/Jade, Mustache, Liquid, Twig.js, dustjs, Eta, Squirrelly,
-  Lodash/Underscore `_.template`, Mako, Jinja, Velocity, FreeMarker, Thymeleaf,
-  Smarty, Blade, Scriban) — none present.
-- Source-level grep across `src/` for dynamic template render/compile/parse sinks
-  (`render_template_string`, `from_string`, `renderString`, `*.compile(`,
-  `ejs.render`, `nunjucks`, `Handlebars`, `pug.render/compile`, `_.template(`,
-  `new ST(`, `createTemplate`, `Blade::render`, `template.New(...).Parse`) returned
-  no matches.
-
-Rendering is done entirely by React (JSX) on the client and via React Server
-Components; user data is passed as props/context, never compiled as a template
-string. The architecture summary (`sast/architecture.md`) also confirms there are
-no server actions and no server-side rendering of user data into template/HTML
-sinks. Per the SSTI skill, Phases 2 and 3 were skipped because recon found zero
-candidate rendering sites.
+0 candidate rendering sites, so Phases 2 and 3 were skipped.
