@@ -354,10 +354,18 @@ doğruluğu, hız, güvenlik) inceleme yapıldı; kullanıcı 1. ve 2. grubu se�
   yazı ve grafik ekseni kalmadı; masaüstü başlığı "Ana Sayfa"; etiketli gider
   yoksa Raporlar'da etiket kartları çizilmez; net varlık grafiğinde üst üste
   binen ay etiketi düşer.
-- 3. grup B paketi sırada: telefonda tüm sayfanın kayması, işleme dokununca
-  özet, kart detayında ödeme kartı, Abonelikler ↔ Tekrarlayan bağı (kullanıcı:
-  "birleşmesin ama birbirinden haberleri olsun"), Ayarlar/menü sadeleştirme.
-  4. grup (açılış hızı) sonra.
+- 3. grup B paketi (8 Ara 2026): telefonda tam sayfa işlem listeleri pencereyle
+  kayar (`TransactionList` `pageScroll` → `useWindowVirtualizer`); telefonda
+  satıra dokununca önce salt okunur özet (`TxSummary`, "⋯" sayfasının üstü),
+  Düzenle oradan; kart detayında ödenmemiş son ekstre kartı (`CardDueCard`) ve
+  "Bu ekstreyi öde" → `/payments?ode=card:<id>` ödeme penceresini açar;
+  Ödeme Takibi günü girilmemiş kartta kesimden son ödeme günü ÖNERİR (kendiliğinden
+  yazmaz — üretimde 3 kartın kesimi formun varsayılanı 1); Abonelikler ↔
+  Tekrarlayan birleşmez, `linkRecurringToSubscriptions` ile iki yönlü bağlantı
+  ve Abonelikler'in altında "Tekrarlayan giderlerin"; telefon Menü'sü alt
+  menüdeki ve alt sayfaları tekrarlamaz; telefonda Ayarlar önce bölüm listesi,
+  `#bölüm` ile tek bölüm (geri tuşu listeye döner).
+- 4. grup (açılış hızı) kullanıcıyla konuşulacak.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

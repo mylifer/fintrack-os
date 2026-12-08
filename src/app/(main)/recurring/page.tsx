@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import Link from 'next/link'
 import { IconX } from '@tabler/icons-react'
 import { Header }             from '@/components/layout/Header'
 import { Button }             from '@/components/ui/button'
@@ -16,6 +17,7 @@ import {
 import { useRecurringSuggestionsStore } from '@/store/recurring-suggestions.store'
 import { detectRecurring, suggestionToRecurring, type RecurringSuggestion } from '@/lib/utils/recurring-detect'
 import { approveRecurring }   from '@/lib/utils/recurring-actions'
+import { groupSubscriptions, linkRecurringToSubscriptions, type SubscriptionGroup } from '@/lib/utils/subscriptions'
 import { amountAt, amountSteps, nextChangeAfter, next12Months, normalizeChanges, type AmountStep } from '@/lib/utils/recurring-amount'
 import { formatCurrency, parseCurrencyInput, formatCurrencyInputLive } from '@/lib/utils/currency'
 import { compareCategoriesByName } from '@/lib/utils/categories'
@@ -114,8 +116,14 @@ export default function RecurringPage() {
 
   const openAdd = () => openModal('add-recurring')
 
+  // Abonelikler sayfasıyla bağ: şablon bir aboneliğe denk geliyorsa satırda
+  // ona giden bağlantı durur (kayıtlar birleşmez).
+  const subLinks = useMemo(
+    () => linkRecurringToSubscriptions(recurring, groupSubscriptions(transactions)),
+    [recurring, transactions],
+  )
   const rowProps = (r: RecurringTransaction) => ({
-    r, todayStr, accounts, categories,
+    r, todayStr, accounts, categories, subscription: subLinks.get(r.id),
     selected: !isMobile && selected?.id === r.id,
     onSelect: () => setSelectedId(r.id),
   })
@@ -240,9 +248,11 @@ function RowIcon({ r, categories }: { r: Pick<RecurringTransaction, 'categoryId'
 /* ── Liste satırı ───────────────────────────────────────────────────── */
 
 function ListRow({
-  r, todayStr, accounts, categories, selected, onSelect, due = false, children,
+  r, todayStr, accounts, categories, selected, onSelect, due = false, children, subscription,
 }: {
   r: RecurringTransaction
+  /** Bu şablona denk gelen abonelik (Abonelikler sayfası) */
+  subscription?: SubscriptionGroup
   todayStr: string
   accounts: Account[]
   categories: Category[]
@@ -272,7 +282,20 @@ function ListRow({
     >
       <RowIcon r={r} categories={categories} />
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-semibold text-foreground truncate">{r.name}</div>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-sm font-semibold text-foreground truncate">{r.name}</span>
+          {subscription && (
+            <Link
+              href={`/subscriptions/${encodeURIComponent(subscription.key)}`}
+              onClick={e => e.stopPropagation()}
+              data-testid="recurring-subscription-link"
+              className="flex-shrink-0 text-xs font-medium px-1.5 py-0.5 rounded-md bg-primary/10 text-primary hover:bg-primary/15"
+              title="Abonelikler sayfasında aç"
+            >
+              Abonelik ↗
+            </Link>
+          )}
+        </div>
         <div className="text-xs text-muted-foreground truncate">
           {FREQ_LABEL[r.frequency]}
           {account && <> · {account.name}</>}

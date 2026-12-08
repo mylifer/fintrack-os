@@ -447,6 +447,7 @@ export default function BudgetDetailClient({ id }: { id: string }) {
         <TransactionList
           dense
           heightClass="h-[calc(100dvh-160px)]"
+          pageScroll
           transactions={filtered}
           emptyTitle="İşlem bulunamadı"
           emptyDescription={

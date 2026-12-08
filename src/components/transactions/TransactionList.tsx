@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ArrowLeft, ArrowLeftRight, ArrowRight, GripVertical, RotateCcw, Wand2 } from 'lucide-react'
 import { suggestPatternFrom } from '@/lib/utils/transaction-rules'
 import { AlertDialog } from 'radix-ui'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { useVirtualizer, useWindowVirtualizer } from '@tanstack/react-virtual'
 import { useCategoryStore, useAccountStore, useUIStore, usePeopleStore, useTransactionStore, useInvestmentStore } from '@/store'
 import { assetLabel } from '@/store/investment.store'
 import { formatCurrency } from '@/lib/utils/currency'
@@ -1029,13 +1029,16 @@ const TableTxRow = memo(function TableTxRow({
    dokununca da açılır. */
 const sheetItem = 'flex w-full items-center gap-3 rounded-xl px-3 min-h-12 text-sm font-medium text-foreground hover:bg-accent active:bg-accent transition-colors'
 
-function MobileRowActions({ tx, projected, openModal, removeTx }: {
+function MobileRowActions({ tx, projected, openModal, removeTx, open, setOpen, summary }: {
   tx: Transaction
   projected?: boolean
   openModal: OpenModal
   removeTx: (id: string) => void
+  open: boolean
+  setOpen: (v: boolean) => void
+  /** Sayfanın üstünde salt okunur işlem özeti (satıra dokununca açılır). */
+  summary?: ReactNode
 }) {
-  const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const go = (fn: () => void) => { close(); fn() }
   return (
@@ -1048,8 +1051,16 @@ function MobileRowActions({ tx, projected, openModal, removeTx }: {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="top-auto bottom-0 left-0 translate-x-0 translate-y-0 w-full max-w-none sm:max-w-none rounded-b-none rounded-t-2xl p-4 pb-[calc(1rem+var(--safe-bottom))] gap-2">
+        {/* Sayfa portalda çizilir ama React olayları bileşen ağacında yukarı
+            kabarır: içerideki tıklama/tuş satıra ulaşırsa satır sayfayı yeniden
+            açıyordu. */}
+        <DialogContent
+          onClick={e => e.stopPropagation()}
+          onKeyDown={e => e.stopPropagation()}
+          className="top-auto bottom-0 left-0 translate-x-0 translate-y-0 w-full max-w-none sm:max-w-none rounded-b-none rounded-t-2xl p-4 pb-[calc(1rem+var(--safe-bottom))] gap-2"
+        >
           <DialogTitle className="px-3 pr-10 text-sm font-semibold truncate">{tx.description}</DialogTitle>
+          {summary}
           <div className="flex flex-col">
             <button className={sheetItem} onClick={() => go(() => openModal('edit-transaction', projected ? { id: tx.id, plannedTx: tx } : { id: tx.id }))}>
               <PencilIcon size={16} />{projected ? 'Tarihi düzenle' : 'Düzenle'}
@@ -1079,10 +1090,64 @@ function MobileRowActions({ tx, projected, openModal, removeTx }: {
   )
 }
 
+/* ── Telefonda işlem özeti ───────────────────────────────────────────────────
+   Satıra dokununca düzenleme penceresi (ve klavye) hemen açılmasın; önce
+   işlemin salt okunur özeti gelsin, düzenleme bir dokunuş ötede dursun
+   (kullanıcı geri bildirimi, Ara 2026). */
+function TxSummary({ tx, account, toAccount, cat, recipient, family, purchaseTotal }: {
+  tx: Transaction
+  account?: Account
+  toAccount?: Account
+  cat?: Category
+  recipient?: Person
+  family?: Person
+  purchaseTotal?: number
+}) {
+  const isIncome = tx.type === 'income'
+  const isXfer   = tx.type === 'transfer'
+  const isRefund = tx.type === 'expense' && tx.amount < 0
+  const sign = isIncome || isRefund ? '+' : isXfer ? '' : '−'
+  const kind = isRefund ? 'İade' : isIncome ? 'Gelir' : isXfer ? 'Transfer' : 'Gider'
+  const rows: [string, ReactNode][] = [
+    ['Tarih', formatDate(tx.date, 'd MMMM yyyy, EEEE')],
+  ]
+  if (account) rows.push([isXfer ? 'Gönderen' : 'Hesap', account.name])
+  if (isXfer && toAccount) rows.push(['Alan', toAccount.name])
+  if (cat) rows.push(['Kategori', (tx.categorySplits?.length ?? 0) > 1 ? `${cat.name} +${tx.categorySplits!.length - 1}` : cat.name])
+  if (recipient) rows.push(['Alıcı', recipient.name])
+  if (family) rows.push(['Kişi', family.name])
+  if (tx.isInstallment) rows.push(['Taksit', installmentLabel(tx, purchaseTotal)])
+  if (tx.tags?.length) rows.push(['Etiketler', tx.tags.map(t => `#${t}`).join(' ')])
+  if (tx.notes) rows.push(['Not', <span key="n" className="whitespace-pre-wrap">{tx.notes}</span>])
+  return (
+    <div className="mx-1 mb-1 rounded-xl border border-border bg-muted/30 px-3 py-3" data-testid="tx-summary">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-xs font-medium text-muted-foreground">{kind}</span>
+        <span className={[
+          'text-lg font-semibold tabular-nums',
+          isIncome || isRefund ? 'text-green-600' : isXfer ? 'text-foreground/70' : 'text-foreground',
+        ].join(' ')}>
+          {sign}{formatCurrency(Math.abs(tx.amount), tx.currency)}
+        </span>
+      </div>
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="text-foreground text-right min-w-0 break-words">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
 // ── CARDS row (compact minimal) ───────────────────────────────────────────
 const CardTxRow = memo(function CardTxRow({
-  tx, cat, account, crossWs, recipient, family, showAccount, projected, future, openModal, removeTx, focusCategoryIds, focused, mobile, purchaseTotal, hideTags,
+  tx, cat, account, toAccount, crossWs, recipient, family, showAccount, projected, future, openModal, removeTx, focusCategoryIds, focused, mobile, purchaseTotal, hideTags,
 }: {
+  /** Transferin alan hesabı (özet sayfasında gösterilir) */
+  toAccount?: Account
   /** Sıkı liste (detay sayfaları): etiket rozetleri gösterilmez. */
   hideTags?: boolean
   tx: Transaction
@@ -1133,9 +1198,10 @@ const CardTxRow = memo(function CardTxRow({
 
   const hasSubline = metaItems.length > 0
 
-  // Mobilde satırın kendisi düzenlemeyi açar; içteki bağlantılar (kategori,
-  // hesap) kendi tıklamalarını zaten durduruyor.
-  const openEdit = () => openModal('edit-transaction', projected ? { id: tx.id, plannedTx: tx } : { id: tx.id })
+  // Mobilde satırın kendisi özet sayfasını açar (düzenleme oradan); içteki
+  // bağlantılar (kategori, hesap) kendi tıklamalarını zaten durduruyor.
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const openEdit = () => setSheetOpen(true)
   return (
     <div
       {...(mobile ? {
@@ -1215,7 +1281,13 @@ const CardTxRow = memo(function CardTxRow({
       </div>
 
       {/* Actions — mobilde "⋯" sayfası, masaüstünde satır üstünde hover düğmeleri */}
-      {mobile && <MobileRowActions tx={tx} projected={projected} openModal={openModal} removeTx={removeTx} />}
+      {mobile && (
+        <MobileRowActions
+          tx={tx} projected={projected} openModal={openModal} removeTx={removeTx}
+          open={sheetOpen} setOpen={setSheetOpen}
+          summary={<TxSummary tx={tx} account={account} toAccount={toAccount} cat={cat} recipient={recipient} family={family} purchaseTotal={purchaseTotal} />}
+        />
+      )}
       <div className={`row-actions items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity ${mobile ? 'hidden' : 'flex'}`}>
         {projected ? (
           <button
@@ -1308,6 +1380,11 @@ interface Props {
    *  Açıklama, Hesap, Kategori, Tutar. Marka/alıcı ikonu var; etiket rozeti,
    *  alt satır ve gün başlığı yok. Mobilde kart düzeni değişmez. */
   dense?: boolean
+  /** Tam sayfa liste (İşlemler, hesap/kişi/kategori/bütçe/etiket/abonelik
+   *  detayı). Telefonda liste kendi kutusunda değil, sayfayla birlikte kayar
+   *  (kullanıcı geri bildirimi, Ara 2026: kutu içinde kaydırma sıkışık
+   *  görünüyordu). Pencere/panel içindeki listeler vermez. */
+  pageScroll?: boolean
 }
 
 export function TransactionList({
@@ -1330,6 +1407,7 @@ export function TransactionList({
   framed = true,
   tableStyle: tableStyleProp,
   dense = false,
+  pageScroll = false,
 }: Props) {
   // Uygulama genelinde TEK işlem listesi: masaüstünde çerçeveli tablo, stil
   // kullanıcının seçtiği Ekstre / Liste (İşlemler ve hesap detayıyla aynı).
@@ -1525,25 +1603,62 @@ export function TransactionList({
     else setStmtCols(moveColumn(stmtCols, from as StmtCol, to as StmtCol, after))
   }, [altVariant, twoCols, stmtCols, setTwoCols, setStmtCols])
   const resetAlt = useCallback(() => (altVariant === 'twoLine' ? setTwoCols(null) : setStmtCols(null)), [altVariant, setTwoCols, setStmtCols])
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual; derleyici bu bileşeni atlar, bilinen ve zararsız
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => parentRef.current,
-    estimateSize: i => {
+  // Telefonda tam sayfa liste pencereyle kayar: sanal satırlar pencere
+  // kaydırmasına göre hesaplanır, listenin sayfadaki yeri (scrollMargin)
+  // ölçülür. Masaüstü ve panel içi listeler kendi kutusunda kalır.
+  const winMode = pageScroll && view === 'cards'
+  const listRef = useRef<HTMLDivElement>(null)
+  const [scrollMargin, setScrollMargin] = useState(0)
+  useEffect(() => {
+    const el = listRef.current
+    if (!winMode || !el) return
+    // ResizeObserver ilk gözlemde de çağrılır; liste üstündeki içerik (özet,
+    // filtreler) boy değiştirince yer yeniden ölçülür.
+    const measure = () => setScrollMargin(Math.round(el.getBoundingClientRect().top + window.scrollY))
+    const ro = new ResizeObserver(measure)
+    ro.observe(document.body)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [winMode])
+  const estimateSize = (i: number) => {
       const r = rows[i]
       if (r.kind === 'section') return 44
       if (r.kind === 'header')  return 52
       if (r.compact)            return 34
       if (dense && view === 'table') return 37
       return view === 'table' ? 64 : isMobile ? 64 : 60
-    },
-    overscan: 12,
-    getItemKey: i => {
+  }
+  const getItemKey = (i: number) => {
       const r = rows[i]
       if (r.kind === 'section') return `s:${r.id}`
       return r.kind === 'header' ? `h:${r.future ? 'f' : 'p'}:${r.date}` : `t:${r.tx.id}`
-    },
+  }
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual; derleyici bu bileşeni atlar, bilinen ve zararsız
+  const boxVirtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize,
+    overscan: 12,
+    getItemKey,
+    enabled: !winMode,
   })
+  const windowVirtualizer = useWindowVirtualizer({
+    count: rows.length,
+    estimateSize,
+    overscan: 12,
+    getItemKey,
+    scrollMargin,
+    enabled: winMode,
+    // Pencere kaydırmasında flushSync, React render'ı sürerken çağrılıp konsola
+    // uyarı düşüyordu; olağan zamanlama yeterli.
+    useFlushSync: false,
+  })
+  // Kullanılan yöntemler (getVirtualItems, getTotalSize, measureElement,
+  // scrollToIndex) iki türde aynı imzayı taşır.
+  const virtualizer = (winMode ? windowVirtualizer : boxVirtualizer) as unknown as typeof boxVirtualizer
+  // Pencere modunda satır başlangıcı sayfanın tepesinden ölçülür; liste
+  // içindeki konuma çevirmek için listenin yeri çıkarılır.
+  const startOffset = winMode ? scrollMargin : 0
 
   const scrollToRow = useCallback((i: number) => {
     // Liste sayfada aşağıda kalmış olabilir (hesap özeti üstte): önce listeyi
@@ -1739,7 +1854,7 @@ export function TransactionList({
 
   // ── CARDS layout (compact minimal) ────────────────────────────────────────
   return (
-    <div ref={parentRef} className={`${heightClass} overflow-y-auto ${framed ? 'frame-scroll rounded-3xl border border-border bg-card' : ''}`}>
+    <div ref={parentRef} className={`${winMode ? '' : `${heightClass} overflow-y-auto`} ${framed ? 'frame-scroll rounded-3xl border border-border bg-card' : ''}`}>
       {/* Özet şeridi (gelir/gider/transfer) tablo düzeninde sütun başlığının
           üstünde duruyor; kart düzeninde listenin başında kalır — mobilde de
           dönemin toplamları görünsün diye. */}
@@ -1747,7 +1862,7 @@ export function TransactionList({
       {/* Mobilde alt menü (56px + güvenli alan) ve hızlı ekleme düğmesi listenin
           üstünde durur; son satırlar onların altında kalmasın. */}
       <div className={framed ? 'px-2 py-2' : 'px-4 py-2 pb-28 lg:pb-2'}>
-        <div style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
+        <div ref={listRef} style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
           {virtualItems.map(vi => {
             const row = rows[vi.index]
             return (
@@ -1755,7 +1870,7 @@ export function TransactionList({
                 key={vi.key}
                 data-index={vi.index}
                 ref={virtualizer.measureElement}
-                style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}
+                style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start - startOffset}px)` }}
               >
                 {row.kind === 'section' ? (
                   <SectionBanner id={row.id} count={row.count} topClass={row.first ? 'pt-1' : 'pt-5'} hidden={row.hidden} expanded={showAllFuture} onToggle={toggleAllFuture} />
@@ -1768,6 +1883,7 @@ export function TransactionList({
                     future={row.future}
                     cat={catFor(row.tx)}
                     account={accById.get(row.tx.accountId)}
+                    toAccount={row.tx.toAccountId ? accById.get(row.tx.toAccountId) : undefined}
                     crossWs={crossWsPeers.get(row.tx.id)}
                     focused={focusedTxId === row.tx.id}
                     recipient={row.tx.recipientId ? personById.get(row.tx.recipientId) : undefined}

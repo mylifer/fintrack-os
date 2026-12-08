@@ -405,6 +405,7 @@ export default function CategoryDetailClient({ id }: Props) {
         <TransactionList
           dense
           heightClass="h-[calc(100dvh-160px)]"
+          pageScroll
           transactions={listTxs}
           projectedIds={projectedIds}
           focusCategoryIds={descendantIds}

@@ -47,8 +47,9 @@ test('telefonda işlem listesi: tutar ekranda, satır dokunulabilir, satır işl
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow, 'yatay taşma').toBeLessThanOrEqual(0)
 
-  // 3) Satıra dokunmak düzenlemeyi açar
+  // 3) Satıra dokunmak önce özeti açar, Düzenle düzenlemeyi açar
   await row.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Düzenle', exact: true }).click()
   const edit = page.getByRole('dialog').filter({ has: page.getByPlaceholder('Migros, Maaş, Kira...') })
   await expect(edit.getByPlaceholder('Migros, Maaş, Kira...')).toHaveValue('Kahveci Zeynep')
   await edit.getByRole('button', { name: 'Kapat' }).first().click()
