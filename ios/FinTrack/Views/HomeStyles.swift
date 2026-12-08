@@ -60,7 +60,7 @@ struct PressStyle: ButtonStyle {
 // MARK: - Hızlı işlemler
 
 /// Yuvarlak hızlı işlem düğmeleri: Ekle, Transfer, Öde, Daha fazla.
-struct QuickActions: View {
+struct HomeQuickActions: View {
     @Environment(Router.self) private var router
     /// Koyu zeminde yarı saydam (Katmanlı)
     var glass = false
@@ -324,7 +324,7 @@ struct AiryHome: View {
             .padding(.horizontal, 20).padding(.bottom, 14)
             .reveal()
             CardStrip().reveal(delay: 0.05)
-            QuickActions().padding(.top, 22).reveal(delay: 0.1)
+            HomeQuickActions().padding(.top, 22).reveal(delay: 0.1)
             monthCard.padding(.horizontal, 16).padding(.top, 22).reveal(delay: 0.15)
             RecentSection(editing: $editing).padding(.horizontal, 16).padding(.top, 28).reveal(delay: 0.2)
             AttentionList(chips: true).padding(.horizontal, 16).padding(.top, 28).reveal(delay: 0.25)
@@ -562,7 +562,7 @@ struct LayeredHome: View {
             .padding(.top, 8)
             .reveal()
 
-            QuickActions(glass: true).padding(.top, 24).reveal(delay: 0.08)
+            HomeQuickActions(glass: true).padding(.top, 24).reveal(delay: 0.08)
             CardStrip(includeTotal: false).padding(.top, 24).reveal(delay: 0.14)
 
             VStack(alignment: .leading, spacing: 0) {
