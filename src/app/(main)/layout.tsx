@@ -5,9 +5,7 @@ import { MobileNav }    from '@/components/layout/MobileNav'
 import { MobileTopBar } from '@/components/layout/MobileTopBar'
 import { PushReminderSync } from '@/components/pwa/PushReminderSync'
 import { DataProvider } from '@/components/layout/DataProvider'
-import { TransactionFormModal } from '@/components/transactions/TransactionFormModal'
-import { RefundModal } from '@/components/transactions/RefundModal'
-import { ReconcileBalanceModal } from '@/components/accounts/ReconcileBalanceModal'
+import dynamic from 'next/dynamic'
 import { UndoToaster } from '@/components/layout/UndoToaster'
 import { SyncStatusBanner } from '@/components/layout/SyncStatusBanner'
 import { useUIStore } from '@/store'
@@ -15,6 +13,12 @@ import { AppLockGate } from '@/components/layout/AppLockGate'
 import { PrivacyProvider } from '@/components/layout/PrivacyToggle'
 import { PrintSupport } from '@/components/layout/PrintSupport'
 import { CommandPalette } from '@/components/layout/command-palette/CommandPalette'
+
+// Pencereler yalnız açılınca yüklenir: işlem formu ağacı (~30 KB gz) ve
+// iade/mutabakat pencereleri her sayfanın açılış paketinden çıktı.
+const TransactionFormModal  = dynamic(() => import('@/components/transactions/TransactionFormModal').then(m => m.TransactionFormModal), { ssr: false })
+const RefundModal           = dynamic(() => import('@/components/transactions/RefundModal').then(m => m.RefundModal), { ssr: false })
+const ReconcileBalanceModal = dynamic(() => import('@/components/accounts/ReconcileBalanceModal').then(m => m.ReconcileBalanceModal), { ssr: false })
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   // Atomic selectors — avoid re-rendering the layout on unrelated UI changes
