@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inflationBetween, periodChange, toMoneyOf, toTodayMoney, tufeIndex, TUFE_FIRST, TUFE_LAST, TUFE_LAST_LABEL } from './index'
+import { inflationBetween, periodChange, toMoneyOf, toTodayMoney, tufeIndex, TUFE_FIRST, TUFE_LAST, tufeLastLabel } from './index'
 import { TUFE_MONTHLY_PCT } from './tufe-data'
 
 describe('TÜFE verisi', () => {
@@ -33,7 +33,7 @@ describe('bugünün parası', () => {
     expect(toMoneyOf(100, '2025-11-01', '2026-11-30')!).toBeCloseTo(130.08, 0)
   })
   it('etiket', () => {
-    expect(TUFE_LAST_LABEL).toMatch(/^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+ \d{4}$/)
+    expect(tufeLastLabel()).toMatch(/^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+ \d{4}$/)
   })
 })
 

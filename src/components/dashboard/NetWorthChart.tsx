@@ -17,7 +17,7 @@ import {
   makePriceAt, readHistCache, seriesKeyOf, HIST_CACHE_KEY, type PricePoint,
 } from '@/lib/utils/price-history'
 import type { NWTxItem } from './_NetWorthChart'
-import { TUFE_LAST_LABEL } from '@/lib/inflation'
+import { tufeLastLabel } from '@/lib/inflation'
 import { buildChartPoints } from './nw-series'
 
 const Chart = dynamic(() => import('./_NetWorthChart'), {
@@ -455,7 +455,7 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 pb-4 text-xs text-muted-foreground" data-testid="nw-legend">
                 <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-primary" />Net varlık</span>
                 <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-muted-foreground/60" />Bugünün parasıyla</span>
-                <span>TÜFE {TUFE_LAST_LABEL}&apos;a kadar</span>
+                <span>TÜFE {tufeLastLabel()}&apos;a kadar</span>
               </div>
             )}
           </>

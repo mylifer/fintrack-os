@@ -120,6 +120,7 @@ function retryAfter(c: Counter, elapsed: number, { limit, windowMs }: RateLimitR
      istemcide (localStorage / person.url) kalıcı, tekrar sormaz. İlk açılışta
      yüzlerce yeni alıcısı olan bir kullanıcı birkaç dakikaya yayılır — 429
      alan isim önbelleğe yazılmaz, sonraki oturumda yeniden denenir.
+   - /api/tufe: lib/inflation/refresh — yalnız yeni ay eksikken, 6 saatte 1.
    Birden çok sekme aynı kullanıcı anahtarını paylaşır; sınırlar bunu da
    karşılayacak kadar yüksek. */
 const MINUTE = 60_000
@@ -131,7 +132,7 @@ export const RATE_LIMITS = {
   history:    { limit: 240, windowMs: MINUTE },
   brandLogo:  { limit: 60,  windowMs: MINUTE },
   cspReport:  { limit: 30,  windowMs: MINUTE },
-  pushTest:   { limit: 5,   windowMs: MINUTE },
+  tufe:       { limit: 10,  windowMs: MINUTE },
   favicon:    { limit: 600, windowMs: MINUTE },
 } as const satisfies Record<string, RateLimitRule>
 
