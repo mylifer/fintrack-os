@@ -4,8 +4,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { useInvestmentsView } from '@/components/layout/InvestmentsViewProvider'
 import { INVESTMENTS_VIEWS, type InvestmentsView } from '@/lib/investments-view'
 
-/* Ayarlar > Yatırım Görünümü — kenar çubuğu varyantı kartıyla aynı kalıp
-   (AppearanceSettings): mini önizleme + etiket + açıklama, seçim anında
+/* Ayarlar > Yatırım Görünümü — mini önizleme + etiket + açıklama, seçim anında
    uygulanır ve çereze yazılır. Yatırımlar sayfasındaki segment seçici ile
    aynı tercihi paylaşır. */
 

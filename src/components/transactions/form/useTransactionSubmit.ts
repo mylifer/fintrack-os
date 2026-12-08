@@ -1,6 +1,6 @@
 import { useAccountStore, useTransactionStore, usePeopleStore, useDebtStore, useRecurringStore, useWorkspaceStore } from '@/store'
 import { parseCurrencyInput } from '@/lib/utils/currency'
-import { splitInstallments } from '@/lib/utils/money'
+import { splitInstallments, toMinor } from '@/lib/utils/money'
 import { toBaseTry, baseAmount } from '@/lib/utils/fx'
 import { DEBT_COLLECTION_ICON, isDebtCollectionTx } from '@/lib/utils/calculations'
 import { INTEREST_TAX_SUFFIX, interestTaxId, type splitInterest } from '@/lib/utils/interest-tax'
@@ -11,7 +11,7 @@ import { withCurrentAmount } from '@/lib/utils/recurring-amount'
 import { today } from '@/lib/utils/date'
 import type { Transaction, TransactionType, CurrencyCode, RecurringTransaction, Category, CategorySplit, Account, Debt } from '@/types'
 import {
-  rememberAddedDate, toAmountStr, validateTransactionForm,
+  rememberAddedDate, rememberLastAccount, toAmountStr, validateTransactionForm,
   type Tab, type TxForm, type RecForm,
 } from './form-model'
 import type { TransactionFormState } from './useTransactionFormState'
@@ -185,6 +185,7 @@ export function useTransactionSubmit({
         await useTransactionStore.getState().addCrossWorkspaceTransfer(input)
       }
       rememberAddedDate(form.date)
+      if (!editingTx) rememberLastAccount(form.accountId)
       closeModal()
     } catch (err) {
       console.error('[transaction:cross-workspace-transfer]', err)
@@ -221,7 +222,11 @@ export function useTransactionSubmit({
     const currency = (account?.currency ?? editingTx?.currency ?? 'TRY') as CurrencyCode
     // Debts are TRY-denominated → all debt paidAmount math uses the base value,
     // never the raw account-currency amount (M4).
-    const amountTry = toBaseTry(amount, currency)
+    // Düzenlemede tutar ve para birimi aynıysa eski TL değeri korunur: yalnız
+    // açıklaması düzeltilen dövizli borç ödemesi bugünkü kurla borcu kaydırmasın.
+    const sameMoney = !!editingTx && editingTx.currency === currency
+      && toMinor(Math.abs(editingTx.amount)) === toMinor(Math.abs(amount))
+    const amountTry = sameMoney && editingTx ? Math.abs(baseAmount(editingTx)) : toBaseTry(amount, currency)
     const now      = new Date().toISOString()
     const cleanTags = dedupeTags(form.tags)
 
@@ -447,6 +452,7 @@ export function useTransactionSubmit({
         })
       }
       rememberAddedDate(formData.date)
+      rememberLastAccount(formData.accountId)
       const isDebtPay = (tab === 'transfer' || tab === 'income') && form.isDebtPayment && !!formData.debtId
       if (isDebtPay && formData.debtId) {
         await useDebtStore.getState().recordPayment(formData.debtId, amountTry)

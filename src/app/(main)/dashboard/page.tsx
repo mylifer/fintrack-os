@@ -330,7 +330,12 @@ export default function DashboardPage() {
     () => [...transactions].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, 8),
     [transactions],
   )
-  const budgets = useMemo(() => getBudgets(selectedPeriod, reportTxs).slice(0, 5), [selectedPeriod, reportTxs, getBudgets])
+  // Bütçeler geç yüklenince de yeniden hesaplanır (store'daki liste bağımlılıkta)
+  const budgetRows = useBudgetStore(s => s.budgets)
+  const budgets = useMemo(
+    () => { void budgetRows; return getBudgets(selectedPeriod, reportTxs).slice(0, 5) },
+    [selectedPeriod, reportTxs, getBudgets, budgetRows],
+  )
   // Vadesi yakın olan üstte; vadesiz borçlar listenin sonunda
   const activeDebts = getActive()
     .sort((a, b) => (a.dueDate ?? '9999-12-31').localeCompare(b.dueDate ?? '9999-12-31'))
@@ -367,7 +372,7 @@ export default function DashboardPage() {
   return (
     <div className="hidden lg:contents">
       <MonthRecap />
-      <Header title="Dashboard" action={{ label: 'İşlem Ekle', onClick: () => openModal('add-transaction') }} />
+      <Header title="Ana Sayfa" action={{ label: 'İşlem Ekle', onClick: () => openModal('add-transaction') }} />
       <PeriodTabs
         rightSlot={<FundGainToggle />}
         // Özel aralık açıkken gezinti bir şeyi değiştirmez → gizlenir

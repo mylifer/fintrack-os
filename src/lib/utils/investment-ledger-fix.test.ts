@@ -48,7 +48,8 @@ describe('rateOn', () => {
   ]
   it('o günün kuru', () => expect(rateOn(pts, '2026-03-10')).toBe(38.5))
   it('hafta sonu → önceki son kapanış', () => expect(rateOn(pts, '2026-03-08')).toBe(37))
-  it('seri işlemden sonra başlıyorsa ilk nokta', () => expect(rateOn(pts, '2026-03-01')).toBe(37))
+  it('seri işlemden en fazla 7 gün sonra başlıyorsa ilk nokta', () => expect(rateOn(pts, '2026-03-01')).toBe(37))
+  it('seri çok sonra başlıyorsa kur yok (başka dönemin kuru yazılmaz)', () => expect(rateOn(pts, '2026-01-10')).toBeNull())
   it('boş seri → null', () => expect(rateOn([], '2026-03-10')).toBeNull())
 })
 

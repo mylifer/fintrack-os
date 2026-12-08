@@ -27,6 +27,14 @@ begin
     if has_table_privilege('anon', r.oid, 'select') or has_table_privilege('anon', r.oid, 'insert') then
       raise exception 'anon (girişsiz) erişebiliyor: public.%', r.relname;
     end if;
+    -- İki adımlı giriş: her veri tablosunda kısıtlayıcı MFA politikası (0034).
+    -- error_logs bilerek hariç (giriş ekranı hataları aal1'de yazılır).
+    if r.relname <> 'error_logs' and not exists (
+      select 1 from pg_policy p where p.polrelid = r.oid and not p.polpermissive
+        and pg_get_expr(p.polqual, p.polrelid) like '%mfa_satisfied%'
+    ) then
+      raise exception 'iki adımlı giriş (MFA) politikası eksik: public.%', r.relname;
+    end if;
   end loop;
 end $$;
 

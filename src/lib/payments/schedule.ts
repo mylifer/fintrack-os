@@ -366,7 +366,8 @@ export interface PaymentRow {
   timing: PaymentTiming
   paidAmount: number
   paidDate: string | null
-  paidVia: 'manual' | 'detected' | null
+  /** prior: borç eklenirken girilen "ödenen" tutardan sayıldı (işlem yok). */
+  paidVia: 'manual' | 'detected' | 'prior' | null
   /** Elle bağlanmış ya da otomatik tespit edilen ödeme işlemleri. */
   transactionIds: string[]
   /** Kalan ödenecek (açık/kısmi satırlarda; diğerlerinde 0). */
@@ -452,6 +453,21 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
     // başlangıcından yürümek için gezinti aralığın başından ÖNCE başlayabilir.
     let consumed = 0
     const walkFrom = from < target.startMonth ? from : target.startMonth
+    // Borç: kayıtta "ödenmiş" görünen ama hiçbir ödeme işlemine dayanmayan tutar
+    // (borç eklenirken girilen "ödenen" — uygulamadan önce yapılmış taksitler).
+    // En eski aylardan başlayarak o ayları kapatır; yoksa önceden ödenmiş
+    // taksitler "Gecikti" görünüyordu. Takip başlangıcından önceki taksitler
+    // (ilk taksit … startMonth-1) bu tutardan önce düşülür.
+    let prior = 0
+    if (target.kind === 'debt' && target.debt) {
+      const viaTx = sumBy(candidates, t => Math.abs(paymentValue(target, t)))
+      prior = Math.max(0, roundMoney(target.debt.paidAmount - viaTx))
+      const first = monthOf(target.debt.startDate)
+      if (target.defaultAmount && first < target.startMonth) {
+        const before = monthKeys(first, shiftMonth(target.startMonth, -1)).length
+        prior = Math.max(0, roundMoney(prior - before * target.defaultAmount))
+      }
+    }
 
     for (const month of monthKeys(walkFrom, to)) {
       const occ = occBy.get(occKey(target.kind, target.id, month)) ?? null
@@ -505,6 +521,19 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
         state = amount === null || detectedSum >= amount ? 'paid' : 'partial'
       } else {
         state = amount === 0 ? 'clear' : 'open'
+      }
+
+      if (prior > 0 && tracked && !occ?.status && amount !== null && (state === 'open' || state === 'partial')) {
+        const apply = Math.min(prior, Math.max(0, roundMoney(amount - paidAmount)))
+        if (apply > 0) {
+          prior = roundMoney(prior - apply)
+          paidAmount = roundMoney(paidAmount + apply)
+          // Tamamı uygulama öncesi ödemeyle kapanan ay satır üretmez (işlemi
+          // yok, gösterecek bir şey yok); kısmen kapanan ay kalanıyla görünür.
+          const onlyPrior = paidVia === null
+          paidVia = paidVia ?? 'prior'
+          state = paidAmount >= amount ? (onlyPrior ? 'clear' : 'paid') : 'partial'
+        }
       }
 
       let remaining = isActionable({ state }) && amount !== null

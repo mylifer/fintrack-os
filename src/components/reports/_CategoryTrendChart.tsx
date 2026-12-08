@@ -45,7 +45,7 @@ export function CategoryTrendChartInner({ data, color }: { data: CategoryTrendPo
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="label"
-            tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+            tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
             axisLine={false}
             tickLine={false}
           />
@@ -55,7 +55,7 @@ export function CategoryTrendChartInner({ data, color }: { data: CategoryTrendPo
                taban korunur, negatifte alt sınır genişler. */
             domain={[(dataMin: number) => Math.min(0, dataMin), 'auto']}
             tickFormatter={v => formatAxisCompact(v as number)}
-            tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+            tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
             axisLine={false}
             tickLine={false}
             width={60}

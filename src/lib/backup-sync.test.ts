@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
    tabloyu outbox üzerinden değiştirir. Testler kararı (hangi op'lar) sabitler.
 ──────────────────────────────────────────────────────────────────────── */
 
-type Row = { id: string; deleted_at?: string | null }
+type Row = { id: string; deleted_at?: string | null; workspaceId?: string }
 
 const tables = {
   paymentPlans:       { rows: [] as Row[], toArray: async () => tables.paymentPlans.rows },
@@ -21,11 +21,13 @@ const batches: unknown[][] = []
 
 vi.mock('@/lib/db', () => ({ db: tables }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+const memberOf: string[] = []
+vi.mock('@/lib/workspace-context', () => ({ getMemberWorkspaceIds: () => memberOf }))
 vi.mock('@/lib/sync/engine', () => ({
   localBatch: async (ops: unknown[]) => { batches.push(ops) },
 }))
 
-const { replaceOutboxTables } = await import('./backup-sync')
+const { replaceOutboxTables, stampForRestore } = await import('./backup-sync')
 
 const base = {
   accounts: [], transactions: [], categories: [], budgets: [], debts: [],
@@ -34,6 +36,7 @@ const base = {
 
 beforeEach(() => {
   batches.length = 0
+  memberOf.length = 0
   tables.paymentPlans.rows = []
   tables.paymentOccurrences.rows = []
   tables.savingsGoals.rows = []
@@ -119,5 +122,23 @@ describe('dış ikon adresleri (F6)', () => {
       ['patch', 'transaction_rules', 'r-gone'],
       ['upsert', 'transaction_rules', 'r-keep'],
     ])
+  })
+})
+
+describe('geri yükleme — öteki cihazlar ve paylaşılan alanlar', () => {
+  it('üyesi olduğum paylaşılan alanın kayıtları "yedekte yok" diye silinmez', async () => {
+    memberOf.push('ws-aile')
+    tables.paymentPlans.rows = [{ id: 'p-mine' }, { id: 'p-aile', workspaceId: 'ws-aile' }]
+    await replaceOutboxTables({ ...base, paymentPlans: [] as never })
+    const ops = batches[0] as Array<Record<string, unknown>>
+    expect(ops.filter(o => o.kind === 'patch').map(o => o.id)).toEqual(['p-mine'])
+  })
+
+  it('geri yüklenen her satır geri yükleme anıyla damgalanır', () => {
+    const ts = '2026-12-05T10:00:00.000Z'
+    const out = stampForRestore({ ...base, accounts: [{ id: 'a', updatedAt: '2026-12-01T00:00:00.000Z' }] as never, paymentPlans: [{ id: 'p' }] as never }, ts)
+    expect((out.accounts[0] as unknown as { updatedAt: string }).updatedAt).toBe(ts)
+    expect((out.paymentPlans![0] as unknown as { updatedAt: string }).updatedAt).toBe(ts)
+    expect(out.transactions).toEqual([])
   })
 })

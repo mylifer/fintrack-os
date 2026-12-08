@@ -540,6 +540,15 @@ function isMissingUpdatedAtColumn(error: { code?: string; message: string }): bo
 // Postgres "relation does not exist".
 const tablesMissingInCloud = new Set<string>()
 
+/** Ağ kesintisi / sunucu hatası: kaydın kendisinde sorun yok, deneme bütçesinden
+ *  düşülmez. Eskiden internetsiz ~7 dakika tüm kuyruğu dead-letter'a atıyor ve
+ *  bağlantı gelince eşitleme kendiliğinden sürmüyordu. */
+export function isTransientError(error: { code?: string; message?: string }, status?: number): boolean {
+  if (status !== undefined && (status === 0 || status >= 500 || status === 408 || status === 429)) return true
+  if (error.code) return false // PostgREST/Postgres kodu: gerçek (kalıcı olabilir) hata
+  return /fetch|network|load failed|timeout|timed out|abort|offline|ECONN|ENOTFOUND/i.test(error.message ?? '')
+}
+
 function isMissingTable(error: { code?: string; message: string }): boolean {
   return error.code === 'PGRST205' || error.code === '42P01'
 }
@@ -598,14 +607,14 @@ export async function flushOutbox(): Promise<void> {
         // olan eski satırlar da kendiliğinden düzelsin — bkz. sync/sanitize.ts.
         const payload: Record<string, unknown> = sanitizeIdRefs({ ...e.snapshot, user_id: userId })
         if (tablesWithoutUpdatedAt.has(e.table)) delete payload.updatedAt
-        let { error } = await supabase.from(e.table).upsert(payload, { onConflict: 'id' })
+        let { error, status } = await supabase.from(e.table).upsert(payload, { onConflict: 'id' })
         // Geçiş güvenliği: 0016 uygulanmadan bu istemci yayına girdiyse tabloda
         // "updatedAt" sütunu yoktur ve PostgREST tüm yazmayı reddeder (PGRST204).
         // Alan atılıp aynı yazma tekrarlanır; tablo bu oturum için işaretlenir.
         if (error && isMissingUpdatedAtColumn(error)) {
           tablesWithoutUpdatedAt.add(e.table)
           delete payload.updatedAt
-          ;({ error } = await supabase.from(e.table).upsert(payload, { onConflict: 'id' }))
+          ;({ error, status } = await supabase.from(e.table).upsert(payload, { onConflict: 'id' }))
         }
 
         // Sürüm kapısı: push AĞ üzerinden sürerken kullanıcı aynı kaydı
@@ -631,6 +640,11 @@ export async function flushOutbox(): Promise<void> {
 
         if (error) {
           failed++
+          if (isTransientError(error, status)) {
+            // Bağlantı yok: sayaç artmaz, geri çekilip (backoff) tekrar denenir.
+            if (!stale) await db._outbox.update(e.id, { lastError: error.message, updatedAt: now() })
+            continue
+          }
           const attempts = e.attempts + 1
           if (attempts >= MAX_ATTEMPTS) {
             console.error(`[sync:dead-letter] ${e.table}/${e.entityId} giving up after ${attempts} attempts:`, error.message)
@@ -756,7 +770,8 @@ export async function guardUserSwitch(): Promise<void> {
 /** Wire up automatic draining: flush now + whenever connectivity returns. */
 export function startAutoSync(): void {
   if (typeof window === 'undefined') return
-  window.addEventListener('online', () => { failStreak = 0; void flushOutbox() })
+  // Bağlantı gelince takılı kalmış girdiler de yeniden denenir.
+  window.addEventListener('online', () => { void retryDeadLetters() })
   void retryDeadLetters()
 }
 
