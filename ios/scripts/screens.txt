@@ -33,3 +33,7 @@
 31-arama|-searchsheet -q gar
 32-yatirim-yil|-page investments -investyear
 33-hesap-listesi-koyu|-page accounts
+34-ana-sayfa-widget|-homestyle widgets
+35-ana-sayfa-katmanli|-homestyle layered
+36-ana-sayfa-katmanli-alt|-homestyle layered -homecharts
+37-ana-sayfa-widget-koyu|-homestyle widgets

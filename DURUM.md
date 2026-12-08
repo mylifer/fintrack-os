@@ -405,6 +405,14 @@ günlük resmî fiyat olduğu için zaten aynı, hisse/kripto ortak kayıtta de�
 Sebep: kullanıcı web ile telefonun net varlığı "kuruşu kuruşuna" tutsun istedi
 (Kapalıçarşı fiyatı dakika dakika değiştiği için ~1.000 TL fark çıkıyordu).
 
+**iOS ana sayfa: üç görünüm (8 Ara 2026)** — Kullanıcı ana sayfayı "web gibi"
+buldu, Revolut benzeri ferah ve hareketli istedi. Üç yön gösterildi
+(`docs/design/ios-anasayfa-demolar.html`); üçünü de beğendi ve Ayarlar →
+Görünüm → Ana sayfa'dan seçilebilmesini istedi. Ferah (varsayılan), Widget,
+Katmanlı (`ios/FinTrack/Views/HomeStyles.swift`). Üçünde de üst kart şeridi
+korunur, son işlemler Dikkat'in üstündedir, gelecek tarihliler kutuyla açılır.
+Yalnız iOS; web ana sayfası değişmedi.
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 
