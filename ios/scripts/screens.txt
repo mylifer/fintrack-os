@@ -1,14 +1,14 @@
 # CI ekran görüntüleri: ad|başlatma argümanları (-demo her zaman eklenir)
-# Sekmeler: -tab home|transactions|budgets|payments · Menü sayfası: -page <MenuPage> · Menü: -menu
+# Sekmeler: -tab home|transactions|budgets|investments · Menü sayfası: -page <MenuPage> · Menü: -menu
 01-ana-sayfa|
 02-islemler|-tab transactions
 03-butce|-tab budgets
-04-odemeler|-tab payments
+04-odemeler|-page payments
 05-menu|-menu
 06-hesaplar|-page accounts
 07-hesap-detay|-page accounts -account acc-bank
 08-kart-detay|-page accounts -account acc-card
-09-yatirimlar|-page investments
+09-yatirimlar|-tab investments
 10-hizli-ekle|-quickadd
 11-tahmin|-page forecast
 12-ayarlar|-settings

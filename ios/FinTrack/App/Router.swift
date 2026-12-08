@@ -5,7 +5,22 @@ import FinTrackCore
 enum MenuPage: String, Hashable, CaseIterable {
     case accounts, debts, categories, tags, people
     case investments, reports, monthly, statistics, forecast
-    case goals, recurring, subscriptions, cardCalendar
+    case goals, recurring, subscriptions, cardCalendar, payments
+}
+
+/// Bir sekmenin gezinme yolu. Her sekmenin kendi kalıcı nesnesi var: NavigationStack
+/// bu nesneye bağlanır, Router'ın tamamına değil. Böylece bir sekmenin yolu değişince
+/// yalnız o sekme güncellenir; aynı yol yeniden yazılınca hiçbir şey olmaz (eskiden
+/// her çizimde yeni bir bağlama kuruluyordu, iç sayfa açılınca döngüye giriyordu).
+@MainActor
+@Observable
+final class TabPath {
+    private var stored = NavigationPath()
+    var path: NavigationPath {
+        get { stored }
+        set { if stored != newValue { stored = newValue } }
+    }
+    var count: Int { stored.count }
 }
 
 /// Eski Plan sekmesinin bölümleri — widget / Siri bağlantıları (fintrack://goals …) hâlâ bunları kullanır.
@@ -34,7 +49,10 @@ final class Router {
     /// Ayarlar sayfası (çekmecenin altından)
     var settingsOpen = Router.debugFlag("-settings")
     /// Her sekmenin kendi gezinme yolu — çekmeceden açılan sayfa bulunulan sekmenin üstüne gelir
-    var paths: [MainTabView.Tab: NavigationPath] = [:]
+    let stacks: [MainTabView.Tab: TabPath] = Dictionary(
+        uniqueKeysWithValues: MainTabView.Tab.allCases.map { ($0, TabPath()) })
+    /// Menü sekmesine dokununca sekme çubuğunun seçimi yeniden eşitlensin diye artar
+    var tabNudge = 0
     /// Çekmecede vurgulanan sayfa (sekme kökündeyken nil)
     private(set) var activePage: MenuPage?
     /// Menü aramasından "İşlemlerde ara": İşlemler sekmesi bu metinle açılır
@@ -55,18 +73,21 @@ final class Router {
     }
 
     /// Bulunulan sekmenin gezinme derinliği
-    var depth: Int { paths[tab]?.count ?? 0 }
+    var depth: Int { stacks[tab]?.count ?? 0 }
 
     /// Bulunulan sekmenin yığınına bir sayfa ekler
     func push<V: Hashable>(_ v: V) {
-        paths[tab, default: NavigationPath()].append(v)
+        if v as? MenuPage == .investments { select(.investments); return }
+        stacks[tab]?.path.append(v)
     }
 
     /// Çekmecedeki bir sayfayı bulunulan sekmede açar (yığın o sayfayla başlar).
     func openPage(_ p: MenuPage) {
+        // Yatırımlar artık alt sekme: sayfa olarak değil, sekmesine geçilir
+        if p == .investments { select(.investments); return }
         var path = NavigationPath()
         path.append(p)
-        paths[tab] = path
+        stacks[tab]?.path = path
         activePage = p
         menuOpen = false
         searchOpen = false
@@ -79,7 +100,7 @@ final class Router {
     func select(_ t: MainTabView.Tab) {
         menuOpen = false
         searchOpen = false
-        paths[t] = NavigationPath()
+        stacks[t]?.path = NavigationPath()
         activePage = nil
         tab = t
     }
@@ -147,8 +168,8 @@ final class Router {
         case "goals": openPlan(.goals)
         case "recurring": openPlan(.recurring)
         case "subscriptions": openPlan(.subscriptions)
-        case "payments": select(.payments)
-        case "investments": openPage(.investments)
+        case "payments": openPage(.payments)
+        case "investments": select(.investments)
         case "accounts": openPage(.accounts)
         case "transactions": select(.transactions)
         default: select(.home)

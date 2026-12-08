@@ -37,7 +37,7 @@ enum MenuCatalog {
                 MenuItem(label: "Kişiler", icon: "person.2", target: .page(.people)),
             ]),
             MenuGroup(title: "Analiz", items: [
-                MenuItem(label: "Yatırımlar", icon: "chart.line.uptrend.xyaxis", target: .page(.investments)),
+                MenuItem(label: "Yatırımlar", icon: "chart.line.uptrend.xyaxis", target: .tab(.investments)),
                 MenuItem(label: "Raporlar", icon: "chart.pie", target: .page(.reports)),
                 MenuItem(label: "Aylık Özet", icon: "calendar", target: .page(.monthly)),
                 MenuItem(label: "İstatistikler", icon: "chart.bar.xaxis", target: .page(.statistics)),
@@ -47,7 +47,7 @@ enum MenuCatalog {
                 MenuItem(label: "Bütçeler", icon: "chart.pie.fill", target: .tab(.budgets)),
                 MenuItem(label: "Hedefler", icon: "target", target: .page(.goals)),
                 MenuItem(label: "Borçlar", icon: "arrow.left.arrow.right", target: .page(.debts)),
-                MenuItem(label: "Ödeme Takibi", icon: "calendar.badge.checkmark", target: .tab(.payments),
+                MenuItem(label: "Ödeme Takibi", icon: "calendar.badge.checkmark", target: .page(.payments),
                          badge: model.derived?.paymentBadge ?? 0, danger: true),
                 MenuItem(label: "Kart Takvimi", icon: "creditcard", target: .page(.cardCalendar)),
                 MenuItem(label: "Tekrarlayan", icon: "arrow.triangle.2.circlepath", target: .page(.recurring),
@@ -417,6 +417,7 @@ struct MenuPageView: View {
         case .recurring: RecurringPage()
         case .subscriptions: SubscriptionsPage()
         case .cardCalendar: CardCalendarView()
+        case .payments: PaymentsView()
         }
     }
 }

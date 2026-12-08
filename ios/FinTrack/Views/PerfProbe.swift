@@ -145,15 +145,29 @@ final class PerfProbe: NSObject {
         sampler.start()
         // `-perfnav`: Menü'den sayfa açılışı (Yatırımlar, Hesaplar, Raporlar) ve geri dönüş
         if ProcessInfo.processInfo.arguments.contains("-perfnav") {
+            func measure(_ label: String, _ ms: Int = 2000, _ act: () -> Void) async {
+                maxGap = 0; last = 0
+                let t0 = CACurrentMediaTime()
+                act()
+                try? await Task.sleep(for: .milliseconds(ms))
+                log("\(label): en uzun kare aralığı \(Int(maxGap * 1000)) ms, bekleme \(Int((CACurrentMediaTime() - t0) * 1000)) ms")
+            }
+            // Kullanıcının yolu: Yatırımlar sekmesi → bir varlık → geri (yolu kısaltan geri
+            // tuşu gibi) → başka sekme → tekrar Yatırımlar. Üç kez.
+            for round in 1...3 {
+                await measure("tur\(round) yatırımlar sekmesi") { router.select(.investments) }
+                if let a = model.holdings.first?.asset {
+                    await measure("tur\(round) varlık detayı") { router.push(InvestmentAssetRoute(asset: a)) }
+                    await measure("tur\(round) geri") { router.stacks[.investments]?.path.removeLast() }
+                }
+                await measure("tur\(round) ana sayfa", 1000) { router.tab = .home }
+            }
             for round in 1...2 {
-                for p in [MenuPage.investments, .accounts, .reports, .monthly] {
-                    maxGap = 0; last = 0
-                    let t0 = CACurrentMediaTime()
-                    router.openPage(p)
-                    try? await Task.sleep(for: .milliseconds(2500))
-                    log("tur\(round) aç \(p.rawValue): en uzun kare aralığı \(Int(maxGap * 1000)) ms, bekleme \(Int((CACurrentMediaTime() - t0) * 1000)) ms")
-                    router.select(.home)
-                    try? await Task.sleep(for: .milliseconds(1000))
+                for p in [MenuPage.payments, .accounts, .reports, .monthly] {
+                    await measure("tur\(round) aç \(p.rawValue)") { router.openPage(p) }
+                    await measure("tur\(round) geri \(p.rawValue)", 1000) {
+                        if (router.stacks[router.tab]?.count ?? 0) > 0 { router.stacks[router.tab]?.path.removeLast() }
+                    }
                 }
             }
             sampler.stop()
@@ -162,7 +176,7 @@ final class PerfProbe: NSObject {
             log("bitti")
             exit(0)
         }
-        let order: [MainTabView.Tab] = [.transactions, .budgets, .payments, .home]
+        let order: [MainTabView.Tab] = [.transactions, .budgets, .investments, .home]
         for round in 1...3 {
             for t in order {
                 maxGap = 0

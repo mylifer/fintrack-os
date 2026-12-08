@@ -113,7 +113,7 @@ struct InvestmentsView: View {
                     ForEach(groups, id: \.kind) { g in
                         Section {
                             ForEach(g.items, id: \.asset) { h in
-                                NavigationLink(value: h.asset) { HoldingRow(h: h, weight: weight(h)) }
+                                NavigationLink(value: InvestmentAssetRoute(asset: h.asset)) { HoldingRow(h: h, weight: weight(h)) }
                             }
                         } header: {
                             HStack {
@@ -126,14 +126,14 @@ struct InvestmentsView: View {
                 } else if !model.holdings.isEmpty {
                     Section("Varlıklar · \(sort.label)") {
                         ForEach(sorted(model.holdings), id: \.asset) { h in
-                            NavigationLink(value: h.asset) { HoldingRow(h: h, weight: weight(h)) }
+                            NavigationLink(value: InvestmentAssetRoute(asset: h.asset)) { HoldingRow(h: h, weight: weight(h)) }
                         }
                     }
                 }
                 if !closed.isEmpty {
                     Section {
                         ForEach(closed) { c in
-                            NavigationLink(value: c.asset) { ClosedPositionRow(c: c) }
+                            NavigationLink(value: InvestmentAssetRoute(asset: c.asset)) { ClosedPositionRow(c: c) }
                         }
                     } header: {
                         HStack {
@@ -149,7 +149,7 @@ struct InvestmentsView: View {
                 if !txs.isEmpty {
                     Section {
                         ForEach(showAllTx ? txs : Array(txs.prefix(10))) { t in
-                            NavigationLink(value: t.asset) { InvestmentTxRow(t: t) }
+                            NavigationLink(value: InvestmentAssetRoute(asset: t.asset)) { InvestmentTxRow(t: t) }
                         }
                         if txs.count > 10 && !showAllTx {
                             Button("Tümünü göster (\(txs.count))") { withAnimation { showAllTx = true } }
@@ -177,7 +177,6 @@ struct InvestmentsView: View {
         .refreshable { await model.refresh() }
         .orbitBackdrop()
         .navigationTitle("Yatırımlar")
-        .navigationDestination(for: String.self) { InvestmentDetailView(asset: $0) }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
