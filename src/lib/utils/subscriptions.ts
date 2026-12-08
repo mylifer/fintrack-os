@@ -11,7 +11,7 @@
    fx helpers, and money is summed with the kuruş-exact `sumBy` (never bare +).
 ──────────────────────────────────────────────────────────────────────── */
 
-import type { Transaction, CurrencyCode } from '@/types'
+import type { Transaction, CurrencyCode, RecurringTransaction } from '@/types'
 import { baseAmount, toBaseTry } from './fx'
 import { sumBy } from './money'
 import { today } from './date'
@@ -66,6 +66,27 @@ function resolve(tx: Transaction): { key: string; brand: Brand | null } {
   if (brand) return { key: `brand:${brand.key}`, brand }
   const norm = normalize(tx.description) || 'diger'
   return { key: `desc:${norm}`, brand: null }
+}
+
+/** Tekrarlayan şablonu ↔ abonelik eşlemesi (kullanıcı kararı, Ara 2026:
+ *  "birleşmesin ama birbirinden haberleri olsun"). İkisi ayrı kayıt olarak
+ *  kalır; şablonun açıklaması (yoksa adı) aboneliğin marka/açıklama anahtarına
+ *  düşüyorsa bağlı sayılır. Yalnız gider şablonları. */
+export function linkRecurringToSubscriptions(
+  recurring: readonly RecurringTransaction[],
+  groups: readonly SubscriptionGroup[],
+): Map<string, SubscriptionGroup> {
+  const byKey = new Map(groups.map(g => [g.key, g]))
+  const out = new Map<string, SubscriptionGroup>()
+  for (const r of recurring) {
+    if (r.type !== 'expense' || r.deleted_at) continue
+    for (const text of [r.description, r.name]) {
+      if (!text?.trim()) continue
+      const g = byKey.get(resolve({ description: text, notes: r.notes } as Transaction).key)
+      if (g) { out.set(r.id, g); break }
+    }
+  }
+  return out
 }
 
 /** Most-recent-first: by date, then by createdAt as a tie-breaker. */

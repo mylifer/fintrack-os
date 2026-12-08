@@ -54,36 +54,35 @@ test('telefonda hiçbir sayfa yatay kaymıyor', async ({ page }) => {
   expect(overflowing, 'yatay kayan sayfalar').toEqual([])
 })
 
-/* Ayarlar bölüm gezintisi: masaüstünde kenar çubuğunun yanındaki katman, lg
-   altında ise yapışkan başlığın içindeki şerit + alttan açılan liste. Eskiden
-   telefonda 11 bölüm, 393px ekranda 1355px'lik yatay bir çip şeridiydi ve sayfa
-   kaydırılınca tamamen kayboluyordu. */
-test('telefonda ayarlar: bölüm listesi her kaydırmada elinin altında', async ({ page }) => {
+/* Telefonda Ayarlar (Ara 2026): 13 bölüm alt alta çok uzundu. Önce bölüm
+   listesi gelir, dokununca yalnız o bölüm açılır; geri tuşu ve "Tüm ayarlar"
+   listeye döner, #bölüm bağlantısı doğrudan o bölümü açar. */
+test('telefonda ayarlar: önce bölüm listesi, dokununca tek bölüm', async ({ page }) => {
   await openApp(page)
   await page.goto('/settings')
-  const bar = page.getByRole('button', { name: /Bölümler/ })
-  await expect(bar).toContainText('Uygulama')
+  const index = page.getByTestId('settings-index')
+  await expect(index.getByRole('link')).toHaveCount(13)
+  await expect(page.locator('#yedekleme')).toBeHidden()
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/settings-index-390.png` })
 
-  // Sayfayı aşağı kaydır: şerit yapışkan başlığın içinde olduğu için durur
-  await page.evaluate(() => window.scrollTo(0, 1200))
-  await page.waitForTimeout(400)
-  await expect(bar).toBeVisible()
+  await index.getByRole('link', { name: 'Yedekleme' }).click()
+  await expect(page).toHaveURL(/#yedekleme$/)
+  await expect(page.locator('#yedekleme')).toBeVisible()
+  await expect(page.locator('#uygulama')).toBeHidden()
+  await expect(index).toHaveCount(0)
+  await expect(page.getByTestId('settings-back')).toContainText('Yedekleme')
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/settings-section-390.png` })
 
-  // Listeden bir bölüme atla
-  await bar.click()
-  const sheet = page.getByRole('dialog').filter({ hasText: 'Ayarlar bölümleri' })
-  await expect(sheet.getByRole('link')).toHaveCount(13)
-  await sheet.getByRole('link', { name: 'Yedekleme' }).click()
-  await expect(sheet).toBeHidden()
+  // Telefonun geri tuşu listeye döner
+  await page.goBack()
+  await expect(page.getByTestId('settings-index')).toBeVisible()
+  await expect(page.locator('#yedekleme')).toBeHidden()
 
-  // Bölüm başlığı yapışkan başlığın ALTINDA kalır (arkasına girmez) ve şerit
-  // o bölümü gösterir
-  const pos = await page.evaluate(() => ({
-    section: Math.round(document.getElementById('yedekleme')!.getBoundingClientRect().top),
-    headerBottom: Math.round(document.querySelector('header')!.getBoundingClientRect().bottom),
-  }))
-  expect(pos.section).toBeGreaterThanOrEqual(pos.headerBottom)
-  await expect(bar).toContainText('Yedekleme')
+  // "Tüm ayarlar" da listeye döner; #bölüm bağlantısı doğrudan açar
+  await page.goto('/settings#gizlilik')
+  await expect(page.locator('#gizlilik')).toBeVisible()
+  await page.getByTestId('settings-back').click()
+  await expect(page.getByTestId('settings-index')).toBeVisible()
 })
 
 /* Pencereler telefonda sağa sola kaymaz (kullanıcı, Ara 2026). İki kaynak:

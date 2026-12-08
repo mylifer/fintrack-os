@@ -20,7 +20,8 @@ import { InstallmentSplitRepair } from '@/components/settings/InstallmentSplitRe
 import { RefundSignRepair } from '@/components/settings/RefundSignRepair'
 import { DebtPaidRepair } from '@/components/settings/DebtPaidRepair'
 import { InvestmentLedgerRepair } from '@/components/settings/InvestmentLedgerRepair'
-import { SettingsSectionBar } from '@/components/settings/SettingsSectionNav'
+import { SettingsBackBar, SettingsMobileIndex, useHashSection, type SettingsSectionId } from '@/components/settings/SettingsSectionNav'
+import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { loadDemoData, clearAllData } from '@/lib/seed'
 import { scanDemoData, removeDemoData, type DemoScan } from '@/lib/demo-cleanup'
 import { SelectField } from '@/components/ui/Select'
@@ -33,6 +34,12 @@ import { formatCurrency } from '@/lib/utils/currency'
 const ALL_ACCOUNTS = ''
 
 export default function SettingsPage() {
+  // Telefonda bölüm listesi → tek bölüm (bkz. SettingsMobileIndex); masaüstünde
+  // tüm bölümler alt alta.
+  const isMobile = useIsMobile()
+  const hashSection = useHashSection()
+  const mobileSection = isMobile ? hashSection : null
+  const vis = (id: SettingsSectionId) => (isMobile && mobileSection !== id ? 'hidden ' : '')
   const [demoLoading, setDemoLoading]   = useState(false)
   const [confirmDemo, setConfirmDemo]   = useState(false)
   const [clearLoading, setClearLoading] = useState(false)
@@ -181,13 +188,14 @@ export default function SettingsPage() {
 
   return (
     <>
-      {/* Mobil bölüm gezintisi yapışkan başlığın içinde: sayfayı kaydırınca da
-          elinin altında kalır (masaüstünde kenar çubuğunun Ayarlar katmanı). */}
-      <Header title="Ayarlar" below={<SettingsSectionBar />} />
+      {/* Telefonda: bölüm seçiliyse başlığın altında "Tüm ayarlar" geri satırı
+          (masaüstünde kenar çubuğunun Ayarlar katmanı gezintiyi yapar). */}
+      <Header title="Ayarlar" below={mobileSection ? <SettingsBackBar id={mobileSection} /> : undefined} />
 
-      <div className="p-6 flex flex-col gap-6 w-full max-w-2xl mx-auto">
+      <div className="p-4 lg:p-6 flex flex-col gap-6 w-full max-w-2xl mx-auto">
+        {isMobile && !mobileSection && <SettingsMobileIndex />}
 
-        <section id="uygulama" className="scroll-mt-40 lg:scroll-mt-28">
+        <section id="uygulama" className={`${vis('uygulama')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* App info */}
           <Card>
             <CardContent>
@@ -201,27 +209,27 @@ export default function SettingsPage() {
           </Card>
         </section>
 
-        <section id="hesap" className="scroll-mt-40 lg:scroll-mt-28">
+        <section id="hesap" className={`${vis('hesap')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* Hesap — şifre, e-posta, iki adımlı doğrulama, hesap silme */}
           <AccountSettings />
         </section>
 
-        <section id="gizlilik" className="scroll-mt-40 lg:scroll-mt-28">
+        <section id="gizlilik" className={`${vis('gizlilik')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* Gizlilik — tutarları gizle, çevrimiçi logo, PIN kilidi */}
           <PrivacySettings />
         </section>
 
-        <section id="bildirimler" className="scroll-mt-40 lg:scroll-mt-28">
+        <section id="bildirimler" className={`${vis('bildirimler')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* Bildirimler — telefon (Web Push) hatırlatmaları */}
           <PushSettings />
         </section>
 
-        <section id="gorunum" className="scroll-mt-40 lg:scroll-mt-28 flex flex-col gap-6">
+        <section id="gorunum" className={`${vis('gorunum')}scroll-mt-40 lg:scroll-mt-28 flex flex-col gap-6`}>
           {/* Görünüm — Yatırımlar sayfası düzeni */}
           <InvestmentsViewSettings />
         </section>
 
-        <section id="islem-kurallari" className="scroll-mt-40 lg:scroll-mt-28">
+        <section id="islem-kurallari" className={`${vis('islem-kurallari')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* İşlem Kuralları — yönetim ekranı Kategoriler altında */}
           <Card>
             <CardContent>
@@ -244,18 +252,18 @@ export default function SettingsPage() {
           </Card>
         </section>
 
-        <section id="fon-stopaji" className="scroll-mt-40 lg:scroll-mt-28">
+        <section id="fon-stopaji" className={`${vis('fon-stopaji')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* ── TEFAS fon stopajı ───────────────────────────────── */}
           <FundTaxSettings />
         </section>
 
-        <section id="calisma-alanlari" className="scroll-mt-40 lg:scroll-mt-28 flex flex-col gap-6">
+        <section id="calisma-alanlari" className={`${vis('calisma-alanlari')}scroll-mt-40 lg:scroll-mt-28 flex flex-col gap-6`}>
           {/* Çalışma Alanları */}
           <WorkspaceManager />
           <SharingSettings />
         </section>
 
-        <section id="veri-yonetimi" className="scroll-mt-40 lg:scroll-mt-28">
+        <section id="veri-yonetimi" className={`${vis('veri-yonetimi')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* Data Management */}
           <Card>
             <CardContent>
@@ -394,22 +402,22 @@ export default function SettingsPage() {
           </Card>
         </section>
 
-        <section id="yedekleme" className="scroll-mt-40 lg:scroll-mt-28">
+        <section id="yedekleme" className={`${vis('yedekleme')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* Backup */}
           <BackupManager />
         </section>
 
-        <section id="islem-kaydi" className="scroll-mt-40 lg:scroll-mt-28">
+        <section id="islem-kaydi" className={`${vis('islem-kaydi')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* İşlem kaydı — son 90 günün eylemleri, geri alınabilir (0030) */}
           <ActivityLogCard />
         </section>
 
-        <section id="hata-kayitlari" className="scroll-mt-40 lg:scroll-mt-28">
+        <section id="hata-kayitlari" className={`${vis('hata-kayitlari')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* Hata kayıtları — son 30 gün, kullanıcının kendi kayıtları (0027) */}
           <ErrorLogsCard />
         </section>
 
-        <section id="demo-sifirlama" className="scroll-mt-40 lg:scroll-mt-28">
+        <section id="demo-sifirlama" className={`${vis('demo-sifirlama')}scroll-mt-40 lg:scroll-mt-28`}>
           {/* Demo & Reset */}
           <Card>
             <CardContent>

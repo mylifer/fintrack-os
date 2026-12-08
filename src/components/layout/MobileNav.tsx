@@ -129,20 +129,30 @@ function MoreSheetBody({ current, onClose }: { current: string | null; onClose: 
       </div>
 
       <nav aria-label="Tüm sayfalar" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4">
-        {NAV_GROUPS.map(group => (
+        {NAV_GROUPS.map(group => {
+          // Alt menüde zaten duran dört sayfa ve üst sayfasından açılan alt
+          // sayfalar (Son Eklenenler, Yüklenenler…) burada tekrarlanmaz
+          // (kullanıcı geri bildirimi, Ara 2026: menü 22 satıra çıkmıştı).
+          // Rozeti olan alt sayfa (bekleyen taslak) görünür kalır.
+          const items = group.items.filter(item =>
+            !(MOBILE_PRIMARY_HREFS as readonly string[]).includes(item.href)
+            && (!item.sub || navBadge(item, counts) !== null))
+          if (items.length === 0) return null
+          return (
           <section key={group.title} aria-labelledby={`more-${group.title}`}>
             <h3 id={`more-${group.title}`} className="pt-4 pb-1.5 text-xs font-bold text-muted-foreground">
               {group.title}
             </h3>
             <ul className="grid grid-cols-2 gap-1.5">
-              {group.items.map(item => (
+              {items.map(item => (
                 <li key={item.href}>
                   <SheetLink item={item} active={current === item.href} counts={counts} onClose={onClose} />
                 </li>
               ))}
             </ul>
           </section>
-        ))}
+          )
+        })}
         <section aria-label="Sistem">
           <ul className="grid grid-cols-2 gap-1.5 pt-4">
             <li>

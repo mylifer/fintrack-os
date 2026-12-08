@@ -127,6 +127,7 @@ export default function SubscriptionDetailClient({ groupKey }: Props) {
         <TransactionList
           dense
           heightClass="h-[calc(100dvh-160px)]"
+          pageScroll
           transactions={group.txs}
           showAccount
           emptyTitle="İşlem yok"

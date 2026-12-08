@@ -177,6 +177,7 @@ export default function TagDetailClient({ tag }: Props) {
         <TransactionList
           dense
           heightClass="h-[calc(100dvh-160px)]"
+          pageScroll
           transactions={filteredTxs}
           showAccount
           emptyTitle="İşlem bulunamadı"

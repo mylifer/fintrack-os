@@ -14,9 +14,14 @@ test.describe('mobil', () => {
     await bottom.getByRole('button', { name: 'Menü', exact: true }).click()
     const sheet = page.getByRole('dialog', { name: 'Tüm Sayfalar' })
     await expect(sheet).toBeVisible()
-    for (const label of ['Ayarlar', 'Bütçeler', 'Borçlar', 'Ödeme Takibi', 'Ekstre Yükle', 'Hedefler', 'Abonelikler', 'Kişiler']) {
+    for (const label of ['Ayarlar', 'Borçlar', 'Ekstre Yükle', 'Hedefler', 'Abonelikler', 'Kişiler', 'Hesaplar']) {
       await expect(sheet.getByRole('link', { name: new RegExp(`^${label}`) })).toBeVisible()
     }
+    // Alt menüde zaten duranlar ve üst sayfasından açılan alt sayfalar tekrarlanmaz
+    for (const label of ['Ana Sayfa', 'İşlemler', 'Bütçeler', 'Ödeme Takibi', 'Son Eklenenler', 'Yüklenenler']) {
+      await expect(sheet.getByRole('link', { name: new RegExp(`^${label}`) })).toHaveCount(0)
+    }
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/menu-390.png` })
 
     // Esc kapatır
     await page.keyboard.press('Escape')

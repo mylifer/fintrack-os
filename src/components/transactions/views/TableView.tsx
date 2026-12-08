@@ -21,6 +21,7 @@ export function TableView({
   return (
     <TransactionList
       heightClass={heightClass}
+      pageScroll
       transactions={transactions}
       projectedIds={projectedIds}
       plannedTxs={plannedTxs}

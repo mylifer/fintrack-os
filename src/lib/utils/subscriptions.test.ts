@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import type { PriceData, Transaction } from '@/types'
+import type { PriceData, RecurringTransaction, Transaction } from '@/types'
 import { setBaseRates } from './fx'
 import {
   isSubscriptionTx, groupSubscriptions, summarize, findSubscriptionGroup, subscriptionMonthlyHistory,
+  linkRecurringToSubscriptions,
 } from './subscriptions'
 import { detectBrand, SUBSCRIPTION_TAG } from '@/lib/subscriptions/brands'
 
@@ -241,5 +242,33 @@ describe('subscriptions — price change (zam)', () => {
       tx({ id: '1', amount: 10, currency: 'USD', date: '2026-07-05' }),
       tx({ id: '2', amount: 400, date: '2026-08-05' }),
     ])[0].priceChange).toBeNull()
+  })
+})
+
+describe('subscriptions — linkRecurringToSubscriptions', () => {
+  const rec = (over: Partial<RecurringTransaction>): RecurringTransaction => ({
+    id: 'r', name: 'Netflix', type: 'expense', amount: 229, currency: 'TRY', accountId: 'a',
+    description: 'NETFLIX.COM ISTANBUL', frequency: 'monthly', startDate: '2026-01-05',
+    nextDueDate: '2026-08-05', isActive: true, createdAt: '2026-01-01T00:00:00Z', ...over,
+  })
+  const groups = groupSubscriptions([tx({ id: 'n1', description: 'Netflix' }), tx({ id: 'x', description: 'Yerel Gazete' })])
+
+  it('marka üzerinden bağlar (açıklama farklı yazılsa da)', () => {
+    const links = linkRecurringToSubscriptions([rec({ id: 'r1' })], groups)
+    expect(links.get('r1')?.key).toBe('brand:netflix')
+  })
+
+  it('markasız aboneliği açıklamayla bağlar; açıklama tutmazsa adı dener', () => {
+    const links = linkRecurringToSubscriptions([rec({ id: 'r2', name: 'Yerel Gazete', description: 'Havale 123' })], groups)
+    expect(links.get('r2')?.name).toBe('Yerel Gazete')
+  })
+
+  it('gelir şablonu, silinmiş şablon ve eşleşmeyen gider bağlanmaz', () => {
+    const links = linkRecurringToSubscriptions([
+      rec({ id: 'gelir', type: 'income' }),
+      rec({ id: 'silik', deleted_at: '2026-02-01T00:00:00Z' }),
+      rec({ id: 'kira', name: 'Kira', description: 'Kira' }),
+    ], groups)
+    expect(links.size).toBe(0)
   })
 })

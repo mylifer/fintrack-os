@@ -84,7 +84,8 @@ test('borç onarımı: iki cihazdan girilen ödemenin düşen kısmı geri gelir
       transactions: [pay('e2e-p1', 1000), pay('e2e-p2', 2000)],
     }
   })
-  await page.goto('/settings')
+  // Telefonda Ayarlar bölüm bölüm açılır: Veri Yönetimi'ne doğrudan adresle
+  await page.goto('/settings#veri-yonetimi')
   await page.waitForTimeout(2000) // store'lar Dexie'den yüklensin
   const card = page.locator('[data-testid="debt-paid-repair"] >> visible=true').first()
   await card.getByRole('button', { name: 'Tara' }).click()
