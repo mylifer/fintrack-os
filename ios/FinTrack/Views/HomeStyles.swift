@@ -117,13 +117,12 @@ extension View {
         }
     }
 
-    /// Büyük başlık bloğu kaydırınca yukarı doğru yavaşça kayar, solar ve bulanıklaşır (paralaks)
+    /// Büyük başlık bloğu kaydırınca yavaşça kayar ve solar (paralaks)
     func parallaxHeader() -> some View {
         scrollTransition(topLeading: .interactive, bottomTrailing: .identity) { content, phase in
             content
                 .opacity(1 - abs(phase.value) * 0.9)
                 .scaleEffect(1 - abs(phase.value) * 0.08, anchor: .bottom)
-                .blur(radius: abs(phase.value) * 6)
                 .offset(y: abs(phase.value) * 30)
         }
     }
@@ -370,24 +369,34 @@ struct RollingAmount: View {
 struct AmbientGlow: View {
     var colors: [Color]
     var opacity: Double = 1
-    @State private var phase = false
+    @State private var active = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            Circle().fill(colors[0]).frame(width: 320, height: 320)
-                .offset(x: phase ? -50 : -110, y: phase ? 20 : -40)
-            Circle().fill(colors[1]).frame(width: 280, height: 280)
-                .offset(x: phase ? 120 : 70, y: phase ? -30 : 30)
+        // Bulanıklık filtresi yerine yumuşak renk geçişi (çok daha ucuz); saniyede 30 kare,
+        // sayfa görünmezken durur.
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !active)) { ctx in
+            let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
+            let p = (sin(t * 2 * .pi / 18) + 1) / 2
+            ZStack {
+                blob(colors[0], size: 440)
+                    .offset(x: -110 + 60 * p, y: -40 + 60 * p)
+                blob(colors[1], size: 400)
+                    .offset(x: 70 + 50 * p, y: 30 - 60 * p)
+            }
         }
-        .blur(radius: 70)
         .opacity(opacity)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 9).repeatForever(autoreverses: true)) { phase = true }
-        }
+        .onAppear { active = true }
+        .onDisappear { active = false }
+    }
+
+    private func blob(_ c: Color, size: CGFloat) -> some View {
+        Circle()
+            .fill(RadialGradient(colors: [c, c.opacity(0.5), c.opacity(0)], center: .center,
+                                 startRadius: 0, endRadius: size / 2))
+            .frame(width: size, height: size)
     }
 }
 
@@ -446,6 +455,15 @@ struct Sparkline: View {
 /// Bu ayın aylık akışı ve son 6 ayın gideri — ağır hesap, işlemler değişince bir kez.
 @MainActor
 enum HomeNumbers {
+    /// Veri değişti mi: sekmeye her dönüşte yeniden hesaplanmasın
+    static func key(_ model: AppModel) -> Int {
+        var h = Hasher()
+        h.combine(model.reportTransactions.count)
+        h.combine(model.derivedStamp)
+        h.combine(DateUtil.today())
+        return h.finalize()
+    }
+
     static func lastMonthsExpense(_ model: AppModel, count: Int = 6) -> [Double] {
         var months: [MonthYear] = [MonthYear.current()]
         while months.count < count { months.insert(months[0].previous, at: 0) }
@@ -483,6 +501,7 @@ struct AiryHome: View {
     @Environment(\.colorScheme) private var scheme
     @Binding var editing: Transaction?
     @State private var bars: [Double] = []
+    @State private var barsKey: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -508,7 +527,12 @@ struct AiryHome: View {
                         opacity: scheme == .dark ? 0.22 : 0.45)
                 .frame(height: 420).offset(y: -170)
         }
-        .task(id: model.reportTransactions.count) { bars = HomeNumbers.lastMonthsExpense(model) }
+        .task(id: HomeNumbers.key(model)) {
+            let key = HomeNumbers.key(model)
+            guard key != barsKey else { return }
+            bars = HomeNumbers.lastMonthsExpense(model)
+            barsKey = key
+        }
     }
 
     private var monthCard: some View {
@@ -555,6 +579,7 @@ struct WidgetHome: View {
     @Environment(Router.self) private var router
     @Binding var editing: Transaction?
     @State private var spark: [Double] = []
+    @State private var sparkKey: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -571,7 +596,12 @@ struct WidgetHome: View {
             HomeCharts().padding(.horizontal, 16).padding(.top, 30).id("charts")
         }
         .padding(.bottom, 24)
-        .task(id: model.reportTransactions.count) { spark = HomeNumbers.cumulativeExpense(model) }
+        .task(id: HomeNumbers.key(model)) {
+            let key = HomeNumbers.key(model)
+            guard key != sparkKey else { return }
+            spark = HomeNumbers.cumulativeExpense(model)
+            sparkKey = key
+        }
     }
 
     private func tile<C: View>(_ title: String, _ symbol: String, action: @escaping () -> Void,
