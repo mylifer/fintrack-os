@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { db } from './db'
 import { isLive } from './sync/tombstone'
 import { localBatch, type BatchOp } from './sync/engine'
+import { getMemberWorkspaceIds } from './workspace-context'
 import type {
   Account, Transaction, Category, Budget, Debt,
   InvestmentTransaction, Person, RecurringTransaction,
@@ -45,6 +46,18 @@ export interface BackupData {
   workspaces?:            Workspace[]
 }
 
+/** Geri yüklenecek her satırı geri yükleme anıyla damgalar ("updatedAt").
+ *  Yedekteki eski damgayla yazılan satırı, o kaydı arada düzenlemiş öteki
+ *  cihaz "yerelim daha yeni" sayıp yok sayıyor ve sonra eski değeri buluta
+ *  geri yazıyordu. Tombstone tarafı RPC'de damgalanır (0035). */
+export function stampForRestore(data: BackupData, ts: string = new Date().toISOString()): BackupData {
+  const stamp = <T>(rows: T[] | undefined): T[] | undefined =>
+    rows?.map(r => ({ ...r, updatedAt: ts }))
+  const out = { ...data } as Record<string, unknown>
+  for (const [k, v] of Object.entries(data)) if (Array.isArray(v)) out[k] = stamp(v)
+  return out as unknown as BackupData
+}
+
 /**
  * Atomically replace ALL of the user's rows in Supabase with the backup data.
  * Throws if the RPC reports an error so the caller can roll back local state.
@@ -85,12 +98,17 @@ export async function replaceOutboxTables(data: BackupData): Promise<void> {
   const ops: BatchOp[] = []
   const collect = (
     table: OutboxRestoredTable,
-    current: { id: string; deleted_at?: string | null }[],
+    current: { id: string; deleted_at?: string | null; workspaceId?: string | null }[],
     rows: { id: string }[] | undefined,
   ) => {
     if (!rows) return
     const keep = new Set(rows.map(r => r.id))
-    for (const c of current.filter(isLive)) {
+    // Üyesi olduğum paylaşılan alanların satırları yedekte yok (readSnapshot
+    // onları bilerek dışarıda bırakır) — "yedekte yok" diye silinmemeli; yoksa
+    // üyenin geri yüklemesi alan sahibinin kayıtlarını siliyordu.
+    const shared = new Set(getMemberWorkspaceIds())
+    const mine = (c: { workspaceId?: string | null }) => !(c.workspaceId && shared.has(c.workspaceId))
+    for (const c of current.filter(isLive).filter(mine)) {
       if (!keep.has(c.id)) ops.push({ kind: 'patch', table, id: c.id, patch: { deleted_at: ts } })
     }
     for (const r of rows) ops.push({ kind: 'upsert', table, entity: r })

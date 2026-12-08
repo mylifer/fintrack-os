@@ -33,7 +33,9 @@ export function findMislabeledInvestmentRows<T extends Transaction>(
 export interface PricePoint { date: string; price: number }
 
 /** İşlem gününün kuru: o gün ya da öncesindeki son kapanış (hafta sonu/tatil);
- *  seri o günden sonra başlıyorsa ilk nokta. Seri boşsa null. */
+ *  seri o günden sonra başlıyorsa yalnız en fazla 7 gün sonraki ilk nokta
+ *  (daha uzağı başka bir dönemin kurudur, yanlış tutar yazdırır). Yoksa null. */
+const MAX_FORWARD_DAYS = 7
 export function rateOn(points: readonly PricePoint[], date: string): number | null {
   if (points.length === 0) return null
   const d = date.slice(0, 10)
@@ -41,7 +43,13 @@ export function rateOn(points: readonly PricePoint[], date: string): number | nu
   for (const p of points) {
     if (p.date <= d && (!best || p.date > best.date)) best = p
   }
-  const pick = best ?? [...points].sort((a, b) => a.date.localeCompare(b.date))[0]
+  let pick = best
+  if (!pick) {
+    const first = [...points].sort((a, b) => a.date.localeCompare(b.date))[0]
+    const gap = (Date.parse(first.date) - Date.parse(d)) / 86_400_000
+    if (gap > MAX_FORWARD_DAYS) return null
+    pick = first
+  }
   return pick.price > 0 ? pick.price : null
 }
 

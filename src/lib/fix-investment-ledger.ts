@@ -1,21 +1,21 @@
 'use client'
 
 import { db } from '@/lib/db'
-import { localBatch, lastPullWasAuthoritative } from '@/lib/sync/engine'
+import { localBatch } from '@/lib/sync/engine'
 import { reloadTable } from '@/lib/reload-stores'
-import { useSyncStatusStore } from '@/store/sync-status.store'
+import { useUndoStore } from '@/store/undo.store'
+import { isLive } from '@/lib/sync/tombstone'
 import { isWorkspaceReadOnly } from '@/lib/workspace-context'
 import {
-  findMislabeledInvestmentRows, planLedgerFixes, type PricePoint,
+  findMislabeledInvestmentRows, planLedgerFixes, type LedgerFix, type PricePoint,
 } from '@/lib/utils/investment-ledger-fix'
 import type { CurrencyCode, Transaction } from '@/types'
 
-/* Açılışta bir kez: döviz hesabına 'TRY' etiketiyle yazılmış ESKİ yatırım
-   defter satırlarını işlem gününün kuruyla düzeltir (ayrıntı:
-   lib/utils/investment-ledger-fix.ts). Bayrak yok — düzeltilen satır artık
-   eşleşmediği için ikinci çalıştırma hiçbir şey bulmaz; kuru alınamayan satır
-   bir sonraki açılışta yeniden denenir. TÜM çalışma alanları (Dexie) taranır,
-   yalnız aktif olan değil. Sonuç kullanıcıya bildirilir; hiçbir şey yoksa sessiz. */
+/* Döviz hesabına 'TRY' etiketiyle yazılmış ESKİ yatırım defter satırlarını
+   işlem gününün kuruyla düzeltir (ayrıntı: lib/utils/investment-ledger-fix.ts).
+   Eskiden açılışta sessizce tutar değiştiriyordu; artık Ayarlar → Veri Yönetimi'nde
+   TARA → önizleme → ONAR (geri alınabilir) deseniyle çalışır (AGENTS.md onarım
+   kuralı). TÜM çalışma alanları (Dexie) taranır, yalnız aktif olan değil. */
 
 async function historyFor(currency: CurrencyCode, from: string): Promise<PricePoint[]> {
   try {
@@ -28,15 +28,19 @@ async function historyFor(currency: CurrencyCode, from: string): Promise<PricePo
   }
 }
 
-export async function fixForeignInvestmentLedger(): Promise<void> {
-  // Yarım bir çekişte yerel veri eksik/bayat olabilir — o zaman dokunma
-  if (!lastPullWasAuthoritative('transactions') || !lastPullWasAuthoritative('accounts')) return
+export interface LedgerScanRow {
+  tx: Transaction
+  /** Kur bulunduysa yeni değerler; yoksa null (onarılamaz, sonra tekrar denenir). */
+  patch: LedgerFix['patch'] | null
+}
 
+/** Yanlış etiketli satırları ve önerilen düzeltmeleri bulur; hiçbir şey yazmaz. */
+export async function scanForeignInvestmentLedger(): Promise<LedgerScanRow[]> {
   const [transactions, accounts] = await Promise.all([db.transactions.toArray(), db.accounts.toArray()])
   // Salt okuma alanının (0028) satırları onarılamaz — onları alanın sahibi/editörü düzeltir
-  const rows = findMislabeledInvestmentRows(transactions as Transaction[], accounts)
+  const rows = findMislabeledInvestmentRows((transactions as Transaction[]).filter(isLive), accounts)
     .filter(t => !isWorkspaceReadOnly(t.workspaceId))
-  if (rows.length === 0) return
+  if (rows.length === 0) return []
 
   // Para birimi başına tek seri isteği, en eski satırın gününden itibaren
   const currencyOf = new Map(accounts.map(a => [a.id, a.currency]))
@@ -49,19 +53,22 @@ export async function fixForeignInvestmentLedger(): Promise<void> {
   const history: Partial<Record<CurrencyCode, PricePoint[]>> = {}
   await Promise.all([...earliest].map(async ([c, from]) => { history[c] = await historyFor(c, from) }))
 
-  const fixes = planLedgerFixes(rows, accounts, history)
-  if (fixes.length > 0) {
-    await localBatch(fixes.map(f => ({ kind: 'patch' as const, table: 'transactions' as const, id: f.id, patch: f.patch })))
-    await reloadTable('transactions')   // bellekteki liste + bakiyeler
-  }
+  const byId = new Map(planLedgerFixes(rows, accounts, history).map(f => [f.id, f.patch]))
+  return rows.map(tx => ({ tx, patch: byId.get(tx.id) ?? null }))
+}
 
-  const skipped = rows.length - fixes.length
-  const notify = useSyncStatusStore.getState().notify
-  if (fixes.length > 0 && skipped === 0) {
-    notify(`Döviz hesabından yapılmış ${fixes.length} yatırım kaydı yanlış tutardaydı; işlem günündeki kurla düzeltildi ve hesap bakiyeleri güncellendi.`)
-  } else if (fixes.length > 0) {
-    notify(`Döviz hesabından yapılmış ${rows.length} yatırım kaydı yanlış tutardaydı; ${fixes.length} tanesi düzeltildi. Kalan ${skipped} kayıt için kur alınamadı, bir sonraki açılışta yeniden denenecek.`)
-  } else {
-    notify(`Döviz hesabından yapılmış ${rows.length} yatırım kaydı yanlış tutarda, ama kur bilgisi şu an alınamadı. Bir sonraki açılışta yeniden denenecek.`)
-  }
+/** Önizlenen düzeltmeleri yazar; bildirimdeki "Geri al" eski değerleri geri yazar. */
+export async function applyForeignInvestmentLedger(scan: readonly LedgerScanRow[]): Promise<number> {
+  const fixes = scan.filter((r): r is LedgerScanRow & { patch: LedgerFix['patch'] } => r.patch !== null)
+  if (fixes.length === 0) return 0
+  await localBatch(fixes.map(f => ({ kind: 'patch' as const, table: 'transactions' as const, id: f.tx.id, patch: f.patch })))
+  await reloadTable('transactions')   // bellekteki liste + bakiyeler
+  useUndoStore.getState().pushUndo(`${fixes.length} yatırım kaydının tutarı düzeltildi`, async () => {
+    await localBatch(fixes.map(f => ({
+      kind: 'patch' as const, table: 'transactions' as const, id: f.tx.id,
+      patch: { amount: f.tx.amount, currency: f.tx.currency, amountTry: f.tx.amountTry ?? null },
+    })), { source: 'undo' })
+    await reloadTable('transactions')
+  })
+  return fixes.length
 }

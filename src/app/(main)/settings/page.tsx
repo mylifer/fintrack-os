@@ -19,6 +19,8 @@ import { ActivityLogCard } from '@/components/settings/ActivityLogCard'
 import { ErrorLogsCard } from '@/components/settings/ErrorLogsCard'
 import { InstallmentSplitRepair } from '@/components/settings/InstallmentSplitRepair'
 import { RefundSignRepair } from '@/components/settings/RefundSignRepair'
+import { DebtPaidRepair } from '@/components/settings/DebtPaidRepair'
+import { InvestmentLedgerRepair } from '@/components/settings/InvestmentLedgerRepair'
 import { SettingsSectionBar } from '@/components/settings/SettingsSectionNav'
 import { loadDemoData, clearAllData } from '@/lib/seed'
 import { scanDemoData, removeDemoData, type DemoScan } from '@/lib/demo-cleanup'
@@ -368,6 +370,12 @@ export default function SettingsPage() {
                 {/* Taksit grubunda işareti bozulmuş iadeler */}
                 <RefundSignRepair />
 
+                {/* İki cihazdan girilen borç ödemesinin toplamdan düşmesi */}
+                <DebtPaidRepair />
+
+                {/* Döviz hesabına TL tutarıyla yazılmış eski yatırım kayıtları */}
+                <InvestmentLedgerRepair />
+
                 {/* Import */}
                 <div className="flex items-start justify-between gap-4 pt-4 border-t border-border">
                   <div>
@@ -502,7 +510,8 @@ export default function SettingsPage() {
                     <div>
                       <div className="text-sm font-semibold text-destructive">Tüm Veriyi Sil</div>
                       <div className="text-xs text-muted-foreground mt-0.5">
-                        Tüm hesap, işlem, bütçe ve borçları kalıcı olarak siler. Kategoriler korunur.
+                        Tüm hesap, işlem, bütçe ve borçları, ekstre taslaklarını ve işlem geçmişini kalıcı olarak siler.
+                        Kategoriler ve aileyle paylaştığın alanların kayıtları korunur.
                         Silmeden önce buluta otomatik güvenlik yedeği alınır.
                       </div>
                     </div>

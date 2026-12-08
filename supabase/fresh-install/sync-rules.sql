@@ -570,6 +570,11 @@ do $$ begin
   if (select deleted_at from transactions where id = 'd-yedekte-yok') is null then
     raise exception 'restore: yedekte olmayan işlem canlı kaldı';
   end if;
+  -- 0035: tombstone geri yükleme anıyla damgalanır; öteki cihaz eski düzenlemesini
+  -- "daha yeni" sanıp satırı diriltemez
+  if (select "updatedAt"::text::timestamptz from transactions where id = 'd-yedekte-yok') < now() - interval '1 hour' then
+    raise exception 'restore: tombstone updatedAt yenilenmedi (0035)';
+  end if;
   if (select deleted_at from workspaces where id = 'wsD-eski') is null then
     raise exception 'restore: yedekte olmayan çalışma alanı canlı kaldı';
   end if;

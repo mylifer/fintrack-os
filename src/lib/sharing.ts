@@ -50,6 +50,27 @@ export async function fetchMyMemberships(): Promise<MembershipState> {
   }
 }
 
+/** Sahibi olduğum ve başka birinin de üyesi olduğu (aileyle paylaşılan)
+ *  alanlar. Bu alanlardaki kayıtlar user_id olarak bende görünür ama aile
+ *  üyelerinin de girdileridir; "tüm verimi sil" onlara dokunmaz, geri yükleme
+ *  öncesinde uyarı gösterilir. Okunamazsa null (çağıran güvenli yolu seçer). */
+export async function sharedOwnedWorkspaceIds(): Promise<string[] | null> {
+  const { available, complete, mine } = await fetchMyMemberships()
+  if (!available) return []
+  if (!complete) return null
+  const owned = mine.filter(m => m.role === 'owner').map(m => m.workspace_id)
+  if (owned.length === 0) return []
+  const { data: session } = await supabase.auth.getSession()
+  const userId = session.session?.user.id
+  const { data, error } = await supabase
+    .from('workspace_members')
+    .select('workspace_id, user_id')
+    .in('workspace_id', owned)
+    .neq('user_id', userId ?? '')
+  if (error) return null
+  return [...new Set((data ?? []).map(r => (r as { workspace_id: string }).workspace_id))]
+}
+
 /** Sahip olmadığım ama üyesi olduğum alanlar. */
 export function memberWorkspaceIdsOf(mine: Membership[]): string[] {
   return mine.filter(m => m.role !== 'owner').map(m => m.workspace_id)
