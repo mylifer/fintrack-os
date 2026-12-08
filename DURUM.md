@@ -377,6 +377,16 @@ günlük resmî fiyat olduğu için zaten aynı, hisse/kripto ortak kayıtta de�
 Sebep: kullanıcı web ile telefonun net varlığı "kuruşu kuruşuna" tutsun istedi
 (Kapalıçarşı fiyatı dakika dakika değiştiği için ~1.000 TL fark çıkıyordu).
 
+**Ortak fiyat kaydı (8 Ara 2026, migration 0036 canlı veritabanına uygulandı)**
+— web ve iOS aynı dakikada aynı kur/altın fiyatını kullanır: o dakikada fiyatı
+ilk çeken cihaz `price_snapshots`'a yazar (`put_price_snapshot`), öteki okur
+(`get_price_snapshot`); dakikayı sunucu saati belirler. İki taraf da dakika
+başında (+3 sn) yeniler (`everyMinute`, iOS `startPriceTicker`). Oturum yoksa
+ya da kayıt okunamazsa canlı fiyata düşülür. Kapsam: kurlar ve altın; TEFAS
+günlük resmî fiyat olduğu için zaten aynı, hisse/kripto ortak kayıtta değil.
+Sebep: kullanıcı web ile telefonun net varlığı "kuruşu kuruşuna" tutsun istedi
+(Kapalıçarşı fiyatı dakika dakika değiştiği için ~1.000 TL fark çıkıyordu).
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 
