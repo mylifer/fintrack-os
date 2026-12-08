@@ -31,6 +31,9 @@ public final class AppModel {
     public private(set) var categories: [Category] = []
     public private(set) var budgets: [Budget] = []
     public private(set) var transactions: [Transaction] = []   // tarih ↓, createdAt ↓
+    /// Alan verisi her yeniden süzüldüğünde artar: ekranlar süzdükleri listeyi bununla
+    /// önbellekler (aynı dizi tamponu → SwiftUI karşılaştırması anında biter)
+    public private(set) var dataVersion = 0
     /// Analitik toplamlar için: taksitli satın almalar satın alma ayına tek satır
     /// (web collapseInstallments). Aylık gelir/gider, kategori dağılımı ve bütçeler
     /// BUNU okur; bakiye/limit ham `transactions`'ı.
@@ -363,6 +366,7 @@ public final class AppModel {
         people = all.people.filter(inActive)
             .sorted { $0.name.compare($1.name, locale: Locale(identifier: "tr_TR")) == .orderedAscending }
         recomputeBalances()
+        dataVersion &+= 1
     }
 
     private static func txOrder(_ a: Transaction, _ b: Transaction) -> Bool {
