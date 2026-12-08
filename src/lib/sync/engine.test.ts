@@ -151,6 +151,7 @@ const {
   localUpsert, localPatch, localPatchMany, localBulkUpsert, localBatch,
   softDelete, flushOutbox, reconcilingPull, pendingCount, retryDeadLetters,
   MAX_SYNC_ATTEMPTS, lastPullWasAuthoritative, purgeWorkspacesLocal, stampAfter, dropReadOnlyPending,
+  withLocalOnlyPulls, isLocalOnlyPull,
 } = await import('./engine')
 const { setMemberWorkspaceIds, setReadOnlyWorkspaceIds, setActiveWorkspaceId } = await import('@/lib/workspace-context')
 
@@ -581,6 +582,65 @@ describe('reconcilingPull — yerel veriyi yok etmeden birleştirme', () => {
    Eksik çekiş yerel satırları döndürür; çıkış sonrası yerel boştur. Varsayılan
    çalışma alanı/kategori üreten akışlar boş sonucu ancak yetkili çekişte
    "hiç kayıt yok" sayabilir (ikinci "Genel" alanı vakası). */
+describe('yerel-önce açılış ve değişmeyen satırlar (4. grup)', () => {
+  it('yerel kipte buluta gidilmez, yerel canlı satırlar döner ve çekiş yetkili sayılmaz', async () => {
+    await txTable.put(tx('yerel') as Row)
+    await txTable.put(tx('silik', { deleted_at: '2026-03-02T00:00:00Z' }) as Row)
+    await reconcilingPull('transactions')                       // önce yetkili bir çekiş
+    selectCalls.length = 0
+    selectImpl = async () => ({ data: [tx('bulut') as Row], error: null })
+
+    const rows = await withLocalOnlyPulls(async () => {
+      expect(isLocalOnlyPull()).toBe(true)
+      return reconcilingPull<{ id: string }>('transactions')
+    })
+
+    expect(rows.map(r => r.id)).toEqual(['yerel'])
+    expect(selectCalls).toHaveLength(0)
+    expect(lastPullWasAuthoritative('transactions')).toBe(false)
+    expect(isLocalOnlyPull()).toBe(false)
+    expect(await txTable.get('bulut')).toBeUndefined()
+  })
+
+  it('yerel kip hata fırlatsa da kapanır', async () => {
+    await expect(withLocalOnlyPulls(async () => { throw new Error('x') })).rejects.toThrow('x')
+    expect(isLocalOnlyPull()).toBe(false)
+  })
+
+  it('bulutla birebir aynı satır yeniden yazılmaz, farklı olan yazılır', async () => {
+    await txTable.put(tx('ayni', { tags: ['a'], note: null }) as Row)
+    await txTable.put(tx('degisti') as Row)
+    const puts: string[] = []
+    const origPut = txTable.put.bind(txTable)
+    const origBulk = txTable.bulkPut.bind(txTable)
+    txTable.put = async (r: Row) => { puts.push(r.id); return origPut(r) }
+    txTable.bulkPut = async (rs: Row[]) => { for (const r of rs) await txTable.put(r) }
+    try {
+      selectImpl = async () => ({
+        data: [
+          tx('ayni', { tags: ['a'], note: null }) as Row,      // aynı (null ↔ null, dizi içerik eşit)
+          tx('degisti', { amount: 300 }) as Row,             // tutar değişmiş
+          tx('yeni') as Row,                                  // yerelde yok
+        ],
+        error: null,
+      })
+      await reconcilingPull('transactions')
+    } finally {
+      txTable.put = origPut
+      txTable.bulkPut = origBulk
+    }
+    expect(puts.sort()).toEqual(['degisti', 'yeni'])
+    expect((await txTable.get('degisti'))!.amount).toBe(300)
+  })
+
+  it('bulutta boşaltılan alan (null) yerelde dolu ise satır yazılır', async () => {
+    await txTable.put(tx('n1', { note: 'eski not' }) as Row)
+    selectImpl = async () => ({ data: [tx('n1', { note: null }) as Row], error: null })
+    await reconcilingPull('transactions')
+    expect((await txTable.get('n1'))!.note).toBeNull()
+  })
+})
+
 describe('lastPullWasAuthoritative', () => {
   it('eksiksiz çekişten sonra yetkilidir', async () => {
     await reconcilingPull('workspaces')
