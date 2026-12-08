@@ -2,34 +2,29 @@ import SwiftUI
 import FinTrackCore
 import FinTrackData
 
-/// Telefon ana sayfası (web `MobileDashboard.tsx`, mobil yön B). Yalnız dört bölüm:
-///   1. Kart şeridi: önce Toplam (net varlık), sonra her hesap
-///   2. Bu ay: Gelir / Gider / Kalan bütçe
-///   3. Son eklenen işlemler
-///   4. Dikkat: aşılan bütçeler, yaklaşan ödemeler, onay bekleyen tekrarlayanlar
-///   5. Grafikler: harcama dağılımı, son 6 ay, net varlık (detayları Menü'de)
+/// Telefon ana sayfası. Üç görünüm var, Ayarlar → Görünüm'den seçilir
+/// (`HomeStyles.swift`): Ferah (varsayılan), Widget, Katmanlı. Üçünde de
+/// üstte kart şeridi, son işlemler (gelecek tarihliler kutuyla açılır),
+/// Dikkat ve grafikler bulunur; Dikkat son işlemlerin altındadır.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(Router.self) private var router
     @State private var editing: Transaction?
-    /// "Son işlemler"de gelecek tarihli (planlı) işlemler — varsayılan kapalı (web recentShowFuture)
-    @AppStorage("fintrack.recentShowFuture") private var showFuture = false
+    @AppStorage(HomeStyle.key) private var storedStyle = HomeStyle.airy.rawValue
 
-    private var month: MonthYear { .current() }
+    private var style: HomeStyle { HomeStyle.debugOverride ?? HomeStyle(rawValue: storedStyle) ?? .airy }
 
     var body: some View {
+        let style = self.style
         ScrollViewReader { proxy in
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                SyncErrorBanner().padding(.horizontal, 16)
-                CardStrip().reveal()
-                monthStats.padding(.horizontal, 16).reveal(delay: 0.05)
-                // Önce son işlemler, sonra Dikkat (kullanıcı talebi, 8 Ara 2026)
-                recent.padding(.horizontal, 16).reveal(delay: 0.1)
-                AttentionList().padding(.horizontal, 16).reveal(delay: 0.15)
-                HomeCharts().padding(.horizontal, 16).id("charts").reveal(delay: 0.2)
+            Group {
+                switch style {
+                case .airy: AiryHome(editing: $editing)
+                case .widgets: WidgetHome(editing: $editing)
+                case .layered: LayeredHome(editing: $editing)
+                }
             }
-            .padding(.vertical, 12)
+            .padding(.top, style == .layered ? 0 : 12)
         }
         #if DEBUG
         .task {
@@ -40,86 +35,16 @@ struct HomeView: View {
         }
         #endif
         }
-        .background(Theme.backdrop.ignoresSafeArea())
+        .background {
+            (style == .layered ? LayeredHome.base : Theme.backdrop).ignoresSafeArea()
+        }
         .refreshable { await model.refresh() }
-        .navigationTitle("Ana Sayfa")
+        .navigationTitle(style == .widgets ? "Ana Sayfa" : "")
+        .navigationBarTitleDisplayMode(style == .widgets ? .large : .inline)
+        .toolbarBackground(style == .layered ? .hidden : .automatic, for: .navigationBar)
+        .toolbarColorScheme(style == .layered ? .dark : nil, for: .navigationBar)
+        .animation(.smooth, value: style)
         .sheet(item: $editing) { TransactionFormView(editing: $0) }
-    }
-
-    // MARK: Bu ay
-
-    private var monthStats: some View {
-        // Web panosuyla aynı: taksitli alım satın alma ayına tam tutarla (collapseInstallments)
-        let flow = model.derived?.monthFlow ?? Calc.monthlyFlow(model.reportTransactions, month, fx: model.fx)
-        let budgets = model.budgetStates(month)
-        // Kalan bütçe: aşılanlar 0 sayılır (web budgetLeft)
-        let left = Money.sum(budgets) { max(0, $0.remaining) }
-        return HStack(spacing: 8) {
-            StatBox(label: "Gelir", value: Fmt.currency(flow.income), color: Theme.income, raw: flow.income)
-            StatBox(label: "Gider", value: Fmt.currency(flow.expense), raw: flow.expense)
-            if budgets.isEmpty {
-                StatBox(label: "Net", value: Fmt.currency(flow.net), color: flow.net < 0 ? Theme.expense : .primary)
-            } else {
-                Button { router.select(.budgets) } label: { StatBox(label: "Kalan bütçe", value: Fmt.currency(left)) }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Bütçe sekmesini açar")
-            }
-        }
-    }
-
-    // MARK: Son işlemler
-
-    private var recent: some View {
-        let items = recentTransactions
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Son işlemler").font(.headline)
-                Spacer()
-                Button { withAnimation(.snappy) { showFuture.toggle() } } label: {
-                    Label("Gelecek işlemler", systemImage: showFuture ? "checkmark.square.fill" : "square")
-                        .font(.caption.weight(.medium))
-                }
-                .foregroundStyle(.secondary)
-                .accessibilityValue(showFuture ? "Açık" : "Kapalı")
-                .padding(.trailing, 8)
-                Button("Tümü") { router.select(.transactions) }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            VStack(spacing: 0) {
-                if items.isEmpty {
-                    Text("Henüz işlem yok. Sağ üstteki + ile ilk işlemini ekle.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                }
-                ForEach(items) { t in
-                    Button { editing = t } label: {
-                        TransactionRow(t: t)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if t.id != items.last?.id { Divider().padding(.leading, 16) }
-                }
-            }
-            .panel()
-        }
-    }
-
-    /// Ekleme zamanına göre son 5 kayıt (web RecentList) — sıralamadan, tek geçişte.
-    /// Gelecek tarihli (planlı) satırlar kutu işaretlenmedikçe atlanır.
-    private var recentTransactions: [Transaction] {
-        var top: [Transaction] = []
-        let today = DateUtil.today()
-        for t in model.transactions where (showFuture || String(t.date.prefix(10)) <= today)
-            && (top.count < 5 || t.createdAt > (top.last?.createdAt ?? "")) {
-            let i = top.firstIndex { t.createdAt > $0.createdAt } ?? top.count
-            top.insert(t, at: i)
-            if top.count > 5 { top.removeLast() }
-        }
-        return top
     }
 }
 
@@ -153,24 +78,28 @@ struct StatBox: View {
 /// Yatay kaydırılan, kartlara oturan şerit; altında sayfa noktaları (etkin nokta uzun).
 struct CardStrip: View {
     @Environment(AppModel.self) private var model
-    @State private var current: String? = CardStrip.totalId
+    /// Katmanlı ana sayfada net varlık üstte büyük yazıldığı için Toplam kartı çizilmez
+    var includeTotal = true
+    @State private var current: String?
 
     static let totalId = "__total"
 
     var body: some View {
         // Kullanıcının hesap sırası (web applyOrder): uygulamadaki sıra
         let accounts = model.activeAccounts
-        let ids = [Self.totalId] + accounts.map(\.id)
+        let ids = (includeTotal ? [Self.totalId] : []) + accounts.map(\.id)
         VStack(spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 12) {
-                    NavigationLink(value: MenuPage.accounts) { TotalCardView() }
-                        .buttonStyle(.plain)
-                        .containerRelativeFrame(.horizontal) { w, _ in w * CardMetrics.widthRatio }
-                        .id(Self.totalId)
+                    if includeTotal {
+                        NavigationLink(value: MenuPage.accounts) { TotalCardView() }
+                            .buttonStyle(PressStyle(scale: 0.97))
+                            .containerRelativeFrame(.horizontal) { w, _ in w * CardMetrics.widthRatio }
+                            .id(Self.totalId)
+                    }
                     ForEach(accounts) { a in
                         NavigationLink(value: a) { AccountCardView(account: a) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressStyle(scale: 0.97))
                             .containerRelativeFrame(.horizontal) { w, _ in w * CardMetrics.widthRatio }
                             .id(a.id)
                     }
@@ -183,7 +112,7 @@ struct CardStrip: View {
             .frame(height: CardMetrics.height)
 
             if ids.count > 1 && ids.count <= 12 {
-                let active = ids.firstIndex(of: current ?? Self.totalId) ?? 0
+                let active = current.flatMap { ids.firstIndex(of: $0) } ?? 0
                 HStack(spacing: 6) {
                     ForEach(ids.indices, id: \.self) { i in
                         Capsule()
@@ -221,7 +150,15 @@ struct AttentionList: View {
 
     static let maxItems = 6
 
-    private var items: [Item] {
+    /// Liste yerine yana kaydırılan küçük kartlar (Ferah ana sayfa)
+    var chips = false
+    /// Başlık gösterilsin mi (Katmanlı ana sayfada yaprak kendi başlığını çizer)
+    var showsHeader = true
+
+    private var items: [Item] { Self.build(model) }
+
+    /// Dikkat satırları — Widget ana sayfasındaki kutucuk da aynı listeyi kullanır.
+    static func build(_ model: AppModel) -> [Item] {
         var out: [Item] = []
         let month = MonthYear.current()
         for s in model.budgetStates(month) where s.status != .ok {
@@ -276,8 +213,17 @@ struct AttentionList: View {
     var body: some View {
         let items = self.items
         VStack(alignment: .leading, spacing: 8) {
-            Text("Dikkat").font(.headline)
-            if items.isEmpty {
+            if showsHeader { Text("Dikkat").font(chips ? .title3.bold() : .headline) }
+            if chips && !items.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(items) { item in row(item) { chip(item) } }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.viewAligned)
+                .scrollClipDisabled()
+            } else if items.isEmpty {
                 Text("Her şey yolunda: aşılan bütçe ya da yaklaşan ödeme yok.")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -286,7 +232,7 @@ struct AttentionList: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(items) { item in
-                        row(item)
+                        row(item) { label(item) }
                         if item.id != items.last?.id { Divider().padding(.leading, 16) }
                     }
                 }
@@ -295,25 +241,58 @@ struct AttentionList: View {
         }
     }
 
-    @ViewBuilder private func row(_ item: Item) -> some View {
+    @ViewBuilder private func row<L: View>(_ item: Item, @ViewBuilder _ content: () -> L) -> some View {
         switch item.action {
         case .budget(let route):
-            NavigationLink(value: route) { label(item) }.buttonStyle(.plain)
+            NavigationLink(value: route) { content() }.buttonStyle(PressStyle())
         case .payments:
-            Button { router.select(.payments) } label: { label(item) }.buttonStyle(.plain)
+            Button { router.select(.payments) } label: { content() }.buttonStyle(PressStyle())
         case .recurring:
-            Button { router.openPage(.recurring) } label: { label(item) }.buttonStyle(.plain)
+            Button { router.openPage(.recurring) } label: { content() }.buttonStyle(PressStyle())
         case .approvals:
-            Button { router.showPendingTransactions() } label: { label(item) }.buttonStyle(.plain)
+            Button { router.showPendingTransactions() } label: { content() }.buttonStyle(PressStyle())
         }
     }
 
-    private func label(_ item: Item) -> some View {
-        let color: Color = switch item.tone {
+    /// Bir Dikkat konusunu açar (Widget kutucuğu: ilk konu)
+    @MainActor static func open(_ action: Action, router: Router) {
+        switch action {
+        case .budget(let route): router.push(route)
+        case .payments: router.select(.payments)
+        case .recurring: router.openPage(.recurring)
+        case .approvals: router.showPendingTransactions()
+        }
+    }
+
+    static func color(_ tone: Tone) -> Color {
+        switch tone {
         case .danger: Theme.expense
         case .warn: Theme.warning
         case .info: Theme.planned
         }
+    }
+
+    /// Yatay kart: rozet, başlık, alt satır (Ferah)
+    private func chip(_ item: Item) -> some View {
+        let color = Self.color(item.tone)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(item.pill)
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle(color)
+                .padding(.horizontal, 9).padding(.vertical, 3)
+                .background(color.opacity(0.15), in: Capsule())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                Text(item.sub).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .padding(14)
+        .frame(width: 210, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func label(_ item: Item) -> some View {
+        let color = Self.color(item.tone)
         return HStack(spacing: 12) {
             Text(item.pill)
                 .font(.caption.weight(.semibold).monospacedDigit())
