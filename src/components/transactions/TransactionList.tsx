@@ -316,7 +316,7 @@ export const TX_SORT_OPTIONS: { value: TxSortOption; label: string }[] = [
 
 // Flattened, virtualization-friendly row list. One entry per rendered row.
 type Row =
-  | { kind: 'section'; id: 'future' | 'past'; count: number; first: boolean }
+  | { kind: 'section'; id: 'future' | 'past'; count: number; first: boolean; hidden?: number }
   | { kind: 'header'; date: string; dateIdx: number; future: boolean }
   | {
       kind: 'tx'
@@ -350,20 +350,50 @@ function DayLabel({ date, future }: { date: string; future?: boolean }) {
 }
 
 // ── Section banner: gelecek işlemleri gerçekleşenlerden görsel olarak ayırır ──
-function SectionBanner({ id, count, topClass }: { id: 'future' | 'past'; count: number; topClass: string }) {
+function SectionBanner({ id, count, topClass, hidden = 0, expanded = false, onToggle }: {
+  id: 'future' | 'past'
+  count: number
+  topClass: string
+  /** Gelecek bölümünde 30 günün ötesinde kalıp gizlenen satır sayısı. */
+  hidden?: number
+  expanded?: boolean
+  onToggle?: () => void
+}) {
   const future = id === 'future'
+  const canToggle = future && onToggle && (hidden > 0 || expanded)
   return (
     <div className={`flex items-center gap-3 py-1.5 ${topClass}`}>
       <span className={[
         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium select-none',
         future ? 'bg-sky-500/10 text-sky-500' : 'bg-muted text-muted-foreground',
       ].join(' ')}>
-        {future ? 'Gelecek İşlemler' : 'Gerçekleşen İşlemler'}
+        {future ? (expanded || hidden === 0 ? 'Gelecek İşlemler' : `Önümüzdeki ${FUTURE_WINDOW_DAYS} gün`) : 'Gerçekleşen İşlemler'}
         <span className="font-semibold opacity-70">{count}</span>
       </span>
       <div className={`flex-1 h-px ${future ? 'bg-sky-500/25' : 'bg-border'}`} />
+      {canToggle && (
+        <button
+          type="button"
+          onClick={onToggle}
+          data-testid="future-toggle"
+          className="flex-shrink-0 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline"
+        >
+          {expanded ? `Yalnız ${FUTURE_WINDOW_DAYS} günü göster` : `Tümünü göster (+${hidden})`}
+        </button>
+      )}
     </div>
   )
+}
+
+/** Gelecek işlemlerin varsayılan olarak gösterildiği pencere (gün). Daha
+ *  ötesi "Tümünü göster" ile açılır; uzun bir plan listesi gerçekleşen
+ *  işlemleri ekranın altına itmesin (kullanıcı geri bildirimi, Ara 2026). */
+const FUTURE_WINDOW_DAYS = 30
+
+function futureHorizon(todayStr: string): string {
+  const [y, m, d] = todayStr.split('-').map(Number)
+  const dt = new Date(y, m - 1, d + FUTURE_WINDOW_DAYS)
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
 }
 
 // ── Satır başlığı (açıklama + fiş/taksit/İade/Planlandı/Onay bekliyor) ──────
@@ -1333,6 +1363,9 @@ export function TransactionList({
   const accById    = useMemo(() => new Map(accounts.map(a => [a.id, a])), [accounts])
   const personById = useMemo(() => new Map(people.map(p => [p.id, p])), [people])
 
+  const [showAllFuture, setShowAllFuture] = useState(false)
+  const toggleAllFuture = useCallback(() => setShowAllFuture(v => !v), [])
+
   // Tek düz satır listesi. Gelecek tarihli işlemler (bugünden sonrası) her zaman
   // ayrı bir "Gelecek İşlemler" bölümünde, gerçekleşenlerle karışmadan gösterilir.
   // Her iki bölüm de seçili sıralamaya uyar (varsayılan: yeni → eski).
@@ -1340,7 +1373,11 @@ export function TransactionList({
     // splitFuture: gün sınırı slice(0,10) ile — legacy tam-ISO datetime tarihli
     // bir satır ("2026-08-15T15:00") bugünün işlemiyken geleceğe düşmesin.
     // Gün kartı görünümü de aynı ayrımı paylaşır (views/shared).
-    const { future: futureTxs, past: currentTxs } = splitFuture(transactions, today())
+    const todayStr = today()
+    const { future: allFutureTxs, past: currentTxs } = splitFuture(transactions, todayStr)
+    const horizon = futureHorizon(todayStr)
+    const futureTxs = showAllFuture ? allFutureTxs : allFutureTxs.filter(t => t.date.slice(0, 10) <= horizon)
+    const hiddenFuture = allFutureTxs.length - futureTxs.length
     const out: Row[] = []
     let dateIdx = 0
 
@@ -1397,8 +1434,8 @@ export function TransactionList({
       })
     }
 
-    if (futureTxs.length > 0) {
-      out.push({ kind: 'section', id: 'future', count: futureTxs.length, first: true })
+    if (allFutureTxs.length > 0) {
+      out.push({ kind: 'section', id: 'future', count: futureTxs.length, first: true, hidden: hiddenFuture })
       if (view === 'table') pushFutureCompact(futureTxs)
       else pushSection(futureTxs, true)
       if (currentTxs.length > 0) {
@@ -1407,7 +1444,7 @@ export function TransactionList({
     }
     pushSection(currentTxs, false)
     return out
-  }, [transactions, sort, view, tableStyle])
+  }, [transactions, sort, view, tableStyle, showAllFuture])
 
   // İki satırlı listede gün başlığının sağındaki gün toplamı (hesaba etkisi)
   const dayFlow = useMemo(() => {
@@ -1610,7 +1647,7 @@ export function TransactionList({
                     style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}
                   >
                     {row.kind === 'section' ? (
-                      <div style={{ paddingLeft: contentInsetLeft, paddingRight: padR + 4 }}><SectionBanner id={row.id} count={row.count} topClass={row.first ? 'pt-1' : 'pt-4'} /></div>
+                      <div style={{ paddingLeft: contentInsetLeft, paddingRight: padR + 4 }}><SectionBanner id={row.id} count={row.count} topClass={row.first ? 'pt-1' : 'pt-4'} hidden={row.hidden} expanded={showAllFuture} onToggle={toggleAllFuture} /></div>
                     ) : row.kind === 'header' && tableStyle === 'twoLine' ? (
                       <div className={`pl-2 ${row.dateIdx > 0 ? 'pt-5 pb-1.5' : 'pt-2 pb-1.5'}`} style={{ paddingRight: padR }}>
                         {/* Satırlarla aynı ızgara: günün toplamı, Tutar sütunu nereye
@@ -1721,7 +1758,7 @@ export function TransactionList({
                 style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}
               >
                 {row.kind === 'section' ? (
-                  <SectionBanner id={row.id} count={row.count} topClass={row.first ? 'pt-1' : 'pt-5'} />
+                  <SectionBanner id={row.id} count={row.count} topClass={row.first ? 'pt-1' : 'pt-5'} hidden={row.hidden} expanded={showAllFuture} onToggle={toggleAllFuture} />
                 ) : row.kind === 'header' ? (
                   <DateSeparator date={row.date} topClass={row.dateIdx > 0 ? 'pt-5 pb-2.5' : 'pt-2 pb-2.5'} future={row.future} />
                 ) : (

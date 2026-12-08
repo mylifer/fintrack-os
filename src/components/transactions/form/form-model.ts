@@ -52,6 +52,18 @@ export function rememberAddedDate(date: string) { modalMemory.date = date }
 export function rememberKeepOpen(on: boolean)   { modalMemory.keepOpen = on }
 export function recallKeepOpen(): boolean       { return modalMemory.keepOpen }
 
+// Son kaydedilen işlemin hesabı: yeni işlem formu bu hesapla açılır (kullanıcı
+// geri bildirimi, Ara 2026 — her seferinde hesabı yeniden seçmek zorunda
+// kalıyordu). Sayfa yenilense de kalsın diye bu tarayıcıda saklanır.
+const LAST_ACCOUNT_KEY = 'fintrack-last-account'
+export function rememberLastAccount(accountId: string | undefined) {
+  if (!accountId) return
+  try { localStorage.setItem(LAST_ACCOUNT_KEY, accountId) } catch { /* özel mod: yalnız bu oturum */ }
+}
+export function recallLastAccount(): string | null {
+  try { return localStorage.getItem(LAST_ACCOUNT_KEY) } catch { return null }
+}
+
 export function newForm() {
   return {
     type: 'expense' as Tab,

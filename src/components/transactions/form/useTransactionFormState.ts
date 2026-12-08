@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { useTransactionStore } from '@/store'
+import { useAccountStore, useTransactionStore } from '@/store'
 import { sumMoney } from '@/lib/utils/money'
 import { impliedTaxRate, interestTaxId } from '@/lib/utils/interest-tax'
 import { rescaleSplits, type DraftSplit } from '@/lib/utils/categorySplits'
 import { groupCategorySplits } from '@/lib/utils/installments'
 import type { Transaction, ModalPayload, RecurringTransaction } from '@/types'
 import {
-  buildInitialForm, crossWsLegDirection, newRecurringForm, recallKeepOpen, toAmountStr,
+  buildInitialForm, crossWsLegDirection, newRecurringForm, recallKeepOpen, recallLastAccount, toAmountStr,
   type Tab, type SessionRow,
 } from './form-model'
 
@@ -31,6 +31,11 @@ export function useTransactionFormState({
     const f = buildInitialForm(isEdit, editingTx, editingRec, modalPayload)
     // Taksitli grup düzenleniyorsa tarih ilk taksitinki olsun (ilk-giriş görünümü).
     if (installGroup.length) f.date = installGroup[0].date
+    // Yeni işlem ve hesap verilmemişse: son kullanılan hesap (hâlâ duruyorsa).
+    if (!isEdit && !editingRec && !f.accountId) {
+      const last = recallLastAccount()
+      if (last && useAccountStore.getState().accounts.some(a => a.id === last && !a.isArchived)) f.accountId = last
+    }
     return f
   })
   const [rec, setRec]             = useState(() => editingRec

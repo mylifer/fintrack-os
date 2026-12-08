@@ -372,7 +372,7 @@ export default function DashboardPage() {
   return (
     <div className="hidden lg:contents">
       <MonthRecap />
-      <Header title="Dashboard" action={{ label: 'İşlem Ekle', onClick: () => openModal('add-transaction') }} />
+      <Header title="Ana Sayfa" action={{ label: 'İşlem Ekle', onClick: () => openModal('add-transaction') }} />
       <PeriodTabs
         rightSlot={<FundGainToggle />}
         // Özel aralık açıkken gezinti bir şeyi değiştirmez → gizlenir

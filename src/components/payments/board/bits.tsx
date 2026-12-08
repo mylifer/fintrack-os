@@ -82,7 +82,7 @@ export function rowTone(row: PaymentRow): Tone {
 export function StatusPill({ row }: { row: PaymentRow }) {
   const tone = rowTone(row)
   return (
-    <span className={`inline-flex items-center gap-1 h-5 px-2 rounded-full text-[10.5px] font-semibold whitespace-nowrap ${tone.pill}`}>
+    <span className={`inline-flex items-center gap-1 h-5 px-2 rounded-full text-xs font-semibold whitespace-nowrap ${tone.pill}`}>
       {tone.label}
       {row.paidVia === 'detected' && (
         <span

@@ -346,8 +346,18 @@ doğruluğu, hız, güvenlik) inceleme yapıldı; kullanıcı 1. ve 2. grubu se�
   hesap silme penceresi öteki hesaplardaki bakiye farkını gösterir; "Tüm Veriyi
   Sil" aileyle paylaşılan alanlara dokunmaz, taslak/geçmiş/belge arşivini de
   siler; sahibin geri yüklemesinde paylaşılan alan uyarısı.
-- Kalan öneriler (3. ve 4. grup: günlük kullanım, açılış hızı) kullanıcıyla
-  konuşulacak. Rapor: değerlendirme sohbeti, 7 Ara 2026.
+- 3. grup A paketi (8 Ara 2026): gelecek işlemler listede yalnız önümüzdeki
+  30 gün ("Tümünü göster" ile hepsi; `TransactionList`); yeni işlem formu son
+  kullanılan hesapla açılır (`fintrack-last-account`); eski kenar çubuğu
+  düzenleri (Kompakt, Rafine, Çift Panel) ve Ayarlar'daki seçici kaldırıldı,
+  yalnız "Sade" (`SidebarPanel`) var; yatırım görünümleri kalıyor; 12 px altı
+  yazı ve grafik ekseni kalmadı; masaüstü başlığı "Ana Sayfa"; etiketli gider
+  yoksa Raporlar'da etiket kartları çizilmez; net varlık grafiğinde üst üste
+  binen ay etiketi düşer.
+- 3. grup B paketi sırada: telefonda tüm sayfanın kayması, işleme dokununca
+  özet, kart detayında ödeme kartı, Abonelikler ↔ Tekrarlayan bağı (kullanıcı:
+  "birleşmesin ama birbirinden haberleri olsun"), Ayarlar/menü sadeleştirme.
+  4. grup (açılış hızı) sonra.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

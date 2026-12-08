@@ -7,7 +7,7 @@ import type { SubscriptionMonth } from '@/lib/utils/subscriptions'
 import { formatCurrency, formatAxisCompact, formatWhole } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 
-const AXIS_TICK = { fontSize: 11, fill: 'var(--muted-foreground)' } as const
+const AXIS_TICK = { fontSize: 12, fill: 'var(--muted-foreground)' } as const
 const MAX_TICKS = 8
 
 /** X ekseni etiketleri: en fazla ~8, son ay (içinde bulunulan) daima etiketli.
