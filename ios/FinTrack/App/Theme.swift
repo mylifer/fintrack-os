@@ -104,10 +104,11 @@ struct IconBadge: View {
     var emoji: String?
     var color: Color
     var size: CGFloat = 36
+    @Environment(\.roundIcons) private var round
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(color.opacity(0.14))
+            RoundedRectangle(cornerRadius: round ? size / 2 : size * 0.28, style: .continuous).fill(color.opacity(0.14))
             if let emoji {
                 Text(emoji).font(.system(size: size * 0.5))
             } else {
@@ -280,4 +281,9 @@ private struct DrawIn: ViewModifier {
                 withAnimation(.easeOut(duration: duration).delay(0.15)) { drawn = true }
             }
     }
+}
+
+extension EnvironmentValues {
+    /// İkonlar daire çizilir (yeni ana sayfa görünümleri; diğer ekranlar köşeli kare)
+    @Entry var roundIcons = false
 }
