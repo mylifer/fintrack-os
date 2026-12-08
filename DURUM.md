@@ -456,6 +456,12 @@ içgörü sütunu ve widget'lar (#108 – #110).
   limit rakamı paylaşılmadı; 3,25 TL'lik kalan farkın da kapandığı bu
   beyana dayanıyor.
 
+- **Güvenlik taraması (8 Ara 2026):** 14 başlıkta sıfırdan SAST (`sast/`,
+  özet `sast/final-report.md`). 1 orta bulgu (paylaşılan alanda düzenleyicinin
+  sahte `updatedAt` ile satırı dondurması) + 2 ek bulgu (/auth/callback açık
+  yönlendirme, fiş yolu) aynı gün düzeltildi: `0039_sane_updated_at.sql`,
+  `src/lib/safe-next.ts`, `isOwnReceiptPath`. Üretimde zehirli damga yoktu.
+
 ### Başlanmayan (öncelikleri belirsiz)
 
 - Şu an yok; kullanıcıyla yeni öncelik belirlenir.

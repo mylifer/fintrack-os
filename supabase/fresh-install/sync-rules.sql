@@ -905,3 +905,60 @@ do $$ begin
 end $$;
 drop table _s;
 \echo ok - synced_at: sunucu damgalar; reddedilen yazma damgayı değiştirmez, düzenleme ilerletir
+
+-- ============================================================================
+-- 0039: akla aykırı "updatedAt" satırı donduramaz (güvenlik taraması, Ara 2026)
+-- ============================================================================
+-- Düzenleyici/sahip satıra 'zzzz' ya da çok ileri tarih yazar → sunucu
+-- saatine çekilir; sonraki normal düzenleme yine geçer.
+begin; :asA
+insert into transactions (id, user_id, type, amount, currency, date, "accountId", description, "isInstallment", "createdAt", "updatedAt", "workspaceId")
+values ('stamp-1', auth.uid(), 'expense', 10, 'TRY', '2026-10-01', 'a1', 'zehir', false, '2026-10-01', 'zzzz', 'wsA-genel');
+commit;
+begin; :asA
+update transactions set amount = 11, "updatedAt" = '2099-01-01T00:00:00.000Z' where id = 'stamp-1';
+commit;
+do $$ begin
+  if (select "updatedAt"::text from transactions where id = 'stamp-1') >= '2099' then
+    raise exception 'updatedAt: ileri tarih olduğu gibi yazıldı';
+  end if;
+  if not public._stamp_ok((select "updatedAt"::text from transactions where id = 'stamp-1'), false) then
+    raise exception 'updatedAt: temizlenmiş damga yine geçersiz';
+  end if;
+end $$;
+begin; :asA
+update transactions set amount = 12, "updatedAt" = to_char((now() + interval '1 minute') at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') where id = 'stamp-1';
+commit;
+do $$ begin
+  if (select amount from transactions where id = 'stamp-1') <> 12 then
+    raise exception 'updatedAt: zehirli yazmadan sonra normal düzenleme yok sayıldı';
+  end if;
+end $$;
+
+-- 0039 öncesi zehirlenmiş satır (tetik yokken yazılmış): sahibin düzenlemesi geçer
+alter table transactions disable trigger aa_sanitize_updated_at;
+update transactions set "updatedAt" = 'zzzz', amount = 999 where id = 'stamp-1';
+alter table transactions enable trigger aa_sanitize_updated_at;
+begin; :asA
+update transactions set amount = 13, "updatedAt" = to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') where id = 'stamp-1';
+commit;
+do $$ begin
+  if (select amount from transactions where id = 'stamp-1') <> 13 then
+    raise exception 'updatedAt: zehirli eski satır sahibin düzenlemesini engelledi';
+  end if;
+end $$;
+
+-- Eski (geçerli) damgalı yazma hâlâ reddedilir — keep_newer_row bozulmadı
+begin; :asA
+update transactions set amount = 1, "updatedAt" = '2026-01-01T00:00:00.000Z' where id = 'stamp-1';
+commit;
+do $$ begin
+  if (select amount from transactions where id = 'stamp-1') <> 13 then
+    raise exception 'updatedAt: eski damgalı yazma yeni satırı ezdi';
+  end if;
+  if (select count(distinct event_object_table) from information_schema.triggers where trigger_name = 'aa_sanitize_updated_at')
+     <> (select count(distinct event_object_table) from information_schema.triggers where trigger_name = 'keep_newer_row') then
+    raise exception 'updatedAt: temizleyici keep_newer_row olan her tabloda değil';
+  end if;
+end $$;
+\echo ok - updatedAt: bozuk/ileri damga sunucu saatine çekilir; zehirli eski satır düzenlemeyi engellemez

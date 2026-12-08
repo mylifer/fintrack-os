@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
-import { fitWithin, receiptFileError, receiptPath, RECEIPT_MAX_BYTES } from './receipts'
+import { fitWithin, isOwnReceiptPath, receiptFileError, receiptPath, RECEIPT_MAX_BYTES } from './receipts'
 
 describe('receipts', () => {
   it('tür ve PDF boyutu doğrulaması', () => {
@@ -22,5 +22,18 @@ describe('receipts', () => {
   it('yol kullanıcı klasörüyle başlar (Storage politikası buna bakar)', () => {
     expect(receiptPath('u1', 'tx9', 'image/jpeg', 'ab12')).toBe('u1/tx9-ab12.jpg')
     expect(receiptPath('u1', 'tx9', 'application/pdf', 'ab12')).toBe('u1/tx9-ab12.pdf')
+  })
+})
+
+describe('isOwnReceiptPath — yalnız bu işlemin kendi dosyası silinir', () => {
+  const U = 'aaaaaaaa-0000-0000-0000-00000000000a'
+  it('kendi yolu', () => {
+    expect(isOwnReceiptPath(receiptPath(U, 'tx1', 'image/png', 'ab12cd34'), U, 'tx1')).toBe(true)
+  })
+  it('başka işlemin, başka kullanıcının ya da alt klasörlü yol reddedilir', () => {
+    expect(isOwnReceiptPath(receiptPath(U, 'tx2', 'image/png', 'x'), U, 'tx1')).toBe(false)
+    expect(isOwnReceiptPath(receiptPath('bbbb', 'tx1', 'image/png', 'x'), U, 'tx1')).toBe(false)
+    expect(isOwnReceiptPath(`${U}/tx1-x/../tx2-y.png`, U, 'tx1')).toBe(false)
+    expect(isOwnReceiptPath(`${U}/tx10-x.png`, U, 'tx1')).toBe(false)
   })
 })

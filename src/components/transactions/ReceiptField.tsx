@@ -31,7 +31,7 @@ export function ReceiptField({ tx }: { tx: Transaction }) {
       await updateTx(tx.id, { receipt: next })
       // Eski dosya yeni ek işlemin üzerine yazıldıktan SONRA silinir; silinemezse
       // yalnız sahipsiz bir dosya kalır, işlem doğru eki gösterir.
-      if (receipt) await deleteReceiptFile(receipt.path).catch(err => console.error('[receipt:old]', err))
+      if (receipt) await deleteReceiptFile(receipt.path, tx.id).catch(err => console.error('[receipt:old]', err))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Fiş yüklenemedi.')
     } finally {
@@ -62,7 +62,7 @@ export function ReceiptField({ tx }: { tx: Transaction }) {
     setBusy('remove'); setError('')
     try {
       await updateTx(tx.id, { receipt: null })
-      await deleteReceiptFile(receipt.path).catch(err => console.error('[receipt:remove]', err))
+      await deleteReceiptFile(receipt.path, tx.id).catch(err => console.error('[receipt:remove]', err))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Fiş kaldırılamadı.')
     } finally {
