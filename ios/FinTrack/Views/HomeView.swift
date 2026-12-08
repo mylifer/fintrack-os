@@ -94,12 +94,22 @@ struct CardStrip: View {
                     if includeTotal {
                         NavigationLink(value: MenuPage.accounts) { TotalCardView() }
                             .buttonStyle(PressStyle(scale: 0.97))
+                            .scrollTransition(.interactive, axis: .horizontal) { c, phase in
+                                c.scaleEffect(phase.isIdentity ? 1 : 0.9, anchor: phase.value < 0 ? .trailing : .leading)
+                                    .opacity(phase.isIdentity ? 1 : 0.6)
+                                    .rotation3DEffect(.degrees(phase.value * -8), axis: (x: 0, y: 1, z: 0))
+                            }
                             .containerRelativeFrame(.horizontal) { w, _ in w * CardMetrics.widthRatio }
                             .id(Self.totalId)
                     }
                     ForEach(accounts) { a in
                         NavigationLink(value: a) { AccountCardView(account: a) }
                             .buttonStyle(PressStyle(scale: 0.97))
+                            .scrollTransition(.interactive, axis: .horizontal) { c, phase in
+                                c.scaleEffect(phase.isIdentity ? 1 : 0.9, anchor: phase.value < 0 ? .trailing : .leading)
+                                    .opacity(phase.isIdentity ? 1 : 0.6)
+                                    .rotation3DEffect(.degrees(phase.value * -8), axis: (x: 0, y: 1, z: 0))
+                            }
                             .containerRelativeFrame(.horizontal) { w, _ in w * CardMetrics.widthRatio }
                             .id(a.id)
                     }
@@ -110,6 +120,7 @@ struct CardStrip: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $current, anchor: .leading)
             .frame(height: CardMetrics.height)
+            .sensoryFeedback(.selection, trigger: current)
 
             if ids.count > 1 && ids.count <= 12 {
                 let active = current.flatMap { ids.firstIndex(of: $0) } ?? 0
@@ -117,10 +128,10 @@ struct CardStrip: View {
                     ForEach(ids.indices, id: \.self) { i in
                         Capsule()
                             .fill(i == active ? Color.primary : Color(.systemGray4))
-                            .frame(width: i == active ? 16 : 6, height: 6)
+                            .frame(width: i == active ? 18 : 6, height: 6)
                     }
                 }
-                .animation(.snappy, value: active)
+                .animation(.spring(response: 0.4, dampingFraction: 0.7), value: active)
                 .accessibilityHidden(true)
             }
         }
@@ -213,11 +224,28 @@ struct AttentionList: View {
     var body: some View {
         let items = self.items
         VStack(alignment: .leading, spacing: 8) {
-            if showsHeader { Text("Dikkat").font(chips ? .title3.bold() : .headline) }
+            if showsHeader {
+                HStack(spacing: 8) {
+                    Text("Dikkat").font(.title3.bold())
+                    if !items.isEmpty {
+                        Text("\(items.count)")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Self.color(items.first?.tone ?? .info), in: Capsule())
+                    }
+                }
+                .padding(.bottom, 4)
+            }
             if chips && !items.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
-                        ForEach(items) { item in row(item) { chip(item) } }
+                        ForEach(items) { item in
+                            row(item) { chip(item) }
+                                .scrollTransition(.interactive, axis: .horizontal) { c, phase in
+                                    c.scaleEffect(phase.isIdentity ? 1 : 0.92).opacity(phase.isIdentity ? 1 : 0.5)
+                                }
+                        }
                     }
                     .scrollTargetLayout()
                 }
@@ -227,16 +255,16 @@ struct AttentionList: View {
                 Text("Her şey yolunda: aşılan bütçe ya da yaklaşan ödeme yok.")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .panel()
+                    .padding(.horizontal, 16).padding(.vertical, 14)
+                    .homeCard()
             } else {
                 VStack(spacing: 0) {
                     ForEach(items) { item in
-                        row(item) { label(item) }
-                        if item.id != items.last?.id { Divider().padding(.leading, 16) }
+                        row(item) { label(item) }.scrollFx()
                     }
                 }
-                .panel()
+                .padding(.vertical, 6)
+                .homeCard()
             }
         }
     }
@@ -275,12 +303,16 @@ struct AttentionList: View {
     /// Yatay kart: rozet, başlık, alt satır (Ferah)
     private func chip(_ item: Item) -> some View {
         let color = Self.color(item.tone)
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(item.pill)
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(color)
-                .padding(.horizontal, 9).padding(.vertical, 3)
-                .background(color.opacity(0.15), in: Capsule())
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Self.icon(item, size: 32)
+                Spacer(minLength: 4)
+                Text(item.pill)
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(color)
+                    .padding(.horizontal, 9).padding(.vertical, 3)
+                    .background(color.opacity(0.15), in: Capsule())
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
                 Text(item.sub).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
@@ -288,29 +320,45 @@ struct AttentionList: View {
         }
         .padding(14)
         .frame(width: 210, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .homeCard(radius: 20)
     }
 
     private func label(_ item: Item) -> some View {
         let color = Self.color(item.tone)
         return HStack(spacing: 12) {
-            Text(item.pill)
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(color)
-                .lineLimit(1)
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .frame(minWidth: 64)
-                .background(color.opacity(0.15), in: Capsule())
+            Self.icon(item, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
                 Text(item.sub).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            Text(item.pill)
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(color.opacity(0.15), in: Capsule())
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    /// Konunun türüne göre daire ikon (işlem satırlarıyla aynı dil)
+    static func icon(_ item: Item, size: CGFloat) -> some View {
+        let symbol: String = switch item.action {
+        case .budget: "chart.pie.fill"
+        case .payments: "calendar"
+        case .recurring: "repeat"
+        case .approvals: "checkmark.seal.fill"
+        }
+        let tint = Self.color(item.tone)
+        return Image(systemName: symbol)
+            .font(.system(size: size * 0.4, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(tint.opacity(0.14), in: Circle())
+            .accessibilityHidden(true)
     }
 }

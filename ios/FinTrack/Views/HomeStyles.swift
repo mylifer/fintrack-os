@@ -57,6 +57,111 @@ struct PressStyle: ButtonStyle {
     }
 }
 
+// MARK: - Ortak yüzey ve hareketler
+
+extension EnvironmentValues {
+    /// Koyu yaprakta (Katmanlı) kartlar yarı saydam cam yüzey olur
+    @Entry var homeGlass = false
+}
+
+private struct HomeCard: ViewModifier {
+    var radius: CGFloat
+    @Environment(\.homeGlass) private var glass
+
+    func body(content: Content) -> some View {
+        content.background {
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            if glass { shape.fill(.white.opacity(0.06)) } else { shape.fill(Theme.card) }
+        }
+    }
+}
+
+/// Ekrana ilk girişte bir kez: aşağıdan yaylanarak gelir. İçindeki çizim
+/// animasyonları (grafik, çubuk, halka) o anda yeniden oynar; yoksa sayfa
+/// açılırken ekran dışında oynayıp biterlerdi.
+private struct RevealOnScroll: ViewModifier {
+    var replay: Bool
+    @State private var visible = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let shown = visible || reduceMotion
+        content
+            .id(replay ? shown : true)
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 36)
+            .scaleEffect(shown ? 1 : 0.96, anchor: .top)
+            .onGeometryChange(for: Bool.self) { proxy in
+                guard let visibleRect = proxy.bounds(of: .scrollView) else { return true }
+                return visibleRect.maxY > min(90, proxy.size.height * 0.35)
+            } action: { inView in
+                guard inView, !visible else { return }
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.82)) { visible = true }
+            }
+    }
+}
+
+extension View {
+    /// Ana sayfa kartı: dolgu, çerçevesiz, büyük yuvarlak köşe
+    func homeCard(radius: CGFloat = 24) -> some View { modifier(HomeCard(radius: radius)) }
+
+    /// Kaydırıp ekrana gelince yaylanarak belirir; `replay` içteki çizimi yeniden oynatır
+    func revealOnScroll(replay: Bool = false) -> some View { modifier(RevealOnScroll(replay: replay)) }
+
+    /// Kaydırırken üst kenardan çıkan satır solar ve hafifçe küçülür
+    func scrollFx(scale: CGFloat = 0.06) -> some View {
+        scrollTransition(topLeading: .interactive, bottomTrailing: .interactive) { content, phase in
+            content
+                .opacity(phase.isIdentity ? 1 : 1 - abs(phase.value) * 0.7)
+                .scaleEffect(phase.isIdentity ? 1 : 1 - abs(phase.value) * scale)
+        }
+    }
+
+    /// Büyük başlık bloğu kaydırınca yukarı doğru yavaşça kayar, solar ve bulanıklaşır (paralaks)
+    func parallaxHeader() -> some View {
+        scrollTransition(topLeading: .interactive, bottomTrailing: .identity) { content, phase in
+            content
+                .opacity(1 - abs(phase.value) * 0.9)
+                .scaleEffect(1 - abs(phase.value) * 0.08, anchor: .bottom)
+                .blur(radius: abs(phase.value) * 6)
+                .offset(y: abs(phase.value) * 30)
+        }
+    }
+}
+
+/// Bölüm başlığı: kalın başlık, sağda ok işaretli bağlantı
+struct HomeSectionHeader<Trailing: View>: View {
+    let title: String
+    var action: (() -> Void)?
+    var actionTitle = "Tümü"
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(title).font(.title3.bold()).lineLimit(1)
+            Spacer(minLength: 4)
+            trailing()
+            if let action {
+                Button(action: action) {
+                    HStack(spacing: 3) {
+                        Text(actionTitle)
+                        Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.planned)
+                }
+                .buttonStyle(PressStyle(scale: 0.9))
+            }
+        }
+    }
+}
+
+extension HomeSectionHeader where Trailing == EmptyView {
+    init(title: String, action: (() -> Void)? = nil, actionTitle: String = "Tümü") {
+        self.init(title: title, action: action, actionTitle: actionTitle) { EmptyView() }
+    }
+}
+
 // MARK: - Hızlı işlemler
 
 /// Yuvarlak hızlı işlem düğmeleri: Ekle, Transfer, Öde, Daha fazla.
@@ -67,34 +172,60 @@ struct HomeQuickActions: View {
 
     var body: some View {
         HStack(alignment: .top) {
-            item("Ekle", "plus") { router.quickAdd = true }
-            item("Transfer", "arrow.left.arrow.right") {
+            QuickActionButton(title: "Ekle", symbol: "plus", glass: glass, index: 0) { router.quickAdd = true }
+            QuickActionButton(title: "Transfer", symbol: "arrow.left.arrow.right", glass: glass, index: 1) {
                 router.quickAddType = .transfer
                 router.quickAdd = true
             }
-            item("Öde", "turkishlirasign") { router.select(.payments) }
-            item("Daha fazla", "ellipsis") { router.menuOpen = true }
+            QuickActionButton(title: "Öde", symbol: "turkishlirasign", glass: glass, index: 2) { router.select(.payments) }
+            QuickActionButton(title: "Daha fazla", symbol: "ellipsis", glass: glass, index: 3) { router.menuOpen = true }
         }
         .padding(.horizontal, 16)
     }
+}
 
-    private func item(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+/// Tek hızlı işlem düğmesi: sırayla büyüyerek gelir, dokununca simge zıplar
+private struct QuickActionButton: View {
+    let title: String
+    let symbol: String
+    var glass: Bool
+    var index: Int
+    let action: () -> Void
+    @State private var taps = 0
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
             VStack(spacing: 7) {
                 Image(systemName: symbol)
                     .font(.system(size: 19, weight: .semibold))
+                    .symbolEffect(.bounce, value: taps)
                     .frame(width: 54, height: 54)
                     .background {
-                        if glass { Circle().fill(.white.opacity(0.14)) }
-                        else { Circle().fill(Theme.card).shadow(color: .black.opacity(0.06), radius: 10, y: 4) }
+                        if glass {
+                            Circle().fill(.white.opacity(0.14))
+                                .overlay(Circle().strokeBorder(.white.opacity(0.12), lineWidth: 1))
+                        } else {
+                            Circle().fill(Theme.card).shadow(color: .black.opacity(0.07), radius: 12, y: 5)
+                        }
                     }
+                    .scaleEffect(shown || reduceMotion ? 1 : 0.4)
+                    .opacity(shown || reduceMotion ? 1 : 0)
                 Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(.primary)
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(PressStyle(scale: 0.9))
+        .buttonStyle(PressStyle(scale: 0.88))
         .accessibilityLabel(title)
+        .onAppear {
+            guard !shown else { return }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.6).delay(0.15 + Double(index) * 0.06)) { shown = true }
+        }
     }
 }
 
@@ -112,50 +243,61 @@ struct RecentSection: View {
 
     var body: some View {
         let groups = grouped(recent)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Son işlemler").font(.title3.bold())
-                Spacer()
-                Button { withAnimation(.snappy) { showFuture.toggle() } } label: {
-                    Label("Gelecek", systemImage: showFuture ? "checkmark.square.fill" : "square")
-                        .font(.caption.weight(.medium))
-                }
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Gelecek işlemler")
-                .accessibilityValue(showFuture ? "Açık" : "Kapalı")
-                .padding(.trailing, 10)
-                Button("Tümü") { router.select(.transactions) }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.planned)
+        VStack(alignment: .leading, spacing: 12) {
+            HomeSectionHeader(title: "Son işlemler", action: { router.select(.transactions) }) {
+                futureToggle
             }
             VStack(alignment: .leading, spacing: 0) {
                 if groups.isEmpty {
                     Text("Henüz işlem yok. Sağ üstteki + ile ilk işlemini ekle.")
                         .font(.subheadline).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 12)
+                        .padding(.vertical, 14)
                 }
                 ForEach(groups, id: \.day) { g in
                     Text(Self.dayLabel(g.day))
                         .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        .padding(.top, 10).padding(.bottom, 2)
+                        .padding(.top, 12).padding(.bottom, 2)
+                        .transition(.opacity)
                     ForEach(g.items) { t in
                         Button { editing = t } label: {
                             TransactionRow(t: t)
                                 .padding(.vertical, 9)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(PressStyle(scale: 0.98))
+                        .buttonStyle(PressStyle(scale: 0.97))
+                        .scrollFx()
+                        .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity),
+                                                removal: .opacity.combined(with: .scale(scale: 0.95))))
                     }
                 }
             }
             .padding(.horizontal, boxed ? 16 : 0)
             .padding(.bottom, boxed ? 8 : 0)
-            .background {
-                if boxed { RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.card) }
-            }
-            .animation(.snappy, value: showFuture)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(OptionalCard(on: boxed))
+            .environment(\.roundIcons, true)
         }
+    }
+
+    /// "Gelecek" düğmesi: planlı (gelecek tarihli) işlemleri listeye katar
+    private var futureToggle: some View {
+        Button {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { showFuture.toggle() }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: showFuture ? "checkmark.circle.fill" : "circle")
+                    .contentTransition(.symbolEffect(.replace))
+                Text("Gelecek")
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(showFuture ? Theme.planned : .secondary)
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background((showFuture ? Theme.planned : Color.secondary).opacity(showFuture ? 0.15 : 0.1), in: Capsule())
+        }
+        .buttonStyle(PressStyle(scale: 0.9))
+        .accessibilityLabel("Gelecek işlemler")
+        .accessibilityValue(showFuture ? "Açık" : "Kapalı")
     }
 
     /// Ekleme zamanına göre son kayıtlar (web RecentList); gelecek tarihliler kutu işaretlenmedikçe atlanır.
@@ -191,6 +333,34 @@ struct RecentSection: View {
            DateUtil.day(y) == day { return "Dün" }
         if day > today { return DateUtil.display(day, "d MMMM EEEE") + " · planlı" }
         return DateUtil.display(day, "d MMMM EEEE")
+    }
+}
+
+private struct OptionalCard: ViewModifier {
+    var on: Bool
+    func body(content: Content) -> some View {
+        if on { content.homeCard() } else { content }
+    }
+}
+
+/// İlk görünüşte sıfırdan yuvarlanarak gerçek tutara gelir; sonra her değişimde yuvarlanır
+struct RollingAmount: View {
+    let value: Double
+    var font: Font
+    @State private var shown: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let v = shown ?? (reduceMotion ? value : 0)
+        Text(Fmt.currency(v))
+            .font(font.monospacedDigit())
+            .contentTransition(.numericText(value: v))
+            .onAppear {
+                guard shown == nil else { return }
+                withAnimation(.smooth(duration: 0.9).delay(0.15)) { shown = value }
+            }
+            .onChange(of: value) { _, new in withAnimation(.smooth(duration: 0.6)) { shown = new } }
+            .accessibilityLabel(Fmt.currency(value))
     }
 }
 
@@ -235,8 +405,8 @@ struct MiniBars: View {
         HStack(alignment: .bottom, spacing: 5) {
             ForEach(values.indices, id: \.self) { i in
                 Capsule()
-                    .fill(i == values.count - 1 ? Color.primary : Color(.systemGray5))
-                    .frame(width: 9, height: max(6, height * values[i] / top))
+                    .fill(i == values.count - 1 ? Color.primary : Color(.systemGray4).opacity(0.7))
+                    .frame(width: 10, height: max(8, height * values[i] / top))
                     .scaleEffect(y: shown || reduceMotion ? 1 : 0.01, anchor: .bottom)
                     .animation(.spring(response: 0.6, dampingFraction: 0.75).delay(0.25 + Double(i) * 0.05), value: shown)
             }
@@ -318,17 +488,19 @@ struct AiryHome: View {
         VStack(alignment: .leading, spacing: 0) {
             SyncErrorBanner().padding(.horizontal, 16)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Self.greeting()).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                Text("\(Self.greeting()) · \(DateUtil.display(DateUtil.today(), "d MMMM EEEE"))")
+                    .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                 Text("Ana Sayfa").font(.largeTitle.bold())
             }
             .padding(.horizontal, 20).padding(.bottom, 14)
             .reveal()
+            .parallaxHeader()
             CardStrip().reveal(delay: 0.05)
-            HomeQuickActions().padding(.top, 22).reveal(delay: 0.1)
-            monthCard.padding(.horizontal, 16).padding(.top, 22).reveal(delay: 0.15)
-            RecentSection(editing: $editing).padding(.horizontal, 16).padding(.top, 28).reveal(delay: 0.2)
-            AttentionList(chips: true).padding(.horizontal, 16).padding(.top, 28).reveal(delay: 0.25)
-            HomeCharts().padding(.horizontal, 16).padding(.top, 28).id("charts").reveal(delay: 0.3)
+            HomeQuickActions().padding(.top, 22)
+            monthCard.padding(.horizontal, 16).padding(.top, 22).reveal(delay: 0.2).scrollFx(scale: 0.04)
+            RecentSection(editing: $editing).padding(.horizontal, 16).padding(.top, 30).revealOnScroll()
+            AttentionList(chips: true).padding(.horizontal, 16).padding(.top, 30).revealOnScroll()
+            HomeCharts().padding(.horizontal, 16).padding(.top, 30).id("charts")
         }
         .padding(.bottom, 24)
         .background(alignment: .top) {
@@ -349,10 +521,8 @@ struct AiryHome: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(DateUtil.display(DateUtil.today(), "MMMM")) harcaması")
                         .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(Fmt.currency(flow.expense))
-                        .font(.title.bold().monospacedDigit())
+                    RollingAmount(value: flow.expense, font: .title.bold())
                         .lineLimit(1).minimumScaleFactor(0.6)
-                        .countUp(flow.expense)
                     Text(budgets.isEmpty ? "Gelir \(Fmt.currency(flow.income))" : "Bütçede \(Fmt.currency(left)) kaldı")
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
@@ -361,7 +531,7 @@ struct AiryHome: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .homeCard()
             .foregroundStyle(.primary)
         }
         .buttonStyle(PressStyle(scale: 0.98))
@@ -397,26 +567,34 @@ struct WidgetHome: View {
                 attentionTile.reveal(delay: 0.26)
             }
             .padding(.horizontal, 16).padding(.top, 20)
-            RecentSection(editing: $editing).padding(.horizontal, 16).padding(.top, 28).reveal(delay: 0.3)
-            HomeCharts().padding(.horizontal, 16).padding(.top, 28).id("charts").reveal(delay: 0.35)
+            RecentSection(editing: $editing).padding(.horizontal, 16).padding(.top, 30).revealOnScroll()
+            HomeCharts().padding(.horizontal, 16).padding(.top, 30).id("charts")
         }
         .padding(.bottom, 24)
         .task(id: model.reportTransactions.count) { spark = HomeNumbers.cumulativeExpense(model) }
     }
 
-    private func tile<C: View>(_ title: String, action: @escaping () -> Void, @ViewBuilder _ content: () -> C) -> some View {
+    private func tile<C: View>(_ title: String, _ symbol: String, action: @escaping () -> Void,
+                               @ViewBuilder _ content: () -> C) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Image(systemName: symbol).font(.caption.weight(.bold))
+                    Text(title).font(.caption.weight(.semibold))
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
+                }
+                .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 content()
             }
             .padding(16)
             .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .homeCard(radius: 22)
             .foregroundStyle(.primary)
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(PressStyle(scale: 0.95))
+        .scrollFx(scale: 0.05)
     }
 
     private var budgetTile: some View {
@@ -425,7 +603,7 @@ struct WidgetHome: View {
         let limit = Money.sum(budgets) { $0.limit }
         let left = Money.sum(budgets) { max(0, $0.remaining) }
         let pct = limit > 0 ? min(1, spent / limit) : 0
-        return tile("Bütçe", action: { router.select(.budgets) }) {
+        return tile("Bütçe", "chart.pie.fill", action: { router.select(.budgets) }) {
             if budgets.isEmpty {
                 Text("Bütçe yok").font(.headline)
                 Text("Bütçe sekmesinden ekle").font(.caption).foregroundStyle(.secondary)
@@ -440,7 +618,7 @@ struct WidgetHome: View {
 
     private var spendTile: some View {
         let flow = model.derived?.monthFlow ?? Calc.monthlyFlow(model.reportTransactions, MonthYear.current(), fx: model.fx)
-        return tile("Bu ay harcama", action: { router.openPage(.monthly) }) {
+        return tile("Bu ay harcama", "creditcard.fill", action: { router.openPage(.monthly) }) {
             Text(Fmt.currency(flow.expense))
                 .font(.title3.bold().monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
                 .countUp(flow.expense)
@@ -450,7 +628,7 @@ struct WidgetHome: View {
 
     private var investTile: some View {
         let day = Money.sum(model.holdings) { $0.hasPrice ? ($0.dayChange ?? 0) : 0 }
-        return tile("Yatırımlar", action: { router.openPage(.investments) }) {
+        return tile("Yatırımlar", "chart.line.uptrend.xyaxis", action: { router.openPage(.investments) }) {
             if model.holdings.isEmpty {
                 Text("Portföy boş").font(.headline)
                 Text("Yatırımlar'dan ekle").font(.caption).foregroundStyle(.secondary)
@@ -467,7 +645,7 @@ struct WidgetHome: View {
     private var attentionTile: some View {
         let items = AttentionList.build(model)
         let urgent = items.filter { $0.tone == .danger }.count
-        return tile("Dikkat", action: { if let first = items.first { AttentionList.open(first.action, router: router) } }) {
+        return tile("Dikkat", "bell.badge.fill", action: { if let first = items.first { AttentionList.open(first.action, router: router) } }) {
             if items.isEmpty {
                 Label("Her şey yolunda", systemImage: "checkmark.circle.fill")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.income)
@@ -544,10 +722,8 @@ struct LayeredHome: View {
             Button { router.openPage(.accounts) } label: {
                 VStack(spacing: 6) {
                     Text("Net varlık").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.7))
-                    Text(Fmt.currency(model.netWorth))
-                        .font(.system(size: 44, weight: .bold).monospacedDigit())
+                    RollingAmount(value: model.netWorth, font: .system(size: 44, weight: .bold))
                         .lineLimit(1).minimumScaleFactor(0.5)
-                        .countUp(model.netWorth)
                     Label("Bu ay \(Fmt.signed(flow.net))", systemImage: flow.net >= 0 ? "arrow.up.right" : "arrow.down.right")
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .padding(.horizontal, 14).padding(.vertical, 7)
@@ -561,18 +737,20 @@ struct LayeredHome: View {
             .buttonStyle(PressStyle(scale: 0.97))
             .padding(.top, 8)
             .reveal()
+            .parallaxHeader()
 
-            HomeQuickActions(glass: true).padding(.top, 24).reveal(delay: 0.08)
+            HomeQuickActions(glass: true).padding(.top, 24)
             CardStrip(includeTotal: false).padding(.top, 24).reveal(delay: 0.14)
 
             VStack(alignment: .leading, spacing: 0) {
                 Capsule().fill(.white.opacity(0.2)).frame(width: 38, height: 5)
                     .frame(maxWidth: .infinity).padding(.bottom, 8)
                 RecentSection(editing: $editing, boxed: false)
-                monthGlass(flow).padding(.top, 16)
-                AttentionList().padding(.top, 24)
-                HomeCharts().padding(.top, 24).id("charts")
+                monthGlass(flow).padding(.top, 18).revealOnScroll()
+                AttentionList().padding(.top, 28).revealOnScroll()
+                HomeCharts().padding(.top, 28).id("charts")
             }
+            .environment(\.homeGlass, true)
             .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 32)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Self.sheet, in: UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous))
@@ -612,7 +790,7 @@ struct LayeredHome: View {
                 }
             }
             .padding(16)
-            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .homeCard(radius: 20)
             .foregroundStyle(.primary)
         }
         .buttonStyle(PressStyle(scale: 0.98))

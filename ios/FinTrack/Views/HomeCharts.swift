@@ -11,17 +11,17 @@ struct HomeCharts: View {
     @State private var netWorth: [(date: String, value: Double)] = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 30) {
             let slices = categorySlices
             if !slices.isEmpty {
-                chartCard("Bu ay harcama dağılımı", action: { router.openPage(.reports) }) {
-                    CategoryDonut(slices: slices, total: Money.sum(slices) { $0.amount })
+                chartCard("Harcama dağılımı", action: { router.openPage(.reports) }) {
+                    CategoryDonut(slices: slices, total: Money.sum(slices) { $0.amount }, animated: true)
                 }
             }
             let series = (model.derived?.series ?? []).map { (month: $0.month, flow: $0.flow) }
             if series.contains(where: { $0.flow.income > 0 || $0.flow.expense > 0 }) {
                 chartCard("Son 6 ay", action: { router.openPage(.monthly) }) {
-                    TrendChart(series: series).drawIn(duration: 0.7)
+                    TrendChart(series: series, interactive: true)
                 }
             }
             if netWorth.count > 1 {
@@ -37,20 +37,18 @@ struct HomeCharts: View {
         }
     }
 
+    /// Başlık kartın üstünde (Son işlemler ile aynı dil); grafik çerçevesiz kartta,
+    /// ekrana kaydırınca yaylanarak gelir ve çizimi o anda oynar.
     private func chartCard<C: View>(_ title: String, action: @escaping () -> Void,
                                     @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(title).font(.headline)
-                Spacer()
-                Button("Detay", action: action)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+            HomeSectionHeader(title: title, action: action, actionTitle: "Detay")
             content()
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .homeCard()
         }
-        .padding(16)
-        .panel()
+        .revealOnScroll(replay: true)
     }
 
     /// Bu ayın giderleri üst kategoriye toplanır; en büyük 4 + "Diğer"
@@ -91,41 +89,63 @@ struct HomeCharts: View {
 /// Net varlık çizgisi (web net varlık grafiği): mürekkep rengi çizgi, hafif alan
 struct NetWorthLine: View {
     let points: [(date: String, value: Double)]
+    @State private var selected: Date?
+
+    private var dated: [(date: Date, value: Double)] {
+        points.compactMap { p in DateUtil.parseDay(p.date).map { ($0, p.value) } }
+    }
 
     var body: some View {
-        let values = points.map(\.value)
+        let pts = dated
+        let values = pts.map(\.value)
         let lo = values.min() ?? 0, hi = values.max() ?? 0
-        let last = values.last ?? 0, first = values.first ?? 0
+        let first = values.first ?? 0
+        let pick = selected.flatMap { d in pts.min { abs($0.date.timeIntervalSince(d)) < abs($1.date.timeIntervalSince(d)) } }
+        let shownValue = pick?.value ?? (values.last ?? 0)
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(Fmt.currency(last)).font(.title3.weight(.semibold).monospacedDigit()).countUp(last)
+                Text(Fmt.currency(shownValue)).font(.title3.weight(.semibold).monospacedDigit())
+                    .contentTransition(.numericText(value: shownValue))
                     .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
-                let diff = Money.sub(last, first)
+                let diff = Money.sub(shownValue, first)
                 Text("\(diff >= 0 ? "+" : "−")\(Fmt.currency(abs(diff)))")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(diff >= 0 ? Theme.income : Theme.expense)
                     .lineLimit(1).minimumScaleFactor(0.8)
-                Text("tüm zamanlarda").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(pick.map { DateUtil.display(DateUtil.day($0.date), "d MMM yyyy") } ?? "tüm zamanlarda")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
+            .animation(.snappy(duration: 0.2), value: shownValue)
             Chart {
-                ForEach(Array(points.enumerated()), id: \.offset) { _, p in
-                    if let d = DateUtil.parseDay(p.date) {
-                        AreaMark(x: .value("Tarih", d), yStart: .value("Alt", lo), yEnd: .value("Net", p.value))
-                            .foregroundStyle(Theme.accent.opacity(0.08))
-                        LineMark(x: .value("Tarih", d), y: .value("Net", p.value))
-                            .foregroundStyle(Theme.accent)
-                            .lineStyle(StrokeStyle(lineWidth: 2))
-                    }
+                ForEach(Array(pts.enumerated()), id: \.offset) { _, p in
+                    AreaMark(x: .value("Tarih", p.date), yStart: .value("Alt", lo), yEnd: .value("Net", p.value))
+                        .foregroundStyle(LinearGradient(colors: [Theme.accent.opacity(0.16), Theme.accent.opacity(0.01)],
+                                                        startPoint: .top, endPoint: .bottom))
+                    LineMark(x: .value("Tarih", p.date), y: .value("Net", p.value))
+                        .foregroundStyle(Theme.accent)
+                        .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                }
+                if let pick {
+                    RuleMark(x: .value("Seçili", pick.date))
+                        .foregroundStyle(Color.secondary.opacity(0.4))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    PointMark(x: .value("Seçili", pick.date), y: .value("Net", pick.value))
+                        .symbolSize(90)
+                        .foregroundStyle(Theme.accent)
                 }
             }
             .chartYScale(domain: lo...(hi == lo ? lo + 1 : hi))
             .chartYAxis(.hidden)
             .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) }
-            .frame(height: 140)
+            .chartXSelection(value: $selected)
+            .sensoryFeedback(.selection, trigger: pick?.date)
+            .frame(height: 150)
             .environment(\.locale, Locale(identifier: "tr_TR"))
             .drawIn()
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Net varlık grafiği, bugün \(Fmt.currency(last))")
+            .accessibilityLabel("Net varlık grafiği, bugün \(Fmt.currency(values.last ?? 0))")
+            Text("Bir güne bakmak için parmağını grafikte gezdir.")
+                .font(.caption).foregroundStyle(.tertiary)
         }
     }
 }

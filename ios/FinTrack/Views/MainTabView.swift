@@ -190,8 +190,9 @@ struct SyncErrorBanner: View {
                 Button("Tekrar dene") { Task { await model.refresh() } }.font(.footnote.bold())
             }
         }
-        .padding(12)
-        .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+        .padding(14)
+        .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .transition(.move(edge: .top).combined(with: .opacity))
         .accessibilityElement(children: .combine)
     }
 }
