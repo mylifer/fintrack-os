@@ -377,14 +377,24 @@ describe('flushOutbox — ACK, hata ve kimlik koruması', () => {
     expect(upsertCalls[0].payload.user_id).toBe('user-1')
   })
 
-  it('hata girdiyi KORUR ve deneme sayacını artırır', async () => {
-    upsertImpl = async () => ({ error: { message: 'network down' } })
+  it('kalıcı hata girdiyi KORUR ve deneme sayacını artırır', async () => {
+    upsertImpl = async () => ({ error: { code: '23514', message: 'check violation' } as { message: string } })
     await localUpsert('transactions', tx('t1'))
     await flushOutbox()
 
     const entry = (await outbox.get('transactions:t1'))!
     expect(entry.attempts).toBe(1)
-    expect(entry.lastError).toBe('network down')
+    expect(entry.lastError).toBe('check violation')
+  })
+
+  it('ağ hatası girdiyi korur ama deneme bütçesinden düşmez (çevrimdışı dead-letter yok)', async () => {
+    upsertImpl = async () => ({ error: { message: 'TypeError: Failed to fetch' } })
+    await localUpsert('transactions', tx('t1'))
+    for (let i = 0; i < 15; i++) await flushOutbox()
+
+    const entry = (await outbox.get('transactions:t1'))!
+    expect(entry.attempts).toBe(0)
+    expect(entry.lastError).toBe('TypeError: Failed to fetch')
   })
 
   it('oturum yokken hiçbir şey push etmez, kuyruğu dayanıklı bırakır', async () => {

@@ -78,7 +78,7 @@ export async function payRow(row: PaymentRow, input: PayInput): Promise<void> {
   }
 
   // Kısmi tespit edilmiş ayda kalan ödenirse daha önce bulunan tutar da sayılır.
-  const alreadyPaid = row.paidVia === 'detected' ? row.paidAmount : 0
+  const alreadyPaid = row.paidVia === 'detected' || row.paidVia === 'prior' ? row.paidAmount : 0
   await usePaymentsStore.getState().saveOccurrence(target.kind, target.id, row.month, {
     status: 'paid',
     amount: row.amount ?? input.amount,

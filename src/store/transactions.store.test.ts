@@ -128,6 +128,13 @@ describe('update() — amountTry snapshot', () => {
     expect(useTransactionStore.getState().transactions[0].amountTry).toBe(4200)
   })
 
+  it('form gibi aynı tutar ve para birimini yeniden gönderince eski damga korunur', async () => {
+    seed({ ...usdTx, amountTry: 3000 })                     // Ocak kuru (30)
+    await useTransactionStore.getState().update('tx-usd', { amount: 100, currency: 'USD', description: 'not düzeltildi' })
+    expect('amountTry' in patches[0].patch).toBe(false)
+    expect(useTransactionStore.getState().transactions[0].amountTry).toBe(3000)
+  })
+
   it('TRY always has a rate → always stamps', async () => {
     seed({ id: 't', type: 'expense', amount: 50, currency: 'TRY', date: '2026-01-10',
            accountId: 'a', description: '', isInstallment: false, createdAt: '', updatedAt: '',

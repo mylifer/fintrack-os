@@ -336,12 +336,38 @@ describe('buildSchedule — kart', () => {
 
 describe('buildSchedule — borç', () => {
   it('kalan tutar tükenince aylar biter, son ay küçülür', () => {
-    const rows = schedule({ debts: [debt({ paidAmount: 18_000 })], from: '2026-09', to: '2027-02' })
+    const rows = schedule({
+      debts: [debt({ paidAmount: 8_000 })],
+      transactions: [tx({ id: 'p', date: '2026-09-14', amount: 8_000, type: 'transfer', debtId: 'debt1' })],
+      from: '2026-09', to: '2027-04',
+    })
     expect(rows.map(r => [r.month, r.amount])).toEqual([
       ['2026-09', 5_000],
       ['2026-10', 5_000],
-      ['2026-11', 2_000],
+      ['2026-11', 5_000],
+      ['2026-12', 5_000],
+      ['2027-01', 5_000],
+      ['2027-02', 2_000],
     ])
+  })
+
+  it('borç eklenirken girilen ödenmiş tutar en eski ayları kapatır (gecikti görünmez)', () => {
+    const rows = schedule({ debts: [debt({ paidAmount: 18_000, paidInstallments: 0 })], from: '2026-09', to: '2027-02' })
+    expect(rows.map(r => [r.month, r.state, r.paidVia, r.remaining])).toEqual([
+      ['2026-12', 'partial', 'prior', 2_000],
+      ['2027-01', 'open', null, 5_000],
+      ['2027-02', 'open', null, 5_000],
+    ])
+    expect(rows.filter(r => r.timing === 'overdue')).toHaveLength(0)
+  })
+
+  it('takip başlangıcından önceki taksitler önce düşülür', () => {
+    // İlk taksit 2026-06, takip 2026-09'da başlar: 06-08 (3 × 5.000) zaten ödenmiş sayılır
+    const rows = schedule({
+      debts: [debt({ startDate: '2026-06-15', totalInstallments: 6, paidAmount: 20_000 })],
+      from: '2026-09', to: '2026-11',
+    })
+    expect(rows.map(r => [r.month, r.state])).toEqual([['2026-10', 'open'], ['2026-11', 'open']])
   })
 
   it('debtId\'li işlemi o ayın ödemesi sayar', () => {
