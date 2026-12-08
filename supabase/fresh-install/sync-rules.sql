@@ -962,3 +962,67 @@ do $$ begin
   end if;
 end $$;
 \echo ok - updatedAt: bozuk/ileri damga sunucu saatine çekilir; zehirli eski satır düzenlemeyi engellemez
+
+-- ============================================================================
+-- 0032: belge arşivi — kova ve tablo yalnız sahibine açık (+ iki adımlı doğrulama)
+-- ============================================================================
+-- Ekstre onayı: asıl dosya statements/<uid>/… yoluna, kaydı account_documents'a
+begin; :asA
+insert into storage.objects (bucket_id, name, owner) values ('statements', auth.uid()::text || '/doc-1.csv', auth.uid());
+insert into account_documents (id, "accountId", kind, path, name, type, size, sha256, "uploadedAt", "updatedAt")
+values ('doc-1', 'a1', 'statement', auth.uid()::text || '/doc-1.csv', 'ekstre.csv', 'text/csv', 10, 'sha-doc-1',
+        '2026-12-08T10:00:00.000Z', '2026-12-08T10:00:00.000Z');
+commit;
+-- Başka kullanıcı: göremez, silemez, A'nın klasörüne yazamaz
+begin; :asB
+do $$
+declare n int;
+begin
+  if exists (select 1 from storage.objects where bucket_id = 'statements') then
+    raise exception 'belge arşivi: B, A''nın dosyasını görüyor';
+  end if;
+  if exists (select 1 from account_documents) then
+    raise exception 'belge arşivi: B, A''nın belge kaydını görüyor';
+  end if;
+  delete from storage.objects where bucket_id = 'statements';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'belge arşivi: B, A''nın dosyasını sildi'; end if;
+  begin
+    insert into storage.objects (bucket_id, name) values ('statements', 'aaaaaaaa-0000-0000-0000-00000000000a/sahte.csv');
+    raise exception 'belge arşivi: B, A''nın klasörüne dosya yazdı';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into account_documents (id, user_id, path, name, sha256, "uploadedAt", "updatedAt")
+    values ('doc-b', 'aaaaaaaa-0000-0000-0000-00000000000a', 'x', 'x', 'x', 'x', 'x');
+    raise exception 'belge arşivi: B, A adına belge kaydı ekledi';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+commit;
+-- Sahibi görür; aynı dosya (sha256) ikinci kez arşivlenmez
+begin; :asA
+do $$ begin
+  if (select count(*) from storage.objects where bucket_id = 'statements') <> 1
+     or (select count(*) from account_documents) <> 1 then
+    raise exception 'belge arşivi: sahip kendi belgesini göremiyor';
+  end if;
+  begin
+    insert into account_documents (id, path, name, sha256, "uploadedAt", "updatedAt")
+    values ('doc-2', auth.uid()::text || '/doc-2.csv', 'ekstre.csv', 'sha-doc-1', 'x', 'x');
+    raise exception 'belge arşivi: aynı dosya ikinci kez arşivlendi';
+  exception when unique_violation then null;
+  end;
+end $$;
+commit;
+-- İki adımlı doğrulaması açık ama oturumu aal1 → arşive erişemez
+insert into auth.mfa_factors (user_id, status) values (:A, 'verified');
+begin; :asA
+do $$ begin
+  if exists (select 1 from storage.objects where bucket_id = 'statements') or exists (select 1 from account_documents) then
+    raise exception 'belge arşivi: iki adımlı doğrulama tamamlanmadan belge görünüyor';
+  end if;
+end $$;
+commit;
+delete from auth.mfa_factors where user_id = :A;
+\echo ok - belge arşivi: kova ve kayıt yalnız sahibine açık, aynı dosya tekrar arşivlenmez, MFA ister
