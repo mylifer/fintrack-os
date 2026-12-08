@@ -49,17 +49,20 @@ struct FinTrackApp: App {
                 }
                 #endif
                 .task { await model.start(config: AppConfig.fromBundle()) }
+                .task { model.startPriceTicker() }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background:
                 lock.didEnterBackground()
+                model.stopPriceTicker()
                 // Yerel değişiklikler (onay, yeni işlem) hatırlatmalara yansısın
                 Reminders.schedule(model)
             case .active:
                 lock.willBecomeActive()
                 if lock.isLocked && !Self.noAutoUnlock { Task { await lock.unlock() } }
                 model.refreshDerivedIfStale()
+                model.startPriceTicker()
                 // Başka cihazdaki değişiklikler — açılışta tazele
                 if model.userId != nil { Task { await model.refresh() } }
             default:

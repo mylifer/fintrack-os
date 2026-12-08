@@ -34,6 +34,7 @@ import type { ChartRange } from '@/components/investments/PriceHistoryChart'
 import { format, startOfMonth } from 'date-fns'
 import { formatDateShort, formatPeriodLabel, getPeriodRangeAt, today } from '@/lib/utils/date'
 import type { InvestmentTransaction, PeriodType } from '@/types'
+import { everyMinute } from '@/lib/price-snapshot'
 
 /* ── Yatırım tahtası ─────────────────────────────────────────────────────────
  * Liste sayfalarının tahta kalıbı (board-pages-pattern) buraya taşındı: kabuk
@@ -82,8 +83,8 @@ export function InvestmentBoard() {
   useEffect(() => {
     load()
     fetchPrices()
-    const id = setInterval(fetchPrices, 60 * 1000)
-    return () => clearInterval(id)
+    // Dakika başında: iOS ile aynı anda yenilensin (ortak fiyat kaydı)
+    return everyMinute(fetchPrices)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
