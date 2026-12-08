@@ -5,7 +5,7 @@ import Foundation
    Çıpa BUGÜNKÜ net değer (hesaplar + yatırım piyasa değeri − kalan borç);
    geriye doğru: o tarihten sonraki nakit ve yatırım hareketleri düşülür,
    o tarihteki borç yükü (sonraki ödemeler geri eklenerek) çıkarılır.
-   Yatırım hareketleri GÜNCEL fiyatla (web ile aynı — geçmiş fiyat yok).
+   Yatırımlar o GÜNÜN fiyatıyla (PriceHistory; web NetWorthChart ile aynı).
 ─────────────────────────────────────────────────────────────────────────── */
 
 public enum NetWorthHistory {
@@ -36,10 +36,8 @@ public enum NetWorthHistory {
         return out.map(Money.toMajor)
     }
 
-    /// Ay sonu noktaları (son `months` ay) + bugün; eskiden yeniye.
-    public static func monthly(accounts: [Account], balances: [String: Double], transactions: [Transaction],
-                               investments: [InvestmentTransaction], prices: PriceBook, debts: [Debt], fx: FX,
-                               months: Int = 12, today: String = DateUtil.today()) -> [(date: String, value: Double)] {
+    /// Grafiğin tarihleri: son `months` ayın ay sonları + bugün; eskiden yeniye.
+    public static func sampleDates(months: Int = 12, today: String = DateUtil.today()) -> [String] {
         guard let t = DateUtil.parseDay(today) else { return [] }
         var dates: [String] = []
         var my = MonthYear.current(t)
@@ -48,36 +46,64 @@ public enum NetWorthHistory {
             dates.insert(DateUtil.monthRange(my).to, at: 0)
         }
         dates.append(today)
+        return dates
+    }
 
-        let live = accounts.filter { !$0.isArchived && $0.isLive }
-        let ids = Set(live.map(\.id))
-        let investNow = Money.sum(Portfolio.holdings(investments.filter(\.isLive), prices: prices)) { $0.currentValue }
-        let assetsNow = Money.add(Calc.netWorth(live, balances: balances, fx: fx), investNow)
+    /// Ay sonu noktaları + bugün — web NetWorthChart dailyData ile BİREBİR aynı kural:
+    ///  1. Nakit: bugünkü hesap bakiyelerinden (arşiv hariç, canlı kur) geriye;
+    ///     o tarihten sonra (bugüne kadar) olan her işlemin TRY gelir +, gider −
+    ///     etkisi geri alınır (transfer etkisiz, mutabakat dahil — calcNetRaw).
+    ///  2. Yatırım: o günün sonundaki miktar × o GÜNÜN fiyatı (`histories`;
+    ///     seri yoksa canlı fiyat).
+    ///  3. Borç yükü o günkü kalan.
+    public static func monthly(accounts: [Account], balances: [String: Double], transactions: [Transaction],
+                               investments: [InvestmentTransaction], prices: PriceBook, debts: [Debt], fx: FX,
+                               histories: [String: [PricePoint]] = [:],
+                               months: Int = 12, today: String = DateUtil.today()) -> [(date: String, value: Double)] {
+        let dates = sampleDates(months: months, today: today)
+        guard !dates.isEmpty else { return [] }
 
-        // Tarih → net varlık değişimi (minor, TRY)
-        var delta: [String: Int] = [:]
-        for tx in Calc.excludeFuture(transactions, asOf: today) where tx.isLive {
+        // 1. Nakit
+        let cashNow = Money.toMinor(Calc.netWorth(accounts, balances: balances, fx: fx))
+        var netByDay: [String: Int] = [:]
+        // web excludeFuture: gelecek tarihli ve onay bekleyen işlemler bakiyede yok
+        for tx in transactions where tx.isLive && Calc.isPosted(tx, asOf: today) {
+            let day = String(tx.date.prefix(10))
             let amt = Money.toMinor(fx.baseAmount(tx))
-            var d = 0
-            if tx.type == .transfer {
-                if ids.contains(tx.accountId) { d -= amt }
-                if let to = tx.toAccountId, ids.contains(to) { d += amt }
-            } else if ids.contains(tx.accountId) {
-                d = tx.type == .income ? amt : -amt
+            switch tx.type {
+            case .income: netByDay[day, default: 0] += amt
+            case .expense: netByDay[day, default: 0] -= amt
+            case .transfer: break
             }
-            if d != 0 { delta[String(tx.date.prefix(10)), default: 0] += d }
         }
+        let netDays = netByDay.sorted { $0.key < $1.key }
+
+        // 2. Yatırım: gün bazında miktar değişimi (gelecek tarihliler hariç)
+        var qtyByDay: [String: [String: Double]] = [:]
         for inv in investments where inv.isLive {
-            let v = (inv.type == "buy" ? 1.0 : -1.0) * inv.quantity * prices.price(inv.asset)
-            delta[String(inv.date.prefix(10)), default: 0] += Money.toMinor(v)
+            let day = String(inv.date.prefix(10))
+            guard day <= today else { continue }
+            qtyByDay[day, default: [:]][inv.asset, default: 0] += inv.type == "buy" ? inv.quantity : -inv.quantity
         }
+        let qtyDays = qtyByDay.keys.sorted()
+        let priceAt = PriceHistory.resolver(histories: histories) { prices.price($0) }
+
         let burdens = debtBurdenSeries(debts, transactions, dates: dates, fx: fx)
-        let sortedDeltas = delta.sorted { $0.key < $1.key }
+        var qty: [String: Double] = [:]
+        var qi = 0
         return dates.enumerated().map { i, day in
+            // Miktar: o günün sonuna kadar (web: aşırı satış negatife düşürmez)
+            while qi < qtyDays.count && qtyDays[qi] <= day {
+                for (a, dq) in qtyByDay[qtyDays[qi]]! { qty[a] = max(0, (qty[a] ?? 0) + dq) }
+                qi += 1
+            }
+            var invest = 0.0
+            for (a, q) in qty where q != 0 { invest += q * priceAt(a, day) }
             var after = 0
-            for (d, m) in sortedDeltas where d > day && d <= today { after += m }
-            let assets = Money.toMinor(assetsNow) - after
-            return (day, Money.toMajor(assets - Money.toMinor(burdens[i])))
+            for (d, m) in netDays where d > day { after += m }
+            let cash = cashNow - after
+            let value = cash + Money.toMinor(invest) - Money.toMinor(burdens[i])
+            return (day, Money.toMajor(value))
         }
     }
 }

@@ -43,6 +43,8 @@ public final class AppModel {
     public private(set) var debts: [Debt] = []
     public private(set) var holdings: [Holding] = []
     public private(set) var prices = PriceBook()
+    /// Net varlık grafiği için geçmiş fiyat serileri (web /api/prices/history)
+    public private(set) var priceHistories: [String: [PricePoint]] = [:]
     public private(set) var recurring: [RecurringTransaction] = []
     public private(set) var goals: [SavingsGoal] = []
     public private(set) var paymentPlans: [PaymentPlan] = []
@@ -278,6 +280,9 @@ public final class AppModel {
         fx = FX(rates: book.fxRates)
         if let d = try? JSONEncoder().encode(book) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
         recomputeBalances()
+
+        let histories = await PriceHistoryService.fetch(assets: assets, dates: NetWorthHistory.sampleDates())
+        if !histories.isEmpty || assets.isEmpty { priceHistories = histories }
     }
 
     public func setActiveWorkspace(_ id: String) {

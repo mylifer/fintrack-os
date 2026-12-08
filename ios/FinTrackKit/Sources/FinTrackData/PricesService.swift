@@ -147,13 +147,21 @@ public enum PricesService {
     // MARK: TEFAS
 
     static func tefasFund(_ code: String) async -> PriceBook.Quote? {
+        guard let s = await tefasSeries(code, period: 1), let last = s.points.last else { return nil }
+        let pts = s.points
+        let prev = pts.count > 1 ? pts[pts.count - 2].price : nil
+        return .init(name: s.name, price: last.price, prevPrice: prev, date: last.date)
+    }
+
+    /// Fonun günlük fiyat serisi; `period` ay cinsinden (1, 3, 6, 12, 36, 60)
+    static func tefasSeries(_ code: String, period: Int) async -> (name: String, points: [PricePoint])? {
         guard let url = URL(string: "https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir") else { return nil }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
         req.setValue(ua, forHTTPHeaderField: "User-Agent")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: ["fonKodu": code, "dil": "TR", "periyod": 1])
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["fonKodu": code, "dil": "TR", "periyod": period])
         guard let (data, resp) = try? await session.data(for: req),
               (resp as? HTTPURLResponse)?.statusCode == 200,
               let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -162,19 +170,19 @@ public enum PricesService {
         for r in rows {
             if let t = r["tarih"] as? String, t.count == 10, let p = r["fiyat"] as? Double, p > 0 { byDate[t] = p }
         }
-        let pts = byDate.sorted { $0.key < $1.key }
-        guard let last = pts.last else { return nil }
-        let prev = pts.count > 1 ? pts[pts.count - 2].value : nil
-        return .init(name: rows.first?["fonUnvan"] as? String ?? code, price: last.value, prevPrice: prev, date: last.key)
+        let pts = byDate.sorted { $0.key < $1.key }.map { PricePoint(date: $0.key, price: $0.value) }
+        guard !pts.isEmpty else { return nil }
+        return (rows.first?["fonUnvan"] as? String ?? code, pts)
     }
 
     // MARK: Yahoo (hisse / kripto)
 
-    struct Chart { var name: String; var price: Double; var prevPrice: Double?; var date: String }
+    struct Chart { var name: String; var price: Double; var prevPrice: Double?; var date: String; var points: [PricePoint] = [] }
 
-    static func yahooChart(_ symbol: String) async -> Chart? {
+    /// `query`: "range=5d" ya da geçmiş seri için "period1=…&period2=…" (web fetchYahooChart)
+    static func yahooChart(_ symbol: String, query: String = "range=5d") async -> Chart? {
         let enc = symbol.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? symbol
-        guard let o = await getJSON("https://query1.finance.yahoo.com/v8/finance/chart/\(enc)?interval=1d&range=5d") as? [String: Any],
+        guard let o = await getJSON("https://query1.finance.yahoo.com/v8/finance/chart/\(enc)?interval=1d&\(query)") as? [String: Any],
               let r = ((o["chart"] as? [String: Any])?["result"] as? [[String: Any]])?.first,
               let meta = r["meta"] as? [String: Any],
               let price = meta["regularMarketPrice"] as? Double, price > 0 else { return nil }
@@ -196,7 +204,8 @@ public enum PricesService {
         let prev = byDate.filter { $0.key < date }.max { $0.key < $1.key }?.value
         let name = ((meta["shortName"] as? String) ?? (meta["longName"] as? String) ?? symbol)
             .trimmingCharacters(in: .whitespaces)
-        return Chart(name: name, price: price, prevPrice: prev, date: date)
+        let points = byDate.sorted { $0.key < $1.key }.map { PricePoint(date: $0.key, price: $0.value) }
+        return Chart(name: name, price: price, prevPrice: prev, date: date, points: points)
     }
 
     static func marketQuote(_ asset: String, usdTry: Chart?) async -> PriceBook.Quote? {

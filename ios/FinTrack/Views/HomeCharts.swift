@@ -30,10 +30,10 @@ struct HomeCharts: View {
                 }
             }
         }
-        .task(id: model.transactions.count &+ model.accounts.count &+ model.investments.count) {
+        .task(id: model.transactions.count &+ model.accounts.count &+ model.investments.count &+ model.priceHistories.count &+ (model.prices.updatedAt?.hashValue ?? 0)) {
             netWorth = NetWorthHistory.monthly(accounts: model.accounts, balances: model.balances,
                                                transactions: model.transactions, investments: model.investments,
-                                               prices: model.prices, debts: model.debts, fx: model.fx)
+                                               prices: model.prices, debts: model.debts, fx: model.fx, histories: model.priceHistories)
         }
     }
 

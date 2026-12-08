@@ -68,7 +68,7 @@ struct StatisticsView: View {
     @ViewBuilder private var netWorthSection: some View {
         let pts = NetWorthHistory.monthly(accounts: model.accounts, balances: model.balances,
                                           transactions: model.transactions, investments: model.investments,
-                                          prices: model.prices, debts: model.debts, fx: model.fx)
+                                          prices: model.prices, debts: model.debts, fx: model.fx, histories: model.priceHistories)
         if pts.count > 1, let lo = pts.map(\.value).min(), let hi = pts.map(\.value).max() {
             Section {
                 Chart {
