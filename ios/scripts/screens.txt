@@ -1,0 +1,35 @@
+# CI ekran görüntüleri: ad|başlatma argümanları (-demo her zaman eklenir)
+# Sekmeler: -tab home|transactions|budgets|payments · Menü sayfası: -page <MenuPage> · Menü: -menu
+01-ana-sayfa|
+02-islemler|-tab transactions
+03-butce|-tab budgets
+04-odemeler|-tab payments
+05-menu|-menu
+06-hesaplar|-page accounts
+07-hesap-detay|-page accounts -account acc-bank
+08-kart-detay|-page accounts -account acc-card
+09-yatirimlar|-page investments
+10-hizli-ekle|-quickadd
+11-tahmin|-page forecast
+12-ayarlar|-settings
+13-istatistik|-page statistics
+14-kart-takvimi|-page cardCalendar
+15-yeni-hesap|-page accounts -newaccount
+16-yeni-borc|-page accounts -newdebt
+17-yatirim-sat|-page investments -trade
+18-tekrarlayan|-plan recurring
+19-kategoriler|-settings -manage categories
+20-kisiler|-settings -manage people
+21-hedefler|-page goals
+22-toplu-duzenle|-tab transactions -bulk
+23-etiketler|-tab transactions -tags
+24-kilit|-lock -noautounlock
+25-ana-sayfa-gizli|-hideamounts
+26-ana-sayfa-grafikler|-homecharts
+27-borclar|-page debts
+28-ana-sayfa-koyu|
+29-islemler-koyu|-tab transactions
+30-cekmece-koyu|-menu
+31-arama|-searchsheet -q gar
+32-yatirim-yil|-page investments -investyear
+33-hesap-listesi-koyu|-page accounts
