@@ -41,6 +41,8 @@ import { PersonAvatar } from '@/components/people/PersonAvatar'
 import { TagBadges } from '@/components/transactions/TagBadges'
 import type { PeriodType } from '@/types'
 import { everyMinute } from '@/lib/price-snapshot'
+import { recentTransactions } from '@/lib/utils/recent'
+import { RecentFutureToggle } from '@/components/dashboard/RecentFutureToggle'
 
 /* Grafik kartı kodu gelene kadar: gerçek kartın iskeleti (aynı başlık düzeni,
    aynı grafik yüksekliği), böylece kart yerine geçerken boyu değişmez. */
@@ -327,9 +329,11 @@ export default function DashboardPage() {
   }, [accounts, transactions, investTxs, prices, fundPrices, prevRange, allDebts, fxHistories])
 
   // Son eklenenler: işlem tarihinden bağımsız, ekleme zamanına (createdAt) göre
+  // Gelecek tarihli (planlı) işlemler kutu işaretlenmedikçe gizli (Telefonla aynı ayar)
+  const recentShowFuture = useSettingsStore(s => s.recentShowFuture)
   const recent  = useMemo(
-    () => [...transactions].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, 8),
-    [transactions],
+    () => recentTransactions(transactions, 8, recentShowFuture),
+    [transactions, recentShowFuture],
   )
   // Bütçeler geç yüklenince de yeniden hesaplanır (store'daki liste bağımlılıkta)
   const budgetRows = useBudgetStore(s => s.budgets)
@@ -543,9 +547,12 @@ export default function DashboardPage() {
             <CardHeader className="pb-4">
               <div className="flex items-center justify-between">
                 <CardTitle>Son İşlemler</CardTitle>
-                <Link href="/transactions" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-                  Tümü →
-                </Link>
+                <span className="flex items-center gap-4">
+                  <RecentFutureToggle />
+                  <Link href="/transactions" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                    Tümü →
+                  </Link>
+                </span>
               </div>
             </CardHeader>
             <CardContent className="p-0"><SmoothHeight>

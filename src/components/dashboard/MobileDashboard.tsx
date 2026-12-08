@@ -15,6 +15,9 @@ import { toMajor, toMinor } from '@/lib/utils/money'
 import { useAccountOrder, applyOrder } from '@/components/layout/sidebar/useSidebarPrefs'
 import { Icon, IC } from '@/components/layout/sidebar/icons'
 import { TransactionList } from '@/components/transactions/TransactionList'
+import { useSettingsStore } from '@/store/settings.store'
+import { recentTransactions } from '@/lib/utils/recent'
+import { RecentFutureToggle } from './RecentFutureToggle'
 import type { Account, Transaction } from '@/types'
 
 /* ── Telefon ana sayfası (Ara 2026 mobil yeniden tasarım, yön B) ─────────────
@@ -24,8 +27,8 @@ import type { Account, Transaction } from '@/types'
    görünüyordu. Burada yalnız:
      1. Kaydırılabilir kart şeridi: önce Toplam (net varlık), sonra her hesap
      2. Bu ayın Gelir / Gider / Kalan bütçe özeti
-     3. "Dikkat": aşılan bütçeler, yaklaşan ödemeler, onay bekleyenler
-     4. Son eklenen işlemler
+     3. Son eklenen işlemler
+     4. "Dikkat": aşılan bütçeler, yaklaşan ödemeler, onay bekleyenler
    Sayılar masaüstüyle aynı kaynaktan gelir (net varlık sayfadan verilir). */
 
 const ACCOUNT_TYPE: Record<string, string> = {
@@ -79,15 +82,19 @@ export function MobileDashboard({ netWorth, flowTxs, reportTxs }: Props) {
           : <Stat label="Net" value={formatCurrency(income - expense, 'TRY')} tone={income - expense < 0 ? 'neg' : undefined} />}
       </div>
 
-      <Alerts budgets={budgets} />
-
+      {/* Önce son işlemler, sonra Dikkat (kullanıcı talebi, 8 Ara 2026) */}
       <section className="mt-6 px-4" aria-labelledby="mob-recent">
         <div className="flex items-center justify-between pb-2">
           <h2 id="mob-recent" className="text-base font-semibold text-foreground">Son işlemler</h2>
-          <Link href="/transactions/recent" className="text-sm text-muted-foreground active:text-foreground">Tümü</Link>
+          <span className="flex items-center gap-4">
+            <RecentFutureToggle />
+            <Link href="/transactions/recent" className="text-sm text-muted-foreground active:text-foreground">Tümü</Link>
+          </span>
         </div>
         <RecentList />
       </section>
+
+      <Alerts budgets={budgets} />
     </div>
   )
 }
@@ -295,10 +302,12 @@ const RECENT_COUNT = 5
 
 function RecentList() {
   const transactions = useTransactionStore(s => s.transactions)
-  // Son eklenenler: ekleme zamanına göre (masaüstündeki "Son İşlemler" ile aynı)
+  const showFuture = useSettingsStore(s => s.recentShowFuture)
+  // Son eklenenler: ekleme zamanına göre (masaüstündeki "Son İşlemler" ile aynı);
+  // gelecek tarihliler kutu işaretlenmedikçe gizli
   const recent = useMemo(
-    () => [...transactions].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, RECENT_COUNT),
-    [transactions],
+    () => recentTransactions(transactions, RECENT_COUNT, showFuture),
+    [transactions, showFuture],
   )
   return (
     <TransactionList

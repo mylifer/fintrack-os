@@ -20,6 +20,11 @@ import { clampRate, type FundTaxConfig } from '@/lib/utils/fund-tax'
    işlemler" kutusu. Tek ayar iki sayfada ortak — birinde kaldırılan kutu
    sayfa yenilense de, diğer sayfada da kapalı kalır.
 
+   recentShowFuture: Ana Sayfa "Son işlemler"de gelecek tarihli (planlı)
+   işlemler. Varsayılan KAPALI: taksitler ve planlı kayıtlar listeyi
+   dolduruyordu (kullanıcı talebi, 8 Ara 2026). İşlem listelerindeki
+   showFutureTxs'ten ayrıdır.
+
    fundTax*: TEFAS fon stopajı (bkz. lib/utils/fund-tax). Alanlar DÜZ tutulur,
    iç içe nesne DEĞİL: persist hidrasyonu sığ birleştirdiği için eski bir
    kayıttan gelen eksik alt anahtar sessizce undefined kalırdı. Varsayılan
@@ -31,6 +36,8 @@ interface SettingsState {
   setIncludeFundGain: (v: boolean) => void
   showFutureTxs: boolean
   setShowFutureTxs: (v: boolean) => void
+  recentShowFuture: boolean
+  setRecentShowFuture: (v: boolean) => void
 
   fundTaxEnabled: boolean
   setFundTaxEnabled: (v: boolean) => void
@@ -48,6 +55,8 @@ export const useSettingsStore = create<SettingsState>()(
       setIncludeFundGain: v => set({ includeFundGain: v }),
       showFutureTxs: true,
       setShowFutureTxs: v => set({ showFutureTxs: v }),
+      recentShowFuture: false,
+      setRecentShowFuture: v => set({ recentShowFuture: v }),
 
       fundTaxEnabled: false,
       setFundTaxEnabled: v => set({ fundTaxEnabled: v }),
@@ -66,6 +75,7 @@ export const useSettingsStore = create<SettingsState>()(
       partialize: s => ({
         includeFundGain:    s.includeFundGain,
         showFutureTxs:      s.showFutureTxs,
+        recentShowFuture:   s.recentShowFuture,
         fundTaxEnabled:     s.fundTaxEnabled,
         fundTaxDefaultRate: s.fundTaxDefaultRate,
         fundTaxRates:       s.fundTaxRates,
