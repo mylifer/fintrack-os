@@ -6,7 +6,7 @@ import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
 import { useChartsReady } from '@/lib/hooks/useChartsReady'
 import { formatCompact, formatCurrency } from '@/lib/utils/currency'
 import { today } from '@/lib/utils/date'
-import { TUFE_LAST_LABEL } from '@/lib/inflation'
+import { tufeLastLabel } from '@/lib/inflation'
 import { accountDailyBalance } from '@/lib/reports/account-balance'
 import { buildChartPoints } from '@/components/dashboard/nw-series'
 import type { Account, Transaction } from '@/types'
@@ -99,7 +99,7 @@ export function AccountBalanceChart({ account, accountTxs }: { account: Account;
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pt-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-primary" />Bakiye</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-muted-foreground/60" />Bugünün parasıyla</span>
-          <span>TÜFE {TUFE_LAST_LABEL}&apos;a kadar</span>
+          <span>TÜFE {tufeLastLabel()}&apos;a kadar</span>
         </div>
       )}
     </section>

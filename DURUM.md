@@ -441,15 +441,26 @@ içgörü sütunu ve widget'lar (#108 – #110).
   dosya yükleme/açma denenmedi — kullanıcı bir ekstre onaylayıp "Belgeler"de
   görünce bu madde silinir. Kurulumdan önce onaylanan ekstrelerin asılları
   arşivde yok; "Asıl belge" ile eklenir.
-- **TÜFE verisi aylık güncellenir:** `src/lib/inflation/tufe-data.ts` (kaynak
-  TCMB Tüketici Fiyatları sayfası; TÜİK her ayın 3'ünde açıklar). Yeni ayın
-  aylık % değeri dizinin sonuna eklenir, `TUFE_LAST` güncellenir. Güncellenmezse
-  özellik bozulmaz: yeni aylar son açıklanan aya eşitlenir, "gerçekte" ilgili
-  kıyaslarda gizlenir ve grafik altı "TÜFE <ay>'a kadar" der.
+- **TÜFE verisi kendiliğinden güncellenir (8 Ara 2026):** gömülü taban
+  `src/lib/inflation/tufe-data.ts` (Kasım 2026'ya kadar). Açılışta, açıklanmış
+  olması gereken ay (ayın 3'ünden sonra bir önceki ay) eksikse
+  `lib/inflation/refresh.ts` en çok 6 saatte bir `/api/tufe`'yi sorar; rota
+  TCMB Tüketici Fiyatları sayfasını okur (`lib/inflation/tcmb.ts`). Yeni aylar
+  ancak ortak aylar gömülü veriyle tutarsa ve boşluksuzsa eklenir,
+  localStorage'da (`fintrack.tufeExtra.v1`) saklanır; grafikler bir sonraki
+  açılışta yeni ayı kullanır. TCMB sayfası değişirse/erişilemezse sessizce
+  gömülü veriyle devam eder ("TÜFE <ay>'a kadar"). iOS uygulaması bu
+  mekanizmayı kullanmıyor.
 - Taksitli iade onarımı: yok. Kullanıcı taksitli iade onarımını 5 Aralık'ta çalıştırdı ve
   "sorun kalmadı" dedi: kart limiti bankayla tutuyor. Tarama çıktısı ve son
   limit rakamı paylaşılmadı; 3,25 TL'lik kalan farkın da kapandığı bu
   beyana dayanıyor.
+
+- **Güvenlik taraması (8 Ara 2026):** 14 başlıkta sıfırdan SAST (`sast/`,
+  özet `sast/final-report.md`). 1 orta bulgu (paylaşılan alanda düzenleyicinin
+  sahte `updatedAt` ile satırı dondurması) + 2 ek bulgu (/auth/callback açık
+  yönlendirme, fiş yolu) aynı gün düzeltildi: `0039_sane_updated_at.sql`,
+  `src/lib/safe-next.ts`, `isOwnReceiptPath`. Üretimde zehirli damga yoktu.
 
 ### Başlanmayan (öncelikleri belirsiz)
 

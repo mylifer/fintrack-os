@@ -93,7 +93,19 @@ export async function receiptUrl(receipt: Receipt): Promise<string> {
   return data.signedUrl
 }
 
-export async function deleteReceiptFile(path: string): Promise<void> {
+/** Yol BU kullanıcının BU işlem için yüklediği dosya mı? (`<uid>/<txId>-…`,
+ *  alt klasör yok). Paylaşılan alanda bir düzenleyici işlemin `receipt.path`'ini
+ *  sahibin başka bir dosyasına çevirebilir; sahip eki kaldırınca o başka dosya
+ *  silinmesin (güvenlik taraması, Ara 2026). */
+export function isOwnReceiptPath(path: string, userId: string, txId: string): boolean {
+  const prefix = `${userId}/${txId}-`
+  return path.startsWith(prefix) && !path.slice(prefix.length).includes('/') && !path.includes('..')
+}
+
+/** İşlemin ekini depodan siler — yalnız yol bu kullanıcının bu işleme ait
+ *  dosyasıysa; değilse dokunmaz (işlemden ek yine kaldırılır). */
+export async function deleteReceiptFile(path: string, txId: string): Promise<void> {
+  if (!isOwnReceiptPath(path, await currentUserId(), txId)) return
   const { error } = await supabase.storage.from(RECEIPT_BUCKET).remove([path])
   if (error) throw friendly(error)
 }

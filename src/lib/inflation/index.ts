@@ -1,4 +1,5 @@
 import { TUFE_FIRST, TUFE_LAST, TUFE_MONTHLY_PCT } from './tufe-data'
+import { newMonthsAfter, type TufeMonth } from './tcmb'
 
 /* ── Enflasyon: "bugünün parası" ────────────────────────────────────────────
    Geçmişteki bir tutar, aradaki TÜFE artışı kadar büyütülerek bugünün parasına
@@ -14,12 +15,46 @@ export { TUFE_FIRST, TUFE_LAST }
 
 const [FY, FM] = TUFE_FIRST.split('-').map(Number)
 
-const INDEX: number[] = (() => {
+/* Gömülü veri + TCMB'den sonradan gelen aylar (refresh.ts, localStorage).
+   Yeni aylar açılışta önbellekten eklenir; bu oturumda gelenler bir sonraki
+   açılışta (ya da applyTufeExtra'dan sonra çizilen grafiklerde) görünür. */
+export const TUFE_EXTRA_KEY = 'fintrack.tufeExtra.v1'
+
+let lastMonth: string = TUFE_LAST
+let INDEX: number[] = []
+let LAST_INDEX = 100
+
+function rebuild(extra: readonly TufeMonth[]): void {
   const out = [100]
   for (const p of TUFE_MONTHLY_PCT) out.push(out[out.length - 1] * (1 + p / 100))
-  return out
-})()
-const LAST_INDEX = INDEX[INDEX.length - 1]
+  for (const m of extra) out.push(out[out.length - 1] * (1 + m.pct / 100))
+  INDEX = out
+  LAST_INDEX = out[out.length - 1]
+  lastMonth = extra.length ? extra[extra.length - 1].month : TUFE_LAST
+}
+
+/** TCMB'den gelen ayları ekler; yalnız doğrulananlar (newMonthsAfter) kalır.
+ *  Eklenen ay sayısını döner. */
+export function applyTufeExtra(months: readonly TufeMonth[]): number {
+  const extra = newMonthsAfter(months, TUFE_MONTHLY_PCT, TUFE_FIRST, TUFE_LAST)
+  rebuild(extra)
+  return extra.length
+}
+
+function readCachedExtra(): TufeMonth[] {
+  try {
+    if (typeof localStorage === 'undefined') return []
+    const raw = localStorage.getItem(TUFE_EXTRA_KEY)
+    const v = raw ? JSON.parse(raw) : null
+    return Array.isArray(v?.months) ? v.months : []
+  } catch { return [] }
+}
+
+rebuild([])
+applyTufeExtra(readCachedExtra())
+
+/** Verinin son ayı ('yyyy-MM') — gömülü ya da TCMB'den sonradan gelen. */
+export function tufeLast(): string { return lastMonth }
 
 /** 'yyyy-MM' ya da 'yyyy-MM-dd' tarihinin ay sonu endeksi; veri öncesiyse null. */
 export function tufeIndex(date: string): number | null {
@@ -50,7 +85,10 @@ export function inflationBetween(from: string, to: string): number | null {
 
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
 /** "Kasım 2026" — verinin son ayı. */
-export const TUFE_LAST_LABEL = `${MONTHS[Number(TUFE_LAST.slice(5, 7)) - 1]} ${TUFE_LAST.slice(0, 4)}`
+export function tufeLastLabel(): string {
+  const last = tufeLast()
+  return `${MONTHS[Number(last.slice(5, 7)) - 1]} ${last.slice(0, 4)}`
+}
 
 /** Ortadaki gün ('yyyy-MM-dd') — bir dönemin fiyat düzeyini temsil eder. */
 function midDay(range: { from: string; to: string }): string {
@@ -76,7 +114,7 @@ export function periodChange(
   // İki dönem farklı aylarda ama aynı endekse düşüyorsa (ikisi de açıklanmış
   // son aydan sonra) aradaki enflasyon bilinmiyor: "gerçek" gösterilmez —
   // sıfır enflasyonla hesaplanmış bir rakam yanıltır.
-  const unknown = from.slice(0, 7) !== to.slice(0, 7) && from.slice(0, 7) >= TUFE_LAST
+  const unknown = from.slice(0, 7) !== to.slice(0, 7) && from.slice(0, 7) >= tufeLast()
   const prevReal = unknown ? null : toMoneyOf(prev, from, to)
   return { nominal: pct(current, prev), real: prevReal === null ? null : pct(current, prevReal) }
 }

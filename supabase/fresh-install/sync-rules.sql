@@ -905,3 +905,124 @@ do $$ begin
 end $$;
 drop table _s;
 \echo ok - synced_at: sunucu damgalar; reddedilen yazma damgayı değiştirmez, düzenleme ilerletir
+
+-- ============================================================================
+-- 0039: akla aykırı "updatedAt" satırı donduramaz (güvenlik taraması, Ara 2026)
+-- ============================================================================
+-- Düzenleyici/sahip satıra 'zzzz' ya da çok ileri tarih yazar → sunucu
+-- saatine çekilir; sonraki normal düzenleme yine geçer.
+begin; :asA
+insert into transactions (id, user_id, type, amount, currency, date, "accountId", description, "isInstallment", "createdAt", "updatedAt", "workspaceId")
+values ('stamp-1', auth.uid(), 'expense', 10, 'TRY', '2026-10-01', 'a1', 'zehir', false, '2026-10-01', 'zzzz', 'wsA-genel');
+commit;
+begin; :asA
+update transactions set amount = 11, "updatedAt" = '2099-01-01T00:00:00.000Z' where id = 'stamp-1';
+commit;
+do $$ begin
+  if (select "updatedAt"::text from transactions where id = 'stamp-1') >= '2099' then
+    raise exception 'updatedAt: ileri tarih olduğu gibi yazıldı';
+  end if;
+  if not public._stamp_ok((select "updatedAt"::text from transactions where id = 'stamp-1'), false) then
+    raise exception 'updatedAt: temizlenmiş damga yine geçersiz';
+  end if;
+end $$;
+begin; :asA
+update transactions set amount = 12, "updatedAt" = to_char((now() + interval '1 minute') at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') where id = 'stamp-1';
+commit;
+do $$ begin
+  if (select amount from transactions where id = 'stamp-1') <> 12 then
+    raise exception 'updatedAt: zehirli yazmadan sonra normal düzenleme yok sayıldı';
+  end if;
+end $$;
+
+-- 0039 öncesi zehirlenmiş satır (tetik yokken yazılmış): sahibin düzenlemesi geçer
+alter table transactions disable trigger aa_sanitize_updated_at;
+update transactions set "updatedAt" = 'zzzz', amount = 999 where id = 'stamp-1';
+alter table transactions enable trigger aa_sanitize_updated_at;
+begin; :asA
+update transactions set amount = 13, "updatedAt" = to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') where id = 'stamp-1';
+commit;
+do $$ begin
+  if (select amount from transactions where id = 'stamp-1') <> 13 then
+    raise exception 'updatedAt: zehirli eski satır sahibin düzenlemesini engelledi';
+  end if;
+end $$;
+
+-- Eski (geçerli) damgalı yazma hâlâ reddedilir — keep_newer_row bozulmadı
+begin; :asA
+update transactions set amount = 1, "updatedAt" = '2026-01-01T00:00:00.000Z' where id = 'stamp-1';
+commit;
+do $$ begin
+  if (select amount from transactions where id = 'stamp-1') <> 13 then
+    raise exception 'updatedAt: eski damgalı yazma yeni satırı ezdi';
+  end if;
+  if (select count(distinct event_object_table) from information_schema.triggers where trigger_name = 'aa_sanitize_updated_at')
+     <> (select count(distinct event_object_table) from information_schema.triggers where trigger_name = 'keep_newer_row') then
+    raise exception 'updatedAt: temizleyici keep_newer_row olan her tabloda değil';
+  end if;
+end $$;
+\echo ok - updatedAt: bozuk/ileri damga sunucu saatine çekilir; zehirli eski satır düzenlemeyi engellemez
+
+-- ============================================================================
+-- 0032: belge arşivi — kova ve tablo yalnız sahibine açık (+ iki adımlı doğrulama)
+-- ============================================================================
+-- Ekstre onayı: asıl dosya statements/<uid>/… yoluna, kaydı account_documents'a
+begin; :asA
+insert into storage.objects (bucket_id, name, owner) values ('statements', auth.uid()::text || '/doc-1.csv', auth.uid());
+insert into account_documents (id, "accountId", kind, path, name, type, size, sha256, "uploadedAt", "updatedAt")
+values ('doc-1', 'a1', 'statement', auth.uid()::text || '/doc-1.csv', 'ekstre.csv', 'text/csv', 10, 'sha-doc-1',
+        '2026-12-08T10:00:00.000Z', '2026-12-08T10:00:00.000Z');
+commit;
+-- Başka kullanıcı: göremez, silemez, A'nın klasörüne yazamaz
+begin; :asB
+do $$
+declare n int;
+begin
+  if exists (select 1 from storage.objects where bucket_id = 'statements') then
+    raise exception 'belge arşivi: B, A''nın dosyasını görüyor';
+  end if;
+  if exists (select 1 from account_documents) then
+    raise exception 'belge arşivi: B, A''nın belge kaydını görüyor';
+  end if;
+  delete from storage.objects where bucket_id = 'statements';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'belge arşivi: B, A''nın dosyasını sildi'; end if;
+  begin
+    insert into storage.objects (bucket_id, name) values ('statements', 'aaaaaaaa-0000-0000-0000-00000000000a/sahte.csv');
+    raise exception 'belge arşivi: B, A''nın klasörüne dosya yazdı';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into account_documents (id, user_id, path, name, sha256, "uploadedAt", "updatedAt")
+    values ('doc-b', 'aaaaaaaa-0000-0000-0000-00000000000a', 'x', 'x', 'x', 'x', 'x');
+    raise exception 'belge arşivi: B, A adına belge kaydı ekledi';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+commit;
+-- Sahibi görür; aynı dosya (sha256) ikinci kez arşivlenmez
+begin; :asA
+do $$ begin
+  if (select count(*) from storage.objects where bucket_id = 'statements') <> 1
+     or (select count(*) from account_documents) <> 1 then
+    raise exception 'belge arşivi: sahip kendi belgesini göremiyor';
+  end if;
+  begin
+    insert into account_documents (id, path, name, sha256, "uploadedAt", "updatedAt")
+    values ('doc-2', auth.uid()::text || '/doc-2.csv', 'ekstre.csv', 'sha-doc-1', 'x', 'x');
+    raise exception 'belge arşivi: aynı dosya ikinci kez arşivlendi';
+  exception when unique_violation then null;
+  end;
+end $$;
+commit;
+-- İki adımlı doğrulaması açık ama oturumu aal1 → arşive erişemez
+insert into auth.mfa_factors (user_id, status) values (:A, 'verified');
+begin; :asA
+do $$ begin
+  if exists (select 1 from storage.objects where bucket_id = 'statements') or exists (select 1 from account_documents) then
+    raise exception 'belge arşivi: iki adımlı doğrulama tamamlanmadan belge görünüyor';
+  end if;
+end $$;
+commit;
+delete from auth.mfa_factors where user_id = :A;
+\echo ok - belge arşivi: kova ve kayıt yalnız sahibine açık, aynı dosya tekrar arşivlenmez, MFA ister

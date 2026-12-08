@@ -162,6 +162,17 @@ describe('xlsx okuyucu', () => {
     ])
   })
 
+  it('geçersiz karakter kodu okumayı kırmaz; gereksiz zip içerikleri açılmaz', () => {
+    const z = zipSync({
+      'xl/workbook.xml': strToU8('<workbook><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+      'xl/_rels/workbook.xml.rels': strToU8('<Relationships><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/></Relationships>'),
+      'xl/worksheets/sheet1.xml': strToU8('<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>a&#99999999;b</t></is></c></row></sheetData></worksheet>'),
+      'xl/media/buyuk.bin': new Uint8Array(1024),
+    })
+    const b = z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer
+    expect(readXlsxRows(b)).toEqual([['a&#99999999;b']])
+  })
+
   it('CSV ile aynı yoldan doğrulanır (başlık 2. satırda, seri tarih)', () => {
     const { headers, rows, rowLines } = recordsToParsed(readXlsxRows(buf))
     expect(headers).toEqual(['Tarih', 'Açıklama', 'Tutar'])
