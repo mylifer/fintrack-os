@@ -11,6 +11,7 @@ import { Badge }              from '@/components/ui/Badge'
 import { Modal }              from '@/components/ui/Modal'
 import { SelectField }        from '@/components/ui/Select'
 import { CurrencyInput }      from '@/components/ui/CurrencyInput'
+import { MonthPicker }        from '@/components/ui/MonthPicker'
 import {
   useRecurringStore, useAccountStore, useCategoryStore, useUIStore, useTransactionStore,
 } from '@/store'
@@ -573,9 +574,7 @@ function AmountSchedule({
     <div className="rounded-xl border border-dashed border-border bg-muted/30 p-3 flex flex-col gap-2" data-testid="amount-change-form">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {!isBase && (
-          <Field label="Hangi aydan itibaren">
-            <input type="month" className={fieldCls} value={from} onChange={e => setFrom(e.target.value)} />
-          </Field>
+          <MonthPicker label="Hangi aydan itibaren" value={from} onChange={setFrom} />
         )}
         <Field label={isBase ? 'Başlangıç tutarı' : 'Yeni tutar'}>
           <CurrencyInput value={amountStr} onChange={setAmountStr} currency={r.currency} placeholder="0,00" aria-label={isBase ? 'Başlangıç tutarı' : 'Yeni tutar'} />
