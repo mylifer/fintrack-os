@@ -1,5 +1,6 @@
 'use client'
 
+import { MonthPicker } from '@/components/ui/MonthPicker'
 import { useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/button'
@@ -246,12 +247,10 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
             ...payable.map(a => ({ value: a.id, label: `${a.name} (${a.currency})` })),
           ]}
         />
-        <Input
+        <MonthPicker
           label="Takip başlangıcı"
-          type="month"
           value={startMonth}
-          onChange={e => setStartMonth(e.target.value)}
-          placeholder="2026-09"
+          onChange={setStartMonth}
           hint={`${/^\d{4}-\d{2}$/.test(startMonth) ? monthTitle(startMonth) : 'Bu ay'}dan önceki ödenmemiş aylar gecikmiş sayılmaz.`}
         />
       </div>

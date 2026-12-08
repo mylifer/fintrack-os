@@ -47,7 +47,22 @@ test('tekrarlayan: panelden düzenlenir, X aydan itibaren tutar değişikliği e
   const change = monthFrom(3)
   await panel.getByRole('button', { name: '+ Tutar değişikliği' }).click()
   const form = panel.getByTestId('amount-change-form')
-  await form.getByLabel('Hangi aydan itibaren').fill(ym(change))
+  // Ay her tarayıcıda aynı ay takviminden seçilir (type=month Firefox/Safari'de düz yazıydı)
+  await form.getByRole('button', { name: 'Hangi aydan itibaren' }).click()
+  const picker = page.getByTestId('month-picker')
+  const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
+  while (Number(await picker.locator('span.tabular-nums').textContent()) < change.getFullYear()) {
+    await picker.getByRole('button', { name: 'Sonraki yıl' }).click()
+  }
+  await picker.getByRole('button', { name: `${AYLAR[change.getMonth()]} ${change.getFullYear()}` }).click()
+  await expect(picker).toHaveCount(0)
+  await expect(form.getByRole('button', { name: 'Hangi aydan itibaren' })).toContainText(`${AYLAR[change.getMonth()]} ${change.getFullYear()}`)
+  if (process.env.SHOT_DIR) {
+    await form.getByRole('button', { name: 'Hangi aydan itibaren' }).click()
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/month-picker.png` })
+    await page.keyboard.press('Escape')
+    await expect(picker).toHaveCount(0)
+  }
   await form.getByLabel('Yeni tutar').fill('32500')
   await form.getByLabel('Not (isteğe bağlı)').fill('kira artışı')
   await form.getByRole('button', { name: 'Ekle' }).click()
@@ -89,6 +104,23 @@ test('tekrarlayan: telefonda panel pencerede açılır, Esc ile kapanır', async
   const sw = await page.evaluate(() => document.querySelector('[role=dialog] .overflow-y-auto')!.scrollWidth - document.querySelector('[role=dialog] .overflow-y-auto')!.clientWidth)
   expect(sw).toBeLessThanOrEqual(0)
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/recurring-a-mobile.png` })
+
+  // Pencere içinde ay takvimi: seçim çalışır; Esc önce yalnız takvimi kapatır
+  await dlg.getByRole('button', { name: '+ Tutar değişikliği' }).click()
+  const trigger = dlg.getByRole('button', { name: 'Hangi aydan itibaren' })
+  await trigger.click()
+  const picker = page.getByTestId('month-picker')
+  await expect(picker).toBeVisible()
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/month-picker-390.png` })
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await expect(dlg).toBeVisible()
+  await trigger.click()
+  await picker.getByRole('button', { name: 'Sonraki yıl' }).click()
+  const y = Number(await picker.locator('span.tabular-nums').textContent())
+  await picker.getByRole('button', { name: `Haziran ${y}` }).click()
+  await expect(trigger).toContainText(`Haziran ${y}`)
+
   await page.keyboard.press('Escape')
   await expect(dlg).toHaveCount(0)
 })
