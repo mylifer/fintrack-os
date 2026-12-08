@@ -9,7 +9,7 @@ struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
 
-    enum Tab: String { case home, transactions, budgets, payments, menu }
+    enum Tab: String, CaseIterable { case home, transactions, budgets, investments, menu }
 
     var body: some View {
         @Bindable var router = router
@@ -20,6 +20,8 @@ struct MainTabView: View {
             set: { t in
                 if t == .menu {
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { r.menuOpen = true }
+                    // Sekme çubuğu "Menü"yü seçili bırakmasın: bulunulan sekmeye geri eşitlenir
+                    Task { @MainActor in r.tabNudge &+= 1 }
                 } else if t == r.tab {
                     // Aynı sekmeye yeniden dokununca köke dön (iOS alışkanlığı)
                     r.select(t)
@@ -27,6 +29,8 @@ struct MainTabView: View {
                     r.tab = t
                 }
             })
+        // Okunur ki Menü'ye dokunulunca gövde yeniden çizilip seçim eşitlensin
+        let _ = router.tabNudge
         ZStack(alignment: .leading) {
             TabView(selection: selection) {
                 // Her sekme ayrı ve eşitlenebilir: sekme değişince MainTabView yeniden çizilir,
@@ -41,12 +45,13 @@ struct MainTabView: View {
                 TabStack(tab: .budgets) { BudgetsTabView() }.equatable()
                     .tabItem { Label("Bütçe", systemImage: "chart.pie") }
                     .tag(Tab.budgets)
-                TabStack(tab: .payments) { PaymentsView() }.equatable()
-                    .tabItem { Label("Ödemeler", systemImage: "calendar.badge.checkmark") }
-                    .badge(model.derived?.paymentBadge ?? 0)
-                    .tag(Tab.payments)
+                TabStack(tab: .investments) { InvestmentsView() }.equatable()
+                    .tabItem { Label("Yatırımlar", systemImage: "chart.line.uptrend.xyaxis") }
+                    .tag(Tab.investments)
                 Color.clear
                     .tabItem { Label("Menü", systemImage: "line.3.horizontal") }
+                    // Ödeme Takibi Menü'de: bekleyen ödeme sayısı burada görünür
+                    .badge(model.derived?.paymentBadge ?? 0)
                     .tag(Tab.menu)
             }
             MenuDrawer()
@@ -88,14 +93,10 @@ private struct TabStack<Root: View>: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool { a.tab == b.tab }
 
     var body: some View {
-        let r = router
-        let t = tab
-        // Gövde `paths`'i okumaz: yalnız bağlamanın kendisi okur (NavigationStack onu
-        // güncellerken izlenir). Okusaydı, iç sayfa yeni bir hedef türü kaydedip yolu
-        // yeniden yazdığında yığın baştan çizilir, yol yine yazılır… döngü (Yatırımlar
-        // ~30 sn açılıyordu). Aynı yol yeniden yazılmaz.
-        NavigationStack(path: Binding(get: { r.paths[t] ?? NavigationPath() },
-                                      set: { new in if r.paths[t] != new { r.paths[t] = new } })) {
+        // Sekmenin kendi kalıcı yol nesnesine bağlanır: bağlama her çizimde aynı,
+        // gövde yolun içeriğini okumaz. Aynı yol yeniden yazılmaz (TabPath).
+        @Bindable var stack = router.stacks[tab]!
+        NavigationStack(path: $stack.path) {
             root().mainToolbar().appDestinations()
         }
     }
@@ -153,7 +154,14 @@ extension View {
             .navigationDestination(for: TagRoute.self) { TagTransactionsView(route: $0) }
             .navigationDestination(for: RecurringTransaction.self) { RecurringDetailView(template: $0) }
             .navigationDestination(for: SubscriptionKey.self) { SubscriptionDetailView(key: $0.key) }
+            .navigationDestination(for: InvestmentAssetRoute.self) { InvestmentDetailView(asset: $0.asset) }
     }
+}
+
+/// Yatırım detayı. Hedef kökte kayıtlı (iç sayfada `navigationDestination` her
+/// açılışta yığını yeniden kurduruyordu — Yatırımlar ikinci açılışta ~30 sn takılıyordu).
+struct InvestmentAssetRoute: Hashable {
+    var asset: String
 }
 
 /// Bütçe detayı hangi ayın harcamasını göstersin

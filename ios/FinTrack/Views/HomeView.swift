@@ -274,7 +274,7 @@ struct AttentionList: View {
         case .budget(let route):
             NavigationLink(value: route) { content() }.buttonStyle(PressStyle())
         case .payments:
-            Button { router.select(.payments) } label: { content() }.buttonStyle(PressStyle())
+            Button { router.openPage(.payments) } label: { content() }.buttonStyle(PressStyle())
         case .recurring:
             Button { router.openPage(.recurring) } label: { content() }.buttonStyle(PressStyle())
         case .approvals:
@@ -286,7 +286,7 @@ struct AttentionList: View {
     @MainActor static func open(_ action: Action, router: Router) {
         switch action {
         case .budget(let route): router.push(route)
-        case .payments: router.select(.payments)
+        case .payments: router.openPage(.payments)
         case .recurring: router.openPage(.recurring)
         case .approvals: router.showPendingTransactions()
         }
