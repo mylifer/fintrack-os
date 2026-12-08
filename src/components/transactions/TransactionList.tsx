@@ -513,11 +513,12 @@ export type TxTableStyle = 'ledger' | 'statement' | 'twoLine'
 // kutusu en başta ve işlem düğmeleri (76 px) en sonda sabittir.
 // 'acc' (Hesap) yalnız çok hesaplı listede (İşlemler sayfası), 'bal' (Güncel
 // Bakiye) yalnız tek hesabın defterinde (hesap detayı) görünür — bkz. visibleAltCols.
-export type StmtCol = 'date' | 'desc' | 'acc' | 'cat' | 'out' | 'in' | 'bal'
-export type TwoCol = 'tx' | 'acc' | 'cat' | 'amount' | 'bal'
+// 'rec' (Alıcı) işlemin alıcısıdır; alıcısız satırda "—".
+export type StmtCol = 'date' | 'desc' | 'acc' | 'rec' | 'cat' | 'out' | 'in' | 'bal'
+export type TwoCol = 'tx' | 'acc' | 'rec' | 'cat' | 'amount' | 'bal'
 export type AltCol = StmtCol | TwoCol
-export const STMT_DEFAULT: readonly StmtCol[] = ['date', 'desc', 'acc', 'cat', 'out', 'in', 'bal']
-export const TWO_DEFAULT: readonly TwoCol[] = ['tx', 'acc', 'cat', 'amount', 'bal']
+export const STMT_DEFAULT: readonly StmtCol[] = ['date', 'desc', 'acc', 'rec', 'cat', 'out', 'in', 'bal']
+export const TWO_DEFAULT: readonly TwoCol[] = ['tx', 'acc', 'rec', 'cat', 'amount', 'bal']
 export function visibleAltCols<T extends AltCol>(order: readonly T[], opts: { showAccount: boolean; showBalance: boolean }): T[] {
   return order.filter(c => (c !== 'acc' || opts.showAccount) && (c !== 'bal' || opts.showBalance))
 }
@@ -527,6 +528,7 @@ export const COL_DEFS: Record<'statement' | 'twoLine', Partial<Record<AltCol, Co
     date: { label: 'Tarih',         width: '96px',               minW: 96,  align: 'left',  headPad: 'px-3' },
     desc: { label: 'Açıklama',      width: 'minmax(240px,2.4fr)', minW: 240, align: 'left',  headPad: 'px-3' },
     acc:  { label: 'Hesap',         width: 'minmax(150px,1fr)',   minW: 150, align: 'left',  headPad: 'px-2' },
+    rec:  { label: 'Alıcı',         width: 'minmax(130px,1fr)',   minW: 130, align: 'left',  headPad: 'px-2' },
     cat:  { label: 'Kategori',      width: 'minmax(130px,1fr)',   minW: 130, align: 'left',  headPad: 'px-2' },
     out:  { label: 'Çıkan',         width: 'minmax(112px,0.9fr)', minW: 112, align: 'right', headPad: 'px-3' },
     in:   { label: 'Giren',         width: 'minmax(112px,0.9fr)', minW: 112, align: 'right', headPad: 'px-3' },
@@ -538,6 +540,7 @@ export const COL_DEFS: Record<'statement' | 'twoLine', Partial<Record<AltCol, Co
     // İşlem hücresi: 52 px ikon alanı + metin; başlık metinle hizalı (52 + 4).
     tx:     { label: 'İşlem',         width: 'minmax(292px,1fr)',   minW: 292, align: 'left',  headPad: 'pl-14 pr-3' },
     acc:    { label: 'Hesap',         width: 'minmax(150px,0.4fr)', minW: 150, align: 'left',  headPad: 'px-2' },
+    rec:    { label: 'Alıcı',         width: 'minmax(140px,0.4fr)', minW: 140, align: 'left',  headPad: 'px-2' },
     cat:    { label: 'Kategori',      width: 'minmax(150px,0.4fr)', minW: 150, align: 'left',  headPad: 'px-2' },
     amount: { label: 'Tutar',         width: 'minmax(130px,auto)',  minW: 130, align: 'right', headPad: 'px-3' },
     bal:    { label: 'Güncel Bakiye', width: 'minmax(140px,auto)',  minW: 140, align: 'right', headPad: 'px-3' },
@@ -679,6 +682,16 @@ const AltTxRow = memo(function AltTxRow({
                 </Link>
               )}
             </div>
+          ) : dash}
+        </div>
+      )
+      case 'rec': return (
+        <div key={c} className={`px-2 ${py} flex items-center min-w-0 overflow-hidden`}>
+          {recipient ? (
+            <Link href={`/alicilar/${tx.recipientId}`} className="inline-flex items-center gap-1.5 min-w-0 max-w-full text-sm text-foreground/80 hover:text-foreground transition-colors">
+              <PersonAvatar person={recipient} size="xs" className="flex-shrink-0" />
+              <span className="truncate">{recipient.name}</span>
+            </Link>
           ) : dash}
         </div>
       )
@@ -1641,6 +1654,9 @@ export function TransactionList({
     overscan: 12,
     getItemKey,
     enabled: !winMode,
+    // Ekran genişliği değişince (masaüstü ↔ telefon) ölçüm render sırasında
+    // gelip flushSync uyarısı düşürebiliyordu; pencere türündeki gibi kapalı.
+    useFlushSync: false,
   })
   const windowVirtualizer = useWindowVirtualizer({
     count: rows.length,
