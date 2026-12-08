@@ -3,7 +3,6 @@
 import { Sidebar }      from '@/components/layout/Sidebar'
 import { MobileNav }    from '@/components/layout/MobileNav'
 import { MobileTopBar } from '@/components/layout/MobileTopBar'
-import { PushReminderSync } from '@/components/pwa/PushReminderSync'
 import { DataProvider } from '@/components/layout/DataProvider'
 import dynamic from 'next/dynamic'
 import { UndoToaster } from '@/components/layout/UndoToaster'
@@ -58,7 +57,6 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         <SyncStatusBanner />
         <PrintSupport />
         <CommandPalette />
-        <PushReminderSync />
       </div>
       </PrivacyProvider>
       </AppLockGate>

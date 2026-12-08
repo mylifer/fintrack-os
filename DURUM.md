@@ -426,22 +426,13 @@ içgörü sütunu ve widget'lar (#108 – #110).
   depoda değil, bulut oturumu Mac'e erişemiyor; ayrıntılı devir notu
   `docs/ios-mobil-tasarim.md`. Mac'teki oturumda uygulanacak.
 
-- **Telefon bildirimleri (#159) — kurulum tamam, telefonda deneme bekliyor.** Supabase tarafı TAMAM: `0031_push_notifications.sql` canlıda (8 Ara
-  2026 Claude doğruladı: iki tablo, RLS + `_own` / `_mfa_required` politikaları,
-  indeksler, anon erişimi yok). Vercel tarafı TAMAM (8 Ara 2026 Claude Vercel
-  API ile doğruladı): `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
-  `VAPID_SUBJECT`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` üretimde tanımlı,
-  açık anahtar yerel anahtar dosyasıyla aynı, son üretim deploy'ları bu
-  ayarlardan sonra. Ortamda `api.vercel.com` için Vercel anahtarı var
-  (network secret). Canlı site adresi bulut oturumunun ağına kapalı, uç nokta
-  buradan çağrılamadı. Nasıl çalışır:
-  istemci `src/lib/push/reminders.ts` ile önümüzdeki 35 günün hatırlatmalarını
-  hesaplayıp `push_reminders`'a yazar (`PushReminderSync`, liste değişmediyse
-  yazmaz); Vercel zamanlayıcısı (`vercel.json`, 06:00 UTC = 09:00 TR)
-  `/api/push/send`'i çağırır, bugünün ve dünün gönderilmemişlerini yollar.
-  Ayarlar → Bildirimler'de aç/kapat + deneme. iPhone'da ana ekrana ekli
-  uygulama şart. Kurulumdan sonra gerçek telefonda deneme bildirimi
-  doğrulanmadı — doğrulanınca bu madde silinir.
+- **Web'deki telefon bildirimleri (#159) kaldırıldı (8 Ara 2026).** Kullanıcı
+  bildirimleri iPhone uygulamasından alıyor (orada "Hatırlatmalar" ayarı
+  var); web'deki Web Push hiç kullanılmadı (abonelik 0). Kod, `/api/push`,
+  Vercel zamanlayıcısı (`vercel.json`), `web-push` paketi ve Ayarlar →
+  Bildirimler bölümü silindi; tablolar `0038_drop_web_push.sql` ile düştü;
+  Vercel'deki VAPID / CRON_SECRET / SUPABASE_SERVICE_ROLE_KEY ayarları
+  silindi. Bildirimle ilgili yeni istek iOS uygulamasında yapılır.
 - **Belge arşivi (0032) — gerçek ekstreyle denenmedi.** Migration 7 Ara 2026'da
   Claude tarafından Supabase Management API ile (ortamdaki "Supabase erişim
   anahtarı", api.supabase.com, proje `fintrack-os`) uygulandı ve doğrulandı:
