@@ -316,6 +316,29 @@ public final class SupabaseService: Sendable {
         } catch { throw Self.friendly(error) }
     }
 
+    // MARK: Ortak fiyat kaydı (0036)
+
+    /// Bu dakikanın ortak fiyat kaydı (sunucu saati); yoksa ya da erişilemezse nil.
+    func readPriceSnapshot() async -> PriceSnapshot? {
+        do {
+            let s: PriceSnapshot? = try await client.rpc("get_price_snapshot").execute().value
+            return s
+        } catch { return nil }
+    }
+
+    /// Taze fiyatı yazar; aynı dakikada önce yazan cihaz varsa onun kaydı döner.
+    func writePriceSnapshot(_ snap: PriceSnapshot) async -> PriceSnapshot? {
+        do {
+            let s: PriceSnapshot? = try await client.rpc("put_price_snapshot", params: ["p_data": snap]).execute().value
+            return s
+        } catch { return nil }
+    }
+
+    public var sharedPrices: SharedPriceStore {
+        SharedPriceStore(read: { [self] in await readPriceSnapshot() },
+                         write: { [self] in await writePriceSnapshot($0) })
+    }
+
     /// Davet kodu (tek kullanımlık, 7 gün) — yalnız bir kez döner
     func createInvite(_ workspaceId: String) async throws -> String {
         do {

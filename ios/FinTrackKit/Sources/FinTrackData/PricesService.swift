@@ -238,8 +238,26 @@ public enum PricesService {
 
     /// Temel fiyatlar + portföydeki fon/hisse/kripto kotasyonları. Alınamayan
     /// kotasyon önceki değerinden (`previous`) korunur — ağ hatasında portföy sıfırlanmasın.
-    public static func fetch(assets: Set<String>, previous: PriceBook?) async -> PriceBook? {
-        async let baseR = basePrices()
+    /// Temel fiyatlar (kurlar + altın) ortak kayıttan (0036): bu dakikada başka
+    /// cihaz çektiyse aynısı; yoksa canlı çekilip yazılır, aynı dakikada önce
+    /// yazan cihaz varsa onunki döner. Kayıt yoksa/erişilemezse canlı fiyat.
+    static func sharedBase(_ shared: SharedPriceStore?) async -> PriceBook? {
+        if let shared, let snap = await shared.read(), snap.isValid { return snap.apply(to: PriceBook()) }
+        guard var fresh = await basePrices() else { return nil }
+        fresh.updatedAt = Date()
+        if let shared, let won = await shared.write(PriceSnapshot(fresh)), won.isValid { return won.apply(to: fresh) }
+        return fresh
+    }
+
+    /// Yalnız temel fiyatlar (dakikalık yenileme): fon/hisse fiyatları öncekinden kalır.
+    public static func fetchBase(previous: PriceBook, shared: SharedPriceStore?) async -> PriceBook? {
+        guard var b = await sharedBase(shared) else { return nil }
+        b.quotes = previous.quotes
+        return b
+    }
+
+    public static func fetch(assets: Set<String>, previous: PriceBook?, shared: SharedPriceStore? = nil) async -> PriceBook? {
+        async let baseR = sharedBase(shared)
         let funds = assets.filter { Asset.kind($0) == .fund }.map(Asset.code)
         let markets = assets.filter { [.stock, .crypto].contains(Asset.kind($0)) }
         let needFx = markets.contains { Asset.kind($0) == .crypto }
@@ -253,8 +271,7 @@ public enum PricesService {
         }
 
         var book: PriceBook
-        if var fresh = await baseR {
-            fresh.updatedAt = Date()
+        if let fresh = await baseR {
             book = fresh
         } else if let previous {
             book = previous                 // temel fiyatlar alınamadı: eski değer ve eski zaman damgası

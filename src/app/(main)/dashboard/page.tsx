@@ -40,6 +40,7 @@ import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { PersonAvatar } from '@/components/people/PersonAvatar'
 import { TagBadges } from '@/components/transactions/TagBadges'
 import type { PeriodType } from '@/types'
+import { everyMinute } from '@/lib/price-snapshot'
 
 /* Grafik kartı kodu gelene kadar: gerçek kartın iskeleti (aynı başlık düzeni,
    aynı grafik yüksekliği), böylece kart yerine geçerken boyu değişmez. */
@@ -138,8 +139,8 @@ export default function DashboardPage() {
   // başarısız olursa fon/FX fiyatları dashboard'da da kendini toparlasın
   useEffect(() => {
     fetchPrices()
-    const id = setInterval(fetchPrices, 60 * 1000)
-    return () => clearInterval(id)
+    // Dakika başında: iOS ile aynı anda yenilensin (ortak fiyat kaydı)
+    return everyMinute(fetchPrices)
   }, [fetchPrices])
   const holdings     = useMemo(
     () => prices ? computeHoldings(investTxs, prices, fundPrices) : [],

@@ -275,7 +275,8 @@ public final class AppModel {
     public func refreshPrices() async {
         guard !isDemo else { return }
         let assets = Set(all.investments.filter(\.isLive).map(\.asset))
-        guard let book = await PricesService.fetch(assets: assets, previous: prices.hasRates ? prices : nil) else { return }
+        guard let book = await PricesService.fetch(assets: assets, previous: prices.hasRates ? prices : nil,
+                                                   shared: sharedPrices) else { return }
         prices = book
         fx = FX(rates: book.fxRates)
         if let d = try? JSONEncoder().encode(book) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
@@ -284,6 +285,43 @@ public final class AppModel {
         let dates = NetWorthHistory.allTimeDates(first: NetWorthHistory.firstDay(transactions, investments))
         let histories = await PriceHistoryService.fetch(assets: assets, dates: dates)
         if !histories.isEmpty || assets.isEmpty { priceHistories = histories }
+    }
+
+    /// Ortak fiyat kaydı (0036): oturum açıkken web ile aynı dakikada aynı fiyat.
+    private var sharedPrices: SharedPriceStore? {
+        guard !isDemo, userId != nil else { return nil }
+        return service?.sharedPrices
+    }
+
+    @ObservationIgnored private var priceTicker: Task<Void, Never>?
+
+    /// Uygulama öndeyken her dakikanın başında (+3 sn) kurlar ve altın yenilenir —
+    /// web'in dakikalık yenilemesiyle aynı anda, aynı ortak kayıttan.
+    public func startPriceTicker() {
+        priceTicker?.cancel()
+        priceTicker = Task { [weak self] in
+            while !Task.isCancelled {
+                let wait = 63 - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 60)
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled, let self else { return }
+                await self.tickPrices()
+            }
+        }
+    }
+
+    public func stopPriceTicker() {
+        priceTicker?.cancel()
+        priceTicker = nil
+    }
+
+    private func tickPrices() async {
+        guard !isDemo, prices.hasRates,
+              let book = await PricesService.fetchBase(previous: prices, shared: sharedPrices),
+              book != prices else { return }
+        prices = book
+        fx = FX(rates: book.fxRates)
+        if let d = try? JSONEncoder().encode(book) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
+        recomputeBalances()
     }
 
     public func setActiveWorkspace(_ id: String) {
