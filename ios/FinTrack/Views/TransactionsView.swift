@@ -284,11 +284,14 @@ struct TransactionList: View {
     var header: AnyView? = nil
     /// Sayfalama: çok büyük listede SwiftUI tüm satır kimliklerini hesaplıyor
     /// (20 bin satırda saniyeler). Önce son `pageSize`, istenirse fazlası.
-    @State private var limit = TransactionList.pageSize
+    @State private var limit = TransactionList.firstPage
     @State private var refunding: Transaction?
     /// İlk açılışta kurulan satır sayısı (400'de ilk açılış ~0,5 sn bekletiyordu);
     /// sona yaklaşınca sıradaki parça kendiliğinden eklenir
     static let pageSize = 150
+    /// İlk çizimde yalnız ekranı dolduracak kadar satır: sekmeye ilk geçiş hafif olsun;
+    /// sona yaklaşınca sıradaki parça kendiliğinden eklenir
+    static let firstPage = 40
 
     /// Gelecek/onay bekleyen satırlar en üstte ayrı bölümde. Kimlik gün anahtarı
     /// ("yyyy-MM-dd"): sırasız girdide aynı gün iki kez gelse de bölümler birleşir.
@@ -390,7 +393,7 @@ struct TransactionList: View {
                         .frame(maxWidth: .infinity)
                 }
                 // Liste sonuna gelince kendiliğinden devam et
-                .onAppear { limit += TransactionList.pageSize * 2 }
+                .onAppear { limit += TransactionList.pageSize }
             }
         }
     }

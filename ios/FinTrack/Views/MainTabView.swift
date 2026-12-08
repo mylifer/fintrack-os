@@ -13,15 +13,18 @@ struct MainTabView: View {
 
     var body: some View {
         @Bindable var router = router
-        // Menü sekmesi seçilmez: dokununca çekmece açılır, bulunulan sekme kalır
+        // Menü sekmesi çekmeceyi açar; açıkken sekme çubuğunda Menü seçili görünür,
+        // kapanınca bulunulan sekmeye döner. `tab` hep gerçek sekmedir (sayfalar onda açılır).
         let r = self.router
         let selection = Binding<Tab>(
-            get: { r.tab },
+            get: { r.menuOpen ? .menu : r.tab },
             set: { t in
                 if t == .menu {
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { r.menuOpen = true }
-                    // Sekme çubuğu "Menü"yü seçili bırakmasın: bulunulan sekmeye geri eşitlenir
-                    Task { @MainActor in r.tabNudge &+= 1 }
+                } else if r.menuOpen {
+                    // Çekmece açıkken bir sekmeye dokunuldu: çekmece kapanır, o sekmeye geçilir
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { r.menuOpen = false }
+                    r.tab = t
                 } else if t == r.tab {
                     // Aynı sekmeye yeniden dokununca köke dön (iOS alışkanlığı)
                     r.select(t)
@@ -29,8 +32,6 @@ struct MainTabView: View {
                     r.tab = t
                 }
             })
-        // Okunur ki Menü'ye dokunulunca gövde yeniden çizilip seçim eşitlensin
-        let _ = router.tabNudge
         ZStack(alignment: .leading) {
             TabView(selection: selection) {
                 // Her sekme ayrı ve eşitlenebilir: sekme değişince MainTabView yeniden çizilir,
@@ -48,7 +49,8 @@ struct MainTabView: View {
                 TabStack(tab: .investments) { InvestmentsView() }.equatable()
                     .tabItem { Label("Yatırımlar", systemImage: "chart.line.uptrend.xyaxis") }
                     .tag(Tab.investments)
-                Color.clear
+                // Çekmecenin arkasında görünen düz zemin
+                Theme.background.ignoresSafeArea()
                     .tabItem { Label("Menü", systemImage: "line.3.horizontal") }
                     // Ödeme Takibi Menü'de: bekleyen ödeme sayısı burada görünür
                     .badge(model.derived?.paymentBadge ?? 0)
@@ -57,6 +59,18 @@ struct MainTabView: View {
             MenuDrawer()
         }
         .sensoryFeedback(.selection, trigger: router.tab)
+        // Liste satırlarının marka/logo eşleştirmesini arka planda önceden yap: İşlemler'e
+        // ilk geçişte her satır için düzenli ifade taraması ana akışı bekletmesin
+        .task { await LogoCache.shared.preload() }
+        .task(id: model.dataVersion) {
+            let texts = Array(Set(model.transactions.prefix(4000).map(\.description) + model.people.map(\.name)))
+            await Task.detached(priority: .utility) {
+                for s in texts {
+                    _ = Logos.brandDomain(s)
+                    _ = Subscriptions.brand(forDescription: s)
+                }
+            }.value
+        }
         #if DEBUG
         .task {
             // `-openafter <sayfa>` / `-pushafter <sayfa>`: açılıştan sonra sayfayı Menü'deki

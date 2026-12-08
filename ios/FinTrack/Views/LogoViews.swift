@@ -32,6 +32,26 @@ final class LogoCache {
         return nil
     }
 
+    /// Diskteki logoları ve kenar çözümlemelerini arka planda belleğe alır: liste ilk
+    /// açıldığında her logo için ana akışta dosya okuma, PNG çözme ve piksel okuma olmasın.
+    func preload() async {
+        let dir = self.dir
+        let loaded = await Task.detached(priority: .utility) { () -> [LogoBox] in
+            let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+            return files.prefix(500).compactMap { f in
+                guard f.pathExtension == "png", let d = try? Data(contentsOf: f), let i = UIImage(data: d) else { return nil }
+                // Çözülmüş bit eşlemi şimdi hazırla (ilk çizimde ana akışta çözülmesin)
+                let ready = i.preparingForDisplay() ?? i
+                return LogoBox(domain: f.deletingPathExtension().lastPathComponent, image: ready,
+                               edge: LogoAnalysis.computeEdge(ready))
+            }
+        }.value
+        for b in loaded where memory[b.domain] == nil {
+            memory[b.domain] = b.image
+            LogoAnalysis.shared.setEdge(b.edge, key: "fav:" + b.domain)
+        }
+    }
+
     func load(_ domain: String) async -> UIImage? {
         if let i = cached(domain) { return i }
         guard !failed.contains(domain), let url = Logos.faviconURL(domain) else { return nil }
@@ -53,6 +73,13 @@ final class LogoCache {
         if let img { memory[domain] = img } else { failed.insert(domain) }
         return img
     }
+}
+
+/// Arka planda hazırlanan logo (UIImage değişmez; akışlar arası taşınır)
+private struct LogoBox: @unchecked Sendable {
+    let domain: String
+    let image: UIImage
+    let edge: LogoEdge?
 }
 
 /// Logo kutusu (web LogoTile): yuvarlak köşeli kare. Büyük logo kutuyu doldurur,
@@ -95,11 +122,19 @@ final class LogoAnalysis {
     /// Kenar türü (en çok 64×64 okunur); okunamazsa nil → beyaz zemin.
     func edge(_ image: UIImage, key: String?) -> LogoEdge? {
         if let key, let v = edges[key] { return v }
-        let px = Self.pixelSize(image)
-        let w = min(Int(px.width), 64), h = min(Int(px.height), 64)
-        let v = Self.rgba(image, w: w, h: h).flatMap { LogoColors.analyzeEdge($0, width: w, height: h) }
+        let v = Self.computeEdge(image)
         if let key { edges[key] = .some(v) }
         return v
+    }
+
+    func setEdge(_ v: LogoEdge?, key: String) {
+        if edges[key] == nil { edges[key] = .some(v) }
+    }
+
+    nonisolated static func computeEdge(_ image: UIImage) -> LogoEdge? {
+        let px = pixelSize(image)
+        let w = min(Int(px.width), 64), h = min(Int(px.height), 64)
+        return rgba(image, w: w, h: h).flatMap { LogoColors.analyzeEdge($0, width: w, height: h) }
     }
 
     /// Logodaki baskın renkler (48×48 okunur); renk yoksa boş.
@@ -120,12 +155,12 @@ final class LogoAnalysis {
         return i
     }
 
-    static func pixelSize(_ image: UIImage) -> CGSize {
+    nonisolated static func pixelSize(_ image: UIImage) -> CGSize {
         CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
     }
 
     /// RGBA (ön çarpımsız, tuvaldeki getImageData gibi) w×h piksel
-    static func rgba(_ image: UIImage, w: Int, h: Int) -> [UInt8]? {
+    nonisolated static func rgba(_ image: UIImage, w: Int, h: Int) -> [UInt8]? {
         guard w > 0, h > 0, let cg = image.cgImage else { return nil }
         var buf = [UInt8](repeating: 0, count: w * h * 4)
         let ok = buf.withUnsafeMutableBytes { p -> Bool in

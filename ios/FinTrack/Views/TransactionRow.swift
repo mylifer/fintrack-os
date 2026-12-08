@@ -56,7 +56,7 @@ struct TransactionRow: View {
             } else {
                 IconBadge(symbol: "arrow.left.arrow.right", color: .secondary)
             }
-        } else if let b = Subscriptions.detectBrand(t.description),
+        } else if let b = Subscriptions.brand(forDescription: t.description),
                   let domain = Logos.subscriptionDomains[b.key] {
             LogoTile(domain: domain) { MonogramTile(name: b.name, color: Color(hex: b.colorHex)) }
         } else if let domain = Logos.brandDomain(t.description) {
