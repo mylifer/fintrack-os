@@ -49,6 +49,12 @@ struct MainTabView: View {
             MenuDrawer()
         }
         .sensoryFeedback(.selection, trigger: router.tab)
+        #if DEBUG
+        .task {
+            guard PerfProbe.enabled else { return }
+            await PerfProbe().run(router: router, model: model)
+        }
+        #endif
         .sheet(isPresented: $router.searchOpen) { SearchSheet() }
         .sheet(isPresented: $router.settingsOpen) { SettingsView() }
         .sheet(isPresented: $router.quickAdd) { QuickAddSheet() }

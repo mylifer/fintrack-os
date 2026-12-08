@@ -78,6 +78,27 @@ jobs:
           done
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i fintrack | head || true
 
+      - name: Sekme geçiş ölçümü
+        working-directory: ios
+        timeout-minutes: 10
+        continue-on-error: true
+        # Uygulama -perftabs ile sekmeleri kendisi değiştirir, her geçişteki en uzun
+        # donmayı "PERF" satırı olarak yazar (Debug derleme: süreler cihazdakinden uzundur,
+        # karşılaştırma içindir)
+        run: |
+          to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          udid=$(xcrun simctl list devices booted -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          print([x for v in d.values() for x in v][0]["udid"])')
+          xcrun simctl ui "$udid" appearance light
+          for v in "" "-stress" "-stress -homestyle widgets" "-stress -homestyle layered"; do
+            xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
+            echo "== varyant: [$v]"
+            # shellcheck disable=SC2086
+            to 150 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo -perftabs $v 2>&1 | grep "PERF" || echo "çıktı yok"
+          done
+
       - name: Ekran görüntüleri (günlükte, küçültülmüş)
         if: always()
         working-directory: ios
