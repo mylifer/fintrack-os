@@ -281,7 +281,8 @@ public final class AppModel {
         if let d = try? JSONEncoder().encode(book) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
         recomputeBalances()
 
-        let histories = await PriceHistoryService.fetch(assets: assets, dates: NetWorthHistory.sampleDates())
+        let dates = NetWorthHistory.allTimeDates(first: NetWorthHistory.firstDay(transactions, investments))
+        let histories = await PriceHistoryService.fetch(assets: assets, dates: dates)
         if !histories.isEmpty || assets.isEmpty { priceHistories = histories }
     }
 

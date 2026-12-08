@@ -31,7 +31,7 @@ struct HomeCharts: View {
             }
         }
         .task(id: model.transactions.count &+ model.accounts.count &+ model.investments.count &+ model.priceHistories.count &+ (model.prices.updatedAt?.hashValue ?? 0)) {
-            netWorth = NetWorthHistory.monthly(accounts: model.accounts, balances: model.balances,
+            netWorth = NetWorthHistory.allTime(accounts: model.accounts, balances: model.balances,
                                                transactions: model.transactions, investments: model.investments,
                                                prices: model.prices, debts: model.debts, fx: model.fx, histories: model.priceHistories)
         }
@@ -101,7 +101,7 @@ struct NetWorthLine: View {
                 Text("\(diff >= 0 ? "+" : "−")\(Fmt.currency(abs(diff)))")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(diff >= 0 ? Theme.income : Theme.expense)
-                Text("12 ayda").font(.caption).foregroundStyle(.secondary)
+                Text("tüm zamanlarda").font(.caption).foregroundStyle(.secondary)
             }
             Chart {
                 ForEach(Array(points.enumerated()), id: \.offset) { _, p in
@@ -116,7 +116,7 @@ struct NetWorthLine: View {
             }
             .chartYScale(domain: lo...(hi == lo ? lo + 1 : hi))
             .chartYAxis(.hidden)
-            .chartXAxis { AxisMarks(values: .stride(by: .month, count: 3)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) }
             .frame(height: 140)
             .environment(\.locale, Locale(identifier: "tr_TR"))
             .drawIn()

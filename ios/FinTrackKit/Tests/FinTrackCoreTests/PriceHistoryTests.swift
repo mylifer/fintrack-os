@@ -36,4 +36,14 @@ final class PriceHistoryTests: XCTestCase {
                                         prices: book, debts: [], fx: fx, histories: hist, months: 3, today: "2026-09-20")
         XCTAssertEqual(s.map(\.value), [0, 0, 300, 400])
     }
+
+    func testAllTimeDatesAdaptResolution() {
+        XCTAssertEqual(NetWorthHistory.allTimeDates(first: "2026-09-17", today: "2026-09-20"),
+                       ["2026-09-17", "2026-09-18", "2026-09-19", "2026-09-20"])
+        let weekly = NetWorthHistory.allTimeDates(first: "2026-01-01", today: "2026-09-20")
+        XCTAssertEqual(weekly.prefix(2), ["2026-01-01", "2026-01-08"])
+        XCTAssertEqual(weekly.last, "2026-09-20")
+        XCTAssertEqual(NetWorthHistory.allTimeDates(first: "2024-11-10", today: "2026-01-05").prefix(3),
+                       ["2024-11-10", "2024-11-30", "2024-12-31"])
+    }
 }

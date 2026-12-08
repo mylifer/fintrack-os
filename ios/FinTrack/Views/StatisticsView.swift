@@ -64,9 +64,9 @@ struct StatisticsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// Net varlık trendi (web Raporlar): son 12 ay sonu + bugün
+    /// Net varlık trendi (web panosu, tüm zamanlar): ilk kayıttan bugüne
     @ViewBuilder private var netWorthSection: some View {
-        let pts = NetWorthHistory.monthly(accounts: model.accounts, balances: model.balances,
+        let pts = NetWorthHistory.allTime(accounts: model.accounts, balances: model.balances,
                                           transactions: model.transactions, investments: model.investments,
                                           prices: model.prices, debts: model.debts, fx: model.fx, histories: model.priceHistories)
         if pts.count > 1, let lo = pts.map(\.value).min(), let hi = pts.map(\.value).max() {
@@ -82,7 +82,7 @@ struct StatisticsView: View {
                     }
                 }
                 .chartYScale(domain: lo...(hi == lo ? lo + 1 : hi))
-                .chartXAxis { AxisMarks(values: .stride(by: .month, count: 3)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
+                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) }
                 .frame(height: 160)
                 .environment(\.locale, Locale(identifier: "tr_TR"))
                 HStack {
@@ -97,9 +97,9 @@ struct StatisticsView: View {
                     }
                 }
             } header: {
-                Text("Net varlık (12 ay)")
+                Text("Net varlık (tüm zamanlar)")
             } footer: {
-                Text("Hesaplar + yatırımlar − kalan borç. Yatırımlar güncel fiyatla değerlenir (web ile aynı).")
+                Text("Hesaplar + yatırımlar − kalan borç. Yatırımlar her gün o günün fiyatıyla değerlenir (web ile aynı).")
             }
         }
     }

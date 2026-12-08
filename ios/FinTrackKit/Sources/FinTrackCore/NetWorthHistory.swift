@@ -60,7 +60,69 @@ public enum NetWorthHistory {
                                investments: [InvestmentTransaction], prices: PriceBook, debts: [Debt], fx: FX,
                                histories: [String: [PricePoint]] = [:],
                                months: Int = 12, today: String = DateUtil.today()) -> [(date: String, value: Double)] {
-        let dates = sampleDates(months: months, today: today)
+        values(dates: sampleDates(months: months, today: today), accounts: accounts, balances: balances,
+               transactions: transactions, investments: investments, prices: prices, debts: debts, fx: fx,
+               histories: histories, today: today)
+    }
+
+    /// İlk kaydın günü (işlem ya da yatırım; gelecek tarihliler hariç)
+    public static func firstDay(_ transactions: [Transaction], _ investments: [InvestmentTransaction],
+                                today: String = DateUtil.today()) -> String? {
+        var first: String?
+        for t in transactions where t.isLive {
+            let d = String(t.date.prefix(10))
+            if d <= today, first.map({ d < $0 }) ?? true { first = d }
+        }
+        for i in investments where i.isLive {
+            let d = String(i.date.prefix(10))
+            if d <= today, first.map({ d < $0 }) ?? true { first = d }
+        }
+        return first
+    }
+
+    /// "Tüm zamanlar" tarihleri (web varsayılan aralığı): ilk kayıttan bugüne.
+    /// Web gün gün çizer; telefonda nokta sayısı sınırlı tutulur:
+    /// ≤ 62 gün günlük, ≤ 400 gün haftalık, daha uzunsa ay sonları. Hep bugünle biter.
+    public static func allTimeDates(first: String?, today: String = DateUtil.today()) -> [String] {
+        guard let first, first < today, let a = DateUtil.parseDay(first), let b = DateUtil.parseDay(today) else {
+            return sampleDates(months: 1, today: today)
+        }
+        let span = Int((b.timeIntervalSince(a) / 86_400).rounded())
+        var dates: [String] = []
+        if span <= 400 {
+            let step = span <= 62 ? 1 : 7
+            var d = first
+            while d < today { dates.append(d); d = TRHolidays.addDaysIso(d, step) }
+        } else {
+            dates.append(first)
+            var my = MonthYear.current(a)
+            let end = MonthYear.current(b)
+            while my != end {
+                let e = DateUtil.monthRange(my).to
+                if e > first { dates.append(e) }
+                my = my.next
+            }
+        }
+        dates.append(today)
+        return dates
+    }
+
+    /// Tüm zamanlar serisi; baştaki düz kısım web gibi kırpılır (son düz nokta kalır).
+    public static func allTime(accounts: [Account], balances: [String: Double], transactions: [Transaction],
+                               investments: [InvestmentTransaction], prices: PriceBook, debts: [Debt], fx: FX,
+                               histories: [String: [PricePoint]] = [:],
+                               today: String = DateUtil.today()) -> [(date: String, value: Double)] {
+        let dates = allTimeDates(first: firstDay(transactions, investments, today: today), today: today)
+        let pts = values(dates: dates, accounts: accounts, balances: balances, transactions: transactions,
+                         investments: investments, prices: prices, debts: debts, fx: fx, histories: histories, today: today)
+        var start = 0
+        while start < pts.count - 1 && pts[start + 1].value == pts[start].value { start += 1 }
+        return start > 0 && pts.count - start >= 2 ? Array(pts[start...]) : pts
+    }
+
+    static func values(dates: [String], accounts: [Account], balances: [String: Double], transactions: [Transaction],
+                       investments: [InvestmentTransaction], prices: PriceBook, debts: [Debt], fx: FX,
+                       histories: [String: [PricePoint]], today: String) -> [(date: String, value: Double)] {
         guard !dates.isEmpty else { return [] }
 
         // 1. Nakit
