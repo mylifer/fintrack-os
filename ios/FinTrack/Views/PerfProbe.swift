@@ -23,6 +23,9 @@ private final class StallSampler: @unchecked Sendable {
     private var leaf: [String: Int] = [:]
     private(set) var samples = 0
     private var names: [UInt: String] = [:]
+    private var anyNames: [UInt: String] = [:]
+    /// Sistem dahil yığının en üstteki üç çerçevesi (SwiftUI içinde nerede donuyor)
+    private var sysTop: [String: Int] = [:]
     private let demangle: DemangleFn? = {
         guard let p = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "swift_demangle") else { return nil }
         return unsafeBitCast(p, to: DemangleFn.self)
@@ -81,8 +84,37 @@ private final class StallSampler: @unchecked Sendable {
         return out.isEmpty ? nil : out
     }
 
+    /// Her kitaplıktan çerçeve adı: "SwiftUICore`…"
+    private func anyName(_ addr: UnsafeMutableRawPointer) -> String {
+        let key = UInt(bitPattern: addr)
+        if let n = anyNames[key] { return n }
+        var info = Dl_info()
+        var out = "?"
+        if dladdr(addr, &info) != 0 {
+            let lib = info.dli_fname.map { String(cString: $0).split(separator: "/").last.map(String.init) ?? "?" } ?? "?"
+            var text = info.dli_sname.map { String(cString: $0) } ?? "?"
+            if let s = info.dli_sname, let d = demangle, let r = d(s, strlen(s), nil, nil, 0) {
+                text = String(cString: r)
+                free(r)
+            }
+            out = "\(lib)`\(text.prefix(140))"
+        }
+        anyNames[key] = out
+        return out
+    }
+
     private func record() {
         let n = Int(perfFrameCount)
+        var chain: [String] = []
+        for i in 0..<n where chain.count < 3 {
+            guard let a = perfFrames[i] else { continue }
+            let s = anyName(a)
+            if s.contains("sigtramp") || s.contains("StallSampler") || s.contains("backtrace") { chain = []; continue }
+            chain.append(s)
+        }
+        if !chain.isEmpty {
+            lock.lock(); sysTop[chain.joined(separator: " ← "), default: 0] += 1; lock.unlock()
+        }
         var seen = Set<String>()
         var first: String?
         for i in 0..<n {
@@ -103,7 +135,8 @@ private final class StallSampler: @unchecked Sendable {
         log("örnek sayısı \(samples) (her biri ~40 ms donma)")
         for (s, c) in inclusive.sorted(by: { $0.value > $1.value }).prefix(40) { log("  kapsayan \(c): \(s)") }
         for (s, c) in leaf.sorted(by: { $0.value > $1.value }).prefix(15) { log("  en üstte \(c): \(s)") }
-        inclusive = [:]; leaf = [:]; samples = 0
+        for (s, c) in sysTop.sorted(by: { $0.value > $1.value }).prefix(15) { log("  sistem üstü \(c): \(s)") }
+        inclusive = [:]; leaf = [:]; sysTop = [:]; samples = 0
     }
 }
 
