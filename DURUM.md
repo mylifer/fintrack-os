@@ -421,10 +421,10 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 - **TestFlight konusu:** kullanıcı "sonra geleceğiz" dedi. iOS uygulaması bu
   depoda değil (bkz. `docs/ios-native-plan.md`).
-- **iOS'a mobil tasarım (yön B):** kullanıcı web'deki telefon tasarımının
-  SwiftUI uygulamasına da taşınmasını istedi (7 Ara 2026). iOS projesi bu
-  depoda değil, bulut oturumu Mac'e erişemiyor; ayrıntılı devir notu
-  `docs/ios-mobil-tasarim.md`. Mac'teki oturumda uygulanacak.
+- **iOS'a mobil tasarım (yön B): bitti.** Kullanıcı 8 Ara 2026'da iPhone
+  uygulamasındaki tasarımın tamamlandığını bildirdi (Mac'teki oturumda
+  yapıldı; bu oturumdan görülmedi). Devir notu `docs/ios-mobil-tasarim.md`
+  tarihsel kayıt olarak duruyor.
 
 - **Web'deki telefon bildirimleri (#159) kaldırıldı (8 Ara 2026).** Kullanıcı
   bildirimleri iPhone uygulamasından alıyor (orada "Hatırlatmalar" ayarı
@@ -457,8 +457,8 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ## 3. Sıradaki adım
 
-Açık iş yok. Mobil tasarım üzerine kullanıcının geri bildirimi ve TestFlight
-konusu beklenir.
+Açık iş yok. TestFlight konusu kullanıcı isteyince açılır; kullanıcının
+belge arşivini gerçek ekstreyle denemesi beklenir.
 
 ## 4. Kararlar ve nedenleri
 
