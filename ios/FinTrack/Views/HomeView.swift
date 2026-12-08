@@ -39,7 +39,7 @@ struct HomeView: View {
             (style == .layered ? LayeredHome.base : Theme.backdrop).ignoresSafeArea()
         }
         .refreshable { await model.refresh() }
-        .navigationTitle(style == .widgets ? "Ana Sayfa" : "")
+        .navigationTitle(style == .widgets ? String(localized: "Ana Sayfa") : String())
         .navigationBarTitleDisplayMode(style == .widgets ? .large : .inline)
         .toolbarBackground(style == .layered ? .hidden : .automatic, for: .navigationBar)
         .toolbarColorScheme(style == .layered ? .dark : nil, for: .navigationBar)
