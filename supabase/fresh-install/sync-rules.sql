@@ -630,7 +630,7 @@ begin; :asB
 select public.restore_user_backup('{"transactions":[]}'::jsonb, auth.uid()) \gset
 commit;
 do $$ begin
-  if (select deleted_at from transactions where id = 's1') is not null then
+  if (select deleted_at from transactions where id = 'sync-cursor-1') is not null then
     raise exception 'restore: editörün geri yüklemesi sahibin paylaşılan satırını sildi';
   end if;
 end $$;
@@ -666,21 +666,21 @@ begin; :asE
 do $$
 declare n int;
 begin
-  if not exists (select 1 from transactions where id = 's1') or not exists (select 1 from workspaces where id = 'wsA-aile')
+  if not exists (select 1 from transactions where id = 'sync-cursor-1') or not exists (select 1 from workspaces where id = 'wsA-aile')
      or not exists (select 1 from transaction_rules where id = 'kr1') then
     raise exception 'viewer: salt okuma üyesi paylaşılan alanı göremiyor';
   end if;
-  update transactions set amount = 0, "updatedAt" = '2099-01-01T00:00:00.000Z' where id = 's1';
+  update transactions set amount = 0, "updatedAt" = '2099-01-01T00:00:00.000Z' where id = 'sync-cursor-1';
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'viewer: salt okuma üyesi satırı UPDATE edebildi'; end if;
-  delete from transactions where id = 's1';
+  delete from transactions where id = 'sync-cursor-1';
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'viewer: salt okuma üyesi satırı silebildi'; end if;
 end $$;
 -- İstemcinin itişi (upsert) — sessiz 0 satır değil, HATA
 do $$ begin
   insert into transactions (id, user_id, type, amount, currency, date, "accountId", description, "isInstallment", "createdAt", "updatedAt", deleted_at, "workspaceId")
-  values ('s1', auth.uid(), 'expense', 0, 'TRY', '2026-10-05', 'a1', 'viewer', false, '2026-10-05', '2099-01-01T00:00:00.000Z', '2099-01-01T00:00:00Z', 'wsA-aile')
+  values ('sync-cursor-1', auth.uid(), 'expense', 0, 'TRY', '2026-10-05', 'a1', 'viewer', false, '2026-10-05', '2099-01-01T00:00:00.000Z', '2099-01-01T00:00:00Z', 'wsA-aile')
   on conflict (id) do update set amount = excluded.amount, user_id = excluded.user_id,
     "updatedAt" = excluded."updatedAt", deleted_at = excluded.deleted_at;
   raise exception 'viewer: salt okuma üyesi upsert (tombstone) ile satırı ezebildi';
@@ -710,7 +710,7 @@ insert into transactions (id, user_id, type, amount, currency, date, "accountId"
 values ('e1', auth.uid(), 'expense', 3, 'TRY', '2026-10-07', 'e-hesap', 'kendi alanım', false, '2026-10-07', 'wsE-genel');
 commit;
 do $$ begin
-  if (select amount from transactions where id = 's1') <> 45 or (select deleted_at from transactions where id = 's1') is not null then
+  if (select amount from transactions where id = 'sync-cursor-1') <> 45 or (select deleted_at from transactions where id = 'sync-cursor-1') is not null then
     raise exception 'viewer: salt okuma üyesinin isteği satırı değiştirdi';
   end if;
   if exists (select 1 from transactions where id = 'v1') or exists (select 1 from transaction_rules where id = 'vr1')
@@ -777,10 +777,10 @@ end $$;
 do $$ begin perform public.set_workspace_member_role('wsA-aile', 'eeeeeeee-0000-0000-0000-00000000000e', 'editor'); end $$;
 commit;
 begin; :asE
-update transactions set amount = 46, "updatedAt" = '2026-10-08T10:00:00.000Z' where id = 's1';
+update transactions set amount = 46, "updatedAt" = '2026-10-08T10:00:00.000Z' where id = 'sync-cursor-1';
 commit;
 do $$ begin
-  if (select amount from transactions where id = 's1') <> 46 then raise exception 'viewer: editöre yükseltilen üye yazamadı'; end if;
+  if (select amount from transactions where id = 'sync-cursor-1') <> 46 then raise exception 'viewer: editöre yükseltilen üye yazamadı'; end if;
 end $$;
 begin; :asA
 do $$ begin perform public.set_workspace_member_role('wsA-aile', 'eeeeeeee-0000-0000-0000-00000000000e', 'viewer'); end $$;
@@ -788,14 +788,14 @@ commit;
 begin; :asE
 do $$ begin
   insert into transactions (id, user_id, type, amount, currency, date, "accountId", description, "isInstallment", "createdAt", "updatedAt", "workspaceId")
-  values ('s1', auth.uid(), 'expense', 0, 'TRY', '2026-10-05', 'a1', 'geri düştü', false, '2026-10-05', '2099-01-01T00:00:00.000Z', 'wsA-aile')
+  values ('sync-cursor-1', auth.uid(), 'expense', 0, 'TRY', '2026-10-05', 'a1', 'geri düştü', false, '2026-10-05', '2099-01-01T00:00:00.000Z', 'wsA-aile')
   on conflict (id) do update set amount = excluded.amount, user_id = excluded.user_id, "updatedAt" = excluded."updatedAt";
   raise exception 'viewer: salt okumaya düşürülen üye hâlâ yazabiliyor';
 exception when insufficient_privilege then null;
 end $$;
 commit;
 do $$ begin
-  if (select amount from transactions where id = 's1') <> 46 then raise exception 'viewer: düşürülen üyenin yazması satırı değiştirdi'; end if;
+  if (select amount from transactions where id = 'sync-cursor-1') <> 46 then raise exception 'viewer: düşürülen üyenin yazması satırı değiştirdi'; end if;
 end $$;
 \echo ok - viewer: sahip rolü değiştirir (editör/salt okuma); editör ve üye değiştiremez
 
@@ -863,10 +863,10 @@ end $$;
 -- Yeni satır damga alır; istemcinin gönderdiği değer yok sayılır
 begin; :asA
 insert into transactions (id, user_id, type, amount, currency, date, "accountId", description, "isInstallment", "createdAt", "updatedAt", deleted_at, "workspaceId", synced_at)
-values ('s1', auth.uid(), 'expense', 100, 'TRY', '2026-10-01', 'a1', 'ilk', false, '2026-10-01', '2026-10-01T10:00:00.000Z', null, 'wsA-genel', '2000-01-01')
+values ('sync-cursor-1', auth.uid(), 'expense', 100, 'TRY', '2026-10-01', 'a1', 'ilk', false, '2026-10-01', '2026-10-01T10:00:00.000Z', null, 'wsA-genel', '2000-01-01')
 on conflict (id) do update set amount = excluded.amount, "updatedAt" = excluded."updatedAt", synced_at = excluded.synced_at;
 commit;
-create temp table _s as select synced_at as t0 from transactions where id = 's1';
+create temp table _s as select synced_at as t0 from transactions where id = 'sync-cursor-1';
 do $$ begin
   if (select t0 from _s) < now() - interval '1 minute' then
     raise exception 'synced_at: istemcinin eski değeri yazıldı (%)', (select t0 from _s);
@@ -876,22 +876,22 @@ end $$;
 -- Eski damgalı (keep_newer_row'un reddettiği) yazma imleci ilerletmez
 begin; :asA
 insert into transactions (id, user_id, type, amount, currency, date, "accountId", description, "isInstallment", "createdAt", "updatedAt", deleted_at, "workspaceId")
-values ('s1', auth.uid(), 'expense', 50, 'TRY', '2026-10-01', 'a1', 'eski', false, '2026-10-01', '2026-10-01T09:00:00.000Z', null, 'wsA-genel')
+values ('sync-cursor-1', auth.uid(), 'expense', 50, 'TRY', '2026-10-01', 'a1', 'eski', false, '2026-10-01', '2026-10-01T09:00:00.000Z', null, 'wsA-genel')
 on conflict (id) do update set amount = excluded.amount, "updatedAt" = excluded."updatedAt";
 commit;
 do $$ begin
-  if (select amount from transactions where id = 's1') <> 100 then raise exception 'synced_at: eski yazma kazandı'; end if;
-  if (select synced_at from transactions where id = 's1') <> (select t0 from _s) then
+  if (select amount from transactions where id = 'sync-cursor-1') <> 100 then raise exception 'synced_at: eski yazma kazandı'; end if;
+  if (select synced_at from transactions where id = 'sync-cursor-1') <> (select t0 from _s) then
     raise exception 'synced_at: reddedilen yazma damgayı değiştirdi';
   end if;
 end $$;
 
 -- Gerçek düzenleme imleci ilerletir
 begin; :asA
-update transactions set amount = 120, "updatedAt" = '2026-10-01T11:00:00.000Z' where id = 's1';
+update transactions set amount = 120, "updatedAt" = '2026-10-01T11:00:00.000Z' where id = 'sync-cursor-1';
 commit;
 do $$ begin
-  if (select synced_at from transactions where id = 's1') <= (select t0 from _s) then
+  if (select synced_at from transactions where id = 'sync-cursor-1') <= (select t0 from _s) then
     raise exception 'synced_at: düzenleme damgayı ilerletmedi';
   end if;
 end $$;
