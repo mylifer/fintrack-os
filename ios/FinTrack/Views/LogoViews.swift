@@ -159,9 +159,10 @@ struct LogoImage: View {
     let size: CGFloat
     var key: String? = nil
     var transparent = false
+    @Environment(\.roundIcons) private var round
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: round ? size / 2 : size * 0.24, style: .continuous)
         if transparent {
             Image(uiImage: image)
                 .resizable()
@@ -252,6 +253,7 @@ struct MonogramTile: View {
     let color: Color
     var size: CGFloat = 36
     var filled = false
+    @Environment(\.roundIcons) private var round
     var body: some View {
         let letter = String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased(with: Locale(identifier: "tr_TR"))
         Text(letter)
@@ -259,7 +261,7 @@ struct MonogramTile: View {
             .foregroundStyle(filled ? .white : color)
             .frame(width: size, height: size)
             .background(filled ? color : color.opacity(0.14),
-                        in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+                        in: RoundedRectangle(cornerRadius: round ? size / 2 : size * 0.28, style: .continuous))
             .accessibilityHidden(true)
     }
 }
