@@ -93,7 +93,7 @@ private struct RevealOnScroll: ViewModifier {
             .scaleEffect(shown ? 1 : 0.96, anchor: .top)
             .onGeometryChange(for: Bool.self) { proxy in
                 guard let visibleRect = proxy.bounds(of: .scrollView) else { return true }
-                return visibleRect.maxY > min(90, proxy.size.height * 0.35)
+                return visibleRect.maxY > min(24, proxy.size.height * 0.2)
             } action: { inView in
                 guard inView, !visible else { return }
                 withAnimation(.spring(response: 0.6, dampingFraction: 0.82)) { visible = true }
