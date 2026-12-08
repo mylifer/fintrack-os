@@ -911,6 +911,40 @@ function isLocalNewer(
   return Number.isFinite(l) && Number.isFinite(c) && l > c
 }
 
+/* ── Yerel-önce açılış ───────────────────────────────────────────────────
+   Uygulama açılırken ekran buluttan tam çekişi beklemesin diye store'lar önce
+   bu cihazdaki (Dexie) veriyle doldurulur; ardından olağan uzlaştıran çekiş
+   arkada koşar ve store'ları tazeler (bkz. DataProvider). Bu kipteki çekiş
+   buluta HİÇ gitmez ve YETKİLİ SAYILMAZ: boş yerel kümeye bakıp varsayılan
+   üreten akışlar (varsayılan kategori/çalışma alanı) ve tek seferlik geçişler
+   bu turda çalışmaz, gerçek çekişi bekler. */
+let localOnlyDepth = 0
+
+export async function withLocalOnlyPulls<T>(fn: () => Promise<T>): Promise<T> {
+  localOnlyDepth++
+  try { return await fn() } finally { localOnlyDepth-- }
+}
+
+export function isLocalOnlyPull(): boolean {
+  return localOnlyDepth > 0
+}
+
+/** Bulut satırı yereldekiyle birebir aynı mı? Bulutun taşıdığı her alan
+ *  yerelde aynı değerdeyse yeniden yazmak gereksiz (her açılışta binlerce
+ *  satır IndexedDB'ye baştan yazılıyordu). Dizi/nesne alanları JSON ile
+ *  karşılaştırılır; tek bir fark satırı yazdırır. */
+function sameAsLocal(cloudRow: Record<string, unknown>, localRow: Record<string, unknown> | undefined): boolean {
+  if (!localRow) return false
+  for (const [k, v] of Object.entries(cloudRow)) {
+    const l = localRow[k]
+    if (v === l) continue
+    if ((v === null || v === undefined) && (l === null || l === undefined)) continue
+    if (v !== null && l !== null && typeof v === 'object' && typeof l === 'object' && JSON.stringify(v) === JSON.stringify(l)) continue
+    return false
+  }
+  return true
+}
+
 export function lastPullWasAuthoritative(table: SyncTable): boolean {
   return pullAuthoritative.get(table) ?? false
 }
@@ -944,6 +978,8 @@ export async function reconcilingPull<T>(table: SyncTable): Promise<T[]> {
   // yarıda patlarsa tablo yetkisiz kalır.
   pullAuthoritative.set(table, false)
 
+  if (localOnlyDepth > 0) return scoped((await t.toArray()).filter(isLive)) as unknown as T[]
+
   const userId = await getUserId()
   if (!userId) {
     pullAuthoritative.set(table, true)   // yalnız yerel mod — yerel küme tek gerçek
@@ -972,6 +1008,7 @@ export async function reconcilingPull<T>(table: SyncTable): Promise<T[]> {
     const pending = new Map(pendingEntries.map(e => [e.entityId, e]))
     const localRows = await t.toArray()
     const localById = new Map(localRows.map(r => [r.id as string, r as unknown as Record<string, unknown>]))
+    const toPut: Row[] = []
     for (const row of cloudRows) {
       const p = pending.get(row.id as string)
       if (p) {
@@ -994,8 +1031,10 @@ export async function reconcilingPull<T>(table: SyncTable): Promise<T[]> {
       // gönderirdi (düzenleme kaybı). Yerel satır olduğu gibi kalır/döner.
       const lr = localById.get(row.id as string)
       if (lr && isLocalNewer(table, row as unknown as Record<string, unknown>, lr, fetchStartedAt)) continue
-      await t.put(row as unknown as { id: string })
+      if (sameAsLocal(row, lr)) continue                  // değişmemiş — yeniden yazılmaz
+      toPut.push(row as unknown as Row)
     }
+    if (toPut.length) await t.bulkPut(toPut as unknown as { id: string }[])
     const readOnly = table === 'workspaces' ? [] : getReadOnlyWorkspaceIds()
     for (const lr of localRows) {
       // Salt okuma alanının (0028) satırı buluta itilemez — sunucu reddeder ve

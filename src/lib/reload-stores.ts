@@ -7,7 +7,7 @@ import {
 } from '@/store'
 import { useRulesStore } from '@/store/rules.store'
 import { runCategoryRestructurePass } from '@/lib/category-restructure'
-import type { SyncTable } from '@/lib/sync/engine'
+import { withLocalOnlyPulls, type SyncTable } from '@/lib/sync/engine'
 import { pruneActivityLog } from '@/store/activity-log.store'
 import { resetChartsReady } from '@/lib/hooks/useChartsReady'
 
@@ -17,8 +17,30 @@ import { resetChartsReady } from '@/lib/hooks/useChartsReady'
    değiştirildiğinde (workspace.store.ts) kullanılır — ayrı bir "yerelden
    yükle" yolu icat etmeye gerek yok: reconcilingPull zaten aktif çalışma
    alanına göre filtreliyor (bkz. src/lib/sync/engine.ts). */
-export async function reloadAllStores(): Promise<void> {
-  const { load: loadAccounts, recomputeBalances } = useAccountStore.getState()
+export async function reloadAllStores(opts: { localOnly?: boolean } = {}): Promise<void> {
+  // Yerel-önce açılış: store'lar yalnız bu cihazdaki veriyle doldurulur (buluta
+  // gidilmez). Tek seferlik geçişler ve temizlik gerçek çekişten sonra koşar.
+  if (opts.localOnly) {
+    await withLocalOnlyPulls(loadStores)
+    const { transactions } = useTransactionStore.getState()
+    useAccountStore.getState().recomputeBalances(transactions)
+    return
+  }
+  await loadStores()
+
+  // Tek seferlik kategori düzeni geçişi — işlem/bütçe/tekrarlayan bağlarını da
+  // taşıdığı için Faz 2'den SONRA koşmalı. Hatası açılışı yarıda kesmesin.
+  await runCategoryRestructurePass().catch(err => console.error('[category-restructure]', err))
+
+  const { transactions } = useTransactionStore.getState()
+  useAccountStore.getState().recomputeBalances(transactions)
+
+  // İşlem kaydının 90 günden eski yerel satırları — arka planda, sessiz.
+  void pruneActivityLog()
+}
+
+async function loadStores(): Promise<void> {
+  const { load: loadAccounts } = useAccountStore.getState()
   const { load: loadCategories, initDefaults: initCategories } = useCategoryStore.getState()
   const { load: loadDebts } = useDebtStore.getState()
   const { load: loadPeople } = usePeopleStore.getState()
@@ -50,16 +72,6 @@ export async function reloadAllStores(): Promise<void> {
     loadGoals(),      // birikim hedefleri: hesaplara referans verir
     loadRules(),      // işlem kuralları: hesaplara/kategorilere/alıcılara referans verir
   ])
-
-  // Tek seferlik kategori düzeni geçişi — işlem/bütçe/tekrarlayan bağlarını da
-  // taşıdığı için Faz 2'den SONRA koşmalı. Hatası açılışı yarıda kesmesin.
-  await runCategoryRestructurePass().catch(err => console.error('[category-restructure]', err))
-
-  const { transactions } = useTransactionStore.getState()
-  recomputeBalances(transactions)
-
-  // İşlem kaydının 90 günden eski yerel satırları — arka planda, sessiz.
-  void pruneActivityLog()
 }
 
 /** Çalışma alanı değişirken veri store'larını ilk açılıştaki "yükleniyor"

@@ -3,7 +3,8 @@
 import { useEffect, type ReactNode } from 'react'
 import { useAccountStore, useTransactionStore, useInvestmentStore, useUIStore } from '@/store'
 import { useWorkspaceStore } from '@/store/workspace.store'
-import { startAutoSync, guardUserSwitch, lastPullWasAuthoritative, type SyncTable } from '@/lib/sync/engine'
+import { startAutoSync, guardUserSwitch, lastPullWasAuthoritative, withLocalOnlyPulls, type SyncTable } from '@/lib/sync/engine'
+import { db } from '@/lib/db'
 import { reloadAllStores, reloadTable } from '@/lib/reload-stores'
 import { startRealtime } from '@/lib/sync/realtime'
 import { useNotificationsStore } from '@/store/notifications.store'
@@ -22,6 +23,16 @@ const BACKUP_TABLES: SyncTable[] = [
 // yarıştırıp varsayılan kategorileri çiftler. Aynı sayfa oturumunda init bir kez koşar.
 let initPromise: Promise<void> | null = null
 
+/** Bu cihazda gösterilecek veri var mı (çalışma alanı + hesap ya da işlem)? */
+async function hasLocalData(): Promise<boolean> {
+  try {
+    if ((await db.workspaces.count()) === 0) return false
+    return (await db.accounts.count()) > 0 || (await db.transactions.count()) > 0
+  } catch {
+    return false
+  }
+}
+
 export function DataProvider({ children }: { children: ReactNode }) {
   const loadWorkspaces            = useWorkspaceStore(s => s.load)
   const fetchPrices               = useInvestmentStore(s => s.fetchPrices)
@@ -36,16 +47,25 @@ export function DataProvider({ children }: { children: ReactNode }) {
       // (yoksa pull onları yeni hesaba itmeye çalışır; bkz. engine.ts).
       await guardUserSwitch()
 
+      const prices = fetchPrices()
+
+      // Yerel-önce açılış: bu cihazda veri varsa ekran önce onunla dolar
+      // (buluta gidilmez, milisaniyeler sürer); buluttan tam uzlaştırma
+      // aşağıda arkada koşar ve store'ları tazeler. Eskiden telefon her
+      // açılışta bütün tabloları buluttan indirmeyi bekliyordu. İlk girişte
+      // (boş cihaz) bu adım atlanır — boş ekranı "veri yok" diye göstermemek için.
+      if (await hasLocalData()) {
+        await withLocalOnlyPulls(loadWorkspaces)
+        await reloadAllStores({ localOnly: true })
+      }
+
       // Phase 0.5: aktif/varsayılan çalışma alanını çöz — bundan sonraki tüm
       // yaratma/okuma işlemleri buna göre damgalanır/filtrelenir (bkz.
       // src/lib/workspace-context.ts). Diğer store'lardan ÖNCE tamamlanmalı.
       await loadWorkspaces()
 
       // Phase 1+2: FK parent/child tabloları yükle (bkz. reloadAllStores).
-      await Promise.all([
-        reloadAllStores(),
-        fetchPrices(),
-      ])
+      await Promise.all([reloadAllStores(), prices])
 
       // Satış defter satırlarını yeniden yazan tek seferlik göç (inv_sell_pnl_v3)
       // KALDIRILDI: bayrağı localStorage'daydı ve çıkışta silindiği için her
