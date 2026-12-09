@@ -26,7 +26,7 @@ export function useTransactionFormState({
   const [tab, setTab]             = useState<Tab>(() =>
     editingRec ? editingRec.type as Tab
       : isEdit && editingTx ? (crossWsLegDirection(editingTx) ? 'transfer' : editingTx.type as Tab)
-      : 'expense')
+      : modalPayload?.prefill?.type ?? 'expense')
   const [form, setForm]           = useState(() => {
     const f = buildInitialForm(isEdit, editingTx, editingRec, modalPayload)
     // Taksitli grup düzenleniyorsa tarih ilk taksitinki olsun (ilk-giriş görünümü).
@@ -50,14 +50,16 @@ export function useTransactionFormState({
     // Taksitli grup düzenleniyorsa 'Tutar' toplamı gösterir (ilk-giriş gibi).
     const seed = installGroup.length
       ? sumMoney(installGroup.map(t => t.amount))
-      : editingRec?.amount ?? (isEdit && editingTx ? editingTx.amount : undefined)
+      : editingRec?.amount ?? (isEdit && editingTx ? editingTx.amount : modalPayload?.prefill?.amount)
     return seed !== undefined
       ? new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2, useGrouping: false }).format(Math.abs(seed))
       : ''
   })
   // Sign of the amount. Always +1 except when editing a refund (negative
   // expense), where we preserve the negative so a save doesn't flip it positive.
-  const [amountSign, setAmountSign] = useState(() => isEdit && editingTx && editingTx.amount < 0 ? -1 : 1)
+  // Önceden doldurulan iade (eksi gider) de eksi kalır.
+  const [amountSign, setAmountSign] = useState(() =>
+    (isEdit && editingTx ? editingTx.amount : modalPayload?.prefill?.amount ?? 0) < 0 ? -1 : 1)
   // Faiz stopajı: girilen tutar brüt faiz mi, bankanın yatırdığı net mi; oran
   // null = hesabın mevduat stopajı / varsayılan. Varsayılan BRÜT: bankalar
   // kazanılan faizi brüt gösterip stopajı ayrı keser (22,27 brüt → 3,90

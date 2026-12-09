@@ -285,6 +285,15 @@ export interface ModalPayload {
    *  the deterministic recur:<templateId>:<date> id, so saving materializes
    *  THIS occurrence only (template + other occurrences are untouched). */
   plannedTx?: Transaction
+  /** Yeni işlem formunu önceden doldurur (ör. kart farkı ekranında ekstrede
+   *  olup sistemde olmayan satır). Tutar işaretli: eksi gider = iade. */
+  prefill?: {
+    type: 'expense' | 'income' | 'transfer'
+    amount: number
+    description: string
+    date: string
+    toAccountId?: string
+  }
 }
 
 export interface MonthYear {
