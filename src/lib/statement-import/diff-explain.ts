@@ -5,9 +5,11 @@ import { addMonthsIso } from './classify'
 import { merchantKey } from './merchant'
 import type { ParsedStatement, StatementLine } from './statement'
 
-/* ── Kart farkını açıklama ───────────────────────────────────────────────────
-   Kart borcu bankanın ekstresiyle tutmadığında (bank-diff.ts) farkın NEREDEN
-   geldiğini bulur. SAF: ekstre + kayıtlar → nedenler listesi.
+/* ── Kart / hesap farkını açıklama ───────────────────────────────────────────
+   Kart borcu bankanın ekstresiyle ya da vadesiz hesabın bakiyesi dökümle
+   tutmadığında (bank-diff.ts) farkın NEREDEN geldiğini bulur. SAF: ekstre +
+   kayıtlar → nedenler listesi. Onay ekranında `simulateOps` ile onaydan
+   sonraki hal üzerinden çalışır.
 
    Fark iki parçaya ayrılır:
    • Önceki dönemlerden gelen: bankanın devrettiği borç (dönem borcu − bu
@@ -51,18 +53,24 @@ export type DiffFix =
 export interface DiffCause {
   /** Kararlı kimlik: düzeltilen neden yeniden hesaplanınca kaybolur */
   id: string
+  /** İlgili sistem kayıtları (onay ekranında yeni kayıt mı diye bakılır) */
+  txIds: string[]
+  /** İlgili ekstre satırı (StatementLine.index) */
+  line?: number
   kind: DiffCauseKind
   /** Kesin: tutar ve kayıt birebir eşleşti · olası: tahmin */
   sure: boolean
   title: string
   text: string
-  /** TL, + sistemde fazla / − sistemde eksik */
+  /** TL, + sistemde fazla / − sistemde eksik (kart: borç, vadesiz: bakiye) */
   impact: number
   fix: DiffFix | null
   fixLabel: string | null
 }
 
 export interface DiffExplanation {
+  /** card: kart borcu kıyaslanır · checking: vadesiz hesap bakiyesi */
+  kind: 'card' | 'checking'
   /** Sistem − banka (TL) */
   total: number
   bank: number
@@ -73,7 +81,7 @@ export interface DiffExplanation {
   unexplained: number
 }
 
-type Stmt = Pick<ParsedStatement, 'type' | 'summary' | 'statementDate' | 'prevStatementDate' | 'provisional' | 'mapped' | 'lines'>
+type Stmt = Pick<ParsedStatement, 'type' | 'summary' | 'statementDate' | 'prevStatementDate' | 'provisional' | 'mapped' | 'lines' | 'account'>
 
 const minor = toMinor
 const dayNum = (iso: string) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86_400_000)
@@ -82,7 +90,8 @@ const dayDiff = (a: string, b: string) => Math.abs(dayNum(a) - dayNum(b))
 const fmtTl = (m: number) => `₺${(Math.abs(m) / 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const fmtDay = (iso: string) => `${+iso.slice(8, 10)} ${['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'][+iso.slice(5, 7) - 1]}`
 
-/** Kaydın kart borcuna etkisi (kuruş): + borç artar */
+/** Kaydın hesaptan çıkışı (kuruş): kartta + borç artar, vadesizde + para çıkar.
+ *  Ekstre satırının `amount`ıyla aynı yön. */
 export function debtEffect(t: Transaction, cardId: string): number {
   const a = minor(t.amount)
   if (t.type === 'transfer') return t.toAccountId === cardId ? -a : t.accountId === cardId ? a : 0
@@ -107,23 +116,41 @@ function amountFor(t: Transaction, effect: number): number | null {
   return null
 }
 
-export function explainCardDiff(
+/** Kart ekstresi ya da vadesiz hesap dökümü. Hesap "çıkış" yönünde yapılır
+ *  (kart borcu = birikmiş çıkış; vadesiz bakiye = eksi birikmiş çıkış); vadesizde
+ *  sonuç en sonda bakiye yönüne çevrilir. */
+export function explainBankDiff(
   st: Stmt,
   account: Pick<Account, 'id' | 'type' | 'initialBalance' | 'currency'> | null | undefined,
   transactions: readonly Transaction[],
 ): DiffExplanation | null {
-  if (!account || account.currency !== 'TRY' || account.type !== 'credit_card') return null
-  if (st.type !== 'credit_card' || !st.summary || st.provisional || st.mapped) return null
+  if (!account || account.currency !== 'TRY') return null
+  const isCard = st.type === 'credit_card'
+  let cut: string, prev: string, bankEnd: number
+  if (isCard) {
+    if (account.type !== 'credit_card' || !st.summary || st.provisional || st.mapped) return null
+    cut = st.statementDate
+    prev = st.prevStatementDate ?? addMonthsIso(cut, -1)
+    bankEnd = minor(st.summary.debt)
+  } else {
+    const info = st.account
+    if (!info || account.type === 'credit_card' || (st.mapped && !st.mapped.hasBalance)) return null
+    cut = info.periodEnd
+    prev = isoOf(dayNum(info.periodStart) - 1)
+    bankEnd = -minor(info.closingBalance)
+  }
   const card = account.id
-  const cut = st.statementDate
-  const prev = st.prevStatementDate ?? addMonthsIso(cut, -1)
+  // Kelimeler: kartta ekstre/harcama/iade, vadesizde döküm/çıkış/giriş
+  const Doc = isCard ? 'Ekstre' : 'Döküm'
+  const outWord = isCard ? 'harcama' : 'çıkış'
+  const inWord = isCard ? 'iade' : 'giriş'
   const live = transactions.filter(t => !t.deleted_at && debtEffect(t, card) !== 0)
 
   const initDebt = -minor(account.initialBalance ?? 0)
   const debtAt = (upTo: string) => live.reduce((s, t) => (t.date <= upTo ? s + debtEffect(t, card) : s), initDebt)
 
   const lines = st.lines.filter(l => l.kind !== 'carry' && l.kind !== 'bonus' && l.amount !== null && minor(l.amount) !== 0)
-  const bankDebt = minor(st.summary.debt)
+  const bankDebt = bankEnd
   const bankPrev = bankDebt - lines.reduce((s, l) => s + minor(l.amount!), 0)
   const sysDebt = debtAt(cut)
   const sysPrev = debtAt(prev)
@@ -181,17 +208,20 @@ export function explainCardDiff(
     const te = eff.get(t.id)!
     const flip = Math.sign(te) !== Math.sign(le)
     const amount = amountFor(t, le)
-    const ok = safe(t) && amount !== null
+    // Vadesizde yön değişimi gider ↔ gelir demektir (kategori de değişir): elle
+    const ok = safe(t) && amount !== null && (isCard || !flip)
     take(l, t)
     causes.push({
       id: `${flip ? 'sign' : 'amount'}:${t.id}`,
       kind: flip ? 'sign' : 'amount',
       sure: te === -le || sameMerchant(l, t),
-      title: flip ? (le < 0 ? 'Ters yönde iade' : 'Ters yönde kayıt') : 'Tutar farklı',
+      txIds: [t.id],
+      line: l.index,
+      title: flip ? (isCard && le < 0 ? 'Ters yönde iade' : 'Ters yönde kayıt') : 'Tutar farklı',
       text: flip
         ? le < 0
-          ? `${txName(t)} ${fmtTl(te)} harcama olarak girilmiş. Bankada ${fmtTl(le)} iade (alacak).`
-          : `${txName(t)} ${fmtTl(te)} iade olarak girilmiş. Bankada ${fmtTl(le)} harcama.`
+          ? `${txName(t)} ${fmtTl(te)} ${outWord} olarak girilmiş. Bankada ${fmtTl(le)} ${inWord}${isCard ? ' (alacak)' : ''}.`
+          : `${txName(t)} ${fmtTl(te)} ${inWord} olarak girilmiş. Bankada ${fmtTl(le)} ${outWord}.`
         : `${txName(t)} · ${fmtDay(t.date)} sistemde ${fmtTl(te)}, bankada ${fmtTl(le)}.`,
       impact: toMajor(te - le),
       fix: ok ? { type: 'patch', patches: [{ txId: t.id, patch: { amount: amount! } }] } : { type: 'open', txId: t.id },
@@ -220,10 +250,11 @@ export function explainCardDiff(
       id: `duplicate:${t.id}`,
       kind: 'duplicate',
       sure,
+      txIds: group.map(x => x.id),
       title: 'İki kez girilmiş',
       text: t.isInstallment
-        ? `${txName(t)} ${fmtTl(te)} taksitli alımı iki kez var (${t.installIndex}/${t.installTotal}). Ekstrede bir kez; fazla olanın tüm taksitleri silinir.`
-        : `${txName(t)} ${fmtTl(te)} · ${fmtDay(t.date)} iki kez var. Ekstrede bir kez.`,
+        ? `${txName(t)} ${fmtTl(te)} taksitli alımı iki kez var (${t.installIndex}/${t.installTotal}). ${Doc}de bir kez; fazla olanın tüm taksitleri silinir.`
+        : `${txName(t)} ${fmtTl(te)} · ${fmtDay(t.date)} iki kez var. ${Doc}de bir kez.`,
       impact: toMajor(te),
       fix: ok ? { type: 'delete', txIds: group.map(x => x.id) } : { type: 'open', txId: t.id },
       fixLabel: ok ? 'Birini sil' : 'Aç',
@@ -248,6 +279,8 @@ export function explainCardDiff(
     causes.push({
       id: `shift-in:${t.id}`,
       kind: 'shift-in',
+      txIds: later.map(x => x.id),
+      line: l.index,
       sure: !!l.installment && sameMerchant(l, t),
       title: 'Kaymış taksit',
       text: `${txName(t)} taksit ${t.installIndex}/${t.installTotal} · ${fmtTl(le)} sistemde ${fmtDay(t.date)} tarihli, banka bu ekstreye yazmış.`,
@@ -282,6 +315,7 @@ export function explainCardDiff(
     causes.push({
       id: `shift-out:${t.id}`,
       kind: 'shift-out',
+      txIds: later.map(x => x.id),
       sure: true,
       title: 'Kaymış taksit',
       text: `${txName(t)} taksit ${t.installIndex}/${t.installTotal} · ${fmtTl(eff.get(t.id)!)} sistemde bu döneme düşmüş; banka sonraki ekstreye bırakmış.`,
@@ -294,21 +328,26 @@ export function explainCardDiff(
   // 4) Eksik satırlar
   for (const l of openLines) {
     const le = minor(l.amount!)
-    const what = l.kind === 'fee' ? 'faiz / ücret satırı' : l.kind === 'payment' ? 'kart ödemesi' : l.kind === 'refund' || le < 0 ? 'iade' : 'harcama'
+    const what = !isCard ? (le < 0 ? 'giriş' : 'çıkış')
+      : l.kind === 'fee' ? 'faiz / ücret satırı' : l.kind === 'payment' ? 'kart ödemesi' : l.kind === 'refund' || le < 0 ? 'iade' : 'harcama'
     const date = l.date && l.date > prev && l.date <= cut ? l.date : cut
+    const prefill = isCard
+      ? l.kind === 'payment'
+        ? { type: 'transfer' as const, amount: toMajor(-le), description: lineName(l), date, toAccountId: card }
+        : { type: 'expense' as const, amount: toMajor(le), description: lineName(l), date }
+      : le < 0
+        ? { type: 'income' as const, amount: toMajor(-le), description: lineName(l), date }
+        : { type: 'expense' as const, amount: toMajor(le), description: lineName(l), date }
     causes.push({
       id: `missing:${l.index}`,
       kind: 'missing',
       sure: false,
+      txIds: [],
+      line: l.index,
       title: 'Eksik satır',
-      text: `Ekstrede "${lineName(l)}" ${fmtTl(le)}${l.date ? ` · ${fmtDay(l.date)}` : ''} var, sistemde yok (${what}).`,
+      text: `${Doc}de "${lineName(l)}" ${fmtTl(le)}${l.date ? ` · ${fmtDay(l.date)}` : ''} var, sistemde yok (${what}).`,
       impact: toMajor(-le),
-      fix: {
-        type: 'add',
-        prefill: l.kind === 'payment'
-          ? { type: 'transfer', amount: toMajor(-le), description: lineName(l), date, toAccountId: card }
-          : { type: 'expense', amount: toMajor(le), description: lineName(l), date },
-      },
+      fix: { type: 'add', prefill },
       fixLabel: 'Ekle',
     })
   }
@@ -320,8 +359,11 @@ export function explainCardDiff(
       id: `extra:${t.id}`,
       kind: 'extra',
       sure: false,
-      title: 'Ekstrede yok',
-      text: `${txName(t)} ${fmtTl(te)} · ${fmtDay(t.date)} sistemde ${te < 0 ? 'karta alacak olarak' : ''} var, bu ekstrede yok. Tarihi ya da kartı yanlış olabilir.`.replace('  ', ' '),
+      txIds: [t.id],
+      title: `${Doc}de yok`,
+      text: (isCard
+        ? `${txName(t)} ${fmtTl(te)} · ${fmtDay(t.date)} sistemde ${te < 0 ? 'karta alacak olarak' : ''} var, bu ekstrede yok. Tarihi ya da kartı yanlış olabilir.`
+        : `${txName(t)} ${fmtTl(te)} ${te < 0 ? 'giriş' : 'çıkış'} · ${fmtDay(t.date)} sistemde var, bu dökümde yok. Tarihi ya da hesabı yanlış olabilir.`).replace('  ', ' '),
       impact: toMajor(te),
       fix: { type: 'open', txId: t.id },
       fixLabel: 'Aç',
@@ -332,7 +374,7 @@ export function explainCardDiff(
   let prevGap = sysPrev + absorbed - bankPrev
   if (prevGap !== 0) {
     const touched = new Set(causes.flatMap(c => c.fix?.type === 'patch' ? c.fix.patches.map(p => p.txId) : c.fix?.type === 'delete' ? c.fix.txIds : []))
-    for (const f of findRefundSignFixes(live).fixes) {
+    for (const f of isCard ? findRefundSignFixes(live).fixes : []) {
       if (f.accountId !== card || f.currency !== 'TRY') continue
       const before = f.changes.filter(c => c.tx.date <= prev && !touched.has(c.tx.id))
       if (!before.length) continue
@@ -342,6 +384,7 @@ export function explainCardDiff(
         id: `refund-group:${f.groupId}`,
         kind: 'refund-group',
         sure: true,
+        txIds: f.changes.map(c => c.tx.id),
         title: 'Taksitli iade borca dönmüş',
         text: `${f.description}: iadenin ${before.map(c => c.tx.installIndex).join(', ')}. taksidi borç olarak kayıtlı (ör. ${fmtTl(minor(before[0].from))} yerine ${fmtTl(minor(before[0].to))} iade).`,
         impact: toMajor(impact),
@@ -354,8 +397,11 @@ export function explainCardDiff(
         id: 'previous',
         kind: 'previous',
         sure: true,
+        txIds: [],
         title: 'Önceki dönemlerden gelen fark',
-        text: `${fmtDay(prev)} kesiminde banka borcu ${fmtTl(bankPrev)} diye devretmiş, sistemde o gün ${fmtTl(sysPrev)}. Önceki ekstreyi yükleyip ya da Ayarlar → Veri Yönetimi’ndeki onarımlarla bulunabilir.`,
+        text: isCard
+          ? `${fmtDay(prev)} kesiminde banka borcu ${fmtTl(bankPrev)} diye devretmiş, sistemde o gün ${fmtTl(sysPrev)}. Önceki ekstreyi yükleyip ya da Ayarlar → Veri Yönetimi’ndeki onarımlarla bulunabilir.`
+          : `Dönem başında (${fmtDay(prev)} akşamı) banka bakiyeyi ${bankPrev > 0 ? '−' : ''}${fmtTl(bankPrev)} diyor, sistemde ${sysPrev > 0 ? '−' : ''}${fmtTl(sysPrev)}. Önceki dökümü yükleyerek bulunabilir.`,
         impact: toMajor(prevGap),
         fix: null,
         fixLabel: null,
@@ -365,14 +411,43 @@ export function explainCardDiff(
 
   causes.sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact))
   const explained = causes.reduce((s, c) => s + minor(c.impact), 0)
+  // Vadesiz: çıkış yönünden bakiye yönüne (sistem − banka bakiyesi)
+  // (0 * −1 = −0 olmasın: ekranda "−₺0,00" görünürdü)
+  const dir = (m: number) => toMajor(isCard || m === 0 ? m : -m)
   return {
-    total: toMajor(total),
-    bank: toMajor(bankDebt),
-    system: toMajor(sysDebt),
+    kind: isCard ? 'card' : 'checking',
+    total: dir(total),
+    bank: dir(bankDebt),
+    system: dir(sysDebt),
     date: cut,
-    causes,
-    unexplained: toMajor(total - explained),
+    causes: isCard ? causes : causes.map(c => ({ ...c, impact: dir(minor(c.impact)) })),
+    unexplained: dir(total - explained),
   }
+}
+
+/** Geriye dönük ad: kart ekstresi için aynı hesap */
+export const explainCardDiff = explainBankDiff
+
+/** Onay ekranı: önizlemedeki yazımlar uygulanmış gibi kayıt listesi (yeni
+ *  kayıtlar eklenir, yamalar uygulanır, silinenler düşer). */
+export function simulateOps(transactions: readonly Transaction[], ops: readonly { kind: string; table: string; [k: string]: unknown }[]): Transaction[] {
+  const byId = new Map(transactions.map(t => [t.id, t]))
+  for (const op of ops) {
+    if (op.table !== 'transactions') continue
+    if (op.kind === 'upsert') {
+      const e = op.entity as Transaction
+      byId.set(e.id, { ...byId.get(e.id), ...e })
+    } else if (op.kind === 'patch') {
+      const cur = byId.get(op.id as string)
+      if (cur) byId.set(cur.id, { ...cur, ...(op.patch as Partial<Transaction>) })
+    } else if (op.kind === 'patchMany') {
+      for (const id of op.ids as string[]) {
+        const cur = byId.get(id)
+        if (cur) byId.set(id, { ...cur, ...(op.patch as Partial<Transaction>) })
+      }
+    }
+  }
+  return [...byId.values()]
 }
 
 /** Tek tıkla uygulanabilen düzeltme mi (form açmadan) */

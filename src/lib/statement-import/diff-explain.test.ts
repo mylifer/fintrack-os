@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Transaction } from '@/types'
-import { autoFixable, explainCardDiff, type DiffExplanation } from './diff-explain'
+import { autoFixable, explainBankDiff, explainCardDiff, simulateOps, type DiffExplanation } from './diff-explain'
 import type { StatementLine } from './statement'
 
 const card = { id: 'card', type: 'credit_card' as const, initialBalance: 0, currency: 'TRY' as const }
@@ -150,5 +150,72 @@ describe('explainCardDiff — dokunulmayanlar ve kapsam', () => {
     expect(explainCardDiff(stmt([], 0, { provisional: true }), card, [])).toBeNull()
     expect(explainCardDiff(stmt([], 0, { mapped: { signature: 'x', hasBalance: false } }), card, [])).toBeNull()
     expect(explainCardDiff(stmt([], 0), { ...card, type: 'checking' as const }, [])).toBeNull()
+  })
+})
+
+describe('explainBankDiff — vadesiz hesap dökümü', () => {
+  const acc = { id: 'bank', type: 'checking' as const, initialBalance: 5000, currency: 'TRY' as const }
+  const btx = (p: Partial<Transaction>) => tx({ accountId: 'bank', ...p })
+  const dline = (p: Partial<StatementLine>) => line({ kind: (p.amount ?? 0) < 0 ? 'credit' : 'debit', ...p })
+  const doc = (lines: StatementLine[], closing: number) => ({
+    type: 'checking' as const, statementDate: '2026-11-30', prevStatementDate: null, summary: null, lines,
+    account: { iban: '', owner: '', periodStart: '2026-11-01', periodEnd: '2026-11-30', openingBalance: 5000, closingBalance: closing },
+  })
+
+  it('bakiye yönünde: iki kez girilmiş, dökümde olmayan, eksik satır', () => {
+    const lines = [
+      dline({ date: '2026-11-05', description: 'MARKET', amount: 200 }),
+      dline({ date: '2026-11-10', description: 'MAAS', amount: -10000 }),
+      dline({ date: '2026-11-12', description: 'KIRA', amount: 7000 }),
+      dline({ date: '2026-11-12', description: 'EFT UCRETI', amount: 5.5 }),
+    ]
+    const txs = [
+      btx({ description: 'Market', amount: 200, date: '2026-11-05' }),
+      btx({ description: 'Market', amount: 200, date: '2026-11-05' }),
+      btx({ description: 'Maaş', type: 'income', amount: 10000, date: '2026-11-10' }),
+      btx({ description: 'Kira', amount: 7000, date: '2026-11-12' }),
+      btx({ description: 'Kahve', amount: 30, date: '2026-11-20' }),
+    ]
+    const ex = explainBankDiff(doc(lines, 7794.5), acc, txs)!
+    expect(ex.kind).toBe('checking')
+    expect([ex.bank, ex.system, ex.total]).toEqual([7794.5, 7570, -224.5])
+    expect(ex.causes.map(c => [c.kind, c.impact, c.title])).toEqual([
+      ['duplicate', -200, 'İki kez girilmiş'],
+      ['extra', -30, 'Dökümde yok'],
+      ['missing', 5.5, 'Eksik satır'],
+    ])
+    expect(ex.unexplained).toBe(0)
+    expect(ex.causes[2].fix).toEqual({ type: 'add', prefill: { type: 'expense', amount: 5.5, description: 'EFT UCRETI', date: '2026-11-12' } })
+    expect(ex.causes[2].text).toContain('Dökümde')
+  })
+
+  it('ters yönde kayıt otomatik çevrilmez (gider ↔ gelir), "Aç" ile', () => {
+    const txs = [btx({ description: 'Iade', merchant: 'IADE', amount: 150, date: '2026-11-03' })]
+    const ex = explainBankDiff(doc([dline({ date: '2026-11-03', description: 'IADE', amount: -150 })], 5150), acc, txs)!
+    expect(ex.total).toBe(-300)
+    expect(ex.causes.map(c => [c.kind, c.impact, c.fix?.type])).toEqual([['sign', -300, 'open']])
+  })
+
+  it('dökümde olmayan giriş eksik satır olarak gelir formuyla eklenir', () => {
+    const ex = explainBankDiff(doc([dline({ date: '2026-11-09', description: 'FAIZ', amount: -12 })], 5012), acc, [])!
+    expect(ex.causes[0].fix).toEqual({ type: 'add', prefill: { type: 'income', amount: 12, description: 'FAIZ', date: '2026-11-09' } })
+  })
+
+  it('bakiye sütunu olmayan elle eşlenmiş döküm ve kart hesabı: açıklama yok', () => {
+    expect(explainBankDiff({ ...doc([], 5000), mapped: { signature: 'x', hasBalance: false } }, acc, [])).toBeNull()
+    expect(explainBankDiff(doc([], 5000), card, [])).toBeNull()
+  })
+})
+
+describe('simulateOps', () => {
+  it('yeni kayıt eklenir, yama uygulanır, silinen düşmez ama işaretlenir', () => {
+    const a = tx({ id: 'a', amount: 10 }), c = tx({ id: 'c', amount: 5 })
+    const out = simulateOps([a, c], [
+      { kind: 'upsert', table: 'transactions', entity: { ...tx({ id: 'b', amount: 7 }) } },
+      { kind: 'patch', table: 'transactions', id: 'a', patch: { amount: -10 } },
+      { kind: 'patchMany', table: 'transactions', ids: ['c'], patch: { deleted_at: 'x' } },
+      { kind: 'upsert', table: 'people', entity: { id: 'p' } },
+    ])
+    expect(out.map(t => [t.id, t.amount, t.deleted_at ?? null])).toEqual([['a', -10, null], ['c', 5, 'x'], ['b', 7, null]])
   })
 })
