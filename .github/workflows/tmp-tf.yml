@@ -1,4 +1,4 @@
-# GEÇİCİ: TestFlight sürüm işleme durumunu oku (iş bitince silinir)
+# GEÇİCİ: TestFlight sürüm işleme durumunu oku (iş bitince silinir) 2
 name: tmp-tf
 on:
   push:
