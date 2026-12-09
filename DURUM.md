@@ -19,6 +19,15 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**iOS sekmeler ve görünüm (9 Ara 2026)** — Alt sekmeler artık: Ana Sayfa,
+İşlemler, Raporlar, Yatırımlar, Bütçe (Menü sekmesi kalktı). Çekmece ana sayfanın
+sol üstündeki düğmeyle açılır (bekleyen ödeme rozeti orada); yanında çalışma alanı
+seçici. Ana sayfada göz düğmesi yok (çekmecede "Tutarları gizle" var). `MenuPage.reports`
+ve `.investments` sekmeye yönlenir. Listeli sayfalar `homeList()` ile ana sayfa
+zemininde; tutarlar `RollingText` ile her açılışta sıfırdan yuvarlanır, sayfalar
+`pageEntrance()` ile yaylanarak gelir. Bütçe sayfası ana sayfa kartlarıyla yeniden
+yazıldı (özet kart + halka ızgara).
+
 **iOS hız sorunu çözüldü (9 Ara 2026, #204–#207)** — Kullanıcı "takılma yok"
 dedi. Asıl sebep telefondaki performans raporundan bulundu: SwiftUI işlem
 dizilerini eleman eleman karşılaştırıyor, `Transaction` eşitliği ham JSON
@@ -32,7 +41,7 @@ donma yığınlarını toplar; adresler TestFlight iş akışının sakladığı
 (proxy); geçici bir `ubuntu` iş akışında `actions/download-artifact` +
 `llvm-symbolizer` ile çözüldü, adres + 0x100000000.
 
-**iOS alt sekmeler ve gezinme (8 Ara 2026)** — Alt sekmeler: Ana Sayfa, İşlemler,
+**iOS alt sekmeler ve gezinme (8 Ara 2026; sekmeler 9 Ara'da değişti, yukarıda)** — Alt sekmeler: Ana Sayfa, İşlemler,
 Bütçe, Yatırımlar, Menü. Ödeme Takibi Menü'de (`MenuPage.payments`); bekleyen
 ödeme rozeti Menü sekmesinde. Her sekmenin yolu `Router.stacks[tab]` (TabPath)
 nesnesinde. Yatırımlar ikinci açılışta ~30 sn takılıyordu: iç sayfadaki
