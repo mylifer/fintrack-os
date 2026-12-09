@@ -8,16 +8,21 @@ import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { toMinor } from '@/lib/utils/money'
-import { autoFixable, explainCardDiff, type DiffCause, type DiffCauseKind } from '@/lib/statement-import/diff-explain'
+import { autoFixable, explainBankDiff, simulateOps, type DiffCause, type DiffCauseKind } from '@/lib/statement-import/diff-explain'
 import type { ParsedStatement } from '@/lib/statement-import/statement'
 import { isCommitted, useStatementDraftsStore } from '@/store/statement-drafts.store'
-import type { Account } from '@/types'
+import type { BatchOp } from '@/lib/sync/engine'
+import type { Account, Transaction } from '@/types'
 
-/* Kart borcu bankanın ekstresiyle tutmadığında farkın nedenlerini listeler
-   (tasarım A: "Şüpheliler listesi"). Nedenler etkisi büyükten küçüğe; her
-   satırda tek tıkla düzeltme. Düzelttikçe satır silikleşir, kalan fark küçülür.
-   Hesap: lib/statement-import/diff-explain.ts. Her düzeltme bildirimdeki
-   "Geri al" ile geri alınır. */
+/* Kart borcu ekstreyle ya da vadesiz hesabın bakiyesi dökümle tutmadığında
+   farkın nedenlerini listeler (tasarım A: "Şüpheliler listesi"). Nedenler
+   etkisi büyükten küçüğe; her satırda tek tıkla düzeltme. Düzelttikçe satır
+   silikleşir, kalan fark küçülür. Hesap: lib/statement-import/diff-explain.ts.
+   Her düzeltme bildirimdeki "Geri al" ile geri alınır.
+
+   Onay ekranında (`preview`) hesap, onay yazılmış gibi yapılır. Henüz
+   yazılmamış yeni bir kayda ya da ekstre satırına dayanan nedenin düğmesi
+   "Satırı aç"tır: düzeltme o satırın kararında yapılır. */
 
 const ICON: Record<DiffCauseKind, { icon: typeof IconCopy; cls: string }> = {
   sign:          { icon: IconArrowBackUp,     cls: 'bg-red-500/10 text-red-600 dark:text-red-400' },
@@ -33,18 +38,35 @@ const ICON: Record<DiffCauseKind, { icon: typeof IconCopy; cls: string }> = {
 
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatCurrency(Math.abs(n))}`
 
-type Stmt = Pick<ParsedStatement, 'type' | 'summary' | 'statementDate' | 'prevStatementDate' | 'provisional' | 'mapped' | 'lines'>
+type Stmt = Pick<ParsedStatement, 'type' | 'summary' | 'statementDate' | 'prevStatementDate' | 'provisional' | 'mapped' | 'lines' | 'account'>
 
-export function CardDiffExplainer({ statement, account, defaultOpen = false, className }: {
+export interface DiffPreview {
+  /** Onayın yazacakları (buildCommit / buildHistoryCommit) */
+  ops: readonly BatchOp[]
+  /** Nedenin düzeltileceği önizleme satırı (yoksa null: doğrudan düzeltilir) */
+  rowFor: (cause: DiffCause, newTx: ReadonlySet<string>) => string | null
+  onOpenRow: (rowKey: string) => void
+}
+
+export function StatementDiffExplainer({ statement, account, defaultOpen = false, className, preview }: {
   statement: Stmt
   account: Pick<Account, 'id' | 'type' | 'initialBalance' | 'currency'>
   defaultOpen?: boolean
   className?: string
+  preview?: DiffPreview
 }) {
   const transactions = useTransactionStore(s => s.transactions)
   const applyFixes = useTransactionStore(s => s.applyDiffFixes)
   const openModal = useUIStore(s => s.openModal)
-  const ex = useMemo(() => explainCardDiff(statement, account, transactions), [statement, account, transactions])
+  const ops = preview?.ops
+  // Onay ekranında: yeni kayıtlar eklenmiş, yamalar uygulanmış hal
+  const { txs, newTx } = useMemo(() => {
+    if (!ops) return { txs: transactions as readonly Transaction[], newTx: new Set<string>() }
+    const known = new Set(transactions.map(t => t.id))
+    const sim = simulateOps(transactions, ops)
+    return { txs: sim, newTx: new Set(sim.filter(t => !known.has(t.id)).map(t => t.id)) }
+  }, [transactions, ops])
+  const ex = useMemo(() => explainBankDiff(statement, account, txs), [statement, account, txs])
 
   const [open, setOpen] = useState(defaultOpen)
   const [busy, setBusy] = useState<string | null>(null)
@@ -59,7 +81,10 @@ export function CardDiffExplainer({ statement, account, defaultOpen = false, cla
   if (ex.total === 0 && done.length === 0) return null
   const rows: { c: DiffCause; fixed: boolean }[] = live.map(c => ({ c, fixed: false }))
   for (const d of done) rows.splice(Math.min(d.at, rows.length), 0, { c: d.c, fixed: true })
-  const sureFixes = live.filter(c => c.sure && autoFixable(c))
+  const card = ex.kind === 'card'
+  const after = !!preview
+  const rowOf = (c: DiffCause) => (preview ? preview.rowFor(c, newTx) : null)
+  const sureFixes = live.filter(c => c.sure && autoFixable(c) && !rowOf(c))
   const closes = ex.unexplained === 0 && live.every(c => c.fix && c.fix.type !== 'open')
 
   const touch = (cs: DiffCause[]) => setTouched(prev => {
@@ -73,7 +98,8 @@ export function CardDiffExplainer({ statement, account, defaultOpen = false, cla
     const deletes = cs.flatMap(c => (c.fix?.type === 'delete' ? c.fix.txIds : []))
     setBusy(key)
     try {
-      await applyFixes(cs.length > 1 ? `Kart farkında ${cs.length} neden düzeltildi` : `Kart farkı: ${cs[0].title.toLocaleLowerCase('tr-TR')} düzeltildi`, { patches, deletes })
+      const what = card ? 'Kart farkı' : 'Hesap farkı'
+      await applyFixes(cs.length > 1 ? `${what}nda ${cs.length} neden düzeltildi` : `${what}: ${cs[0].title.toLocaleLowerCase('tr-TR')} düzeltildi`, { patches, deletes })
       touch(cs)
     } catch (err) {
       console.error('[card-diff:fix]', err)
@@ -83,6 +109,8 @@ export function CardDiffExplainer({ statement, account, defaultOpen = false, cla
   }
 
   function act(c: DiffCause) {
+    const row = rowOf(c)
+    if (row) { touch([c]); preview!.onOpenRow(row); return }
     const f = c.fix
     if (!f) return
     if (f.type === 'patch' || f.type === 'delete') { void run([c], c.id); return }
@@ -106,10 +134,12 @@ export function CardDiffExplainer({ statement, account, defaultOpen = false, cla
         {remaining === 0 ? <IconCheck className="size-4 mt-0.5 shrink-0" /> : <IconAlertTriangle className="size-4 mt-0.5 shrink-0" />}
         <div className="flex flex-col gap-1 min-w-0">
           <span className="font-semibold tabular-nums">
-            {remaining === 0 ? 'Kart borcun artık bankayla birebir tutuyor' : <>Kart borcun bankayla tutmuyor: fark {formatCurrency(Math.abs(remaining))}</>}
+            {remaining === 0
+              ? `${card ? 'Kart borcun' : 'Hesap bakiyen'} ${after ? 'onaydan sonra' : 'artık'} bankayla birebir ${after ? 'tutacak' : 'tutuyor'}`
+              : <>{card ? 'Kart borcun' : 'Hesap bakiyen'} {after ? 'onaydan sonra da ' : ''}bankayla tutmuyor: fark {formatCurrency(Math.abs(remaining))}</>}
           </span>
           <span className="text-xs tabular-nums">
-            {formatDate(ex.date)} itibarıyla banka {formatCurrency(ex.bank)}, sistem {formatCurrency(ex.system)} diyor.
+            {formatDate(ex.date)} itibarıyla banka {formatCurrency(ex.bank)}, sistem{after ? ' onaydan sonra' : ''} {formatCurrency(ex.system)} diyor.
           </span>
           {!open && remaining !== 0 && (
             <Button size="sm" variant="secondary" className="mt-1 self-start rounded-lg" onClick={() => setOpen(true)}>Farkı açıkla</Button>
@@ -167,9 +197,9 @@ export function CardDiffExplainer({ statement, account, defaultOpen = false, cla
                   <div className="sm:justify-self-end">
                     {fixed
                       ? <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 dark:text-green-400"><IconCheck className="size-3.5" />Düzeltildi</span>
-                      : c.fixLabel && (
+                      : (rowOf(c) || c.fixLabel) && (
                         <Button size="sm" variant="secondary" className="rounded-lg" loading={busy === c.id} disabled={!!busy} onClick={() => act(c)}>
-                          {c.fixLabel}
+                          {rowOf(c) ? 'Satırı aç' : c.fixLabel}
                         </Button>
                       )}
                   </div>
@@ -208,16 +238,19 @@ export function CardDiffExplainer({ statement, account, defaultOpen = false, cla
   )
 }
 
-/** Kart sayfası: kartın en son yüklenen (kesilmiş) ekstresine göre fark varsa
- *  aynı açıklamayı gösterir. Ekstre yoksa ya da fark 0 ise hiçbir şey çizmez. */
-export function AccountCardDiff({ account }: { account: Account }) {
+/** Hesap sayfası: hesabın en son yüklenen ekstresine (kart: kesilmiş ekstre,
+ *  vadesiz: bakiyeli döküm) göre fark varsa aynı açıklamayı gösterir. Ekstre
+ *  yoksa ya da fark 0 ise hiçbir şey çizmez. */
+export function AccountStatementDiff({ account }: { account: Account }) {
   const drafts = useStatementDraftsStore(s => s.drafts)
   const load = useStatementDraftsStore(s => s.load)
   useEffect(() => { load() }, [load])
+  const isCard = account.type === 'credit_card'
   const latest = useMemo(() => drafts
-    .filter(d => isCommitted(d) && d.accountId === account.id && d.statement.type === 'credit_card' &&
-      !d.statement.provisional && !d.statement.mapped && d.statement.summary)
-    .sort((a, b) => b.statement.statementDate.localeCompare(a.statement.statementDate))[0], [drafts, account.id])
-  if (!latest || account.type !== 'credit_card') return null
-  return <CardDiffExplainer key={latest.id} statement={latest.statement} account={account} className="px-6 lg:px-8 py-4 border-b border-border flex-shrink-0" />
+    .filter(d => isCommitted(d) && d.accountId === account.id && (isCard
+      ? d.statement.type === 'credit_card' && !d.statement.provisional && !d.statement.mapped && d.statement.summary
+      : d.statement.type === 'checking' && d.statement.account && (!d.statement.mapped || d.statement.mapped.hasBalance)))
+    .sort((a, b) => b.statement.statementDate.localeCompare(a.statement.statementDate))[0], [drafts, account.id, isCard])
+  if (!latest) return null
+  return <StatementDiffExplainer key={latest.id} statement={latest.statement} account={account} className="px-6 lg:px-8 py-4 border-b border-border flex-shrink-0" />
 }

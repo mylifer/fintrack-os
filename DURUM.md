@@ -527,6 +527,18 @@ arası kayıtlara otomatik dokunmaz ("Aç"). Görüneceği yerler: ekstre yükle
 `AccountCardDiff`). Yazım: `transactions.store.applyDiffFixes` (tutar
 değişince `amountTry` yenilenir).
 
+**Fark açıklaması: onaydan önce ve vadesiz hesapta (9 Ara 2026)** — Bileşen
+`StatementDiffExplainer.tsx` oldu (eski adı CardDiffExplainer; eski
+`BankDiffWarning` silindi). Hesap `explainBankDiff` (kart + vadesiz;
+`explainCardDiff` aynı işlevin eski adı). Vadesizde fark bakiye yönünde
+gösterilir ("Dökümde yok", "Dökümde bir kez"); yönü ters girilmiş kayıt gider
+↔ gelir demek olduğundan otomatik çevrilmez, "Aç". Onay ekranında hesap
+`simulateOps(transactions, preview.ops)` üzerinden yapılır; henüz yazılmamış
+kayda ya da ekstre satırına dayanan nedenin düğmesi "Satırı aç" (o satırın
+karar penceresi). Kategorisiz gider onaya yazılmadığı için onu da eksik
+sayar (doğru). Hesap sayfası (`AccountStatementDiff`) vadesiz hesapta son
+bakiyeli dökümü kullanır.
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 

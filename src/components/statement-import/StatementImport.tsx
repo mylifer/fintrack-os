@@ -25,12 +25,12 @@ import { forgetMapping, loadMapping, rememberMapping } from '@/lib/statement-imp
 import { decodeCsvBytes, parseCsvRecords } from '@/lib/utils/csv'
 import { isLegacyXls, isZip, readXlsxRows } from '@/lib/utils/xlsx'
 import { useRulesStore } from '@/store/rules.store'
-import { buildImportPlan, type ImportPlan, type PlanRow, type RowOption } from '@/lib/statement-import/classify'
+import { buildImportPlan, txIdFromSeed, type ImportPlan, type PlanRow, type RowOption } from '@/lib/statement-import/classify'
 import { buildAccountPlan } from '@/lib/statement-import/classify-account'
-import { bankDiff, type BankDiff } from '@/lib/statement-import/bank-diff'
+import { bankDiff } from '@/lib/statement-import/bank-diff'
 import { sortNewestFirst, withManualOptions } from '@/lib/statement-import/manual-options'
 import { StatementBankIcon } from './StatementCardHeader'
-import { CardDiffExplainer } from './CardDiffExplainer'
+import { StatementDiffExplainer, type DiffPreview } from './StatementDiffExplainer'
 import { db } from '@/lib/db'
 import { useDebtStore, debtPaymentPatches } from '@/store/debts.store'
 import type { Debt } from '@/types'
@@ -217,6 +217,34 @@ export function StatementImport() {
       ? buildHistoryCommit({ ...input, base: baseline, liveMatches: liveMatches ?? new Map() })
       : { ...buildCommit(input), changed: 0, unskippedKeys: [] as string[], rewrittenTxIds: [] as string[] }
   }, [plan, decisions, edits, accountId, existing, people, workspaceId, baseline, liveMatches])
+
+  // Fark açıklaması (onaydan önce): nedenin düzeltileceği satır. Henüz
+  // yazılmamış kayıt → onu yaratan satır; ekstre satırı → onu içeren satır.
+  const diffPreview = useMemo<DiffPreview | null>(() => {
+    if (!plan || !preview) return null
+    const rowOfTx = new Map<string, string>()
+    for (const r of plan.rows) {
+      const i = selectedOption(r, decisions)
+      if (i === null) continue
+      for (const a of r.options[i]?.actions ?? []) {
+        if (a.type !== 'create') continue
+        const seed = a.draft.idSeed
+        const n = a.draft.installments?.amounts.length ?? 0
+        for (const id of [txIdFromSeed(seed), txIdFromSeed(seed, 'ws-link'), txIdFromSeed(seed, 'ws-in'), txIdFromSeed(seed, 'ws-debt'),
+          ...Array.from({ length: n }, (_, k) => txIdFromSeed(seed, k + 1))]) rowOfTx.set(id, r.key)
+      }
+    }
+    return {
+      ops: preview.ops,
+      rowFor: (c, newTx) => {
+        const viaTx = c.txIds.find(id => newTx.has(id) && rowOfTx.has(id))
+        if (viaTx) return rowOfTx.get(viaTx)!
+        if (c.kind === 'missing' && c.line !== undefined) return plan.rows.find(r => r.lines.includes(c.line!))?.key ?? null
+        return null
+      },
+      onOpenRow: key => setOpenKey(key),
+    }
+  }, [plan, preview, decisions])
 
   // Ekstrenin kesim / son ödeme tarihleri → Kart Takvimi (hesap seçiliyse)
   const calendarFor = useCallback((st: ParsedStatement, accId: string): CalendarUpdate | null => {
@@ -647,8 +675,8 @@ export function StatementImport() {
   if (step === 'done' && done) {
     // Onaydan sonra kayıtlar store'da: kıyas doğrudan güncel kayıtlarla yapılır
     const doneDiff = !done.undone && statement ? bankDiff(statement, account, transactions, 0) : null
-    // Kartta fark nedenleriyle açılır (CardDiffExplainer); düzeltildikçe kendisi günceller
-    const explain = !done.undone && statement && account && doneDiff?.kind === 'card'
+    // Fark nedenleriyle açılır (StatementDiffExplainer); düzeltildikçe kendisi günceller
+    const explain = !done.undone && statement && account && doneDiff && doneDiff.diff !== 0
     return (
       <div className={cn('mx-auto w-full flex flex-col items-center gap-5 py-10 text-center', explain ? 'max-w-2xl' : 'max-w-lg')}>
         {done.undone ? <IconArrowBackUp className="size-12 text-muted-foreground" /> : <IconCircleCheck className="size-12 text-green-600" />}
@@ -660,9 +688,7 @@ export function StatementImport() {
               : <>{done.created} kayıt eklendi{done.people ? `, ${done.people} yeni alıcı` : ''}{done.deleted ? `, ${done.deleted} kayıt silindi` : ''}{done.patched ? `, ${done.patched} kayıt güncellendi (onay / karşı taraf adı)` : ''}{done.calendar ? '; kartın ekstre tarihleri güncellendi' : ''}.</>}
           </div>
         </div>
-        {explain
-          ? <div className="w-full"><CardDiffExplainer statement={statement} account={account} /></div>
-          : doneDiff && doneDiff.diff !== 0 && <BankDiffWarning diff={doneDiff} />}
+        {explain && <div className="w-full"><StatementDiffExplainer statement={statement} account={account} /></div>}
         {!done.undone && archive && (
           <div data-testid="statement-archive-status" className={`text-sm ${archive.state === 'failed' ? 'text-destructive' : archive.state === 'saving' || archive.state === 'none' ? 'text-muted-foreground' : 'text-green-600'}`}>
             {archive.state === 'saving' && 'Ekstrenin aslı hesabın belge arşivine kaydediliyor…'}
@@ -917,7 +943,9 @@ export function StatementImport() {
         )}
       </section>
 
-      {balance && balance.diff !== 0 && !pending && <BankDiffWarning diff={balance} after />}
+      {balance && balance.diff !== 0 && !pending && account && diffPreview && (
+        <StatementDiffExplainer statement={statement} account={account} preview={diffPreview} />
+      )}
       {!authoritative && (
         <label className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs">
           <input type="checkbox" checked={offlineOk} onChange={e => setOfflineOk(e.target.checked)} className="mt-0.5 accent-amber-600" />
@@ -1060,32 +1088,3 @@ export function StatementImport() {
 
 export { STATUS_META }
 export type { PlanRow }
-
-/** Bakiye bankayla tutmuyor: rakamı ve olası nedenleri açıkça söyler.
- *  Küçük bir fark (ör. 3,25 ₺) bile çoğu zaman eksik bir faiz/vergi satırı ya
- *  da yanlış girilmiş bir taksittir; sessiz kalırsa aylar sonra limit kayar. */
-function BankDiffWarning({ diff, after }: { diff: BankDiff; after?: boolean }) {
-  const card = diff.kind === 'card'
-  const more = diff.diff > 0
-  return (
-    <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-left text-sm text-amber-800 dark:text-amber-300">
-      <IconAlertTriangle className="size-4 mt-0.5 shrink-0" />
-      <div className="flex flex-col gap-1">
-        <span className="font-semibold tabular-nums">
-          {card ? 'Kart borcun' : 'Hesap bakiyen'} {after ? 'onaydan sonra da ' : ''}bankayla tutmuyor: fark {formatCurrency(Math.abs(diff.diff))}
-        </span>
-        <span className="text-xs tabular-nums">
-          {formatDate(diff.date)} itibarıyla banka {formatCurrency(diff.bank)}, sistem {formatCurrency(diff.after)} diyor.{' '}
-          {card
-            ? more
-              ? 'Sistemde eksik bir harcama, faiz/vergi satırı ya da taksit olabilir.'
-              : 'Sistemde fazladan ya da iki kez girilmiş bir kayıt, girilmemiş bir ödeme/iade olabilir.'
-            : more
-              ? 'Sistemde eksik bir giriş ya da fazla bir çıkış olabilir.'
-              : 'Sistemde eksik bir çıkış ya da fazla bir giriş olabilir.'}
-          {' '}{'Taksitli bir iade varsa Ayarlar → Veri Yönetimi’ndeki onarımlara da bak.'}
-        </span>
-      </div>
-    </div>
-  )
-}
