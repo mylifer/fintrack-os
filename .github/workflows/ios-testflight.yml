@@ -140,6 +140,16 @@ jobs:
             CURRENT_PROJECT_VERSION=$build archive 2>&1 \
             | grep -E "error:|BUILD|ARCHIVE|\*\*|Signing|provision" | head -200
 
+      # Uygulamadaki "Performans kaydı" raporundaki adresleri (FinTrack+0x…) koda
+      # çevirmek için. Sürüm numarası = çalıştırma numarası + 100.
+      - name: Hata ayıklama sembolleri
+        if: steps.ready.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsym-build-${{ github.run_number }}
+          path: ${{ runner.temp }}/FinTrack.xcarchive/dSYMs
+          retention-days: 90
+
       - name: TestFlight'a yükle
         if: steps.ready.outputs.ok == 'true'
         working-directory: ios
