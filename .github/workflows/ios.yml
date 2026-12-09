@@ -5,10 +5,12 @@
 # Telefona kurulum bundan bağımsızdır (Xcode'dan, ios/README.md).
 name: iOS
 
+# Yalnız dal gönderimlerinde bir kez çalışır. PR için ayrıca çalışmaz (aynı commit iki
+# kez Mac sırasına girip beklemeyi uzatıyordu; sonuç PR'da yine görünür). master'ı
+# TestFlight iş akışı zaten derler.
 on:
   push:
-    paths: ['ios/**', '.github/workflows/ios.yml']
-  pull_request:
+    branches-ignore: [master]
     paths: ['ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 
@@ -31,6 +33,17 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes | tail -5
 
+      - name: Simülatörü erken aç (testler ve derleme sürerken açılır)
+        continue-on-error: true
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          c=[x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone 16")]
+          print((c or [x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")])[0]["udid"])')
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid" || true
+
       - name: FinTrackKit testleri
         working-directory: ios/FinTrackKit
         run: swift test 2>&1 | tail -40; exit ${PIPESTATUS[0]}
@@ -51,12 +64,15 @@ jobs:
         run: |
           set -u
           to() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # macOS'ta timeout yok
-          udid=$(xcrun simctl list devices available -j | python3 -c '
+          udid=${SIM_UDID:-}
+          if [ -z "$udid" ]; then
+            udid=$(xcrun simctl list devices available -j | python3 -c '
           import json,sys
           d=json.load(sys.stdin)["devices"]
           c=[x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone 16")]
           print((c or [x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")])[0]["udid"])')
-          xcrun simctl boot "$udid"
+          fi
+          xcrun simctl boot "$udid" 2>/dev/null || true
           to 300 xcrun simctl bootstatus "$udid" -b || true
           xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 || true
           app=$(ls -d build/Build/Products/Debug-iphonesimulator/FinTrack.app)
