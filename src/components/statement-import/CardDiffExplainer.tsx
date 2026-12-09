@@ -1,0 +1,223 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { IconAlertTriangle, IconArrowBackUp, IconArrowBarToRight, IconCheck, IconCopy, IconHistory, IconPlus, IconQuestionMark, IconArrowsExchange } from '@tabler/icons-react'
+import { Button } from '@/components/ui/button'
+import { useTransactionStore, useUIStore } from '@/store'
+import { cn } from '@/lib/utils'
+import { formatCurrency } from '@/lib/utils/currency'
+import { formatDate } from '@/lib/utils/date'
+import { toMinor } from '@/lib/utils/money'
+import { autoFixable, explainCardDiff, type DiffCause, type DiffCauseKind } from '@/lib/statement-import/diff-explain'
+import type { ParsedStatement } from '@/lib/statement-import/statement'
+import { isCommitted, useStatementDraftsStore } from '@/store/statement-drafts.store'
+import type { Account } from '@/types'
+
+/* Kart borcu bankanın ekstresiyle tutmadığında farkın nedenlerini listeler
+   (tasarım A: "Şüpheliler listesi"). Nedenler etkisi büyükten küçüğe; her
+   satırda tek tıkla düzeltme. Düzelttikçe satır silikleşir, kalan fark küçülür.
+   Hesap: lib/statement-import/diff-explain.ts. Her düzeltme bildirimdeki
+   "Geri al" ile geri alınır. */
+
+const ICON: Record<DiffCauseKind, { icon: typeof IconCopy; cls: string }> = {
+  sign:          { icon: IconArrowBackUp,     cls: 'bg-red-500/10 text-red-600 dark:text-red-400' },
+  'refund-group':{ icon: IconArrowBackUp,     cls: 'bg-red-500/10 text-red-600 dark:text-red-400' },
+  amount:        { icon: IconArrowsExchange,  cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-400' },
+  duplicate:     { icon: IconCopy,            cls: 'bg-orange-500/10 text-orange-600 dark:text-orange-400' },
+  'shift-in':    { icon: IconArrowBarToRight, cls: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
+  'shift-out':   { icon: IconArrowBarToRight, cls: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
+  missing:       { icon: IconPlus,            cls: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' },
+  extra:         { icon: IconQuestionMark,    cls: 'bg-muted text-muted-foreground' },
+  previous:      { icon: IconHistory,         cls: 'bg-muted text-muted-foreground' },
+}
+
+const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatCurrency(Math.abs(n))}`
+
+type Stmt = Pick<ParsedStatement, 'type' | 'summary' | 'statementDate' | 'prevStatementDate' | 'provisional' | 'mapped' | 'lines'>
+
+export function CardDiffExplainer({ statement, account, defaultOpen = false, className }: {
+  statement: Stmt
+  account: Pick<Account, 'id' | 'type' | 'initialBalance' | 'currency'>
+  defaultOpen?: boolean
+  className?: string
+}) {
+  const transactions = useTransactionStore(s => s.transactions)
+  const applyFixes = useTransactionStore(s => s.applyDiffFixes)
+  const openModal = useUIStore(s => s.openModal)
+  const ex = useMemo(() => explainCardDiff(statement, account, transactions), [statement, account, transactions])
+
+  const [open, setOpen] = useState(defaultOpen)
+  const [busy, setBusy] = useState<string | null>(null)
+  // Düğmesine basılan nedenler: yeniden hesapta kaybolunca "Düzeltildi" diye
+  // basıldığı sıradaki yerinde, silik kalır (satırlar zıplamaz).
+  const [touched, setTouched] = useState<Map<string, { c: DiffCause; at: number }>>(() => new Map())
+  const live = useMemo(() => ex?.causes ?? [], [ex])
+
+  if (!ex) return null
+  const liveIds = new Set(live.map(c => c.id))
+  const done = [...touched.values()].filter(x => !liveIds.has(x.c.id)).sort((a, b) => a.at - b.at)
+  if (ex.total === 0 && done.length === 0) return null
+  const rows: { c: DiffCause; fixed: boolean }[] = live.map(c => ({ c, fixed: false }))
+  for (const d of done) rows.splice(Math.min(d.at, rows.length), 0, { c: d.c, fixed: true })
+  const sureFixes = live.filter(c => c.sure && autoFixable(c))
+  const closes = ex.unexplained === 0 && live.every(c => c.fix && c.fix.type !== 'open')
+
+  const touch = (cs: DiffCause[]) => setTouched(prev => {
+    const next = new Map(prev)
+    for (const c of cs) next.set(c.id, { c, at: Math.max(0, rows.findIndex(r => r.c.id === c.id)) })
+    return next
+  })
+
+  async function run(cs: DiffCause[], key: string) {
+    const patches = cs.flatMap(c => (c.fix?.type === 'patch' ? c.fix.patches : []))
+    const deletes = cs.flatMap(c => (c.fix?.type === 'delete' ? c.fix.txIds : []))
+    setBusy(key)
+    try {
+      await applyFixes(cs.length > 1 ? `Kart farkında ${cs.length} neden düzeltildi` : `Kart farkı: ${cs[0].title.toLocaleLowerCase('tr-TR')} düzeltildi`, { patches, deletes })
+      touch(cs)
+    } catch (err) {
+      console.error('[card-diff:fix]', err)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function act(c: DiffCause) {
+    const f = c.fix
+    if (!f) return
+    if (f.type === 'patch' || f.type === 'delete') { void run([c], c.id); return }
+    touch([c])
+    if (f.type === 'add') openModal('add-transaction', { accountId: account.id, prefill: f.prefill })
+    else openModal('edit-transaction', { id: f.txId })
+  }
+
+  const remaining = ex.total
+  const segs = rows.map(({ c, fixed }) => ({ id: c.id, w: Math.abs(toMinor(c.impact)), cls: fixed ? 'bg-muted-foreground/25' : c.impact > 0 ? 'bg-red-500' : 'bg-blue-500' }))
+  if (ex.unexplained !== 0) segs.push({ id: 'unexplained', w: Math.abs(toMinor(ex.unexplained)), cls: 'bg-amber-400' })
+
+  return (
+    <div className={cn('flex flex-col gap-3 text-left', className)} data-testid="card-diff">
+      <div role="status" className={cn(
+        'flex items-start gap-2 rounded-xl border px-4 py-3 text-sm',
+        remaining === 0
+          ? 'border-green-500/30 bg-green-500/10 text-green-800 dark:text-green-300'
+          : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300',
+      )}>
+        {remaining === 0 ? <IconCheck className="size-4 mt-0.5 shrink-0" /> : <IconAlertTriangle className="size-4 mt-0.5 shrink-0" />}
+        <div className="flex flex-col gap-1 min-w-0">
+          <span className="font-semibold tabular-nums">
+            {remaining === 0 ? 'Kart borcun artık bankayla birebir tutuyor' : <>Kart borcun bankayla tutmuyor: fark {formatCurrency(Math.abs(remaining))}</>}
+          </span>
+          <span className="text-xs tabular-nums">
+            {formatDate(ex.date)} itibarıyla banka {formatCurrency(ex.bank)}, sistem {formatCurrency(ex.system)} diyor.
+          </span>
+          {!open && remaining !== 0 && (
+            <Button size="sm" variant="secondary" className="mt-1 self-start rounded-lg" onClick={() => setOpen(true)}>Farkı açıkla</Button>
+          )}
+        </div>
+      </div>
+
+      {open && (
+        <div className="rounded-xl border border-border bg-card px-4 py-3" data-testid="card-diff-panel">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold">
+                {live.length === 0 && ex.unexplained === 0
+                  ? 'Tüm nedenler düzeltildi'
+                  : `${live.length} neden ${done.length ? 'kaldı' : 'bulundu'} · ${ex.unexplained === 0 ? 'farkın tamamını açıklıyor' : `${formatCurrency(Math.abs(ex.unexplained))} açıklanamadı`}`}
+              </div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                {closes && live.length > 0 ? 'Hepsini düzeltirsen sistem bankayla birebir tutar.' : 'Kırmızı: sistemde fazla · mavi: sistemde eksik · gri: düzeltildi'}
+              </div>
+            </div>
+            <div className="text-right shrink-0">
+              <div className="text-xs font-medium text-muted-foreground">Kalan fark</div>
+              <div className="text-xl sm:text-2xl font-bold tabular-nums">{formatCurrency(Math.abs(remaining))}</div>
+            </div>
+          </div>
+
+          {segs.some(s => s.w > 0) && (
+            <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+              {segs.map(s => <span key={s.id} className={cn('h-full', s.cls)} style={{ flexGrow: s.w, minWidth: 3 }} />)}
+            </div>
+          )}
+
+          <ul className="mt-2 flex flex-col">
+            {rows.map(({ c, fixed }) => {
+              const I = ICON[c.kind]
+              return (
+                <li key={c.id} data-testid="card-diff-cause" data-kind={c.kind}
+                  className={cn('grid grid-cols-[32px_minmax(0,1fr)] sm:grid-cols-[32px_minmax(0,1fr)_auto_9.5rem] gap-x-3 gap-y-2 items-center border-t border-border py-3', fixed && 'opacity-50')}>
+                  <span className={cn('grid size-8 place-items-center rounded-lg', I.cls)}><I.icon className="size-4" /></span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold">
+                      <span className={cn(fixed && 'line-through')}>{c.title}</span>{' '}
+                      <span className={cn('ml-1 rounded-full px-2 py-px text-xs font-medium inline-block',
+                        c.sure ? 'bg-green-500/10 text-green-700 dark:text-green-400' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400')}>
+                        {c.sure ? 'Kesin' : 'Olası'}
+                      </span>
+                    </div>
+                    <div className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{c.text}</div>
+                  </div>
+                  <div className="col-start-2 flex items-center justify-between gap-3 sm:contents">
+                  <div className={cn('text-sm font-semibold tabular-nums whitespace-nowrap',
+                    fixed ? 'text-muted-foreground' : c.impact > 0 ? 'text-red-600 dark:text-red-400' : 'text-blue-600 dark:text-blue-400')}>
+                    {signed(c.impact)}
+                  </div>
+                  <div className="sm:justify-self-end">
+                    {fixed
+                      ? <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 dark:text-green-400"><IconCheck className="size-3.5" />Düzeltildi</span>
+                      : c.fixLabel && (
+                        <Button size="sm" variant="secondary" className="rounded-lg" loading={busy === c.id} disabled={!!busy} onClick={() => act(c)}>
+                          {c.fixLabel}
+                        </Button>
+                      )}
+                  </div>
+                  </div>
+                </li>
+              )
+            })}
+            {ex.unexplained !== 0 && (
+              <li className="grid grid-cols-[32px_minmax(0,1fr)] sm:grid-cols-[32px_minmax(0,1fr)_auto_9.5rem] gap-x-3 gap-y-2 items-center border-t border-border py-3" data-testid="card-diff-unexplained">
+                <span className="grid size-8 place-items-center rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400"><IconQuestionMark className="size-4" /></span>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold">Açıklanamayan</div>
+                  <div className="text-sm text-muted-foreground">Bu kısmın nedeni bulunamadı. Kaydı bulamazsan bakiyeyi bankaya eşitleyebilirsin.</div>
+                </div>
+                <div className="col-start-2 flex items-center justify-between gap-3 sm:contents">
+                  <div className="text-sm font-semibold tabular-nums whitespace-nowrap">{signed(ex.unexplained)}</div>
+                  <div className="sm:justify-self-end">
+                    <Button size="sm" variant="secondary" className="rounded-lg" onClick={() => openModal('reconcile-balance', { id: account.id })}>Bakiye eşitle</Button>
+                  </div>
+                </div>
+              </li>
+            )}
+          </ul>
+
+          {sureFixes.length > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+              <span className="text-xs text-muted-foreground">Kesin nedenler tek seferde düzeltilir; bildirimdeki “Geri al” ile geri alınır.</span>
+              <Button size="sm" className="rounded-lg w-full sm:w-auto" loading={busy === 'all'} disabled={!!busy} onClick={() => void run(sureFixes, 'all')}>
+                Kesin olan {sureFixes.length} nedeni düzelt
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Kart sayfası: kartın en son yüklenen (kesilmiş) ekstresine göre fark varsa
+ *  aynı açıklamayı gösterir. Ekstre yoksa ya da fark 0 ise hiçbir şey çizmez. */
+export function AccountCardDiff({ account }: { account: Account }) {
+  const drafts = useStatementDraftsStore(s => s.drafts)
+  const load = useStatementDraftsStore(s => s.load)
+  useEffect(() => { load() }, [load])
+  const latest = useMemo(() => drafts
+    .filter(d => isCommitted(d) && d.accountId === account.id && d.statement.type === 'credit_card' &&
+      !d.statement.provisional && !d.statement.mapped && d.statement.summary)
+    .sort((a, b) => b.statement.statementDate.localeCompare(a.statement.statementDate))[0], [drafts, account.id])
+  if (!latest || account.type !== 'credit_card') return null
+  return <CardDiffExplainer key={latest.id} statement={latest.statement} account={account} className="px-6 lg:px-8 py-4 border-b border-border flex-shrink-0" />
+}

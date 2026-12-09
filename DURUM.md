@@ -511,6 +511,22 @@ eski `SearchTrigger`). Soğuk sunucuda birden çok sayfa derleyen iki e2e
 testine 180 sn süre verildi (diğerleriyle aynı); Raporlar testinde
 reload + goto tek gidişe indirildi.
 
+**Kart farkını açıklama (9 Ara 2026, kullanıcı seçimi A "Şüpheliler
+listesi")** — Kart borcu ekstreyle tutmazsa sarı uyarıdaki "Farkı açıkla"
+nedenleri etkisi büyükten küçüğe listeler; her satırda tek tıkla düzeltme,
+kesinler toplu düzeltilir, tek "Geri al". Hesap `lib/statement-import/diff-explain.ts`
+(saf): fark "önceki dönemlerden" (bankanın devri = dönem borcu − satırlar ↔
+sistemde önceki kesimdeki borç) ve "bu dönem" (satır ↔ kayıt eşleştirme)
+diye ikiye bölünür. Nedenler: ters yönde/farklı tutarda kayıt, iki kez
+girilmiş, kaymış taksit (bu ekstreye al / sonraki ekstreye taşı), eksik
+satır (işlem formu ekstre satırıyla dolu açılır: `ModalPayload.prefill`),
+ekstrede olmayan kayıt ("Aç"), önceki dönemde işareti karışık taksitli iade.
+Kalan "Açıklanamayan" → Bakiye eşitle. Borca bağlı, çoklu paylı ve alanlar
+arası kayıtlara otomatik dokunmaz ("Aç"). Görüneceği yerler: ekstre yükleme
+"Ekstre işlendi" ekranı ve kredi kartı sayfası (kartın son yüklenen ekstresi,
+`AccountCardDiff`). Yazım: `transactions.store.applyDiffFixes` (tutar
+değişince `amountTry` yenilenir).
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 

@@ -30,6 +30,7 @@ import { buildAccountPlan } from '@/lib/statement-import/classify-account'
 import { bankDiff, type BankDiff } from '@/lib/statement-import/bank-diff'
 import { sortNewestFirst, withManualOptions } from '@/lib/statement-import/manual-options'
 import { StatementBankIcon } from './StatementCardHeader'
+import { CardDiffExplainer } from './CardDiffExplainer'
 import { db } from '@/lib/db'
 import { useDebtStore, debtPaymentPatches } from '@/store/debts.store'
 import type { Debt } from '@/types'
@@ -646,8 +647,10 @@ export function StatementImport() {
   if (step === 'done' && done) {
     // Onaydan sonra kayıtlar store'da: kıyas doğrudan güncel kayıtlarla yapılır
     const doneDiff = !done.undone && statement ? bankDiff(statement, account, transactions, 0) : null
+    // Kartta fark nedenleriyle açılır (CardDiffExplainer); düzeltildikçe kendisi günceller
+    const explain = !done.undone && statement && account && doneDiff?.kind === 'card'
     return (
-      <div className="max-w-lg mx-auto w-full flex flex-col items-center gap-5 py-10 text-center">
+      <div className={cn('mx-auto w-full flex flex-col items-center gap-5 py-10 text-center', explain ? 'max-w-2xl' : 'max-w-lg')}>
         {done.undone ? <IconArrowBackUp className="size-12 text-muted-foreground" /> : <IconCircleCheck className="size-12 text-green-600" />}
         <div>
           <div className="text-base font-semibold">{done.undone ? 'Yükleme geri alındı' : 'Ekstre işlendi'}</div>
@@ -657,7 +660,9 @@ export function StatementImport() {
               : <>{done.created} kayıt eklendi{done.people ? `, ${done.people} yeni alıcı` : ''}{done.deleted ? `, ${done.deleted} kayıt silindi` : ''}{done.patched ? `, ${done.patched} kayıt güncellendi (onay / karşı taraf adı)` : ''}{done.calendar ? '; kartın ekstre tarihleri güncellendi' : ''}.</>}
           </div>
         </div>
-        {doneDiff && doneDiff.diff !== 0 && <BankDiffWarning diff={doneDiff} />}
+        {explain
+          ? <div className="w-full"><CardDiffExplainer statement={statement} account={account} /></div>
+          : doneDiff && doneDiff.diff !== 0 && <BankDiffWarning diff={doneDiff} />}
         {!done.undone && archive && (
           <div data-testid="statement-archive-status" className={`text-sm ${archive.state === 'failed' ? 'text-destructive' : archive.state === 'saving' || archive.state === 'none' ? 'text-muted-foreground' : 'text-green-600'}`}>
             {archive.state === 'saving' && 'Ekstrenin aslı hesabın belge arşivine kaydediliyor…'}
