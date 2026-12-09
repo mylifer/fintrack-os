@@ -75,8 +75,8 @@ struct CrashLogSection: View {
     @State private var copied = false
 
     var body: some View {
-        if let report {
-            Section {
+        Section {
+            if let report {
                 Button {
                     UIPasteboard.general.string = report
                     copied = true
@@ -88,9 +88,12 @@ struct CrashLogSection: View {
                     CrashCatcher.clear()
                     self.report = nil
                 }
-            } footer: {
-                Text("Uygulama son çöktüğünde nerede olduğunu gösterir. Kopyalayıp sohbete yapıştırırsan sebebini bulabilirim. İşlem bilgisi içermez.")
+            } else {
+                Label("Çökme kaydı yok", systemImage: "checkmark.shield")
+                    .foregroundStyle(.secondary)
             }
+        } footer: {
+            Text("Uygulama çökerse nerede çöktüğü buraya yazılır. Kopyalayıp sohbete yapıştırırsan sebebini bulabilirim. İşlem bilgisi içermez.")
         }
     }
 }
