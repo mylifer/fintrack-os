@@ -1,4 +1,4 @@
-# GEÇİCİ: TestFlight sürüm işleme durumunu oku (iş bitince silinir) 2
+# GEÇİCİ: TestFlight sürüm işleme durumunu oku (iş bitince silinir) 3
 name: tmp-tf
 on:
   push:
@@ -40,4 +40,10 @@ jobs:
               print("SÜRÜM", a.get("version"), "yüklendi", a.get("uploadedDate"), "işleme", a.get("processingState"),
                     "süresi dolmuş", a.get("expired"), "şifreleme", a.get("usesNonExemptEncryption"),
                     "iç test", d.get("internalBuildState"), "dış test", d.get("externalBuildState"))
+          x = b["data"][0]
+          print("SON SÜRÜM DETAY", json.dumps(get(f"/builds/{x['id']}/buildBetaDetail").get("data", {}).get("attributes")))
+          print("SON SÜRÜM GRUPLAR", [g["attributes"].get("name") for g in get(f"/builds/{x['id']}/betaGroups").get("data", [])])
+          for g in get(f"/apps/{app}/betaGroups").get("data", []):
+              ga = g["attributes"]
+              print("GRUP", ga.get("name"), "iç", ga.get("isInternalGroup"), "tüm sürümler", ga.get("hasAccessToAllBuilds"))
           PY
