@@ -176,7 +176,7 @@ struct HomeQuickActions: View {
                 router.quickAddType = .transfer
                 router.quickAdd = true
             }
-            QuickActionButton(title: "Öde", symbol: "turkishlirasign", glass: glass, index: 2) { router.select(.payments) }
+            QuickActionButton(title: "Öde", symbol: "turkishlirasign", glass: glass, index: 2) { router.openPage(.payments) }
             QuickActionButton(title: "Daha fazla", symbol: "ellipsis", glass: glass, index: 3) { router.menuOpen = true }
         }
         .padding(.horizontal, 16)
@@ -658,7 +658,7 @@ struct WidgetHome: View {
 
     private var investTile: some View {
         let day = Money.sum(model.holdings) { $0.hasPrice ? ($0.dayChange ?? 0) : 0 }
-        return tile("Yatırımlar", "chart.line.uptrend.xyaxis", action: { router.openPage(.investments) }) {
+        return tile("Yatırımlar", "chart.line.uptrend.xyaxis", action: { router.select(.investments) }) {
             if model.holdings.isEmpty {
                 Text("Portföy boş").font(.headline)
                 Text("Yatırımlar'dan ekle").font(.caption).foregroundStyle(.secondary)

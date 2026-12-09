@@ -251,7 +251,7 @@ struct UpcomingCard: View {
         switch u.kind {
         case .recurring: router.openPlan(.recurring)
         case .planned: editing = model.transactions.first { $0.id == u.refId }
-        case .cardDue: router.select(.payments)
+        case .cardDue: router.openPage(.payments)
         }
     }
 }

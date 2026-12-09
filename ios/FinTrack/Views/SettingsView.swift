@@ -124,6 +124,8 @@ struct SettingsView: View {
                     Text("Toplu içe aktarma (banka ekstresi), yedekleme / geri yükleme ve kategori yeniden düzenleme web'de.")
                 }
 
+                PerfLogSection()
+
                 Section("Hakkında") {
                     LabeledContent("Sürüm", value: appVersion)
                     #if DEBUG

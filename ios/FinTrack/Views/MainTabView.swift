@@ -9,17 +9,26 @@ struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
 
-    enum Tab: String { case home, transactions, budgets, payments, menu }
+    /// Açılışta sekmeler örtünün altında bir kez kuruldu mu (süreç başına bir kez)
+    @State private var warmed = MainTabView.didWarm
+    nonisolated(unsafe) private static var didWarm = false
+
+    enum Tab: String, CaseIterable { case home, transactions, budgets, investments, menu }
 
     var body: some View {
         @Bindable var router = router
-        // Menü sekmesi seçilmez: dokununca çekmece açılır, bulunulan sekme kalır
+        // Menü sekmesi çekmeceyi açar; açıkken sekme çubuğunda Menü seçili görünür,
+        // kapanınca bulunulan sekmeye döner. `tab` hep gerçek sekmedir (sayfalar onda açılır).
         let r = self.router
         let selection = Binding<Tab>(
-            get: { r.tab },
+            get: { r.menuOpen ? .menu : r.tab },
             set: { t in
                 if t == .menu {
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { r.menuOpen = true }
+                } else if r.menuOpen {
+                    // Çekmece açıkken bir sekmeye dokunuldu: çekmece kapanır, o sekmeye geçilir
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { r.menuOpen = false }
+                    r.tab = t
                 } else if t == r.tab {
                     // Aynı sekmeye yeniden dokununca köke dön (iOS alışkanlığı)
                     r.select(t)
@@ -41,17 +50,41 @@ struct MainTabView: View {
                 TabStack(tab: .budgets) { BudgetsTabView() }.equatable()
                     .tabItem { Label("Bütçe", systemImage: "chart.pie") }
                     .tag(Tab.budgets)
-                TabStack(tab: .payments) { PaymentsView() }.equatable()
-                    .tabItem { Label("Ödemeler", systemImage: "calendar.badge.checkmark") }
-                    .badge(model.derived?.paymentBadge ?? 0)
-                    .tag(Tab.payments)
-                Color.clear
+                TabStack(tab: .investments) { InvestmentsView() }.equatable()
+                    .tabItem { Label("Yatırımlar", systemImage: "chart.line.uptrend.xyaxis") }
+                    .tag(Tab.investments)
+                // Çekmecenin arkasında görünen düz zemin
+                Theme.background.ignoresSafeArea()
                     .tabItem { Label("Menü", systemImage: "line.3.horizontal") }
+                    // Ödeme Takibi Menü'de: bekleyen ödeme sayısı burada görünür
+                    .badge(model.derived?.paymentBadge ?? 0)
                     .tag(Tab.menu)
             }
             MenuDrawer()
+            // Açılış örtüsü: altında sekmeler bir kez kurulur, sonra kalkar
+            if !warmed {
+                SplashView()
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
         }
-        .sensoryFeedback(.selection, trigger: router.tab)
+        .sensoryFeedback(.selection, trigger: router.tab) { _, _ in warmed }
+        .task { await prewarm() }
+        .onChange(of: router.tab) { _, t in PerfRecorder.shared.mark("sekme \(t.rawValue)") }
+        .onChange(of: router.depth) { old, new in PerfRecorder.shared.mark(new > old ? "sayfa aç" : "geri") }
+        .onChange(of: router.menuOpen) { _, open in PerfRecorder.shared.mark(open ? "menü aç" : "menü kapat") }
+        // Liste satırlarının marka/logo eşleştirmesini arka planda önceden yap: İşlemler'e
+        // ilk geçişte her satır için düzenli ifade taraması ana akışı bekletmesin
+        .task { await LogoCache.shared.preload() }
+        .task(id: model.dataVersion) {
+            let texts = Array(Set(model.transactions.prefix(4000).map(\.description) + model.people.map(\.name)))
+            await Task.detached(priority: .utility) {
+                for s in texts {
+                    _ = Logos.brandDomain(s)
+                    _ = Subscriptions.brand(forDescription: s)
+                }
+            }.value
+        }
         #if DEBUG
         .task {
             // `-openafter <sayfa>` / `-pushafter <sayfa>`: açılıştan sonra sayfayı Menü'deki
@@ -75,6 +108,29 @@ struct MainTabView: View {
         .sheet(isPresented: $router.quickAdd) { QuickAddSheet() }
     }
 
+
+    /// Her sekmenin ekranı ilk gösterilişte sıfırdan kurulur (liste, grafik, yazı, cam
+    /// efektleri) ve ilk geçiş yarım saniye takılıyordu. Açılışta, örtü dururken her
+    /// sekme bir kez seçilip kurulur; kullanıcının ilk dokunuşu hazır ekrana gelir.
+    private func prewarm() async {
+        guard !Self.didWarm else { warmed = true; return }
+        Self.didWarm = true
+        // Veri gelmeden kurulan ekran veri gelince yeniden kurulur: önce veriyi bekle
+        let start = Date()
+        while model.derived == nil, Date().timeIntervalSince(start) < 4 {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        let original = router.tab
+        PerfRecorder.shared.note("ön kurulum başladı")
+        for t in [Tab.transactions, .budgets, .investments, .home] where t != original {
+            router.tab = t
+            try? await Task.sleep(for: .milliseconds(60))
+        }
+        router.tab = original
+        try? await Task.sleep(for: .milliseconds(60))
+        PerfRecorder.shared.note("ön kurulum bitti")
+        withAnimation(.easeOut(duration: 0.25)) { warmed = true }
+    }
 }
 
 /// Bir sekmenin gezinme yığını. Eşitliği yalnız sekmeye bakar: üst görünüm (sekme
@@ -88,14 +144,10 @@ private struct TabStack<Root: View>: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool { a.tab == b.tab }
 
     var body: some View {
-        let r = router
-        let t = tab
-        // Gövde `paths`'i okumaz: yalnız bağlamanın kendisi okur (NavigationStack onu
-        // güncellerken izlenir). Okusaydı, iç sayfa yeni bir hedef türü kaydedip yolu
-        // yeniden yazdığında yığın baştan çizilir, yol yine yazılır… döngü (Yatırımlar
-        // ~30 sn açılıyordu). Aynı yol yeniden yazılmaz.
-        NavigationStack(path: Binding(get: { r.paths[t] ?? NavigationPath() },
-                                      set: { new in if r.paths[t] != new { r.paths[t] = new } })) {
+        // Sekmenin kendi kalıcı yol nesnesine bağlanır: bağlama her çizimde aynı,
+        // gövde yolun içeriğini okumaz. Aynı yol yeniden yazılmaz (TabPath).
+        @Bindable var stack = router.stacks[tab]!
+        NavigationStack(path: $stack.path) {
             root().mainToolbar().appDestinations()
         }
     }
@@ -153,7 +205,14 @@ extension View {
             .navigationDestination(for: TagRoute.self) { TagTransactionsView(route: $0) }
             .navigationDestination(for: RecurringTransaction.self) { RecurringDetailView(template: $0) }
             .navigationDestination(for: SubscriptionKey.self) { SubscriptionDetailView(key: $0.key) }
+            .navigationDestination(for: InvestmentAssetRoute.self) { InvestmentDetailView(asset: $0.asset) }
     }
+}
+
+/// Yatırım detayı. Hedef kökte kayıtlı (iç sayfada `navigationDestination` her
+/// açılışta yığını yeniden kurduruyordu — Yatırımlar ikinci açılışta ~30 sn takılıyordu).
+struct InvestmentAssetRoute: Hashable {
+    var asset: String
 }
 
 /// Bütçe detayı hangi ayın harcamasını göstersin
