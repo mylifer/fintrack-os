@@ -23,6 +23,7 @@ struct ReportsView: View {
         let expenseSlices = Self.slices(Calc.amountByCategory(txs, type: .expense, fx: model.fx), model: model)
         let incomeSlices = Self.slices(Calc.amountByCategory(txs, type: .income, fx: model.fx), model: model)
         let series = Calc.monthlySeries(model.reportTransactions, endingAt: month, count: 6, fx: model.fx)
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 monthBar
@@ -46,6 +47,7 @@ struct ReportsView: View {
                     card("Kategori trendi", action: nil) {
                         CategoryTrendChart(points: trend.points, lines: trend.lines)
                     }
+                    .id("trend")
                 }
 
                 if !incomeSlices.isEmpty {
@@ -106,10 +108,25 @@ struct ReportsView: View {
                 Text("Taksitli alımlar satın alma ayına tam tutarla yazılır; mutabakat ve yatırım anaparası hariç.")
                     .font(.caption).foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
+                    .id("bottom")
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
             .padding(.bottom, 28)
+        }
+        .onAppear {
+            #if DEBUG
+            // `-reportsscroll trend|bottom`: simülatör ekran görüntüsü için aşağı kaydır
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-reportsscroll"), i + 1 < args.count {
+                let target = args[i + 1]
+                Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    proxy.scrollTo(target, anchor: .top)
+                }
+            }
+            #endif
+        }
         }
         .background(Theme.background.ignoresSafeArea())
         .refreshable { await model.refresh() }

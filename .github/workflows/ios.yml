@@ -85,7 +85,7 @@ jobs:
             case "$name" in *-koyu) xcrun simctl ui "$udid" appearance dark ;; *) xcrun simctl ui "$udid" appearance light ;; esac
             to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo "$@" >/dev/null || echo "launch zaman aşımı: $name"
             sleep 6
-            case "$name" in *detay*) sleep 3 ;; esac
+            case "$name" in *detay*|*raporlar*) sleep 3 ;; esac
             to 30 xcrun simctl io "$udid" screenshot "shots/$name.png" >/dev/null 2>&1 && echo "✓ $name"
           }
           grep -v "^#" scripts/screens.txt | while IFS="|" read -r name args; do
