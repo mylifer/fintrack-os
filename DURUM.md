@@ -19,6 +19,17 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**iOS Raporlar ve çökme kaydı (9 Ara 2026, #210)** — Raporlar sekmesi
+`ReportsView`: ay seçici, net/gelir/gider/tasarruf özeti, nakit akışı (6 ay),
+gider ve gelir dağılımı, kategori trendi, net varlık, etiketler, diğer raporlara
+kısayollar (Kategori raporu, Aylık özet, İstatistikler, Tahmin). Çökme kaydı:
+`CrashCatcher` sinyal yakalayıcısı yığını `Documents/son-cokme.txt`'ye yazar;
+Ayarlar → Destek → "Son çökme kaydını kopyala". TestFlight çökme raporu yalnız
+kullanıcı geri bildirim gönderirse geliyor (API `betaFeedbackCrashSubmissions` boştu).
+Yayın sürümünde adresler `__mh_execute_header + N` → `dsym-build-<n>` ile
+0x100000000+N çözülür. iOS CI artık yalnız dal gönderiminde bir kez çalışır (PR ve
+master için ikinci kez değil); simülatörü erken açmak denendi, testleri yavaşlattı.
+
 **iOS sekmeler ve görünüm (9 Ara 2026)** — Alt sekmeler artık: Ana Sayfa,
 İşlemler, Raporlar, Yatırımlar, Bütçe (Menü sekmesi kalktı). Çekmece ana sayfanın
 sol üstündeki düğmeyle açılır (bekleyen ödeme rozeti orada); yanında çalışma alanı

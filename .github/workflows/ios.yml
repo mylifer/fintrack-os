@@ -33,17 +33,6 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes | tail -5
 
-      - name: Simülatörü erken aç (testler ve derleme sürerken açılır)
-        continue-on-error: true
-        run: |
-          udid=$(xcrun simctl list devices available -j | python3 -c '
-          import json,sys
-          d=json.load(sys.stdin)["devices"]
-          c=[x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone 16")]
-          print((c or [x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")])[0]["udid"])')
-          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
-          xcrun simctl boot "$udid" || true
-
       - name: FinTrackKit testleri
         working-directory: ios/FinTrackKit
         run: swift test 2>&1 | tail -40; exit ${PIPESTATUS[0]}

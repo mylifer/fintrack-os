@@ -176,11 +176,16 @@ struct ReportsView: View {
                     .font(.system(size: 36, weight: .bold).monospacedDigit())
                     .foregroundStyle(flow.net >= 0 ? Color.primary : Theme.expense)
                     .lineLimit(1).minimumScaleFactor(0.6)
-                if prev.expense > 0 {
-                    let change = (flow.expense - prev.expense) / prev.expense * 100
+                // Bu ay: geçen ayın aynı dönemiyle (1…bugün); geçmiş ay: geçen ayın tamamıyla
+                let isCurrent = month == .current()
+                let mtd = isCurrent ? Calc.monthToDateExpense(model.reportTransactions, fx: model.fx) : nil
+                let cur = mtd?.current ?? flow.expense
+                let base = mtd?.previous ?? prev.expense
+                if base > 0 {
+                    let change = (cur - base) / base * 100
                     HStack(spacing: 4) {
                         Image(systemName: change <= 0 ? "arrow.down.right" : "arrow.up.right")
-                        Text("Gider geçen aya göre %\(Int(abs(change).rounded()))\(change <= 0 ? " az" : " fazla")")
+                        Text("Gider \(isCurrent ? "geçen ayın aynı dönemine" : "geçen aya") göre %\(Int(abs(change).rounded()))\(change <= 0 ? " az" : " fazla")")
                     }
                     .font(.caption.weight(.medium))
                     .foregroundStyle(change <= 0 ? Theme.income : Theme.expense)
@@ -359,9 +364,9 @@ struct ReportsView: View {
         let investments = model.investments, prices = model.prices, debts = model.debts
         let fx = model.fx, histories = model.priceHistories
         let result = await Task.detached(priority: .utility) {
-            NetWorthHistory.monthly(accounts: accounts, balances: balances, transactions: txs,
+            NetWorthHistory.allTime(accounts: accounts, balances: balances, transactions: txs,
                                     investments: investments, prices: prices, debts: debts, fx: fx,
-                                    histories: histories, months: 12)
+                                    histories: histories)
         }.value
         guard !Task.isCancelled else { return }
         netWorth = result
