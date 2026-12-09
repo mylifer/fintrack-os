@@ -82,6 +82,7 @@ private struct HomeCard: ViewModifier {
 private struct RevealOnScroll: ViewModifier {
     var replay: Bool
     @State private var visible = false
+    @State private var inView = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -94,10 +95,18 @@ private struct RevealOnScroll: ViewModifier {
             .onGeometryChange(for: Bool.self) { proxy in
                 guard let visibleRect = proxy.bounds(of: .scrollView) else { return true }
                 return visibleRect.maxY > min(24, proxy.size.height * 0.2)
-            } action: { inView in
-                guard inView, !visible else { return }
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.82)) { visible = true }
+            } action: { v in
+                inView = v
+                show()
             }
+            // Sayfaya her dönüşte (sekme geçişi, geri) yeniden oynar
+            .onAppear { show() }
+            .onDisappear { visible = false }
+    }
+
+    private func show() {
+        guard inView, !visible else { return }
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.82)) { visible = true }
     }
 }
 
@@ -342,24 +351,13 @@ private struct OptionalCard: ViewModifier {
     }
 }
 
-/// İlk görünüşte sıfırdan yuvarlanarak gerçek tutara gelir; sonra her değişimde yuvarlanır
+/// Büyük tutar: sayfa her göründüğünde sıfırdan yuvarlanarak gelir (RollingText)
 struct RollingAmount: View {
     let value: Double
     var font: Font
-    @State private var shown: Double?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let v = shown ?? (reduceMotion ? value : 0)
-        Text(Fmt.currency(v))
-            .font(font.monospacedDigit())
-            .contentTransition(.numericText(value: v))
-            .onAppear {
-                guard shown == nil else { return }
-                withAnimation(.smooth(duration: 0.9).delay(0.15)) { shown = value }
-            }
-            .onChange(of: value) { _, new in withAnimation(.smooth(duration: 0.6)) { shown = new } }
-            .accessibilityLabel(Fmt.currency(value))
+        RollingText(value: value).font(font.monospacedDigit())
     }
 }
 
@@ -649,9 +647,8 @@ struct WidgetHome: View {
     private var spendTile: some View {
         let flow = model.derived?.monthFlow ?? Calc.monthlyFlow(model.reportTransactions, MonthYear.current(), fx: model.fx)
         return tile("Bu ay harcama", "creditcard.fill", action: { router.openPage(.monthly) }) {
-            Text(Fmt.currency(flow.expense))
+            RollingText(value: flow.expense)
                 .font(.title3.bold().monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
-                .countUp(flow.expense)
             if spark.count > 1 { Sparkline(values: spark).frame(height: 40) }
         }
     }
@@ -663,9 +660,8 @@ struct WidgetHome: View {
                 Text("Portföy boş").font(.headline)
                 Text("Yatırımlar'dan ekle").font(.caption).foregroundStyle(.secondary)
             } else {
-                Text(Fmt.currency(model.investValue))
+                RollingText(value: model.investValue)
                     .font(.title3.bold().monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
-                    .countUp(model.investValue)
                 Text("\(Fmt.signed(day)) bugün").font(.caption.monospacedDigit())
                     .foregroundStyle(day >= 0 ? Theme.income : Theme.expense)
             }

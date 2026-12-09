@@ -23,7 +23,7 @@ struct DebtRow: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     // web: kapanan borçta ödenen tutar + "tamamı ödendi"
-                    Text(Fmt.currency(debt.isSettled ? debt.paidAmount : debt.remaining))
+                    RollingText(value: debt.isSettled ? debt.paidAmount : debt.remaining, format: { Fmt.currency($0) })
                         .font(.body.monospacedDigit().weight(.semibold))
                     Text(debt.isSettled ? "tamamı ödendi" : "kalan").font(.caption).foregroundStyle(.secondary)
                 }
@@ -71,7 +71,7 @@ struct DebtDetailView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(d.owe ? "Kalan borç" : "Kalan alacak").font(.subheadline).foregroundStyle(.secondary)
-                    Text(Fmt.currency(d.remaining)).font(.system(size: 30, weight: .bold).monospacedDigit())
+                    RollingText(value: d.remaining, format: { Fmt.currency($0) }).font(.system(size: 30, weight: .bold).monospacedDigit())
                         .contentTransition(.numericText())
                     ProgressView(value: d.progress, total: 100).tint(d.owe ? Theme.accent : Theme.income)
                     Text("\(Fmt.currency(d.paidAmount)) / \(Fmt.currency(d.totalAmount)) ödendi · %\(d.progress.rounded().safeInt)")
@@ -116,7 +116,7 @@ struct DebtDetailView: View {
                                 Text("\(row.index).").monospacedDigit().foregroundStyle(.secondary).frame(width: 28, alignment: .leading)
                                 Text(DateUtil.display(row.date))
                                 Spacer()
-                                Text(Fmt.currency(row.amount)).monospacedDigit()
+                                RollingText(value: row.amount, format: { Fmt.currency($0) }).monospacedDigit()
                                 planBadge(row.status)
                             }
                             .font(.subheadline)
@@ -146,7 +146,7 @@ struct DebtDetailView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .navigationTitle(d.name)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $paying) { DebtPaySheet(debt: d) }
@@ -314,8 +314,9 @@ struct DebtsPage: View {
             if !openOwe.isEmpty || !openOwed.isEmpty {
                 Section {
                     HStack(spacing: 8) {
-                        StatBox(label: "Borcum", value: Fmt.currency(Calc.debtBurden(model.debts)), color: Theme.expense)
-                        StatBox(label: "Alacağım", value: Fmt.currency(Money.sum(openOwed) { $0.remaining }), color: Theme.income)
+                        StatBox(label: "Borcum", value: Fmt.currency(Calc.debtBurden(model.debts)), color: Theme.expense, raw: Calc.debtBurden(model.debts))
+                        StatBox(label: "Alacağım", value: Fmt.currency(Money.sum(openOwed) { $0.remaining }), color: Theme.income,
+                                raw: Money.sum(openOwed) { $0.remaining })
                     }
                 }
                 .listRowBackground(Color.clear)
@@ -339,7 +340,7 @@ struct DebtsPage: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .overlay {
             if model.debts.isEmpty {
                 ContentUnavailableView {

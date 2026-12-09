@@ -76,6 +76,7 @@ final class Router {
     /// Bulunulan sekmenin yığınına bir sayfa ekler
     func push<V: Hashable>(_ v: V) {
         if v as? MenuPage == .investments { select(.investments); return }
+        if v as? MenuPage == .reports { select(.reports); return }
         stacks[tab]?.path.append(v)
     }
 
@@ -83,6 +84,7 @@ final class Router {
     func openPage(_ p: MenuPage) {
         // Yatırımlar artık alt sekme: sayfa olarak değil, sekmesine geçilir
         if p == .investments { select(.investments); return }
+        if p == .reports { select(.reports); return }
         var path = NavigationPath()
         path.append(p)
         stacks[tab]?.path = path
@@ -168,6 +170,7 @@ final class Router {
         case "subscriptions": openPlan(.subscriptions)
         case "payments": openPage(.payments)
         case "investments": select(.investments)
+        case "reports": select(.reports)
         case "accounts": openPage(.accounts)
         case "transactions": select(.transactions)
         default: select(.home)

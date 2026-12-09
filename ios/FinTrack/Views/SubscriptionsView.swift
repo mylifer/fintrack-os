@@ -38,7 +38,7 @@ struct SubscriptionsContent: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .overlay {
             if summary.serviceCount == 0 {
                 ContentUnavailableView {
@@ -169,7 +169,7 @@ struct SubscriptionRow: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(Fmt.currency(group.latestAmount, group.currency))
+                RollingText(value: group.latestAmount, format: { Fmt.currency($0, group.currency) })
                     .font(.body.monospacedDigit().weight(.semibold))
                 Text("son ödeme").font(.caption).foregroundStyle(.secondary)
             }
@@ -197,7 +197,7 @@ struct SubscriptionDetailView: View {
                     HStack(spacing: 14) {
                         BrandBadge(brand: g.brand, name: g.name, size: 44)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(Fmt.currency(g.latestAmount, g.currency))
+                            RollingText(value: g.latestAmount, format: { Fmt.currency($0, g.currency) })
                                 .font(.title2.bold().monospacedDigit())
                             Text("Aylık tahmini \(Fmt.whole(g.monthlyEstimateTry)) · toplam \(Fmt.whole(g.totalTry)) · \(g.count) ödeme")
                                 .font(.caption).foregroundStyle(.secondary)

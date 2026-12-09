@@ -151,24 +151,31 @@ struct SplashView: View {
 
 extension View {
     /// Ekran zemini (web --background); listelerin kendi zemini gizlenir.
+    /// Uygulama genelindeki liste görünümü: ana sayfa zemini, belirgin başlıklar, ferah bölüm aralığı
+    func homeList() -> some View {
+        listStyle(.insetGrouped)
+            .listSectionSpacing(20)
+            .orbitBackdrop()
+    }
+
     func orbitBackdrop() -> some View {
         scrollContentBackground(.hidden)
             .background(Theme.background.ignoresSafeArea())
+            // Liste bölüm başlıkları ana sayfadaki gibi belirgin (kalın, büyük)
+            .headerProminence(.increased)
     }
 
     /// Kenarlıklı, 16 pt köşeli yüzey (telefon ana sayfası, bütçe ve ödeme ekranları; web
     /// `rounded-2xl border bg-card`). İç boşluk çağıranda.
-    func panel(radius: CGFloat = 16) -> some View {
+    /// Yeni tasarımda ana sayfa kartıyla aynı: dolgu, çerçevesiz, büyük yuvarlak köşe.
+    func panel(radius: CGFloat = 20) -> some View {
         background(Theme.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Theme.border, lineWidth: 1))
     }
 
     /// Katmanlı kart yüzeyi (web --card).
     func card() -> some View {
         padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -245,6 +252,46 @@ extension View {
 
     /// İlk görünüşte hafif yükselerek belirir (web .chart-reveal: 0.5 sn, 10 px)
     func reveal(delay: Double = 0) -> some View { modifier(Reveal(delay: delay)) }
+
+    /// Sayfa her göründüğünde (sekme geçişi, geri dönüş) içerik hafifçe yükselerek belirir
+    func pageEntrance() -> some View { modifier(PageEntrance()) }
+}
+
+private struct PageEntrance: ViewModifier {
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let on = shown || reduceMotion
+        content
+            .opacity(on ? 1 : 0)
+            .offset(y: on ? 0 : 14)
+            .onAppear { withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) { shown = true } }
+            .onDisappear { shown = false }
+    }
+}
+
+/// Tutar metni: sayfa her göründüğünde sıfırdan yuvarlanarak gerçek değere gelir,
+/// değer değişince de yuvarlanır (ana sayfada tutarları gizle/göster hareketi gibi).
+struct RollingText: View {
+    let value: Double
+    var format: (Double) -> String = { Fmt.currency($0) }
+    @State private var shown: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let v = shown ?? (reduceMotion ? value : 0)
+        Text(format(v))
+            .monospacedDigit()
+            .contentTransition(.numericText(value: v))
+            .onAppear {
+                guard !reduceMotion else { shown = value; return }
+                withAnimation(.smooth(duration: 0.8).delay(0.08)) { shown = value }
+            }
+            .onDisappear { shown = nil }
+            .onChange(of: value) { _, new in withAnimation(.smooth(duration: 0.6)) { shown = new } }
+            .accessibilityLabel(format(value))
+    }
 }
 
 private struct Reveal: ViewModifier {

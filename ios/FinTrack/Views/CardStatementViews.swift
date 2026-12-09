@@ -75,7 +75,7 @@ struct CardStatementSummary: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Dönem içi").font(.caption).foregroundStyle(.secondary)
-                    Text(Fmt.currency(r.open.total, account.currency))
+                    RollingText(value: r.open.total, format: { Fmt.currency($0, account.currency) })
                         .font(.subheadline.weight(.semibold).monospacedDigit())
                     Text("\(DateUtil.display(r.open.period.to, "d MMM")) kesim")
                         .font(.caption).foregroundStyle(.secondary)
@@ -87,7 +87,7 @@ struct CardStatementSummary: View {
                             Text("Son ekstre").font(.caption).foregroundStyle(.secondary)
                             StatusPill(status: last.status)
                         }
-                        Text(Fmt.currency(last.total, account.currency))
+                        RollingText(value: last.total, format: { Fmt.currency($0, account.currency) })
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                         Text(last.dueDate.map { "Son ödeme \(DateUtil.display($0, "d MMM"))" } ?? "Son ödeme günü girilmemiş")
                             .font(.caption).foregroundStyle(.secondary)
@@ -151,7 +151,7 @@ struct CardStatementsView: View {
                     }
                 }
             }
-            .listStyle(.insetGrouped)
+            .homeList()
             .navigationTitle("Ekstre")
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -172,7 +172,7 @@ struct CardStatementsView: View {
                 sub()
             }
             Spacer()
-            Text(Fmt.currency(total, account.currency)).font(.body.monospacedDigit().weight(.semibold))
+            RollingText(value: total, format: { Fmt.currency($0, account.currency) }).font(.body.monospacedDigit().weight(.semibold))
         }
         .padding(.vertical, 2)
     }

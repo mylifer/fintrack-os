@@ -2,9 +2,9 @@ import SwiftUI
 import FinTrackCore
 import FinTrackData
 
-/// Bütçe sekmesi (web `MobileBudgets.tsx`, mobil yön B): üstte tek "kalan" kartı,
-/// altında iki sütunlu halka ızgarası — hangi bütçenin dolduğu bir bakışta görünür.
-/// Halkaya dokununca bütçe detayı (düzenleme ve silme orada).
+/// Bütçe sekmesi — ana sayfanın kart dili: üstte büyük "kalan" kartı (yuvarlanan
+/// tutar, dolan çubuk, üç küçük değer), altında halkalı bütçe kartları. Kartlar
+/// ekrana girerken yaylanarak gelir; sayfaya her dönüşte tutarlar yeniden yuvarlanır.
 struct BudgetsTabView: View {
     @Environment(AppModel.self) private var model
     @State private var month = MonthYear.current()
@@ -13,30 +13,42 @@ struct BudgetsTabView: View {
     var body: some View {
         let states = model.budgetStates(month)
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 22) {
                 if !model.budgets.isEmpty {
                     BudgetSummaryCard(states: states, month: $month)
+                        .revealOnScroll(replay: true)
+                    HomeSectionHeader(title: "Bütçeler") {
+                        Text("\(states.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
                               spacing: 12) {
                         ForEach(states, id: \.budget.id) { s in
                             NavigationLink(value: BudgetRoute(budget: s.budget, month: month)) { BudgetRing(state: s) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressStyle())
+                                .revealOnScroll()
                         }
                     }
                 }
                 Button { newBudget = true } label: {
-                    Label("Bütçe ekle", systemImage: "plus")
-                        .font(.subheadline.weight(.medium))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .foregroundStyle(.primary)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.border, lineWidth: 1))
+                    HStack(spacing: 10) {
+                        Image(systemName: "plus")
+                            .font(.subheadline.weight(.bold))
+                            .frame(width: 32, height: 32)
+                            .background(Color(.tertiarySystemFill), in: Circle())
+                        Text("Bütçe ekle").font(.body.weight(.semibold))
+                        Spacer()
+                    }
+                    .padding(14)
+                    .homeCard(radius: 20)
+                    .foregroundStyle(.primary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
-        .background(Theme.backdrop.ignoresSafeArea())
+        .background(Theme.background.ignoresSafeArea())
         .overlay {
             if model.budgets.isEmpty {
                 ContentUnavailableView("Bütçe yok", systemImage: "chart.pie",
@@ -70,11 +82,13 @@ enum BudgetColors {
     }
 }
 
-/// "Aralık 2026 · 24 gün kaldı", büyük kalan (ya da aşım) tutarı, ince ilerleme çubuğu
-/// ve "{harcanan} / {limit} harcandı". Ay okları önceki aylara gider.
+/// Üst kart: ay ve kalan gün, büyük kalan (ya da aşım) tutarı, dolan çubuk ve
+/// harcanan / limit / günlük pay. Ay okları önceki aylara gider.
 struct BudgetSummaryCard: View {
     let states: [Calc.BudgetState]
     @Binding var month: MonthYear
+    @State private var grown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // Kuruş üzerinden (web toMinor/toMajor)
@@ -82,104 +96,141 @@ struct BudgetSummaryCard: View {
         let limit = Money.sum(states) { $0.limit }
         let left = Money.sub(limit, spent)
         let over = left < 0
-        let pct = limit > 0 ? min(100, Int((spent / limit * 100).rounded())) : 0
-        let barColor = over ? BudgetColors.exceeded : pct >= 80 ? BudgetColors.warning : BudgetColors.ok
+        let ratio = limit > 0 ? min(1, spent / limit) : 0
+        let barColor = over ? BudgetColors.exceeded : ratio >= 0.8 ? BudgetColors.warning : BudgetColors.ok
+        let days = daysLeft
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 4) {
-                Text(title).font(.subheadline).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    .contentTransition(.opacity)
                 Spacer()
-                Button { month = month.previous } label: {
-                    Image(systemName: "chevron.left").frame(width: 32, height: 28)
-                }
-                .accessibilityLabel("Önceki ay")
-                Button { month = month.next } label: {
-                    Image(systemName: "chevron.right").frame(width: 32, height: 28)
-                }
-                .accessibilityLabel("Sonraki ay")
-                .disabled(month == .current())
+                monthButton("chevron.left", "Önceki ay") { month = month.previous }
+                monthButton("chevron.right", "Sonraki ay") { month = month.next }
+                    .disabled(month == .current())
+                    .opacity(month == .current() ? 0.35 : 1)
             }
-            .buttonStyle(.borderless)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(Fmt.currency(abs(left)))
-                    .font(.title2.bold().monospacedDigit())
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                Text(over ? "aşım" : "kaldı")
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(over ? Theme.expense : .secondary)
-            }
-            .padding(.top, 2)
+            Text(over ? "Aşım" : "Kalan")
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.top, 14)
+            RollingAmount(value: abs(left), font: .system(size: 38, weight: .bold))
+                .foregroundStyle(over ? Theme.expense : .primary)
+                .lineLimit(1).minimumScaleFactor(0.6)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color(.tertiarySystemFill))
-                    Capsule().fill(barColor).frame(width: g.size.width * CGFloat(pct) / 100)
+                    Capsule().fill(barColor)
+                        .frame(width: max(8, g.size.width * CGFloat(grown || reduceMotion ? ratio : 0)))
                 }
             }
-            .frame(height: 8)
-            .padding(.top, 12)
+            .frame(height: 10)
+            .padding(.top, 14)
             .accessibilityHidden(true)
-            Text("\(Fmt.currency(spent)) / \(Fmt.currency(limit)) harcandı")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .padding(.top, 8)
+            HStack(spacing: 8) {
+                mini("Harcanan", spent)
+                mini("Limit", limit)
+                if let days, days > 0, !over {
+                    mini("Günlük", left / Double(days))
+                }
+            }
+            .padding(.top, 16)
         }
-        .padding(16)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .panel()
+        .homeCard()
+        .animation(.smooth, value: month)
+        .onAppear { withAnimation(.spring(response: 0.9, dampingFraction: 0.8).delay(0.15)) { grown = true } }
+        .onDisappear { grown = false }
+        .sensoryFeedback(.selection, trigger: month)
     }
 
-    /// Bu ayda kalan gün sayısı da (geçmiş ayda yok)
-    private var title: String {
-        guard month == .current() else { return DateUtil.monthTitle(month) }
+    private func monthButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.bold))
+                .frame(width: 34, height: 34)
+                .background(Color(.tertiarySystemFill), in: Circle())
+                .foregroundStyle(.primary)
+        }
+        .buttonStyle(PressStyle(scale: 0.9))
+        .accessibilityLabel(label)
+    }
+
+    private func mini(_ label: String, _ value: Double) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            RollingText(value: value)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.tertiarySystemFill).opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// Bu ayda kalan gün (geçmiş ayda nil)
+    private var daysLeft: Int? {
+        guard month == .current() else { return nil }
         let cal = DateUtil.calendar
         let now = Date()
         let days = cal.range(of: .day, in: .month, for: now)?.count ?? 30
-        let left = days - cal.component(.day, from: now)
-        return "\(DateUtil.monthTitle(month)) · \(left) gün kaldı"
+        return days - cal.component(.day, from: now) + 1
+    }
+
+    private var title: String {
+        guard let d = daysLeft else { return DateUtil.monthTitle(month) }
+        return "\(DateUtil.monthTitle(month)) · \(d) gün kaldı"
     }
 }
 
-/// Izgaradaki bütçe kartı: ortada yüzdeli halka, altında renk noktası + kategori,
-/// en altta "{harcanan} / {limit}" (aşımda kırmızı).
+/// Bütçe kartı: renkli halka (her açılışta dolar), ortada yuvarlanan yüzde,
+/// altında kategori ve "{harcanan} / {limit}".
 struct BudgetRing: View {
     @Environment(AppModel.self) private var model
     let state: Calc.BudgetState
     @State private var filled = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let info = Calc.budgetLabel(state.budget, model.categories)
         let pct = state.percentUsed.rounded().safeInt
         let color = BudgetColors.of(state.status)
-        VStack(spacing: 6) {
-            ZStack {
-                Circle().stroke(Color(.tertiarySystemFill), lineWidth: 7)
-                Circle()
-                    .trim(from: 0, to: filled ? CGFloat(min(max(pct, 0), 100)) / 100 : 0)
-                    .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Text("%\(pct)")
-                    .font(.system(size: 13, weight: .bold).monospacedDigit())
-                    .minimumScaleFactor(0.7)
-                    .countUp(Double(pct))
+        let cat = info.cats.first
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                ZStack {
+                    Circle().stroke(Color(.tertiarySystemFill), lineWidth: 7)
+                    Circle()
+                        .trim(from: 0, to: filled || reduceMotion ? CGFloat(min(max(pct, 0), 100)) / 100 : 0)
+                        .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    RollingText(value: Double(pct), format: { "%\(Int($0.rounded()))" })
+                        .font(.system(size: 13, weight: .bold).monospacedDigit())
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(width: 56, height: 56)
+                Spacer()
+                if let c = cat {
+                    let i = Icons.category(c.icon)
+                    IconBadge(symbol: i.symbol, emoji: i.emoji, color: Color(hex: c.color), size: 30)
+                }
             }
-            .frame(width: 58, height: 58)
-            .onAppear { withAnimation(.easeOut(duration: 0.8).delay(0.1)) { filled = true } }
-            .animation(.smooth, value: pct)
-            .padding(3)
-            HStack(spacing: 6) {
-                Circle().fill(info.cats.first.map { Color(hex: $0.color) } ?? .gray).frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 3) {
                 Text(info.label).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text("\(Fmt.currency(state.spent)) / \(Fmt.currency(state.limit))")
+                    .font(.caption.monospacedDigit())
+                    .fontWeight(state.status == .exceeded ? .semibold : .regular)
+                    .foregroundStyle(state.status == .exceeded ? Theme.expense : .secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
-            Text("\(Fmt.currency(state.spent)) / \(Fmt.currency(state.limit))")
-                .font(.caption.monospacedDigit())
-                .fontWeight(state.status == .exceeded ? .medium : .regular)
-                .foregroundStyle(state.status == .exceeded ? Theme.expense : .secondary)
-                .lineLimit(1).minimumScaleFactor(0.7)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 16)
-        .frame(maxWidth: .infinity)
-        .panel()
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .homeCard(radius: 22)
         .contentShape(Rectangle())
+        .onAppear { withAnimation(.spring(response: 0.9, dampingFraction: 0.8).delay(0.2)) { filled = true } }
+        .onDisappear { filled = false }
+        .animation(.smooth, value: pct)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(info.label): yüzde \(pct), \(Fmt.currency(state.spent)) / \(Fmt.currency(state.limit))")
     }

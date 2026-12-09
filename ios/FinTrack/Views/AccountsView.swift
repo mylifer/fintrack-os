@@ -72,7 +72,7 @@ struct AccountsView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .overlay {
             if model.accounts.isEmpty {
                 ContentUnavailableView {
@@ -155,7 +155,7 @@ struct NetWorthBreakdown: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Net değer").font(.subheadline).foregroundStyle(.secondary)
-            Text(Fmt.currency(model.netWorth))
+            RollingText(value: model.netWorth, format: { Fmt.currency($0) })
                 .font(.system(size: 30, weight: .bold).monospacedDigit())
                 .minimumScaleFactor(0.6).lineLimit(1)
             VStack(spacing: 4) {
@@ -218,7 +218,7 @@ struct AccountRow: View {
                 }
             }
             Spacer()
-            Text(Fmt.currency(balance, account.currency))
+            RollingText(value: balance, format: { Fmt.currency($0, account.currency) })
                 .font(.body.monospacedDigit().weight(.semibold))
                 .foregroundStyle(balance < 0 ? Theme.expense : .primary)
                 .lineLimit(1).minimumScaleFactor(0.7)

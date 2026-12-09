@@ -59,7 +59,7 @@ struct StatisticsView: View {
             ranks("En çok ödeme yapılan alıcılar", s.topExpensePayees)
             ranks("En çok gelir gelen kişiler", s.topIncomePayees)
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .navigationTitle("İstatistikler")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -88,12 +88,12 @@ struct StatisticsView: View {
                 HStack {
                     VStack(alignment: .leading) {
                         Text("En yüksek").font(.caption).foregroundStyle(.secondary)
-                        Text(Fmt.whole(hi)).font(.caption.monospacedDigit())
+                        RollingText(value: hi, format: { Fmt.whole($0) }).font(.caption.monospacedDigit())
                     }
                     Spacer()
                     VStack(alignment: .trailing) {
                         Text("Bugün").font(.caption).foregroundStyle(.secondary)
-                        Text(Fmt.whole(pts.last?.value ?? 0)).font(.caption.monospacedDigit().bold())
+                        RollingText(value: pts.last?.value ?? 0, format: { Fmt.whole($0) }).font(.caption.monospacedDigit().bold())
                     }
                 }
             } header: {
@@ -109,7 +109,7 @@ struct StatisticsView: View {
             HStack {
                 Text(title).font(.subheadline.bold())
                 Spacer()
-                Text(Fmt.currency(a.total)).font(.headline.monospacedDigit()).foregroundStyle(color)
+                RollingText(value: a.total, format: { Fmt.currency($0) }).font(.headline.monospacedDigit()).foregroundStyle(color)
             }
             HStack {
                 stat("Günlük", a.daily)
@@ -125,7 +125,7 @@ struct StatisticsView: View {
     private func stat(_ label: String, _ v: Double) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(Fmt.whole(v)).font(.caption.monospacedDigit())
+            RollingText(value: v, format: { Fmt.whole($0) }).font(.caption.monospacedDigit())
         }
     }
 
@@ -138,7 +138,7 @@ struct StatisticsView: View {
                             Circle().fill(Color(hex: it.color)).frame(width: 8, height: 8)
                             Text(it.name).lineLimit(1)
                             Spacer()
-                            Text(Fmt.currency(it.amount)).monospacedDigit()
+                            RollingText(value: it.amount, format: { Fmt.currency($0) }).monospacedDigit()
                         }
                         ProgressView(value: min(it.pct, 100), total: 100).tint(Color(hex: it.color))
                         Text(String(format: "%%%.1f", it.pct).replacingOccurrences(of: ".", with: ","))

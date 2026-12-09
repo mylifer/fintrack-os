@@ -72,7 +72,7 @@ struct CategoriesManageView: View {
                 Text("Arşivlenen kategori seçicilerde gizlenir; geçmiş işlemler adını göstermeye devam eder. Sola kaydırın: arşivle / alt kategori ekle.")
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .navigationTitle("Kategoriler")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -254,7 +254,7 @@ struct PeopleManageView: View {
                      : "Paranın gittiği yer (mağaza, kurum, kişi). Arşivlenen kişi seçicilerde gizlenir.")
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .navigationTitle("Kişiler")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -357,7 +357,7 @@ struct WorkspacesManageView: View {
                 Text("Eşinizle ortak bütçe için ayrı bir alan açıp davet bağlantısı gönderin; o kendi hesabıyla katılır ve alanın tüm verisini görür, düzenler. Varsayılan alan paylaşılamaz.")
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .navigationTitle("Çalışma alanları")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -500,7 +500,7 @@ struct WorkspaceSharingView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .navigationTitle(workspace.name)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
