@@ -479,6 +479,23 @@ kategori ve alıcı tek seferde verilir. Her alan yalnız uyan satıra yazılır
 atlananların sayısı söylenir (`lib/statement-import/bulk.ts`,
 `components/statement-import/BulkEditBar.tsx`). Esc ya da "Bitti" ile çıkılır.
 
+**Canlı veritabanı izin denetimi (9 Ara 2026, yalnız okuma)** — 22 tablonun
+hepsinde RLS açık ve zorunlu; tüm politikalar yalnız `authenticated` rolüne ve
+sahibine/çalışma alanına bağlı; MFA kısıtı `error_logs` dışında hepsinde.
+Geri alınan bir işlem içinde denendi: girişsiz (anon) hiçbir tabloda satır
+göremiyor ve ekleyemiyor; başka bir kullanıcı (aal2) hiçbir tabloda satır
+göremiyor. İki dosya kovası (receipts, statements) özel ve sahip-yalnız.
+SECURITY DEFINER fonksiyonların hepsinde `search_path` sabit; anon'un
+çalıştırabildiği tek fonksiyon `rls_auto_enable` (event trigger, doğrudan
+çağrılamaz). Eski tablolarda anon'a kalmış tablo yetkileri RLS yüzünden
+etkisiz; iOS aynı veritabanını kullandığı için dokunulmadı.
+
+**Temizlik (9 Ara 2026)** — Hiçbir yerden çağrılmayan 6 dosya silindi
+(`ui/chart`, `ui/progress`, `ui/scroll-area`, `ui/table`, `ui/textarea`,
+eski `SearchTrigger`). Soğuk sunucuda birden çok sayfa derleyen iki e2e
+testine 180 sn süre verildi (diğerleriyle aynı); Raporlar testinde
+reload + goto tek gidişe indirildi.
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 

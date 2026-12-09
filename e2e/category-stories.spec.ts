@@ -38,13 +38,15 @@ async function seed(page: Page) {
       t.oncomplete = res; t.onerror = rej
     })
   }, { cur, prev })
-  await page.reload()
+  // Tek tam gidiş yeterli (veriyi IndexedDB'den yeniden okur); reload + goto
+  // art arda yapılınca derleme sırasında ikinci gidiş iptal olabiliyordu
   await page.goto('/reports')
 }
 
 test.describe('bilgisayar', () => {
   test.use({ viewport: { width: 1440, height: 1000 } })
   test('en çok değişen 3 kategori, sebep ve ortalama', async ({ page }) => {
+    test.setTimeout(180_000)
     await openApp(page)
     await seed(page)
     const card = page.getByTestId('category-stories')
@@ -70,6 +72,7 @@ test.describe('bilgisayar', () => {
 test.describe('telefon', () => {
   test.use({ viewport: { width: 390, height: 844 } })
   test('ilk 2 kart görünür, üçüncüsü düğmeyle açılır; yatay kayma yok', async ({ page }) => {
+    test.setTimeout(180_000)
     await openApp(page)
     await seed(page)
     const card = page.getByTestId('category-stories')
