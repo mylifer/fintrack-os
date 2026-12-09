@@ -154,22 +154,22 @@ struct NetWorthBreakdown: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Net değer").font(.subheadline).foregroundStyle(.secondary)
+            Text("Net değer").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
             RollingText(value: model.netWorth, format: { Fmt.currency($0) }, alignment: .leading)
-                .font(.system(size: 30, weight: .bold).monospacedDigit())
+                .font(.largeTitle.weight(.bold).monospacedDigit())
                 .minimumScaleFactor(0.6).lineLimit(1)
             VStack(spacing: 4) {
                 line("Hesaplar", Fmt.currency(model.accountsTotal))
                 if !model.holdings.isEmpty { line("Yatırımlar", Fmt.currency(model.investValue)) }
                 if model.debtBurden > 0 { line("Kalan borç", "−" + Fmt.currency(model.debtBurden)) }
             }
-            .font(.caption.monospacedDigit())
+            .font(.footnote.monospacedDigit())
             .foregroundStyle(.secondary)
             Text("Toplam varlık \(Fmt.currency(model.totalAssets))")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(.secondary)
             if model.hasForeignAccountsWithoutRates {
                 Text("Kurlar alınamadı; döviz hesapları çevrilmeden eklendi.")
-                    .font(.caption).foregroundStyle(Theme.warning)
+                    .font(.footnote).foregroundStyle(Theme.warning)
             }
         }
         .padding(.vertical, 4)

@@ -116,3 +116,24 @@ enum MetricTone {
         return v > 0 ? Theme.income : v < 0 ? Theme.expense : .primary
     }
 }
+
+/// `MetricCell`in sayfa açılışında yuvarlanan tutarlı hali
+struct RollingMetricCell: View {
+    let label: String
+    let value: Double
+    var format: (Double) -> String = { Fmt.currency($0) }
+    var color: Color = .primary
+    var note: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.footnote).foregroundStyle(.secondary)
+            RollingText(value: value, format: format, alignment: .leading)
+                .font(.headline.monospacedDigit()).foregroundStyle(color)
+                .lineLimit(1).minimumScaleFactor(0.75)
+            if let note { Text(note).font(.footnote.monospacedDigit()).foregroundStyle(.secondary) }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .combine)
+    }
+}

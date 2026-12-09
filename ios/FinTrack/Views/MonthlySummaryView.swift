@@ -223,13 +223,14 @@ struct MonthlySummaryView: View {
     private func kpi<Extra: View>(_ title: String, _ value: String, _ color: Color,
                                   @ViewBuilder extra: () -> Extra) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.headline.monospacedDigit()).foregroundStyle(color)
-                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(title).font(.footnote).foregroundStyle(.secondary)
+            Text(value).font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(color)
+                .lineLimit(1).minimumScaleFactor(0.75)
             VStack(alignment: .leading, spacing: 1) { extra() }
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                .padding(.top, 2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .combine)
     }
 

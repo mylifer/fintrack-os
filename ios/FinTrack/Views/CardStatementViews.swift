@@ -74,7 +74,7 @@ struct CardStatementSummary: View {
         NavigationLink(value: CardStatementsRoute(accountId: account.id)) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Dönem içi").font(.caption).foregroundStyle(.secondary)
+                    Text("Dönem içi").font(.footnote).foregroundStyle(.secondary)
                     RollingText(value: r.open.total, format: { Fmt.currency($0, account.currency) }, alignment: .leading)
                         .font(.subheadline.weight(.semibold).monospacedDigit())
                     Text("\(DateUtil.display(r.open.period.to, "d MMM")) kesim")
@@ -84,7 +84,7 @@ struct CardStatementSummary: View {
                 if let last = r.statements.first {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
-                            Text("Son ekstre").font(.caption).foregroundStyle(.secondary)
+                            Text("Son ekstre").font(.footnote).foregroundStyle(.secondary)
                             StatusPill(status: last.status)
                         }
                         RollingText(value: last.total, format: { Fmt.currency($0, account.currency) }, alignment: .leading)
