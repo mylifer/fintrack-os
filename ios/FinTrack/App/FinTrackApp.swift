@@ -20,6 +20,8 @@ struct FinTrackApp: App {
         Fmt.amountsHidden = UserDefaults.standard.bool(forKey: "fintrack.amountsHidden")
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
         CSVFile.cleanUp()
+        // Ayarlar → Performans kaydı açıksa açılıştan itibaren ölç
+        PerfRecorder.shared.startIfEnabled()
     }
 
     /// DEBUG `-noautounlock`: kilit ekranı doğrulamasında istem açılmasın

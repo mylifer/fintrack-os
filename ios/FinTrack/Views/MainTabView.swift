@@ -9,6 +9,10 @@ struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
 
+    /// Açılışta sekmeler örtünün altında bir kez kuruldu mu (süreç başına bir kez)
+    @State private var warmed = MainTabView.didWarm
+    nonisolated(unsafe) private static var didWarm = false
+
     enum Tab: String, CaseIterable { case home, transactions, budgets, investments, menu }
 
     var body: some View {
@@ -57,8 +61,18 @@ struct MainTabView: View {
                     .tag(Tab.menu)
             }
             MenuDrawer()
+            // Açılış örtüsü: altında sekmeler bir kez kurulur, sonra kalkar
+            if !warmed {
+                SplashView()
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
         }
-        .sensoryFeedback(.selection, trigger: router.tab)
+        .sensoryFeedback(.selection, trigger: router.tab) { _, _ in warmed }
+        .task { await prewarm() }
+        .onChange(of: router.tab) { _, t in PerfRecorder.shared.mark("sekme \(t.rawValue)") }
+        .onChange(of: router.depth) { old, new in PerfRecorder.shared.mark(new > old ? "sayfa aç" : "geri") }
+        .onChange(of: router.menuOpen) { _, open in PerfRecorder.shared.mark(open ? "menü aç" : "menü kapat") }
         // Liste satırlarının marka/logo eşleştirmesini arka planda önceden yap: İşlemler'e
         // ilk geçişte her satır için düzenli ifade taraması ana akışı bekletmesin
         .task { await LogoCache.shared.preload() }
@@ -94,6 +108,29 @@ struct MainTabView: View {
         .sheet(isPresented: $router.quickAdd) { QuickAddSheet() }
     }
 
+
+    /// Her sekmenin ekranı ilk gösterilişte sıfırdan kurulur (liste, grafik, yazı, cam
+    /// efektleri) ve ilk geçiş yarım saniye takılıyordu. Açılışta, örtü dururken her
+    /// sekme bir kez seçilip kurulur; kullanıcının ilk dokunuşu hazır ekrana gelir.
+    private func prewarm() async {
+        guard !Self.didWarm else { warmed = true; return }
+        Self.didWarm = true
+        // Veri gelmeden kurulan ekran veri gelince yeniden kurulur: önce veriyi bekle
+        let start = Date()
+        while model.derived == nil, Date().timeIntervalSince(start) < 4 {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        let original = router.tab
+        PerfRecorder.shared.note("ön kurulum başladı")
+        for t in [Tab.transactions, .budgets, .investments, .home] where t != original {
+            router.tab = t
+            try? await Task.sleep(for: .milliseconds(60))
+        }
+        router.tab = original
+        try? await Task.sleep(for: .milliseconds(60))
+        PerfRecorder.shared.note("ön kurulum bitti")
+        withAnimation(.easeOut(duration: 0.25)) { warmed = true }
+    }
 }
 
 /// Bir sekmenin gezinme yığını. Eşitliği yalnız sekmeye bakar: üst görünüm (sekme
