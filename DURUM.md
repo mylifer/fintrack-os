@@ -19,6 +19,21 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**iOS çökmesi: Bütçe → Yemek → geri (9 Ara 2026)** — Kök neden: tab kök
+sayfalarında **büyük başlık**. İç sayfadan (küçük başlık) geri dönünce iOS 26
+gezinme çubuğu kaydırma alanının iç boşluğunu değiştiriyor, kaydırma alanı da
+çubuğu yeniden güncelletiyor; sonsuz düzen döngüsü (`UIObservationTrackingFeedbackLoopDetected`).
+İçerik yüksekliği ekrana yakın sayfada çıkıyor (veriye bağlı). Simülatörde
+telefon gibi 1 MB ana yığınla (`-smallstack`) ve UIKit geri düğmesiyle
+(`DebugNav.popVisible`) yeniden üretildi; bayraklı karşılaştırmada yalnız küçük
+başlık döngüyü bitirdi (4/4). Düzeltme: `PageEntrance` (tüm sekme kökleri ve
+iç sayfalar) `.navigationBarTitleDisplayMode(.inline)`; büyük başlık
+kullanılmaz. Kayıt da güçlendi: sinyal işleyicisi ayrı yığında (`sigaltstack`,
+yığın taşmasında da yazar, çerçeveler kesme bağlamından yürünür), iOS'un kendi
+çökme raporu MetricKit'ten (`SystemCrashReports`) Ayarlar → Destek'e düşer.
+CI "Çökme ve donma kaydı denemesi" adımı 4 gir–çık'ı ölçer: `TAMAM (4/4)` /
+`TAKILDI`.
+
 **iOS Raporlar ve çökme kaydı (9 Ara 2026, #210)** — Raporlar sekmesi
 `ReportsView`: ay seçici, net/gelir/gider/tasarruf özeti, nakit akışı (6 ay),
 gider ve gelir dağılımı, kategori trendi, net varlık, etiketler, diğer raporlara
@@ -613,6 +628,9 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 
 ## 6. Denenip vazgeçilenler
 
+- **iOS: sekme kökünde büyük başlık** (`navigationTitle` varsayılanı). iOS 26'da
+  iç sayfadan geri dönüşte gezinme çubuğu ile kaydırma alanı arasında sonsuz
+  döngü; uygulama donup kapanıyordu. Başlıklar `.inline` kalır.
 - **iOS: itilen sayfada `navigationDestination` kaydetmek** ya da NavigationStack
   yolunu her çizimde yeni `Binding(get:set:)` ile vermek. İkisi birlikte yığını
   döngüye sokuyor (Yatırımlar ~30 sn). Hedefler yalnız `appDestinations()`'ta,

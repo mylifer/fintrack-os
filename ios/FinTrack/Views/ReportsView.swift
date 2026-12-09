@@ -197,7 +197,7 @@ struct ReportsView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Tasarruf").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     if let rate {
-                        RollingText(value: rate, format: { "%\(Int($0.rounded()))" }, alignment: .leading)
+                        RollingText(value: rate, format: { "%\($0.rounded().safeInt)" }, alignment: .leading)
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                     } else {
                         Text("—").font(.subheadline.weight(.semibold))

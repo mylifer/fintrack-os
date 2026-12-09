@@ -29,6 +29,7 @@ struct CardCalendarView: View {
         }
         .homeList()
         .navigationTitle("Kart Takvimi")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func summary(_ d: CardDays) -> String {
