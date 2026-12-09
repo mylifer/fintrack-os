@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 8 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 9 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -421,6 +421,18 @@ Görünüm → Ana sayfa'dan seçilebilmesini istedi. Ferah (varsayılan), Widge
 Katmanlı (`ios/FinTrack/Views/HomeStyles.swift`). Üçünde de üst kart şeridi
 korunur, son işlemler Dikkat'in üstündedir, gelecek tarihliler kutuyla açılır.
 Yalnız iOS; web ana sayfası değişmedi.
+
+**Raporlar: "Harcaman neden değişti?" (9 Ara 2026)** — Kullanıcı ilk üç
+tasarımı (şelale, tablo sütunu, yazılı özet) beğenmedi; ikinci turda F'yi
+("Kategori hikâyeleri") seçti. Raporlar'da KPI kartlarının altında: en çok
+değişen 3 kategori için birer kart — kaç kez harcadın (her nokta bir harcama,
+kırmızı = bu dönem fazladan, kesikli = bu dönem olmayan) ve bir seferde
+ortalama. Başlık farkın asıl sebebini söyler ("5 kez daha sık harcadın" ya da
+"Bir seferde ortalama 45 ₺ daha fazla"). Hesap `src/lib/reports/category-stories.ts`
+(kapsam kategori dağılımıyla aynı; iade kez sayılmaz, ortalamaya girmez),
+kart `components/reports/sections/CategoryStoriesCard.tsx`. Karşılaştırma
+dönemi Gelişmiş Analiz'deki "Önceki dönem / Geçen yıl" seçimini izler.
+Telefonda ilk 2 kart görünür, üçüncüsü düğmeyle açılır. iOS'a geçmedi.
 
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).

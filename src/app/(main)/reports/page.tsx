@@ -21,6 +21,7 @@ import {
   buildCategoryData, buildIncomeCategoryData, buildTagExpenseData, buildPeriodComparison, buildCategoryTrendData,
 } from '@/lib/reports/report-data'
 import { buildTrendData } from '@/lib/reports/balance-trend'
+import { buildCategoryStories, storyLabels } from '@/lib/reports/category-stories'
 import { useFundPeriodGain } from '@/components/reports/sections/useFundPeriodGain'
 import { ReportFilterBar } from '@/components/reports/sections/ReportFilterBar'
 import { KpiCards } from '@/components/reports/sections/KpiCards'
@@ -30,6 +31,7 @@ import { CategoryDrilldowns } from '@/components/reports/sections/CategoryDrilld
 import { TagAnalyticsRow } from '@/components/reports/sections/TagAnalyticsRow'
 import { BalanceTrendCard } from '@/components/reports/sections/BalanceTrendCard'
 import { AdvancedAnalysisCard } from '@/components/reports/sections/AdvancedAnalysisCard'
+import { CategoryStoriesCard } from '@/components/reports/sections/CategoryStoriesCard'
 
 // Raporlar sayfası orkestratörü: filtre durumu ve türetilmiş veriler burada;
 // saf hesaplar lib/reports/ altında, bölümler components/reports/sections/ altında.
@@ -212,11 +214,14 @@ export default function ReportsPage() {
   // mutabakat hariç) karşılaştırma döneminde. "gerçekte": önceki dönemin tutarı
   // bu dönemin parasına çevrilir (kullanıcı seçimi A, Ara 2026). Tüm Zamanlar'da
   // karşılaştırılacak önceki dönem yok.
+  const prevScopeTxs = useMemo(() => postedTxs.filter(tx => inScope(tx, prevRange)), [postedTxs, inScope, prevRange])
+  const prevFlow = useMemo(
+    () => preset === 'all-time' || prevScopeTxs.length === 0 ? null : calcPeriodFlow(prevScopeTxs, prevRange.from, prevRange.to),
+    [preset, prevScopeTxs, prevRange],
+  )
   const kpiCompare = useMemo(() => {
-    if (preset === 'all-time') return null
-    const prevTxs = postedTxs.filter(tx => inScope(tx, prevRange))
-    if (prevTxs.length === 0) return null
-    const prev = calcPeriodFlow(prevTxs, prevRange.from, prevRange.to)
+    const prev = prevFlow
+    if (!prev) return null
     const prevNet = prev.income - prev.expense
     return {
       label:   compareMode === 'year' ? 'geçen yıla göre' : 'önceki döneme göre',
@@ -225,7 +230,15 @@ export default function ReportsPage() {
       net:     periodChange(kpi.net, prevNet, dateRange, prevRange),
       prevRate: prev.income > 0 ? (prevNet / prev.income) * 100 : null,
     }
-  }, [preset, postedTxs, inScope, prevRange, compareMode, kpi, dateRange])
+  }, [prevFlow, prevRange, compareMode, kpi, dateRange])
+
+  // "Harcaman neden değişti?" — en çok değişen 3 kategorinin hikâyesi; kapsam
+  // KPI'larla aynı (dönem, hesap, mutabakat ve fon anahtarı).
+  const categoryStories = useMemo(
+    () => prevFlow ? buildCategoryStories(filteredTxs, prevScopeTxs, categories) : [],
+    [prevFlow, filteredTxs, prevScopeTxs, categories],
+  )
+  const storyLabel = useMemo(() => storyLabels(dateRange, prevRange), [dateRange, prevRange])
 
   const activeTrendCat  = useMemo(() => {
     if (!trendCatKey) return comparisonData[0] ?? null
@@ -328,6 +341,17 @@ export default function ReportsPage() {
           includeInvestmentIncome={includeInvestmentIncome}
           fundPeriodNet={fundPeriodNet}
           compare={kpiCompare}
+        />
+
+        <CategoryStoriesCard
+          isLoading={isLoading}
+          stories={categoryStories}
+          curExpense={kpi.expense}
+          prevExpense={prevFlow?.expense ?? null}
+          prevLabel={storyLabel.prevLabel}
+          curLabel={storyLabel.curLabel}
+          when={storyLabel.when}
+          prevPeriodLabel={prevPeriodLabel}
         />
 
         {/* ── Charts row 1: Cash Flow (tam genişlik) ────────────────── */}
