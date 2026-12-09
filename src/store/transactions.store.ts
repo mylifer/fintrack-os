@@ -274,6 +274,9 @@ interface TransactionState {
    *  ilk taksit tutarına (iadeye) çekilir (bkz. findRefundSignFixes).
    *  Onarılan grup sayısını döner; geri alınabilir. */
   fixRefundSignGroups: () => Promise<number>
+  /** Kart farkı ekranının düzeltmeleri: tutar/tarih yamaları ve silmeler tek
+   *  seferde yazılır, tek "Geri al" ile geri alınır (bkz. diff-explain.ts). */
+  applyDiffFixes: (label: string, fixes: { patches: { txId: string; patch: Partial<Pick<Transaction, 'amount' | 'date'>> }[]; deletes: string[] }) => Promise<void>
   update: (id: string, patch: Partial<Transaction>, source?: TxHistorySource) => Promise<void>
   updateMany: (
     ids: string[],
@@ -935,6 +938,56 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
       useAccountStore.getState().recomputeBalances(reverted)
     })
     return fixes.length
+  },
+
+  applyDiffFixes: async (label, { patches, deletes }) => {
+    const all = get().transactions
+    const byId = new Map(all.map(t => [t.id, t]))
+    const delSet = new Set(deletes.filter(id => byId.has(id)))
+    const now = new Date().toISOString()
+    type PatchOp = Extract<BatchOp, { kind: 'patch' }>
+    const forward: PatchOp[] = []
+    const undoOps: PatchOp[] = []
+    const nextById = new Map<string, Transaction>()
+    const prevById = new Map<string, Transaction>()
+
+    for (const { txId, patch } of patches) {
+      const cur = nextById.get(txId) ?? byId.get(txId)
+      if (!cur || delSet.has(txId)) continue
+      const next: Transaction = { ...cur, ...patch, updatedAt: now }
+      const fwd: Record<string, unknown> = { ...patch, updatedAt: now }
+      // Tutar değişiyor → TRY damgası yeni tutara göre yenilenir (S2/S3)
+      if ('amount' in patch && toMinor(patch.amount ?? 0) !== toMinor(cur.amount)) {
+        const snap = baseSnapshot(next.amount, next.currency)
+        fwd.amountTry = snap
+        next.amountTry = snap ?? undefined
+      }
+      if (!prevById.has(txId)) {
+        const orig = byId.get(txId)!
+        prevById.set(txId, orig)
+        undoOps.push({ kind: 'patch', table: 'transactions', id: txId, patch: { amount: orig.amount, date: orig.date, amountTry: orig.amountTry ?? null, updatedAt: orig.updatedAt } })
+      }
+      forward.push({ kind: 'patch', table: 'transactions', id: txId, patch: fwd })
+      nextById.set(txId, next)
+    }
+
+    const removed = [...delSet].map(id => byId.get(id)!)
+    if (forward.length) await localBatch(forward, { source: 'app' })
+    if (removed.length) await setDeletedWithDebts(removed, [], true, 'batch')
+    const next = all.filter(t => !delSet.has(t.id)).map(t => nextById.get(t.id) ?? t)
+    next.sort(txSortComparator)
+    set({ transactions: next })
+    useAccountStore.getState().recomputeBalances(next)
+
+    useUndoStore.getState().pushUndo(label, async () => {
+      if (undoOps.length) await localBatch(undoOps, { source: 'undo' })
+      if (removed.length) await setDeletedWithDebts(removed, [], false, 'undo')
+      const back = new Set(removed.map(t => t.id))
+      const reverted = [...removed, ...get().transactions.filter(t => !back.has(t.id)).map(t => prevById.get(t.id) ?? t)]
+      reverted.sort(txSortComparator)
+      set({ transactions: reverted })
+      useAccountStore.getState().recomputeBalances(reverted)
+    })
   },
 
   update: async (id, patch, source = 'form') => {

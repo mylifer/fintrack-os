@@ -159,6 +159,14 @@ export function buildInitialForm(
   }
   const f = newForm()
   if (modalPayload?.accountId) f.accountId = modalPayload.accountId
+  const pre = modalPayload?.prefill
+  if (pre) {
+    f.type = pre.type
+    f.amount = pre.amount
+    f.description = pre.description
+    f.date = pre.date
+    if (pre.toAccountId) f.toAccountId = pre.toAccountId
+  }
   return f
 }
 
