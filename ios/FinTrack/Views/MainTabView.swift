@@ -40,7 +40,7 @@ struct MainTabView: View {
                 TabStack(tab: .transactions) { TransactionsView() }.equatable()
                     .tabItem { Label("İşlemler", systemImage: "list.bullet.rectangle") }
                     .tag(Tab.transactions)
-                TabStack(tab: .reports) { CategoryReportView() }.equatable()
+                TabStack(tab: .reports) { ReportsView() }.equatable()
                     .tabItem { Label("Raporlar", systemImage: "chart.bar.xaxis") }
                     .tag(Tab.reports)
                 TabStack(tab: .investments) { InvestmentsView() }.equatable()

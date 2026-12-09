@@ -125,6 +125,7 @@ struct SettingsView: View {
                 }
 
                 PerfLogSection()
+                CrashLogSection()
 
                 Section("Hakkında") {
                     LabeledContent("Sürüm", value: appVersion)

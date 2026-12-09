@@ -85,8 +85,8 @@ struct CategoryReportView: View {
             }
         }
         .homeList()
-        .navigationTitle("Raporlar")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationTitle("Kategori raporu")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func link(_ node: Node, total: Double, parent: Node?) -> some View {
