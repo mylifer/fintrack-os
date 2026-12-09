@@ -93,6 +93,13 @@ jobs:
             # shellcheck disable=SC2086
             shot "$name" $args
           done
+          # Çökme kaydı denemesi: kasıtlı çökme, uygulamanın yazdığı kayıt günlüğe
+          xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
+          to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo -crashtest >/dev/null || true
+          sleep 6
+          data=$(xcrun simctl get_app_container "$udid" com.mylifer.fintrack data 2>/dev/null || true)
+          echo "=== ÇÖKME KAYDI DENEMESİ"; head -c 4000 "$data/Documents/son-cokme.txt" 2>/dev/null || echo "kayıt yok"
+          rm -f "$data/Documents/son-cokme.txt"
           # Çöken ekran varsa çökme kaydının başı günlüğe yazılır
           for f in $(ls -t ~/Library/Logs/DiagnosticReports/*FinTrack* 2>/dev/null | head -3); do
             echo "=== ÇÖKME: $f"; head -c 12000 "$f"; echo

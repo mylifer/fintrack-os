@@ -21,6 +21,7 @@ struct FinTrackApp: App {
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
         CSVFile.cleanUp()
         // Ayarlar → Performans kaydı açıksa açılıştan itibaren ölç
+        CrashCatcher.install()
         PerfRecorder.shared.startIfEnabled()
     }
 
