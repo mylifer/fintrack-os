@@ -76,17 +76,52 @@ private struct HomeCard: ViewModifier {
     }
 }
 
-/// Ekrana ilk girişte bir kez: aşağıdan yaylanarak gelir. İçindeki çizim
-/// animasyonları (grafik, çubuk, halka) o anda yeniden oynar; yoksa sayfa
-/// açılırken ekran dışında oynayıp biterlerdi.
+/// Kaydırıp ekrana gelince aşağıdan yaylanarak belirir; sayfaya her dönüşte yeniden.
+///
+/// Görünüm kimliği (`.id`) burada DEĞİŞTİRİLMEZ. Eskiden `replay` için `.id(görünür)`
+/// vardı: geri dönüşte kart, geçiş animasyonunun ortasında yıkılıp yeniden kuruluyor,
+/// yeni kartın kendi açılış hareketleri aynı düzen turunda yine durum yazıyordu. Bu
+/// iç içe güncellemeler telefonun 1 MB'lık ana yığınını taşırıp uygulamayı kayıt
+/// bırakmadan kapatıyordu (Bütçe → Yemek → geri). Durum yazımları da düzen turunun
+/// dışına (sonraki ana akış turuna) ertelenir.
 private struct RevealOnScroll: ViewModifier {
-    var replay: Bool
     @State private var visible = false
     @State private var inView = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let shown = visible || reduceMotion
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 36)
+            .scaleEffect(shown ? 1 : 0.96, anchor: .top)
+            .onGeometryChange(for: Bool.self) { proxy in
+                guard let visibleRect = proxy.bounds(of: .scrollView) else { return true }
+                return visibleRect.maxY > min(24, proxy.size.height * 0.2)
+            } action: { v in
+                guard v != inView else { return }
+                inView = v
+                if v { Task { show() } }
+            }
+            .onAppear { Task { show() } }
+            .onDisappear { visible = false }
+    }
+
+    private func show() {
+        guard inView, !visible else { return }
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.82)) { visible = true }
+    }
+}
+
+#if DEBUG
+/// Karşılaştırma denemesi (`-oldcode`): düzeltmeden önceki hali (`.id` ile yeniden kurma)
+struct OldRevealOnScroll: ViewModifier {
+    var replay: Bool
+    @State private var visible = false
+    @State private var inView = false
+
+    func body(content: Content) -> some View {
+        let shown = visible
         content
             .id(replay ? shown : true)
             .opacity(shown ? 1 : 0)
@@ -99,7 +134,6 @@ private struct RevealOnScroll: ViewModifier {
                 inView = v
                 show()
             }
-            // Sayfaya her dönüşte (sekme geçişi, geri) yeniden oynar
             .onAppear { show() }
             .onDisappear { visible = false }
     }
@@ -110,12 +144,17 @@ private struct RevealOnScroll: ViewModifier {
     }
 }
 
+enum DebugFlags {
+    static let oldCode = ProcessInfo.processInfo.arguments.contains("-oldcode")
+}
+#endif
+
 extension View {
     /// Ana sayfa kartı: dolgu, çerçevesiz, büyük yuvarlak köşe
     func homeCard(radius: CGFloat = 24) -> some View { modifier(HomeCard(radius: radius)) }
 
-    /// Kaydırıp ekrana gelince yaylanarak belirir; `replay` içteki çizimi yeniden oynatır
-    func revealOnScroll(replay: Bool = false) -> some View { modifier(RevealOnScroll(replay: replay)) }
+    /// Kaydırıp ekrana gelince yaylanarak belirir
+    func revealOnScroll() -> some View { modifier(RevealOnScroll()) }
 
     /// Kaydırırken üst kenardan çıkan satır solar ve hafifçe küçülür
     func scrollFx(scale: CGFloat = 0.06) -> some View {
@@ -703,12 +742,12 @@ struct Ring: View {
                 .stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.spring(response: 1, dampingFraction: 0.8).delay(0.2), value: shown)
-            Text("%\(Int((fraction * 100).rounded()))")
+            Text("%\((fraction * 100).rounded().safeInt)")
                 .font(.caption.weight(.bold).monospacedDigit())
         }
         .onAppear { shown = true }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Bütçenin yüzde \(Int((fraction * 100).rounded())) kullanıldı")
+        .accessibilityLabel("Bütçenin yüzde \((fraction * 100).rounded().safeInt) kullanıldı")
     }
 }
 

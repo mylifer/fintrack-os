@@ -19,19 +19,34 @@ struct BudgetsTabView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 if !model.budgets.isEmpty {
-                    BudgetSummaryCard(states: states, month: $month)
-                        .revealOnScroll(replay: true)
+                    #if DEBUG
+                    if DebugFlags.oldCode {
+                        BudgetSummaryCard(states: states, month: $month).modifier(OldRevealOnScroll(replay: true))
+                    } else {
+                        BudgetSummaryCard(states: states, month: $month).revealOnScroll()
+                    }
+                    #else
+                    BudgetSummaryCard(states: states, month: $month).revealOnScroll()
+                    #endif
                     HomeSectionHeader(title: "Bütçeler") {
                         Text("\(states.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     }
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
-                              spacing: 12) {
-                        ForEach(states, id: \.budget.id) { s in
-                            NavigationLink(value: BudgetRoute(budget: s.budget, month: month)) { BudgetRing(state: s) }
-                                .buttonStyle(PressStyle())
-                                .revealOnScroll()
+                    #if DEBUG
+                    if DebugFlags.oldCode {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                                  spacing: 12) {
+                            ForEach(states, id: \.budget.id) { s in
+                                NavigationLink(value: BudgetRoute(budget: s.budget, month: month)) { BudgetRing(state: s) }
+                                    .buttonStyle(PressStyle())
+                                    .modifier(OldRevealOnScroll(replay: false))
+                            }
                         }
+                    } else {
+                        budgetGrid(states)
                     }
+                    #else
+                    budgetGrid(states)
+                    #endif
                 }
                 Button { newBudget = true } label: {
                     HStack(spacing: 10) {
@@ -76,26 +91,49 @@ struct BudgetsTabView: View {
                     let s = model.budgetStates(month)
                     guard let b = (s.first { Calc.budgetLabel($0.budget, model.categories).label == "Yemek" } ?? s.first)?.budget else { return }
                     for i in 0..<(back ? 4 : 1) {
-                        print("DEBUGNAV gir \(i)")
+                        print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) gir \(i)")
                         router.push(BudgetRoute(budget: b, month: month))
                         guard back else { break }
                         try? await Task.sleep(for: .seconds(1.5))
                         // Telefondaki geri düğmesi gibi UIKit üzerinden (yoksa yoldan)
                         if DebugNav.popVisible() {
-                            print("DEBUGNAV geri \(i) (UIKit)")
+                            print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) geri \(i) (UIKit)")
                         } else {
-                            print("DEBUGNAV geri \(i) (yol)")
+                            print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) geri \(i) (yol)")
                             var p = router.stacks[.budgets]!.path
                             if !p.isEmpty { p.removeLast() }
                             router.stacks[.budgets]!.path = p
                         }
                         try? await Task.sleep(for: .seconds(1.5))
                     }
-                    print("DEBUGNAV bitti")
+                    print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) bitti")
                 }
             }
             #endif
         }
+    }
+
+    private func budgetGrid(_ states: [Calc.BudgetState]) -> some View {
+        // Tembel olmayan ızgara: birkaç bütçe var; tembel ızgara geri dönüşte
+        // hücreleri geçişin ortasında yeniden kurup bağlantıları baştan bağlıyordu
+        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+            ForEach(Array(stride(from: 0, to: states.count, by: 2)), id: \.self) { i in
+                GridRow {
+                    budgetCell(states[i])
+                    if i + 1 < states.count {
+                        budgetCell(states[i + 1])
+                    } else {
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                    }
+                }
+            }
+        }
+    }
+
+    private func budgetCell(_ s: Calc.BudgetState) -> some View {
+        NavigationLink(value: BudgetRoute(budget: s.budget, month: month)) { BudgetRing(state: s) }
+            .buttonStyle(PressStyle())
+            .revealOnScroll()
     }
 }
 
@@ -258,7 +296,7 @@ struct BudgetRing: View {
                         .trim(from: 0, to: filled || reduceMotion ? CGFloat(min(max(pct, 0), 100)) / 100 : 0)
                         .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    RollingText(value: Double(pct), format: { "%\(Int($0.rounded()))" }, alignment: .center)
+                    RollingText(value: Double(pct), format: { "%\($0.rounded().safeInt)" }, alignment: .center)
                         .font(.system(size: 13, weight: .bold).monospacedDigit())
                         .minimumScaleFactor(0.7)
                 }
@@ -368,6 +406,7 @@ struct BudgetDetailView: View {
 
     var body: some View {
         let budget = current
+        let txs = self.txs
         let state = Calc.enrichBudget(budget, model.reportTransactions, month, categories: model.categories, fx: model.fx)
         TransactionList(transactions: txs, editing: $editing, pendingDelete: $pendingDelete)
             .safeAreaInset(edge: .top) {

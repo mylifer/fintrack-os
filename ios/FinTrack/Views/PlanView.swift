@@ -149,7 +149,7 @@ struct GoalCard: View {
                 Text("/ \(Fmt.currency(goal.targetAmount))")
                     .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                 Spacer()
-                Text("%\(Int(progress.percent.rounded()))")
+                Text("%\(progress.percent.rounded().safeInt)")
                     .font(.subheadline.bold().monospacedDigit()).foregroundStyle(color)
             }
             ProgressView(value: progress.percent, total: 100).tint(color)
