@@ -144,7 +144,7 @@ struct GoalCard: View {
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                RollingText(value: progress.current, format: { Fmt.currency($0) })
+                RollingText(value: progress.current, format: { Fmt.currency($0) }, alignment: .leading)
                     .font(.title3.bold().monospacedDigit())
                 Text("/ \(Fmt.currency(goal.targetAmount))")
                     .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)

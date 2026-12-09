@@ -88,7 +88,7 @@ struct StatisticsView: View {
                 HStack {
                     VStack(alignment: .leading) {
                         Text("En yüksek").font(.caption).foregroundStyle(.secondary)
-                        RollingText(value: hi, format: { Fmt.whole($0) }).font(.caption.monospacedDigit())
+                        RollingText(value: hi, format: { Fmt.whole($0) }, alignment: .leading).font(.caption.monospacedDigit())
                     }
                     Spacer()
                     VStack(alignment: .trailing) {
@@ -125,7 +125,7 @@ struct StatisticsView: View {
     private func stat(_ label: String, _ v: Double) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            RollingText(value: v, format: { Fmt.whole($0) }).font(.caption.monospacedDigit())
+            RollingText(value: v, format: { Fmt.whole($0) }, alignment: .leading).font(.caption.monospacedDigit())
         }
     }
 

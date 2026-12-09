@@ -71,7 +71,7 @@ struct DebtDetailView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(d.owe ? "Kalan borç" : "Kalan alacak").font(.subheadline).foregroundStyle(.secondary)
-                    RollingText(value: d.remaining, format: { Fmt.currency($0) }).font(.system(size: 30, weight: .bold).monospacedDigit())
+                    RollingText(value: d.remaining, format: { Fmt.currency($0) }, alignment: .leading).font(.system(size: 30, weight: .bold).monospacedDigit())
                         .contentTransition(.numericText())
                     ProgressView(value: d.progress, total: 100).tint(d.owe ? Theme.accent : Theme.income)
                     Text("\(Fmt.currency(d.paidAmount)) / \(Fmt.currency(d.totalAmount)) ödendi · %\(d.progress.rounded().safeInt)")

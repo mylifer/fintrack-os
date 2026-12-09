@@ -53,7 +53,7 @@ struct CategoryReportView: View {
                 }
                 .buttonStyle(.borderless)
                 VStack(alignment: .leading, spacing: 4) {
-                    RollingText(value: total, format: { Fmt.currency($0) })
+                    RollingText(value: total, format: { Fmt.currency($0) }, alignment: .leading)
                         .font(.system(size: 30, weight: .bold).monospacedDigit())
                         .contentTransition(.numericText())
                     if prevTotal > 0 {

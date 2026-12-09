@@ -61,7 +61,7 @@ struct ForecastView: View {
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Bugün").font(.caption).foregroundStyle(.secondary)
-                                RollingText(value: r.start, format: { Fmt.whole($0) }).font(.headline.monospacedDigit())
+                                RollingText(value: r.start, format: { Fmt.whole($0) }, alignment: .leading).font(.headline.monospacedDigit())
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {

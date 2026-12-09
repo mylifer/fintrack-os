@@ -155,7 +155,7 @@ struct NetWorthBreakdown: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Net değer").font(.subheadline).foregroundStyle(.secondary)
-            RollingText(value: model.netWorth, format: { Fmt.currency($0) })
+            RollingText(value: model.netWorth, format: { Fmt.currency($0) }, alignment: .leading)
                 .font(.system(size: 30, weight: .bold).monospacedDigit())
                 .minimumScaleFactor(0.6).lineLimit(1)
             VStack(spacing: 4) {
