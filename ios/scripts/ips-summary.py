@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """iOS çökme raporunu (.ips) özetler: sebep, çöken akışın çerçeveleri."""
 import json, sys
+from collections import Counter
 
 raw = open(sys.argv[1]).read()
 head, _, body = raw.partition("\n")
@@ -15,7 +16,18 @@ for k in ("asi", "lastExceptionBacktrace", "ktriageinfo"):
 imgs = d.get("usedImages", [])
 for t in d.get("threads", []):
     if not t.get("triggered"): continue
-    print("çöken akış:", t.get("name") or t.get("queue") or "")
-    for f in t.get("frames", [])[:70]:
+    frames = t.get("frames", [])
+    print("çöken akış:", t.get("name") or t.get("queue") or "", "·", len(frames), "çerçeve")
+    def line(f):
         img = imgs[f["imageIndex"]]["name"] if f.get("imageIndex") is not None and f["imageIndex"] < len(imgs) else "?"
-        print(f"  {img}  {f.get('symbol','?')} +{f.get('symbolLocation','')}")
+        return f"{img}  {f.get('symbol','?')}"
+    for f in frames[:70]:
+        print("  " + line(f) + f" +{f.get('symbolLocation','')}")
+    if len(frames) > 140:
+        print("  ... en alttakiler:")
+        for f in frames[-70:]:
+            print("  " + line(f) + f" +{f.get('symbolLocation','')}")
+    if len(frames) > 200:
+        print("  en çok tekrar eden çerçeveler (özyineleme):")
+        for k, n in Counter(line(f) for f in frames).most_common(25):
+            print(f"  {n:6d}  {k}")

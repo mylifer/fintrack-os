@@ -89,7 +89,7 @@ jobs:
 
       - name: Çökme ve donma kaydı denemesi
         working-directory: ios
-        timeout-minutes: 4
+        timeout-minutes: 7
         continue-on-error: true
         run: |
           to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
@@ -114,8 +114,20 @@ jobs:
           # Bütçe detayına gir–geri dön (4 kez): çökerse sistemin çökme raporu özetlenir
           before=$(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | wc -l)
           xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
-          to 40 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo -tab budgets -budgetdetail -budgetback 2>&1 | grep -a "DEBUGNAV" || true
-          echo "=== GERİ DÖNÜŞ DENEMESİ: süreç $(xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep -c fintrack) · rapor $before → $(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | wc -l)"
+          # Yığın taşması kaydı denemesi: sonsuz özyineleme, ayrı yığındaki işleyici yazmalı
+          xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
+          to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo -stacktest >/dev/null || true
+          sleep 6
+          echo "=== YIĞIN TAŞMASI KAYDI DENEMESİ"; head -c 3000 "$data/Documents/son-cokme.txt" 2>/dev/null || echo "kayıt yok"
+          rm -f "$data/Documents/son-cokme.txt"
+          # Geri dönüş: telefondaki gibi 1 MB ana yığınla (-smallstack), UIKit geri düğmesi yoluyla
+          for extra in "" "-stress"; do
+            xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
+            to 50 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo $extra -smallstack -tab budgets -budgetdetail -budgetback 2>&1 | grep -a "DEBUGNAV\|DEBUGSTACK" || true
+            echo "=== GERİ DÖNÜŞ DENEMESİ $extra: rapor $before → $(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | wc -l)"
+            echo "--- uygulamanın çökme kaydı:"; head -c 6000 "$data/Documents/son-cokme.txt" 2>/dev/null || echo "kayıt yok"
+            rm -f "$data/Documents/son-cokme.txt"
+          done
           for f in $(ls -t ~/Library/Logs/DiagnosticReports/*FinTrack* 2>/dev/null | head -2); do
             echo "=== RAPOR $f"
             python3 scripts/ips-summary.py "$f" || head -c 8000 "$f"

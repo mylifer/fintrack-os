@@ -80,10 +80,15 @@ struct BudgetsTabView: View {
                         router.push(BudgetRoute(budget: b, month: month))
                         guard back else { break }
                         try? await Task.sleep(for: .seconds(1.5))
-                        print("DEBUGNAV geri \(i)")
-                        var p = router.stacks[.budgets]!.path
-                        if !p.isEmpty { p.removeLast() }
-                        router.stacks[.budgets]!.path = p
+                        // Telefondaki geri düğmesi gibi UIKit üzerinden (yoksa yoldan)
+                        if DebugNav.popVisible() {
+                            print("DEBUGNAV geri \(i) (UIKit)")
+                        } else {
+                            print("DEBUGNAV geri \(i) (yol)")
+                            var p = router.stacks[.budgets]!.path
+                            if !p.isEmpty { p.removeLast() }
+                            router.stacks[.budgets]!.path = p
+                        }
                         try? await Task.sleep(for: .seconds(1.5))
                     }
                     print("DEBUGNAV bitti")
@@ -93,6 +98,28 @@ struct BudgetsTabView: View {
         }
     }
 }
+
+#if DEBUG
+/// Simülatör denemesi: görünen gezinme yığınını geri düğmesi gibi bir sayfa geri alır
+@MainActor enum DebugNav {
+    static func popVisible() -> Bool {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let ws = scene as? UIWindowScene else { continue }
+            for w in ws.windows {
+                if let nav = find(w.rootViewController) { nav.popViewController(animated: true); return true }
+            }
+        }
+        return false
+    }
+
+    private static func find(_ vc: UIViewController?) -> UINavigationController? {
+        guard let vc else { return nil }
+        if let n = vc as? UINavigationController, n.viewControllers.count > 1, n.view.window != nil { return n }
+        for c in vc.children { if let f = find(c) { return f } }
+        return find(vc.presentedViewController)
+    }
+}
+#endif
 
 /// Halka ve çubuk renkleri (web RING): yeşil, %80+ turuncu, aşımda kırmızı.
 enum BudgetColors {
