@@ -67,7 +67,7 @@ struct BudgetsTabView: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .background(Theme.background.ignoresSafeArea())
+        .unlessFlag("-xnobg") { $0.background(Theme.background.ignoresSafeArea()) }
         .overlay {
             if model.budgets.isEmpty {
                 ContentUnavailableView("Bütçe yok", systemImage: "chart.pie",
@@ -75,8 +75,11 @@ struct BudgetsTabView: View {
                     .allowsHitTesting(false)
             }
         }
-        .refreshable { await model.refresh() }
+        .unlessFlag("-xnorefresh") { $0.refreshable { await model.refresh() } }
         .navigationTitle("Bütçe")
+        #if DEBUG
+        .navigationBarTitleDisplayMode(DebugFlags.has("-xinline") ? .inline : .automatic)
+        #endif
         .sheet(isPresented: $newBudget) { BudgetFormView(editing: nil) }
         .onAppear {
             #if DEBUG
@@ -96,7 +99,7 @@ struct BudgetsTabView: View {
                         guard back else { break }
                         try? await Task.sleep(for: .seconds(1.5))
                         // Telefondaki geri düğmesi gibi UIKit üzerinden (yoksa yoldan)
-                        if DebugNav.popVisible() {
+                        if !DebugFlags.has("-xpath"), DebugNav.popVisible() {
                             print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) geri \(i) (UIKit)")
                         } else {
                             print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) geri \(i) (yol)")
@@ -409,11 +412,13 @@ struct BudgetDetailView: View {
         let txs = self.txs
         let state = Calc.enrichBudget(budget, model.reportTransactions, month, categories: model.categories, fx: model.fx)
         TransactionList(transactions: txs, editing: $editing, pendingDelete: $pendingDelete)
-            .safeAreaInset(edge: .top) {
-                BudgetProgressRow(state: state)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
-                    .background(.bar)
+            .unlessFlag("-xnodetailinset") {
+                $0.safeAreaInset(edge: .top) {
+                    BudgetProgressRow(state: state)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .background(.bar)
+                }
             }
             .overlay {
                 if txs.isEmpty { ContentUnavailableView("Bu ay harcama yok", systemImage: "tray") }

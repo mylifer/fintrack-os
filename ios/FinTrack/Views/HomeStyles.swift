@@ -146,8 +146,20 @@ struct OldRevealOnScroll: ViewModifier {
 
 enum DebugFlags {
     static let oldCode = ProcessInfo.processInfo.arguments.contains("-oldcode")
+    static func has(_ f: String) -> Bool { ProcessInfo.processInfo.arguments.contains(f) }
 }
 #endif
+
+extension View {
+    /// Simülatör karşılaştırma denemesi: `flag` verilmişse değişiklik uygulanmaz (yayında hep uygulanır)
+    @ViewBuilder func unlessFlag<V: View>(_ flag: String, _ f: (Self) -> V) -> some View {
+        #if DEBUG
+        if DebugFlags.has(flag) { self } else { f(self) }
+        #else
+        f(self)
+        #endif
+    }
+}
 
 extension View {
     /// Ana sayfa kartı: dolgu, çerçevesiz, büyük yuvarlak köşe

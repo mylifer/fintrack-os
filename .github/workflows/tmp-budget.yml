@@ -38,16 +38,16 @@ jobs:
           xcrun simctl install "$udid" build/Build/Products/Debug-iphonesimulator/FinTrack.app
           data=$(xcrun simctl get_app_container "$udid" com.mylifer.fintrack data)
           mkdir -p shots
-          for v in "-oldcode -smallstack" "-smallstack" "-oldcode" ""; do
+          for v in "" "-xpath" "-xnorefresh" "-xinline" "-xnodetailinset" "-xnobg" "-xnotoolbar" "-xnorefresh -xinline"; do
             xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
             rm -f "$data/Documents/son-cokme.txt" "$data/Documents/son-donma.txt" "$data/Documents/onceki-donma.txt"
             n0=$(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | wc -l)
             echo "################ DENEME: [$v]"
-            to 40 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo $v -tab budgets -budgetdetail -budgetback > out.txt 2>&1 || true
+            to 30 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo $v -tab budgets -budgetdetail -budgetback > out.txt 2>&1 || true
             grep -a "DEBUGNAV\|DEBUGSTACK" out.txt || true
             echo "--- çalışıyor mu: $(xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep -c mylifer)"
-            echo "--- donma kaydı:"; head -c 7000 "$data/Documents/son-donma.txt" 2>/dev/null || echo yok
-            echo "--- çökme kaydı:"; head -c 7000 "$data/Documents/son-cokme.txt" 2>/dev/null || echo yok
+            echo "--- donma kaydı:"; head -c 2500 "$data/Documents/son-donma.txt" 2>/dev/null || echo yok
+            echo "--- çökme kaydı:"; head -c 2500 "$data/Documents/son-cokme.txt" 2>/dev/null || echo yok
             xcrun simctl io "$udid" screenshot "shots/son$(echo $v | tr -d ' -').png" >/dev/null 2>&1 || true
             sleep 3
             echo "--- yeni sistem raporu: $n0 → $(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | wc -l)"

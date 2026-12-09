@@ -138,7 +138,7 @@ private struct TabStack<Root: View>: View, Equatable {
         // gövde yolun içeriğini okumaz. Aynı yol yeniden yazılmaz (TabPath).
         @Bindable var stack = router.stacks[tab]!
         NavigationStack(path: $stack.path) {
-            root().pageEntrance().mainToolbar(home: tab == .home).appDestinations()
+            root().pageEntrance().unlessFlag("-xnotoolbar") { $0.mainToolbar(home: tab == .home) }.appDestinations()
         }
     }
 }
