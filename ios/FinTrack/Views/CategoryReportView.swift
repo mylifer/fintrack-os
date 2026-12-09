@@ -85,7 +85,7 @@ struct CategoryReportView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Kategori raporu")
+        .navigationTitle("Raporlar")
         .navigationBarTitleDisplayMode(.inline)
     }
 

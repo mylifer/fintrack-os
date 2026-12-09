@@ -129,9 +129,9 @@ struct PaymentsView: View {
         let carryTry = Money.sum(carry) { model.fx.toBaseTry($0.remaining, $0.target.currency) }
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                StatBox(label: "Toplam", value: Fmt.currency(s.totalTry))
-                StatBox(label: "Ödenen", value: Fmt.currency(s.paidTry), color: Theme.income)
-                StatBox(label: "Kalan", value: Fmt.currency(s.remainingTry))
+                StatBox(label: "Toplam", value: Fmt.currency(s.totalTry), raw: s.totalTry)
+                StatBox(label: "Ödenen", value: Fmt.currency(s.paidTry), color: Theme.income, raw: s.paidTry)
+                StatBox(label: "Kalan", value: Fmt.currency(s.remainingTry), raw: s.remainingTry)
             }
             VStack(alignment: .leading, spacing: 4) {
                 if s.overdueCount + carryOverdue > 0 {

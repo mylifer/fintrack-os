@@ -314,8 +314,9 @@ struct DebtsPage: View {
             if !openOwe.isEmpty || !openOwed.isEmpty {
                 Section {
                     HStack(spacing: 8) {
-                        StatBox(label: "Borcum", value: Fmt.currency(Calc.debtBurden(model.debts)), color: Theme.expense)
-                        StatBox(label: "Alacağım", value: Fmt.currency(Money.sum(openOwed) { $0.remaining }), color: Theme.income)
+                        StatBox(label: "Borcum", value: Fmt.currency(Calc.debtBurden(model.debts)), color: Theme.expense, raw: Calc.debtBurden(model.debts))
+                        StatBox(label: "Alacağım", value: Fmt.currency(Money.sum(openOwed) { $0.remaining }), color: Theme.income,
+                                raw: Money.sum(openOwed) { $0.remaining })
                     }
                 }
                 .listRowBackground(Color.clear)

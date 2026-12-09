@@ -60,7 +60,7 @@ final class PerfProbe: NSObject {
                 await measure("tur\(round) ana sayfa", 1000) { router.tab = .home }
             }
             for round in 1...2 {
-                for p in [MenuPage.payments, .accounts, .reports, .monthly] {
+                for p in [MenuPage.payments, .accounts, .monthly] {
                     await measure("tur\(round) aç \(p.rawValue)") { router.openPage(p) }
                     await measure("tur\(round) geri \(p.rawValue)", 1000) {
                         if (router.stacks[router.tab]?.count ?? 0) > 0 { router.stacks[router.tab]?.path.removeLast() }
@@ -73,7 +73,7 @@ final class PerfProbe: NSObject {
             log("bitti")
             exit(0)
         }
-        let order: [MainTabView.Tab] = [.transactions, .budgets, .investments, .home]
+        let order: [MainTabView.Tab] = [.transactions, .reports, .investments, .budgets, .home]
         for round in 1...3 {
             for t in order {
                 maxGap = 0

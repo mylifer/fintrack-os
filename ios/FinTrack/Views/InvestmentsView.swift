@@ -225,10 +225,9 @@ struct InvestmentsView: View {
         let missing = pt?.missing ?? model.holdings.filter { !$0.hasPrice }.count
         return VStack(alignment: .leading, spacing: 12) {
             Text("Portföy değeri").font(.subheadline).foregroundStyle(.secondary)
-            Text(Fmt.currency(value))
+            RollingText(value: value)
                 .font(.system(size: 32, weight: .bold).monospacedDigit())
                 .minimumScaleFactor(0.6).lineLimit(1)
-                .countUp(value)
             HStack(alignment: .top, spacing: 8) {
                 metric("Maliyet", Fmt.currency(cost), .primary)
                 metric(pt == nil ? "Kâr/Zarar" : "Dönem K/Z", Fmt.signed(pnl), pnl >= 0 ? Theme.income : Theme.expense,

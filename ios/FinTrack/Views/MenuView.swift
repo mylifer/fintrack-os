@@ -38,7 +38,7 @@ enum MenuCatalog {
             ]),
             MenuGroup(title: "Analiz", items: [
                 MenuItem(label: "Yatırımlar", icon: "chart.line.uptrend.xyaxis", target: .tab(.investments)),
-                MenuItem(label: "Raporlar", icon: "chart.pie", target: .page(.reports)),
+                MenuItem(label: "Raporlar", icon: "chart.bar.xaxis", target: .tab(.reports)),
                 MenuItem(label: "Aylık Özet", icon: "calendar", target: .page(.monthly)),
                 MenuItem(label: "İstatistikler", icon: "chart.bar.xaxis", target: .page(.statistics)),
                 MenuItem(label: "Tahmin", icon: "waveform.path.ecg", target: .page(.forecast)),
