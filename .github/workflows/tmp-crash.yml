@@ -1,0 +1,58 @@
+# GEÇİCİ: TestFlight çökme kayıtlarını çek ve sembolle (iş bitince silinir)
+name: tmp-crash
+on:
+  push:
+    paths: ['.github/workflows/tmp-crash.yml']
+jobs:
+  crash:
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || 'Y7F9B35NG9' }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || '37a1b1f7-275d-4d21-8d52-f9ea2d6a9e78' }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dsym-build-35
+          run-id: 48227661013
+          github-token: ${{ github.token }}
+          path: dsym
+      - name: Çökme kayıtları
+        run: |
+          key="$RUNNER_TEMP/k.p8"
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$' > "$key"
+          export ASC_KEY_PATH="$key" ASC_KEY_ID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]') ASC_ISSUER_ID=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          pip install -q 'pyjwt[crypto]'
+          dwarf=$(find dsym -path '*FinTrack.app.dSYM/Contents/Resources/DWARF/*' -type f | head -1); echo "DWARF: $dwarf"
+          export DWARF="$dwarf"
+          python3 - <<'PY'
+          import json, os, re, subprocess, time, urllib.request, urllib.error, jwt
+          API = "https://api.appstoreconnect.apple.com/v1"
+          def tok():
+              now = int(time.time())
+              return jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 900, "aud": "appstoreconnect-v1"},
+                                open(os.environ["ASC_KEY_PATH"]).read(), algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
+          def get(path):
+              req = urllib.request.Request(API + path, headers={"Authorization": "Bearer " + tok()})
+              try:
+                  with urllib.request.urlopen(req) as r: return json.loads(r.read())
+              except urllib.error.HTTPError as e:
+                  print("HTTP", e.code, path, e.read()[:400]); return {}
+          app = get("/apps?filter[bundleId]=com.mylifer.fintrack&limit=1")["data"][0]["id"]
+          subs = get(f"/apps/{app}/betaFeedbackCrashSubmissions?sort=-createdDate&limit=5&include=build")
+          print("gönderim sayısı", len(subs.get("data", [])))
+          for s in subs.get("data", [])[:3]:
+              a = s["attributes"]
+              print("==", a.get("createdDate"), a.get("buildBundleId"), a.get("deviceModel"), a.get("osVersion"), "yorum:", a.get("comment"))
+              log = get(f"/betaFeedbackCrashSubmissions/{s['id']}/crashLog").get("data", {}).get("attributes", {}).get("logText", "")
+              lines = log.splitlines()
+              out = []
+              for l in lines[:160]:
+                  m = re.search(r"FinTrack\s+0x[0-9a-f]+\s+(?:0x[0-9a-f]+\s*\+\s*)?(?:FinTrack\s*\+\s*)?(\d+)\s*$", l)
+                  if m and os.environ.get("DWARF"):
+                      addr = hex(0x100000000 + int(m.group(1)))
+                      sym = subprocess.run(["llvm-symbolizer", "--obj=" + os.environ["DWARF"], addr], capture_output=True, text=True).stdout.strip().replace("\n", " @ ")
+                      l = l + "   ==> " + sym
+                  out.append(l)
+              print("\n".join(out))
+          PY
