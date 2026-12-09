@@ -111,6 +111,15 @@ jobs:
           echo "=== DONMA KAYDI DENEMESİ"; head -c 5000 "$data/Documents/son-donma.txt" 2>/dev/null || echo "kayıt yok"
           xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
           rm -f "$data/Documents/son-donma.txt" "$data/Documents/onceki-donma.txt"
+          # Bütçe detayına gir–geri dön (4 kez): çökerse sistemin çökme raporu özetlenir
+          before=$(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | wc -l)
+          xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
+          to 40 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo -tab budgets -budgetdetail -budgetback 2>&1 | grep -a "DEBUGNAV" || true
+          echo "=== GERİ DÖNÜŞ DENEMESİ: süreç $(xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep -c fintrack) · rapor $before → $(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | wc -l)"
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*FinTrack* 2>/dev/null | head -2); do
+            echo "=== RAPOR $f"
+            python3 scripts/ips-summary.py "$f" || head -c 8000 "$f"
+          done
           # Büyük veriyle bütçe detayı: donarsa bekçinin kaydı günlüğe
           to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo -stress -tab budgets -budgetdetail >/dev/null || true
           sleep 25

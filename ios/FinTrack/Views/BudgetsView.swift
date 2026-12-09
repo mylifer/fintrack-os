@@ -10,6 +10,9 @@ struct BudgetsTabView: View {
     @Environment(Router.self) private var router
     @State private var month = MonthYear.current()
     @State private var newBudget = false
+    #if DEBUG
+    nonisolated(unsafe) private static var debugRan = false
+    #endif
 
     var body: some View {
         let states = model.budgetStates(month)
@@ -64,13 +67,26 @@ struct BudgetsTabView: View {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-newbudget") { newBudget = true }
             // `-budgetdetail`: açılıştan sonra "Yemek" (yoksa ilk) bütçenin detayına gir
-            if ProcessInfo.processInfo.arguments.contains("-budgetdetail"), router.depth == 0 {
+            // `-budgetback`: ayrıca geri dön; 4 kez gir–çık (geri dönüşte çökme denemesi)
+            if ProcessInfo.processInfo.arguments.contains("-budgetdetail"), router.depth == 0, !Self.debugRan {
+                Self.debugRan = true
+                let back = ProcessInfo.processInfo.arguments.contains("-budgetback")
                 Task {
                     try? await Task.sleep(for: .seconds(2.5))
                     let s = model.budgetStates(month)
-                    if let b = (s.first { Calc.budgetLabel($0.budget, model.categories).label == "Yemek" } ?? s.first)?.budget {
+                    guard let b = (s.first { Calc.budgetLabel($0.budget, model.categories).label == "Yemek" } ?? s.first)?.budget else { return }
+                    for i in 0..<(back ? 4 : 1) {
+                        print("DEBUGNAV gir \(i)")
                         router.push(BudgetRoute(budget: b, month: month))
+                        guard back else { break }
+                        try? await Task.sleep(for: .seconds(1.5))
+                        print("DEBUGNAV geri \(i)")
+                        var p = router.stacks[.budgets]!.path
+                        if !p.isEmpty { p.removeLast() }
+                        router.stacks[.budgets]!.path = p
+                        try? await Task.sleep(for: .seconds(1.5))
                     }
+                    print("DEBUGNAV bitti")
                 }
             }
             #endif
