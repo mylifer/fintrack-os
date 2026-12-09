@@ -89,7 +89,7 @@ jobs:
 
       - name: Çökme ve donma kaydı denemesi
         working-directory: ios
-        timeout-minutes: 4
+        timeout-minutes: 8
         continue-on-error: true
         run: |
           to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
@@ -111,6 +111,33 @@ jobs:
           echo "=== DONMA KAYDI DENEMESİ"; head -c 5000 "$data/Documents/son-donma.txt" 2>/dev/null || echo "kayıt yok"
           xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
           rm -f "$data/Documents/son-donma.txt" "$data/Documents/onceki-donma.txt"
+          # Bütçe detayına gir–geri dön (4 kez): çökerse sistemin çökme raporu özetlenir
+          before=$(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | wc -l)
+          xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
+          # Yığın taşması kaydı denemesi: sonsuz özyineleme, ayrı yığındaki işleyici yazmalı
+          xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
+          to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo -stacktest >/dev/null || true
+          sleep 6
+          echo "=== YIĞIN TAŞMASI KAYDI DENEMESİ"; head -c 3000 "$data/Documents/son-cokme.txt" 2>/dev/null || echo "kayıt yok"
+          rm -f "$data/Documents/son-cokme.txt"
+          # Geri dönüş: telefondaki gibi 1 MB ana yığınla (-smallstack), UIKit geri düğmesi yoluyla
+          # (Büyük başlıklı sayfaya geri dönüşte iOS 26 gezinme çubuğu döngüsü: 4 turdan
+          # biri bile takılırsa "TAKILDI" yazar ve donma kaydının başı günlüğe düşer)
+          for extra in "" "-stress"; do
+            xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
+            rm -f "$data/Documents/son-donma.txt" "$data/Documents/onceki-donma.txt"
+            to 60 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo $extra -smallstack -tab budgets -budgetdetail -budgetback > nav.txt 2>&1 || true
+            grep -a "DEBUGNAV\|DEBUGSTACK" nav.txt || true
+            if grep -aq "DEBUGNAV.*bitti" nav.txt; then r="TAMAM (4/4)"; else r="TAKILDI"; fi
+            echo "=== GERİ DÖNÜŞ DENEMESİ $extra: $r · rapor $before → $(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | wc -l)"
+            echo "--- donma kaydı:"; head -c 2500 "$data/Documents/son-donma.txt" 2>/dev/null || echo "yok"
+            echo "--- uygulamanın çökme kaydı:"; head -c 6000 "$data/Documents/son-cokme.txt" 2>/dev/null || echo "kayıt yok"
+            rm -f "$data/Documents/son-cokme.txt"
+          done
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*FinTrack* 2>/dev/null | head -2); do
+            echo "=== RAPOR $f"
+            python3 scripts/ips-summary.py "$f" || head -c 8000 "$f"
+          done
           # Büyük veriyle bütçe detayı: donarsa bekçinin kaydı günlüğe
           to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo -stress -tab budgets -budgetdetail >/dev/null || true
           sleep 25

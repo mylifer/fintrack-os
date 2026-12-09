@@ -703,12 +703,12 @@ struct Ring: View {
                 .stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.spring(response: 1, dampingFraction: 0.8).delay(0.2), value: shown)
-            Text("%\(Int((fraction * 100).rounded()))")
+            Text("%\((fraction * 100).rounded().safeInt)")
                 .font(.caption.weight(.bold).monospacedDigit())
         }
         .onAppear { shown = true }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Bütçenin yüzde \(Int((fraction * 100).rounded())) kullanıldı")
+        .accessibilityLabel("Bütçenin yüzde \((fraction * 100).rounded().safeInt) kullanıldı")
     }
 }
 

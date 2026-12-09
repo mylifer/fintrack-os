@@ -242,10 +242,18 @@ struct InvestmentAssetRoute: Hashable {
     var asset: String
 }
 
-/// Bütçe detayı hangi ayın harcamasını göstersin
+/// Bütçe detayı hangi ayın harcamasını göstersin. Kimlik yalnız bütçe kimliği ve
+/// ay: gezinme yolu her yazılışta karşılaştırılıyor, bütçenin ham satırını (raw)
+/// karşılaştırmaya gerek yok.
 struct BudgetRoute: Hashable {
     var budget: Budget
     var month: MonthYear
+
+    static func == (a: Self, b: Self) -> Bool { a.budget.id == b.budget.id && a.month == b.month }
+    func hash(into h: inout Hasher) {
+        h.combine(budget.id)
+        h.combine(month)
+    }
 }
 
 /// Üst çubukta çalışma alanı seçici (birden çok alan varsa).

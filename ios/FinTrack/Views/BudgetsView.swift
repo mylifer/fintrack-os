@@ -10,6 +10,9 @@ struct BudgetsTabView: View {
     @Environment(Router.self) private var router
     @State private var month = MonthYear.current()
     @State private var newBudget = false
+    #if DEBUG
+    nonisolated(unsafe) private static var debugRan = false
+    #endif
 
     var body: some View {
         let states = model.budgetStates(month)
@@ -64,19 +67,59 @@ struct BudgetsTabView: View {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-newbudget") { newBudget = true }
             // `-budgetdetail`: açılıştan sonra "Yemek" (yoksa ilk) bütçenin detayına gir
-            if ProcessInfo.processInfo.arguments.contains("-budgetdetail"), router.depth == 0 {
+            // `-budgetback`: ayrıca geri dön; 4 kez gir–çık (geri dönüşte çökme denemesi)
+            if ProcessInfo.processInfo.arguments.contains("-budgetdetail"), router.depth == 0, !Self.debugRan {
+                Self.debugRan = true
+                let back = ProcessInfo.processInfo.arguments.contains("-budgetback")
                 Task {
                     try? await Task.sleep(for: .seconds(2.5))
                     let s = model.budgetStates(month)
-                    if let b = (s.first { Calc.budgetLabel($0.budget, model.categories).label == "Yemek" } ?? s.first)?.budget {
+                    guard let b = (s.first { Calc.budgetLabel($0.budget, model.categories).label == "Yemek" } ?? s.first)?.budget else { return }
+                    for i in 0..<(back ? 4 : 1) {
+                        print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) gir \(i)")
                         router.push(BudgetRoute(budget: b, month: month))
+                        guard back else { break }
+                        try? await Task.sleep(for: .seconds(1.5))
+                        // Telefondaki geri düğmesi gibi UIKit üzerinden (bulunamazsa yoldan)
+                        if DebugNav.popVisible() {
+                            print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) geri \(i) (UIKit)")
+                        } else {
+                            print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) geri \(i) (yol)")
+                            var p = router.stacks[.budgets]!.path
+                            if !p.isEmpty { p.removeLast() }
+                            router.stacks[.budgets]!.path = p
+                        }
+                        try? await Task.sleep(for: .seconds(1.5))
                     }
+                    print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) bitti")
                 }
             }
             #endif
         }
     }
 }
+
+#if DEBUG
+/// Simülatör denemesi: görünen gezinme yığınını geri düğmesi gibi bir sayfa geri alır
+@MainActor enum DebugNav {
+    static func popVisible() -> Bool {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let ws = scene as? UIWindowScene else { continue }
+            for w in ws.windows {
+                if let nav = find(w.rootViewController) { nav.popViewController(animated: true); return true }
+            }
+        }
+        return false
+    }
+
+    private static func find(_ vc: UIViewController?) -> UINavigationController? {
+        guard let vc else { return nil }
+        if let n = vc as? UINavigationController, n.viewControllers.count > 1, n.view.window != nil { return n }
+        for c in vc.children { if let f = find(c) { return f } }
+        return find(vc.presentedViewController)
+    }
+}
+#endif
 
 /// Halka ve çubuk renkleri (web RING): yeşil, %80+ turuncu, aşımda kırmızı.
 enum BudgetColors {
@@ -215,7 +258,7 @@ struct BudgetRing: View {
                         .trim(from: 0, to: filled || reduceMotion ? CGFloat(min(max(pct, 0), 100)) / 100 : 0)
                         .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    RollingText(value: Double(pct), format: { "%\(Int($0.rounded()))" }, alignment: .center)
+                    RollingText(value: Double(pct), format: { "%\($0.rounded().safeInt)" }, alignment: .center)
                         .font(.system(size: 13, weight: .bold).monospacedDigit())
                         .minimumScaleFactor(0.7)
                 }
@@ -325,6 +368,7 @@ struct BudgetDetailView: View {
 
     var body: some View {
         let budget = current
+        let txs = self.txs
         let state = Calc.enrichBudget(budget, model.reportTransactions, month, categories: model.categories, fx: model.fx)
         TransactionList(transactions: txs, editing: $editing, pendingDelete: $pendingDelete)
             .safeAreaInset(edge: .top) {
