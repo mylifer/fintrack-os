@@ -51,8 +51,17 @@ enum CrashCatcher {
         for sig in [SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGFPE] {
             signal(sig, crashHandler)
         }
+        HangWatch.shared.start(header: "FinTrack \(version) (\(build)) · açılış \(date) · iOS \(UIDevice.current.systemVersion)\n")
         #if DEBUG
         // `-crashtest`: CI'da kaydın yazıldığını doğrulamak için kasıtlı çökme
+        // `-hangtest`: ana akışı sonsuza dek kilitle (donma kaydı denemesi)
+        if ProcessInfo.processInfo.arguments.contains("-hangtest") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                var x = 0
+                while ProcessInfo.processInfo.arguments.count > 0 { x &+= 1 }
+                print(x)
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("-crashtest") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                 let empty: [Int] = []
@@ -72,28 +81,39 @@ enum CrashCatcher {
 /// Ayarlar → Destek: son çökmenin kaydı (varsa)
 struct CrashLogSection: View {
     @State private var report = CrashCatcher.lastReport()
-    @State private var copied = false
+    @State private var hang = HangWatch.lastReport()
+    @State private var copied: String?
 
     var body: some View {
         Section {
             if let report {
-                Button {
-                    UIPasteboard.general.string = report
-                    copied = true
-                } label: {
-                    Label(copied ? "Çökme kaydı kopyalandı" : "Son çökme kaydını kopyala",
-                          systemImage: copied ? "checkmark" : "exclamationmark.triangle")
-                }
-                Button("Kaydı sil", role: .destructive) {
+                copyButton("Son çökme kaydını kopyala", "exclamationmark.triangle", report)
+            }
+            if let hang {
+                copyButton("Son donma kaydını kopyala", "hourglass", hang)
+            }
+            if report != nil || hang != nil {
+                Button("Kayıtları sil", role: .destructive) {
                     CrashCatcher.clear()
-                    self.report = nil
+                    HangWatch.clear()
+                    report = nil
+                    hang = nil
                 }
             } else {
                 Label("Çökme kaydı yok", systemImage: "checkmark.shield")
                     .foregroundStyle(.secondary)
             }
         } footer: {
-            Text("Uygulama çökerse nerede çöktüğü buraya yazılır. Kopyalayıp sohbete yapıştırırsan sebebini bulabilirim. İşlem bilgisi içermez.")
+            Text("Uygulama çökerse ya da donup kapanırsa nerede olduğu buraya yazılır. Kopyalayıp sohbete yapıştırırsan sebebini bulabilirim. İşlem bilgisi içermez.")
+        }
+    }
+
+    private func copyButton(_ title: String, _ icon: String, _ text: String) -> some View {
+        Button {
+            UIPasteboard.general.string = text
+            copied = title
+        } label: {
+            Label(copied == title ? "Kopyalandı" : title, systemImage: copied == title ? "checkmark" : icon)
         }
     }
 }
