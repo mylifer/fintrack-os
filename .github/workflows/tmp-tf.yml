@@ -1,0 +1,43 @@
+# GEÇİCİ: TestFlight sürüm işleme durumunu oku (iş bitince silinir)
+name: tmp-tf
+on:
+  push:
+    paths: ['.github/workflows/tmp-tf.yml']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || 'Y7F9B35NG9' }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || '37a1b1f7-275d-4d21-8d52-f9ea2d6a9e78' }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - name: Sürümler
+        run: |
+          key="$RUNNER_TEMP/k.p8"
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$' > "$key"
+          export ASC_KEY_PATH="$key" ASC_KEY_ID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]') ASC_ISSUER_ID=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          pip install -q 'pyjwt[crypto]'
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.error, jwt
+          API = "https://api.appstoreconnect.apple.com/v1"
+          def tok():
+              now = int(time.time())
+              return jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 900, "aud": "appstoreconnect-v1"},
+                                open(os.environ["ASC_KEY_PATH"]).read(), algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
+          def get(path):
+              req = urllib.request.Request(API + path, headers={"Authorization": "Bearer " + tok()})
+              try:
+                  with urllib.request.urlopen(req) as r: return json.loads(r.read())
+              except urllib.error.HTTPError as e:
+                  print("HTTP", e.code, path, e.read()[:600]); return {}
+          app = get("/apps?filter[bundleId]=com.mylifer.fintrack&limit=1")["data"][0]["id"]
+          b = get(f"/builds?filter[app]={app}&sort=-uploadedDate&limit=4&include=buildBetaDetail")
+          det = {d["id"]: d["attributes"] for d in b.get("included", []) if d["type"] == "buildBetaDetails"}
+          for x in b.get("data", []):
+              a = x["attributes"]
+              bd = x.get("relationships", {}).get("buildBetaDetail", {}).get("data") or {}
+              d = det.get(bd.get("id"), {})
+              print("SÜRÜM", a.get("version"), "yüklendi", a.get("uploadedDate"), "işleme", a.get("processingState"),
+                    "süresi dolmuş", a.get("expired"), "şifreleme", a.get("usesNonExemptEncryption"),
+                    "iç test", d.get("internalBuildState"), "dış test", d.get("externalBuildState"))
+          PY
