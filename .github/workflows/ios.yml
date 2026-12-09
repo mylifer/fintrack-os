@@ -111,6 +111,12 @@ jobs:
           echo "=== DONMA KAYDI DENEMESİ"; head -c 5000 "$data/Documents/son-donma.txt" 2>/dev/null || echo "kayıt yok"
           xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
           rm -f "$data/Documents/son-donma.txt" "$data/Documents/onceki-donma.txt"
+          # Büyük veriyle bütçe detayı: donarsa bekçinin kaydı günlüğe
+          to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo -stress -tab budgets -budgetdetail >/dev/null || true
+          sleep 25
+          echo "=== BÜYÜK VERİ BÜTÇE DETAYI"; head -c 6000 "$data/Documents/son-donma.txt" 2>/dev/null || echo "donma yok"
+          xcrun simctl io "$udid" screenshot shots/03f-butce-detay-stres.png >/dev/null 2>&1 || true
+          xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
 
       - name: Sekme geçiş ölçümü
         working-directory: ios
