@@ -51,8 +51,6 @@ final class Router {
     /// Her sekmenin kendi gezinme yolu — çekmeceden açılan sayfa bulunulan sekmenin üstüne gelir
     let stacks: [MainTabView.Tab: TabPath] = Dictionary(
         uniqueKeysWithValues: MainTabView.Tab.allCases.map { ($0, TabPath()) })
-    /// Menü sekmesine dokununca sekme çubuğunun seçimi yeniden eşitlensin diye artar
-    var tabNudge = 0
     /// Çekmecede vurgulanan sayfa (sekme kökündeyken nil)
     private(set) var activePage: MenuPage?
     /// Menü aramasından "İşlemlerde ara": İşlemler sekmesi bu metinle açılır

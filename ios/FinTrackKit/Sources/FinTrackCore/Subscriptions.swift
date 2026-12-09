@@ -265,6 +265,21 @@ public enum Subscriptions {
         detectBrand(texts)
     }
 
+    /// Tek açıklama için önbellekli `detectBrand`: liste satırları her çizimde sorar,
+    /// tarama bir kez yapılsın (açılışta arka planda ısıtılır).
+    public static func brand(forDescription text: String) -> SubscriptionBrand? {
+        guard !text.isEmpty else { return nil }
+        if let hit = brandCacheLock.withLock({ brandCache[text] }) { return hit }
+        let b = detectBrand([text])
+        brandCacheLock.withLock {
+            if brandCache.count > 6000 { brandCache.removeAll() }
+            brandCache[text] = .some(b)
+        }
+        return b
+    }
+    nonisolated(unsafe) private static var brandCache: [String: SubscriptionBrand?] = [:]
+    private static let brandCacheLock = NSLock()
+
     public static func detectBrand(_ texts: [String?]) -> SubscriptionBrand? {
         let haystacks = texts
             .compactMap { t -> String? in
