@@ -220,19 +220,19 @@ extension View {
     /// sekmeden açılırsa açılsın aynı sayfaya gider.
     func appDestinations() -> some View {
         self
-            .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0).pageEntrance() }
-            .navigationDestination(for: Account.self) { AccountDetailView(account: $0).pageEntrance() }
-            .navigationDestination(for: Debt.self) { DebtDetailView(debt: $0).pageEntrance() }
-            .navigationDestination(for: CardStatementsRoute.self) { CardStatementsView(accountId: $0.accountId).pageEntrance() }
-            .navigationDestination(for: BudgetRoute.self) { BudgetDetailView(budget: $0.budget, month: $0.month).pageEntrance() }
-            .navigationDestination(for: ForecastRoute.self) { _ in ForecastView().pageEntrance() }
-            .navigationDestination(for: CategoryReportRoute.self) { _ in CategoryReportView().pageEntrance() }
-            .navigationDestination(for: CategoryTxRoute.self) { CategoryTransactionsView(route: $0).pageEntrance() }
-            .navigationDestination(for: MonthlySummaryRoute.self) { _ in MonthlySummaryView().pageEntrance() }
-            .navigationDestination(for: TagRoute.self) { TagTransactionsView(route: $0).pageEntrance() }
-            .navigationDestination(for: RecurringTransaction.self) { RecurringDetailView(template: $0).pageEntrance() }
-            .navigationDestination(for: SubscriptionKey.self) { SubscriptionDetailView(key: $0.key).pageEntrance() }
-            .navigationDestination(for: InvestmentAssetRoute.self) { InvestmentDetailView(asset: $0.asset).pageEntrance() }
+            .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0).pageAppear() }
+            .navigationDestination(for: Account.self) { AccountDetailView(account: $0).pageAppear() }
+            .navigationDestination(for: Debt.self) { DebtDetailView(debt: $0).pageAppear() }
+            .navigationDestination(for: CardStatementsRoute.self) { CardStatementsView(accountId: $0.accountId).pageAppear() }
+            .navigationDestination(for: BudgetRoute.self) { BudgetDetailView(budget: $0.budget, month: $0.month).pageAppear() }
+            .navigationDestination(for: ForecastRoute.self) { _ in ForecastView().pageAppear() }
+            .navigationDestination(for: CategoryReportRoute.self) { _ in CategoryReportView().pageAppear() }
+            .navigationDestination(for: CategoryTxRoute.self) { CategoryTransactionsView(route: $0).pageAppear() }
+            .navigationDestination(for: MonthlySummaryRoute.self) { _ in MonthlySummaryView().pageAppear() }
+            .navigationDestination(for: TagRoute.self) { TagTransactionsView(route: $0).pageAppear() }
+            .navigationDestination(for: RecurringTransaction.self) { RecurringDetailView(template: $0).pageAppear() }
+            .navigationDestination(for: SubscriptionKey.self) { SubscriptionDetailView(key: $0.key).pageAppear() }
+            .navigationDestination(for: InvestmentAssetRoute.self) { InvestmentDetailView(asset: $0.asset).pageAppear() }
     }
 }
 

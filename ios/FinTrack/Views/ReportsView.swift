@@ -172,7 +172,7 @@ struct ReportsView: View {
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Net").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                RollingText(value: flow.net, format: { Fmt.signed($0) })
+                RollingText(value: flow.net, format: { Fmt.signed($0) }, alignment: .leading)
                     .font(.system(size: 36, weight: .bold).monospacedDigit())
                     .foregroundStyle(flow.net >= 0 ? Color.primary : Theme.expense)
                     .lineLimit(1).minimumScaleFactor(0.6)
@@ -197,7 +197,7 @@ struct ReportsView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Tasarruf").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     if let rate {
-                        RollingText(value: rate, format: { "%\(Int($0.rounded()))" })
+                        RollingText(value: rate, format: { "%\(Int($0.rounded()))" }, alignment: .leading)
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                     } else {
                         Text("—").font(.subheadline.weight(.semibold))
@@ -217,7 +217,7 @@ struct ReportsView: View {
     private func mini(_ label: String, _ value: Double, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            RollingText(value: value)
+            RollingText(value: value, alignment: .leading)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.6)

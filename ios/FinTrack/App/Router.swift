@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 import FinTrackCore
 
 /// Menü'deki ("Tüm Sayfalar") sekme dışı sayfalar. Web `sidebar/nav.ts` grupları.
@@ -18,7 +19,7 @@ final class TabPath {
     private var stored = NavigationPath()
     var path: NavigationPath {
         get { stored }
-        set { if stored != newValue { stored = newValue } }
+        set { if stored != newValue { stored = newValue; PageClock.appearedAt = CACurrentMediaTime() } }
     }
     var count: Int { stored.count }
 }
@@ -35,7 +36,10 @@ final class Router {
     /// Tek örnek: App Intent'ler (Siri / Kestirmeler) de buradan yönlendirir.
     static let shared = Router()
 
-    var tab: MainTabView.Tab = Router.debugTab ?? .home
+    var tab: MainTabView.Tab = Router.debugTab ?? .home {
+        didSet { PageClock.appearedAt = CACurrentMediaTime() }
+    }
+
     var quickAdd = Router.debugFlag("-quickadd") {
         didSet { if !quickAdd { quickAddTemplate = nil; quickAddType = nil } }
     }

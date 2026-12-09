@@ -169,7 +169,7 @@ struct BudgetSummaryCard: View {
     private func mini(_ label: String, _ value: Double) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            RollingText(value: value)
+            RollingText(value: value, alignment: .leading)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
@@ -215,7 +215,7 @@ struct BudgetRing: View {
                         .trim(from: 0, to: filled || reduceMotion ? CGFloat(min(max(pct, 0), 100)) / 100 : 0)
                         .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    RollingText(value: Double(pct), format: { "%\(Int($0.rounded()))" })
+                    RollingText(value: Double(pct), format: { "%\(Int($0.rounded()))" }, alignment: .center)
                         .font(.system(size: 13, weight: .bold).monospacedDigit())
                         .minimumScaleFactor(0.7)
                 }

@@ -357,7 +357,7 @@ struct RollingAmount: View {
     var font: Font
 
     var body: some View {
-        RollingText(value: value).font(font.monospacedDigit())
+        RollingText(value: value, alignment: .leading).font(font.monospacedDigit())
     }
 }
 
@@ -647,7 +647,7 @@ struct WidgetHome: View {
     private var spendTile: some View {
         let flow = model.derived?.monthFlow ?? Calc.monthlyFlow(model.reportTransactions, MonthYear.current(), fx: model.fx)
         return tile("Bu ay harcama", "creditcard.fill", action: { router.openPage(.monthly) }) {
-            RollingText(value: flow.expense)
+            RollingText(value: flow.expense, alignment: .leading)
                 .font(.title3.bold().monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
             if spark.count > 1 { Sparkline(values: spark).frame(height: 40) }
         }
@@ -660,7 +660,7 @@ struct WidgetHome: View {
                 Text("Portföy boş").font(.headline)
                 Text("Yatırımlar'dan ekle").font(.caption).foregroundStyle(.secondary)
             } else {
-                RollingText(value: model.investValue)
+                RollingText(value: model.investValue, alignment: .leading)
                     .font(.title3.bold().monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
                 Text("\(Fmt.signed(day)) bugün").font(.caption.monospacedDigit())
                     .foregroundStyle(day >= 0 ? Theme.income : Theme.expense)

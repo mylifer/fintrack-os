@@ -63,7 +63,7 @@ struct StatBox: View {
             Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
             Group {
                 if let raw {
-                    RollingText(value: raw, format: { signed ? Fmt.signed($0) : Fmt.currency($0) })
+                    RollingText(value: raw, format: { signed ? Fmt.signed($0) : Fmt.currency($0) }, alignment: .leading)
                 } else {
                     Text(value)
                 }
