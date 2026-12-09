@@ -19,6 +19,19 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**iOS hız sorunu çözüldü (9 Ara 2026, #204–#207)** — Kullanıcı "takılma yok"
+dedi. Asıl sebep telefondaki performans raporundan bulundu: SwiftUI işlem
+dizilerini eleman eleman karşılaştırıyor, `Transaction` eşitliği ham JSON
+sözlüğünü alan alan tarıyordu (ilk İşlemler geçişi ~400 ms). Artık ham satırın
+parmak izi bir kez hesaplanıyor (`Transaction.rawStamp`); ilk geçiş 137 ms,
+diğerleri 16–35 ms. Simülatör/demo veride görünmüyordu. Ayrıca: açılışta sekmeler
+örtü altında önceden kuruluyor (`MainTabView.prewarm`), logolar arka planda
+yükleniyor. **Ayarlar → Destek → Performans kaydı** gerçek cihazda geçiş süresi ve
+donma yığınlarını toplar; adresler TestFlight iş akışının sakladığı
+`dsym-build-<n>` (n = sürüm − 100) ile çözülür. Artefakt buradan indirilemiyor
+(proxy); geçici bir `ubuntu` iş akışında `actions/download-artifact` +
+`llvm-symbolizer` ile çözüldü, adres + 0x100000000.
+
 **iOS alt sekmeler ve gezinme (8 Ara 2026)** — Alt sekmeler: Ana Sayfa, İşlemler,
 Bütçe, Yatırımlar, Menü. Ödeme Takibi Menü'de (`MenuPage.payments`); bekleyen
 ödeme rozeti Menü sekmesinde. Her sekmenin yolu `Router.stacks[tab]` (TabPath)
