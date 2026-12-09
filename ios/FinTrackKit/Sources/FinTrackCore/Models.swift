@@ -281,7 +281,11 @@ public struct CategorySplit: Hashable, Sendable {
 
 public struct Transaction: SyncRecord, Hashable {
     public static let table = "transactions"
-    public var raw: JSONObject
+    public var raw: JSONObject { didSet { rawStamp = Self.stamp(raw) } }
+    /// Ham satırın parmak izi: eşitlik ham sözlüğü her seferinde alan alan karşılaştırmasın.
+    /// SwiftUI ekran girdisi olan işlem dizilerini eleman eleman karşılaştırıyor; ham sözlük
+    /// karşılaştırması telefonda sekme geçişlerini ~300 ms donduruyordu (performans raporu).
+    private var rawStamp: Int
     public let id: String
     public var type: TransactionType
     public var amount: Double
@@ -316,6 +320,7 @@ public struct Transaction: SyncRecord, Hashable {
 
     public init(raw: JSONObject) {
         self.raw = raw
+        rawStamp = Self.stamp(raw)
         id = raw.str("id") ?? ""
         type = TransactionType(rawValue: raw.str("type") ?? "") ?? .expense
         amount = raw.num("amount") ?? 0
@@ -349,6 +354,27 @@ public struct Transaction: SyncRecord, Hashable {
         workspaceTransferId = raw.str("workspaceTransferId")
         familyMemberId = raw.str("familyMemberId")
         recipientId = raw.str("recipientId")
+    }
+
+    private static func stamp(_ raw: JSONObject) -> Int {
+        var h = Hasher()
+        h.combine(raw)
+        return h.finalize()
+    }
+
+    /// Salt okunur alanlar ham satırdan türer (parmak izi kapsar); değişebilen alanlar ayrıca karşılaştırılır.
+    public static func == (a: Transaction, b: Transaction) -> Bool {
+        a.id == b.id && a.rawStamp == b.rawStamp
+            && a.amount == b.amount && a.type == b.type && a.date == b.date
+            && a.accountId == b.accountId && a.toAccountId == b.toAccountId && a.categoryId == b.categoryId
+            && a.description == b.description && a.notes == b.notes && a.amountTry == b.amountTry
+            && a.currency == b.currency && a.approvalStatus == b.approvalStatus
+            && a.approvedAt == b.approvedAt && a.createdAt == b.createdAt
+    }
+
+    public func hash(into h: inout Hasher) {
+        h.combine(id)
+        h.combine(rawStamp)
     }
 
     public func ownedColumns() -> JSONObject {
