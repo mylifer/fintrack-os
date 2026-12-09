@@ -85,6 +85,7 @@ jobs:
             case "$name" in *-koyu) xcrun simctl ui "$udid" appearance dark ;; *) xcrun simctl ui "$udid" appearance light ;; esac
             to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo "$@" >/dev/null || echo "launch zaman aşımı: $name"
             sleep 6
+            case "$name" in *detay*) sleep 3 ;; esac
             to 30 xcrun simctl io "$udid" screenshot "shots/$name.png" >/dev/null 2>&1 && echo "✓ $name"
           }
           grep -v "^#" scripts/screens.txt | while IFS="|" read -r name args; do
@@ -92,7 +93,10 @@ jobs:
             # shellcheck disable=SC2086
             shot "$name" $args
           done
-          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i fintrack | head || true
+          # Çöken ekran varsa çökme kaydının başı günlüğe yazılır
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*FinTrack* 2>/dev/null | head -3); do
+            echo "=== ÇÖKME: $f"; head -c 12000 "$f"; echo
+          done
 
       - name: Sekme geçiş ölçümü
         working-directory: ios

@@ -7,6 +7,7 @@ import FinTrackData
 /// ekrana girerken yaylanarak gelir; sayfaya her dönüşte tutarlar yeniden yuvarlanır.
 struct BudgetsTabView: View {
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
     @State private var month = MonthYear.current()
     @State private var newBudget = false
 
@@ -62,6 +63,16 @@ struct BudgetsTabView: View {
         .onAppear {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-newbudget") { newBudget = true }
+            // `-budgetdetail`: açılıştan sonra "Yemek" (yoksa ilk) bütçenin detayına gir
+            if ProcessInfo.processInfo.arguments.contains("-budgetdetail"), router.depth == 0 {
+                Task {
+                    try? await Task.sleep(for: .seconds(2.5))
+                    let s = model.budgetStates(month)
+                    if let b = (s.first { Calc.budgetLabel($0.budget, model.categories).label == "Yemek" } ?? s.first)?.budget {
+                        router.push(BudgetRoute(budget: b, month: month))
+                    }
+                }
+            }
             #endif
         }
     }

@@ -4,6 +4,7 @@
 02-islemler|-tab transactions
 03-butce|-tab budgets
 03b-raporlar|-tab reports
+03c-butce-detay|-tab budgets -budgetdetail
 04-odemeler|-page payments
 05-menu|-menu
 06-hesaplar|-page accounts
