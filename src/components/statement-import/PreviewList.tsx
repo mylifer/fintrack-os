@@ -11,7 +11,7 @@ import { foldText } from '@/lib/auto-category'
 import { usePeopleStore } from '@/store'
 import type { Category, Person } from '@/types'
 import { optionDisplayOrder, type PlanRow, type RowKind, type RowOption, type RowStatus } from '@/lib/statement-import/classify'
-import { chosenIndex, rowTitle, selectedOption, type RowChoices, type RowEdit } from '@/lib/statement-import/commit'
+import { chosenIndex, rowTitle, selectedOption, sourceName, type RowChoices, type RowEdit } from '@/lib/statement-import/commit'
 import { RefundLinkPicker, refundLinkable, refundLinkSelection } from './RefundLinkPicker'
 
 /* ── Önizleme listesi ────────────────────────────────────────────────────────
@@ -109,6 +109,7 @@ function Amount({ row, quiet, recorded }: { row: PlanRow; quiet?: boolean; recor
 
 const Dot = () => <span className="text-muted-foreground/50">·</span>
 
+
 interface ListProps {
   rows: PlanRow[]
   blockers: string[]
@@ -133,6 +134,20 @@ interface ListProps {
   highlightKey: string | null
   /** Yüklenmiş ekstre: liste ilk yüklemedeki haliyle, verilen kararlarla */
   committed?: boolean
+  /** Toplu düzenleme: seçim modunda satıra dokunmak onu seçer */
+  selecting?: boolean
+  selectedKeys?: ReadonlySet<string>
+  onSelect?: (keys: string[], on: boolean) => void
+  onStartSelecting?: () => void
+}
+
+function SelectBox({ checked, partial }: { checked: boolean; partial?: boolean }) {
+  return (
+    <span aria-hidden="true" className={cn(
+      'inline-flex size-4 flex-shrink-0 items-center justify-center rounded border text-xs leading-none',
+      checked || partial ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/50 bg-background',
+    )}>{checked ? '✓' : partial ? '–' : ''}</span>
+  )
 }
 
 export function PreviewList(props: ListProps) {
@@ -281,7 +296,11 @@ export function PreviewList(props: ListProps) {
 
   /* Geniş ekranda tablo sütunları, telefonda alt alta (yatay kaydırma yok):
      Tarih | Açıklama | Alıcı | Kategori | Karar | Tutar | ⋯ */
-  const COLS = 'md:grid-cols-[52px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)_260px_110px_32px]'
+  const selecting = !!props.selecting
+  const isSelected = (key: string) => !!props.selectedKeys?.has(key)
+  const COLS = selecting
+    ? 'md:grid-cols-[76px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)_260px_110px_32px]'
+    : 'md:grid-cols-[52px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)_260px_110px_32px]'
   const headerRow = (
     <div className={cn('hidden md:grid gap-x-3 px-4 py-2 text-xs font-semibold text-muted-foreground border-b border-border/60', COLS)}>
       <span>Tarih</span><span>Açıklama</span><span>Alıcı</span><span>Kategori</span><span>Karar</span><span className="text-right">Tutar</span><span />
@@ -295,26 +314,41 @@ export function PreviewList(props: ListProps) {
     const selOpt = r.options[selectedOption(r, choices) ?? -1]
     const linking = refundLinkable(r, selOpt)
     const opts = decisionOptions(r)
+    const title = rowTitle(r, choices, edit)
+    const source = sourceName(r, title)
+    const picked = selecting && isSelected(r.key)
+    const activate = () => selecting ? props.onSelect?.([r.key], !picked) : props.onOpen(r.key)
     return (
       <div
         key={r.key}
         id={`stmt-row-${r.key}`}
-        role="button" tabIndex={0}
-        onClick={() => props.onOpen(r.key)}
-        onKeyDown={e => { if (e.key === 'Enter') props.onOpen(r.key) }}
+        role={selecting ? 'checkbox' : 'button'} tabIndex={0}
+        aria-checked={selecting ? picked : undefined}
+        aria-label={selecting ? `${title} seç` : undefined}
+        onClick={activate}
+        onKeyDown={e => { if (e.key === 'Enter' || (selecting && e.key === ' ')) { e.preventDefault(); activate() } }}
         className={cn(
-          'group grid grid-cols-[48px_minmax(0,1fr)_auto] gap-x-3 gap-y-1 md:items-center px-4 py-2.5 border-t border-border/60 first:border-t-0 cursor-pointer hover:bg-muted/40',
+          'group grid gap-x-3 gap-y-1 md:items-center px-4 py-2.5 border-t border-border/60 first:border-t-0 cursor-pointer hover:bg-muted/40',
+          selecting ? 'grid-cols-[72px_minmax(0,1fr)_auto]' : 'grid-cols-[48px_minmax(0,1fr)_auto]',
           COLS,
+          picked && 'bg-primary/10',
           props.openKey === r.key && 'bg-primary/5',
           props.highlightKey === r.key && 'bg-primary/10 ring-2 ring-inset ring-primary/60',
           'scroll-mt-24 transition-colors',
         )}
       >
-        <div className="text-xs text-muted-foreground tabular-nums whitespace-nowrap pt-0.5 md:pt-0">{formatDate(r.date, 'd MMM')}</div>
+        <div className="flex items-start md:items-center gap-2 text-xs text-muted-foreground tabular-nums whitespace-nowrap pt-0.5 md:pt-0">
+          {selecting && <SelectBox checked={picked} />}{formatDate(r.date, 'd MMM')}
+        </div>
         <div className="min-w-0">
           <div className={cn('text-sm truncate group-hover:underline underline-offset-2', quiet ? 'text-foreground/80' : 'font-medium')} title={`${r.raw} — ayrıntı için tıklayın`}>
-            {rowTitle(r, choices, edit)}{r.lines.length > 1 && <span className="text-muted-foreground font-normal"> · {r.lines.length} satır</span>}
+            {title}{r.lines.length > 1 && <span className="text-muted-foreground font-normal"> · {r.lines.length} satır</span>}
           </div>
+          {source && (
+            <div className="mt-0.5 text-xs text-muted-foreground line-clamp-2 [overflow-wrap:anywhere]" title={source} data-testid="stmt-source-name">
+              {source}
+            </div>
+          )}
           {/* Telefonda alıcı ve kategori başlığın altında */}
           <div className="mt-0.5 flex md:hidden items-center gap-1.5 text-xs text-muted-foreground min-w-0 overflow-hidden whitespace-nowrap">
             {[recipientCell(r), categoryCell(r)].filter(Boolean).flatMap((b, i) => (i ? [<Dot key={`m${i}`} />, <span key={`c${i}`} className="contents">{b}</span>] : [<span key={`c${i}`} className="contents">{b}</span>]))}
@@ -323,7 +357,7 @@ export function PreviewList(props: ListProps) {
         </div>
         <div className="hidden md:flex text-xs text-muted-foreground min-w-0">{recipientCell(r)}</div>
         <div className="hidden md:flex text-xs text-muted-foreground min-w-0">{categoryCell(r)}</div>
-        <div className="col-start-2 col-span-2 row-start-2 md:row-start-auto md:col-start-auto md:col-span-1 min-w-0" onClick={e => e.stopPropagation()}>
+        <div className={cn('col-start-2 col-span-2 row-start-2 md:row-start-auto md:col-start-auto md:col-span-1 min-w-0', selecting && 'pointer-events-none')} onClick={e => { if (!selecting) e.stopPropagation() }}>
           {r.status === 'review' ? decision(r) : null}
         </div>
         <div className="row-start-1 col-start-3 md:row-start-auto md:col-start-auto"><Amount row={r} quiet={quiet} recorded={recordedAmount(r, selOpt, edit)} /></div>
@@ -334,10 +368,10 @@ export function PreviewList(props: ListProps) {
         >
           <IconDots className="size-4" />
         </button>
-        {opts && (
+        {opts && !selecting && (
           <div className="col-start-2 col-span-2 md:col-start-2 md:col-span-6 mt-1.5 min-w-0" onClick={e => e.stopPropagation()}>{opts}</div>
         )}
-        {linking && (
+        {linking && !selecting && (
           <div className="col-start-2 col-span-2 md:col-start-2 md:col-span-6 mt-1.5 min-w-0">
             <RefundLinkPicker row={r} required={selOpt?.key === 'link'} selectedId={refundLinkSelection(r, choices, edit)} onPick={patch => props.onEdit(r.key, patch)} />
           </div>
@@ -374,12 +408,20 @@ export function PreviewList(props: ListProps) {
           </span>
         )}
       </div>
-      <div className="relative">
-        <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-        <input
-          value={query} onChange={e => onQuery(e.target.value)} placeholder="İşyeri, alıcı, kategori ya da tutar ara"
-          className="h-9 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        />
+      <div className="flex gap-2">
+        <div className="relative flex-1 min-w-0">
+          <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <input
+            value={query} onChange={e => onQuery(e.target.value)} placeholder="İşyeri, alıcı, kategori ya da tutar ara"
+            className="h-9 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+        </div>
+        {props.onStartSelecting && !selecting && (
+          <button type="button" onClick={props.onStartSelecting}
+            className="h-9 flex-shrink-0 rounded-xl border border-border bg-card px-3 text-sm font-medium hover:bg-muted/50">
+            Toplu düzenle
+          </button>
+        )}
       </div>
 
       {blockers.length > 0 && (
@@ -428,6 +470,19 @@ export function PreviewList(props: ListProps) {
               onKeyDown={e => { if (e.key === 'Enter') props.onToggleSection(s) }}
               className="flex items-center gap-2.5 px-4 py-3 cursor-pointer select-none"
             >
+              {selecting && (() => {
+                const n = list.filter(r => isSelected(r.key)).length
+                const all = n === list.length
+                return (
+                  <button type="button" role="checkbox" aria-checked={all ? true : n ? 'mixed' : false}
+                    aria-label={`${meta(s).label} bölümündeki tüm satırları seç`}
+                    onClick={e => { e.stopPropagation(); props.onSelect?.(list.map(r => r.key), !all) }}
+                    onKeyDown={e => e.stopPropagation()}
+                    className="-m-1 p-1">
+                    <SelectBox checked={all} partial={n > 0 && !all} />
+                  </button>
+                )
+              })()}
               <span className={cn('size-2 rounded-full flex-shrink-0', STATUS_META[s].dot)} />
               <h2 className="text-[15px] font-semibold whitespace-nowrap">
                 {meta(s).label}{' '}

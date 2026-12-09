@@ -13,7 +13,7 @@ import { cardCalendarUpdate, type CalendarUpdate } from '@/lib/statement-import/
 import { draftIdCandidates, draftIdFor, isCommitted, statementKind, useStatementDraftsStore, type StatementDraft } from '@/store/statement-drafts.store'
 import { rowInWorkspace } from '@/lib/workspace-context'
 import { localBatch, lastPullWasAuthoritative } from '@/lib/sync/engine'
-import { foldText } from '@/lib/auto-category'
+import { foldText, recipientCategory } from '@/lib/auto-category'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
@@ -33,12 +33,14 @@ import { StatementBankIcon } from './StatementCardHeader'
 import { db } from '@/lib/db'
 import { useDebtStore, debtPaymentPatches } from '@/store/debts.store'
 import type { Debt } from '@/types'
-import { buildCommit, commitEffect, optionForEdit, remapByStableKey, rowTitle, selectedOption, withRecommended, type RowChoices, type RowEdit } from '@/lib/statement-import/commit'
+import { buildCommit, commitEffect, optionForEdit, recipientEdit, remapByStableKey, rowTitle, selectedOption, withRecommended, type RowChoices, type RowEdit } from '@/lib/statement-import/commit'
+import { categoryTargets, decisionTargets, recipientTargets, selectedDraft, type BulkDecision } from '@/lib/statement-import/bulk'
 import { forgetSkipped, loadSkipped, rememberSkipped } from '@/lib/statement-import/skip-memory'
 import { buildHistoryCommit, changedRows, skippedAsOf, transactionsAsOf, type CommittedBaseline } from '@/lib/statement-import/history'
 import type { BatchOp } from '@/lib/sync/engine'
 import { PreviewList, STATUS_META } from './PreviewList'
 import { RowModal } from './RowModal'
+import { BulkEditBar } from './BulkEditBar'
 import { ColumnMapper } from './ColumnMapper'
 
 type Step = 'upload' | 'reading' | 'mapping' | 'preview' | 'saving' | 'done'
@@ -137,6 +139,10 @@ export function StatementImport() {
   const [closedSections, setClosedSections] = useState<Record<string, boolean>>({ exists: true, info: true })
   const [highlightKey, setHighlightKey] = useState<string | null>(null)
   const [showTodo, setShowTodo]     = useState(false)
+  /** Toplu düzenleme: seçim modu, seçili satırlar ve son işlemin sonucu */
+  const [selecting, setSelecting]   = useState(false)
+  const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(new Set())
+  const [bulkMsg, setBulkMsg]       = useState('')
   // Tanınmayan ekstre: elle sütun eşleme (column-map.ts)
   const [table, setTable]           = useState<StatementTable | null>(null)
   const [mapping, setMapping]       = useState<ColumnMapping | null>(null)
@@ -353,6 +359,7 @@ export function StatementImport() {
 
   function reset() {
     setStep('upload'); setStatement(null); setFileName(''); setAccountId(''); setChoices({}); setEdits({}); setBaseline(null)
+    setSelecting(false); setSelectedKeys(new Set()); setBulkMsg('')
     setError(''); setNotice(''); setDone(null); setOpenKey(null); setOfflineOk(false); setDraftId(null); setDraftWs(undefined)
     setTable(null); setMapping(null); setMapLabel(''); setRemembered(null)
     sourceFiles.current = []; setArchive(null)
@@ -683,6 +690,7 @@ export function StatementImport() {
 
   const rows = plan?.rows ?? []
   const openRow = rows.find(r => r.key === openKey) ?? null
+  const selectedRows = rows.filter(r => selectedKeys.has(r.key))
   const reviewKeys = rows.filter(r => r.status === 'review')
   // Yüklenmiş ekstrede yalnız değiştirilen satırlar yazılır: karar beklemesi engel olmaz
   const pending = baseline ? 0 : reviewKeys.filter(r => selectedOption(r, decisions) === null).length
@@ -764,6 +772,46 @@ export function StatementImport() {
     const i = optionForEdit(row, next)
     if (i !== null) setChoices(c => ({ ...c, [row.key]: row.options[i].key }))
   }
+
+  // ── Toplu düzenleme: her alan yalnız uyan satırlara yazılır, atlananlar söylenir
+  const bulkReport = (n: number, skipped: number, why: string) =>
+    setBulkMsg(`${n} satıra uygulandı${skipped ? ` · ${skipped} satır atlandı (${why})` : ''}`)
+
+  function bulkDecide(kind: BulkDecision) {
+    const t = decisionTargets(selectedRows, decisions, kind)
+    for (const { row, index } of t.apply) choose(row.key, index)
+    bulkReport(t.apply.length, t.skip.length, 'bu karar yok')
+  }
+
+  function bulkCategory(categoryId: string, scope: 'expense' | 'income') {
+    const t = categoryTargets(selectedRows, decisions, scope)
+    for (const row of t.apply) editRow(row, { categoryId, categoryAuto: false })
+    bulkReport(t.apply.length, t.skip.length, scope === 'income' ? 'gelir olarak girmiyor' : 'gider olarak girmiyor')
+  }
+
+  function bulkRecipient(r: { id: string } | { name: string } | null) {
+    const t = recipientTargets(selectedRows, decisions)
+    for (const row of t.apply) {
+      if (r === null) editRow(row, { recipientId: null, newRecipient: undefined })
+      else if ('name' in r) editRow(row, { recipientId: undefined, newRecipient: r.name })
+      else {
+        const type = selectedDraft(row, decisions)?.type
+        editRow(row, recipientEdit(edits[row.key], r.id, rid => type === 'expense' || type === 'income' ? recipientCategory(rid, type, transactions, categories) : undefined))
+      }
+    }
+    bulkReport(t.apply.length, t.skip.length, 'girilmiyor ya da transfer')
+  }
+
+  function toggleSelect(keys: string[], on: boolean) {
+    setSelectedKeys(prev => {
+      const next = new Set(prev)
+      for (const k of keys) if (on) next.add(k); else next.delete(k)
+      return next
+    })
+    setBulkMsg('')
+  }
+
+  function stopSelecting() { setSelecting(false); setSelectedKeys(new Set()); setBulkMsg('') }
 
   return (
     <div className="flex flex-col gap-4">
@@ -899,6 +947,10 @@ export function StatementImport() {
           onToggleSection={(sec, open) => setClosedSections(c => ({ ...c, [sec]: open === undefined ? !c[sec] : !open }))}
           highlightKey={highlightKey}
           committed={!!baseline}
+          selecting={selecting}
+          selectedKeys={selectedKeys}
+          onSelect={toggleSelect}
+          onStartSelecting={() => { setSelecting(true); setBulkMsg('') }}
         />
       )}
 
@@ -916,6 +968,18 @@ export function StatementImport() {
 
       {/* Onay çubuğu — düğme solda: sağ alttaki senkron uyarısı (SyncStatusBanner) üstüne binmesin */}
       <footer className="sticky bottom-20 lg:bottom-0 z-20 -mx-4 sm:-mx-6 border-t border-border bg-background/95 backdrop-blur">
+        {plan && selecting && (
+          <BulkEditBar
+            selected={selectedRows}
+            choices={decisions}
+            onDecide={bulkDecide}
+            onCategory={bulkCategory}
+            onRecipient={bulkRecipient}
+            onClear={() => { setSelectedKeys(new Set()); setBulkMsg('') }}
+            onDone={stopSelecting}
+            message={bulkMsg}
+          />
+        )}
         {/* Mobilde sağdaki boşluk hızlı ekle (+) düğmesine yer bırakır */}
         <div className="pl-4 pr-20 sm:pl-6 lg:pr-6 py-3 flex flex-wrap items-center gap-x-5 gap-y-2">
           <Button

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildCommit, chosenIndex, selectedOption, withRecommended } from './commit'
+import { buildCommit, chosenIndex, selectedOption, sourceName, withRecommended } from './commit'
 import type { DraftTx, PlanRow, RowOption } from './classify'
 
 const draft: DraftTx = {
@@ -59,5 +59,20 @@ describe('önerilen kararlar baştan uygulanır', () => {
     expect(withRecommended([row([create, skip])], {}).auto.size).toBe(0)
     expect(withRecommended([{ ...row([create]), recommended: -1 }], {}).auto.size).toBe(0)
     expect(withRecommended([{ ...row([create]), recommended: 0, status: 'new' } as PlanRow], {}).auto.size).toBe(0)
+  })
+})
+
+describe('sourceName: ekstredeki asıl ad başlığın altında', () => {
+  it('başlıktan farklıysa asıl ad döner', () => {
+    expect(sourceName({ raw: ' AMAZON.COM.TR  ISTANBUL TR ', lines: [3] }, 'Amazon')).toBe('AMAZON.COM.TR  ISTANBUL TR')
+    expect(sourceName({ raw: 'HEPSIBURADA.COM 4/6 TK', lines: [1, 2] }, 'Hepsiburada')).toBe('HEPSIBURADA.COM 4/6 TK')
+  })
+  it('büyük/küçük harf, Türkçe harf ve boşluk farkı aynı sayılır', () => {
+    expect(sourceName({ raw: 'MİGROS  ŞİŞLİ', lines: [0] }, 'Migros Şişli')).toBeNull()
+    expect(sourceName({ raw: 'ATM', lines: [0] }, 'ATM')).toBeNull()
+  })
+  it('ekstre satırı olmayan satırda ve boş adda gösterilmez', () => {
+    expect(sourceName({ raw: 'Ekstrede karşılığı yok', lines: [] }, 'Market')).toBeNull()
+    expect(sourceName({ raw: '  ', lines: [0] }, 'Market')).toBeNull()
   })
 })
