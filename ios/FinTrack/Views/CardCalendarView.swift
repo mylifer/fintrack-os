@@ -27,7 +27,7 @@ struct CardCalendarView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .navigationTitle("Kart Takvimi")
     }
 
@@ -109,7 +109,7 @@ struct CardCalendarDetail: View {
                     Text("Bankanız bir ayın tarihini kaydırdıysa tarihe dokunup değiştirin; yalnız o ay değişir. Varsayılana döndürmek için aynı güne geri alın.")
                 }
             }
-            .listStyle(.insetGrouped)
+            .homeList()
             .navigationTitle("Kart Takvimi")
             .navigationBarTitleDisplayMode(.inline)
             .alert("Kaydedilemedi", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {

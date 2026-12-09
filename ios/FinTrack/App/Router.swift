@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 import FinTrackCore
 
 /// Menü'deki ("Tüm Sayfalar") sekme dışı sayfalar. Web `sidebar/nav.ts` grupları.
@@ -18,7 +19,7 @@ final class TabPath {
     private var stored = NavigationPath()
     var path: NavigationPath {
         get { stored }
-        set { if stored != newValue { stored = newValue } }
+        set { if stored != newValue { stored = newValue; PageClock.appearedAt = CACurrentMediaTime() } }
     }
     var count: Int { stored.count }
 }
@@ -35,7 +36,10 @@ final class Router {
     /// Tek örnek: App Intent'ler (Siri / Kestirmeler) de buradan yönlendirir.
     static let shared = Router()
 
-    var tab: MainTabView.Tab = Router.debugTab ?? .home
+    var tab: MainTabView.Tab = Router.debugTab ?? .home {
+        didSet { PageClock.appearedAt = CACurrentMediaTime() }
+    }
+
     var quickAdd = Router.debugFlag("-quickadd") {
         didSet { if !quickAdd { quickAddTemplate = nil; quickAddType = nil } }
     }
@@ -76,6 +80,7 @@ final class Router {
     /// Bulunulan sekmenin yığınına bir sayfa ekler
     func push<V: Hashable>(_ v: V) {
         if v as? MenuPage == .investments { select(.investments); return }
+        if v as? MenuPage == .reports { select(.reports); return }
         stacks[tab]?.path.append(v)
     }
 
@@ -83,6 +88,7 @@ final class Router {
     func openPage(_ p: MenuPage) {
         // Yatırımlar artık alt sekme: sayfa olarak değil, sekmesine geçilir
         if p == .investments { select(.investments); return }
+        if p == .reports { select(.reports); return }
         var path = NavigationPath()
         path.append(p)
         stacks[tab]?.path = path
@@ -168,6 +174,7 @@ final class Router {
         case "subscriptions": openPlan(.subscriptions)
         case "payments": openPage(.payments)
         case "investments": select(.investments)
+        case "reports": select(.reports)
         case "accounts": openPage(.accounts)
         case "transactions": select(.transactions)
         default: select(.home)

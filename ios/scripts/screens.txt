@@ -1,8 +1,12 @@
 # CI ekran görüntüleri: ad|başlatma argümanları (-demo her zaman eklenir)
-# Sekmeler: -tab home|transactions|budgets|investments · Menü sayfası: -page <MenuPage> · Menü: -menu
+# Sekmeler: -tab home|transactions|reports|investments|budgets · Menü sayfası: -page <MenuPage> · Menü: -menu
 01-ana-sayfa|
 02-islemler|-tab transactions
 03-butce|-tab budgets
+03b-raporlar|-tab reports
+03d-raporlar-trend|-tab reports -reportsscroll trend
+03e-raporlar-alt|-tab reports -reportsscroll bottom
+03c-butce-detay|-tab budgets -budgetdetail
 04-odemeler|-page payments
 05-menu|-menu
 06-hesaplar|-page accounts

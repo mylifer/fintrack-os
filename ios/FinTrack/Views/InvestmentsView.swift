@@ -119,7 +119,7 @@ struct InvestmentsView: View {
                             HStack {
                                 Text(g.kind.label)
                                 Spacer()
-                                Text(Fmt.currency(g.value)).monospacedDigit()
+                                RollingText(value: g.value, format: { Fmt.currency($0) }).monospacedDigit()
                             }
                         }
                     }
@@ -140,7 +140,7 @@ struct InvestmentsView: View {
                             Text("Kapanan pozisyonlar")
                             Spacer()
                             let total = Money.sum(closed) { $0.realized }
-                            Text(Fmt.signed(total)).monospacedDigit()
+                            RollingText(value: total, format: { Fmt.signed($0) }).monospacedDigit()
                                 .foregroundStyle(total >= 0 ? Theme.income : Theme.expense)
                         }
                     }
@@ -160,7 +160,7 @@ struct InvestmentsView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .animation(.smooth, value: period)
         .animation(.smooth, value: sortRaw)
         .overlay {
@@ -225,10 +225,9 @@ struct InvestmentsView: View {
         let missing = pt?.missing ?? model.holdings.filter { !$0.hasPrice }.count
         return VStack(alignment: .leading, spacing: 12) {
             Text("Portföy değeri").font(.subheadline).foregroundStyle(.secondary)
-            Text(Fmt.currency(value))
+            RollingText(value: value, alignment: .leading)
                 .font(.system(size: 32, weight: .bold).monospacedDigit())
                 .minimumScaleFactor(0.6).lineLimit(1)
-                .countUp(value)
             HStack(alignment: .top, spacing: 8) {
                 metric("Maliyet", Fmt.currency(cost), .primary)
                 metric(pt == nil ? "Kâr/Zarar" : "Dönem K/Z", Fmt.signed(pnl), pnl >= 0 ? Theme.income : Theme.expense,
@@ -348,7 +347,7 @@ struct ClosedPositionRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(Fmt.signed(c.realized))
+                RollingText(value: c.realized, format: { Fmt.signed($0) })
                     .font(.subheadline.monospacedDigit().weight(.semibold))
                     .foregroundStyle(c.realized >= 0 ? Theme.income : Theme.expense)
                 Text([c.realizedPct.map { String(format: "%@%%%.1f", $0 < 0 ? "−" : "+", abs($0)).replacingOccurrences(of: ".", with: ",") },
@@ -374,7 +373,7 @@ struct InvestmentTxRow: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Text(Fmt.currency(t.quantity * t.pricePerUnit))
+            RollingText(value: t.quantity * t.pricePerUnit, format: { Fmt.currency($0) })
                 .font(.subheadline.monospacedDigit())
         }
     }
@@ -599,7 +598,7 @@ struct InvestmentDetailView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .navigationTitle(Asset.label(asset))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $trade) { r in InvestmentTradeView(initialType: r.type, initialAsset: r.asset) }
@@ -631,7 +630,7 @@ struct InvestmentDetailView: View {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text("\(formatQuantity(t.quantity)) × \(Fmt.currency(t.pricePerUnit))")
                                 .font(.subheadline.monospacedDigit())
-                            Text(Fmt.currency(t.quantity * t.pricePerUnit))
+                            RollingText(value: t.quantity * t.pricePerUnit, format: { Fmt.currency($0) })
                                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
                     }

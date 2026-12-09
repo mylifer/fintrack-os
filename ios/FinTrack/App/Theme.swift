@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 import FinTrackCore
 
 /// Web ile aynı görünüm dili (`src/app/globals.css`, "Zinc New York"): arayüz
@@ -151,24 +152,31 @@ struct SplashView: View {
 
 extension View {
     /// Ekran zemini (web --background); listelerin kendi zemini gizlenir.
+    /// Uygulama genelindeki liste görünümü: ana sayfa zemini, belirgin başlıklar, ferah bölüm aralığı
+    func homeList() -> some View {
+        listStyle(.insetGrouped)
+            .listSectionSpacing(20)
+            .orbitBackdrop()
+    }
+
     func orbitBackdrop() -> some View {
         scrollContentBackground(.hidden)
             .background(Theme.background.ignoresSafeArea())
+            // Liste bölüm başlıkları ana sayfadaki gibi belirgin (kalın, büyük)
+            .headerProminence(.increased)
     }
 
     /// Kenarlıklı, 16 pt köşeli yüzey (telefon ana sayfası, bütçe ve ödeme ekranları; web
     /// `rounded-2xl border bg-card`). İç boşluk çağıranda.
-    func panel(radius: CGFloat = 16) -> some View {
+    /// Yeni tasarımda ana sayfa kartıyla aynı: dolgu, çerçevesiz, büyük yuvarlak köşe.
+    func panel(radius: CGFloat = 20) -> some View {
         background(Theme.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Theme.border, lineWidth: 1))
     }
 
     /// Katmanlı kart yüzeyi (web --card).
     func card() -> some View {
         padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.border, lineWidth: 1))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -245,6 +253,76 @@ extension View {
 
     /// İlk görünüşte hafif yükselerek belirir (web .chart-reveal: 0.5 sn, 10 px)
     func reveal(delay: Double = 0) -> some View { modifier(Reveal(delay: delay)) }
+
+    /// Sayfa her göründüğünde (sekme geçişi, geri dönüş) içerik hafifçe yükselerek belirir
+    func pageEntrance() -> some View { modifier(PageEntrance(moves: true)) }
+    /// İç sayfa: kendi hareketi yok (iPhone'un sağdan geçişi yeterli), yalnız
+    /// tutarların açılışta yuvarlanması için sayfanın açıldığı anı bildirir
+    func pageAppear() -> some View { modifier(PageEntrance(moves: false)) }
+}
+
+/// Son sayfa açılışının anı: tutarlar yalnız açılıştan hemen sonra yuvarlanır,
+/// kaydırırken ekrana gelen satırlar yuvarlanmaz
+@MainActor enum PageClock {
+    static var appearedAt: CFTimeInterval = CACurrentMediaTime()
+    static var isFresh: Bool { CACurrentMediaTime() - appearedAt < 0.7 }
+}
+
+private struct PageEntrance: ViewModifier {
+    let moves: Bool
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let on = shown || reduceMotion || !moves
+        content
+            .opacity(on ? 1 : 0)
+            .offset(y: on ? 0 : 10)
+            .onAppear {
+                PageClock.appearedAt = CACurrentMediaTime()
+                guard moves else { return }
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { shown = true }
+            }
+            .onDisappear { shown = false }
+    }
+}
+
+/// Tutar metni: sayfa açılırken (sekme geçişi, iç sayfa, geri dönüş) sıfırdan
+/// yuvarlanarak gerçek değere gelir, değer değişince de yuvarlanır. Kaydırırken
+/// ekrana gelen satırlar yuvarlanmaz; yazının son genişliği baştan ayrılır, yanındaki
+/// hiçbir şey kaymaz (kullanıcı: "geliş yönleri doğal olmalı").
+struct RollingText: View {
+    let value: Double
+    var format: (Double) -> String = { Fmt.currency($0) }
+    /// Yuvarlanırken yazı bu kenara yaslanır; son genişlik baştan ayrıldığı için
+    /// çevresindeki hiçbir şey kaymaz
+    var alignment: Alignment = .trailing
+    @State private var shown: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        // İlk karede: sayfa yeni açıldıysa sıfırdan başlar, değilse son değer
+        let v = shown ?? (!reduceMotion && PageClock.isFresh ? 0 : value)
+        Text(format(value))
+            .monospacedDigit()
+            .hidden()
+            .overlay(alignment: alignment) {
+                Text(format(v))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: v))
+                    .lineLimit(1)
+            }
+            .onAppear {
+                // Yalnız sayfa açılırken sıfırdan yuvarlan; kaydırınca gelen satır olduğu gibi
+                guard !reduceMotion, PageClock.isFresh, value != 0 else { shown = value; return }
+                shown = 0
+                withAnimation(.smooth(duration: 0.8).delay(0.08)) { shown = value }
+            }
+            .onDisappear { shown = nil }
+            .onChange(of: value) { _, new in withAnimation(.smooth(duration: 0.6)) { shown = new } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(format(value))
+    }
 }
 
 private struct Reveal: ViewModifier {

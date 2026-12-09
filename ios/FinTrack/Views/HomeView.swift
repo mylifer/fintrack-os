@@ -53,17 +53,24 @@ struct StatBox: View {
     let label: String
     let value: String
     var color: Color = .primary
-    /// Sayısal değer: değişince rakamlar yuvarlanarak geçer
+    /// Sayısal değer: sayfa açılınca ve değişince rakamlar yuvarlanarak gelir
     var raw: Double? = nil
+    /// İşaretli (+/−) biçim
+    var signed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            Text(value)
-                .font(.subheadline.bold().monospacedDigit())
-                .foregroundStyle(color)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .countUp(raw ?? 0)
+            Group {
+                if let raw {
+                    RollingText(value: raw, format: { signed ? Fmt.signed($0) : Fmt.currency($0) }, alignment: .leading)
+                } else {
+                    Text(value)
+                }
+            }
+            .font(.subheadline.bold().monospacedDigit())
+            .foregroundStyle(color)
+            .lineLimit(1).minimumScaleFactor(0.6)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

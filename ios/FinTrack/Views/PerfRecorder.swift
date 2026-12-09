@@ -120,20 +120,25 @@ final class StallSampler: @unchecked Sendable {
         return out
     }
 
+    /// Sinyal geçiş çerçevesi (_sigtramp). Telefonda sistem adları gizli: kitaplık adından tanınır.
+    private static func isHandlerFrame(_ s: String) -> Bool {
+        s.contains("sigtramp") || s.hasPrefix("libsystem_platform.dylib`")
+    }
+
     private func record() {
         let n = Int(perfFrameCount)
         var chain: [String] = []
         for i in 0..<n where chain.count < 3 {
             guard let a = perfFrames[i] else { continue }
             let s = anyName(a)
-            if s.contains("sigtramp") || s.contains("StallSampler") || s.contains("backtrace") { chain = []; continue }
+            if Self.isHandlerFrame(s) || s.contains("StallSampler") || s.contains("backtrace") { chain = []; continue }
             chain.append(s)
         }
         var seen = Set<String>()
         var first: String?
         // Sinyal işleyicisinin kendi çerçeveleri atlanır (_sigtramp'tan sonrası asıl yığın)
         var startAt = 0
-        for i in 0..<n { if let a = perfFrames[i], anyName(a).contains("sigtramp") { startAt = i + 1; break } }
+        for i in 0..<min(n, 6) { if let a = perfFrames[i], Self.isHandlerFrame(anyName(a)) { startAt = i + 1; break } }
         for i in startAt..<max(startAt, n) {
             guard let a = perfFrames[i], let s = name(a) else { continue }
             if s.contains("StallSampler") || s.contains("PerfProbe") { continue }

@@ -175,7 +175,7 @@ struct TagsView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .overlay {
             if model.derived == nil {
                 ProgressView()
@@ -223,7 +223,7 @@ struct TagsView: View {
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(Fmt.currency(t.volume)).font(.subheadline.monospacedDigit().weight(.semibold)).lineLimit(1)
+                RollingText(value: t.volume, format: { Fmt.currency($0) }).font(.subheadline.monospacedDigit().weight(.semibold)).lineLimit(1)
                 HStack(spacing: 4) {
                     if t.expense > 0 { Text("−\(Fmt.whole(t.expense))").foregroundStyle(Theme.expense) }
                     if t.income > 0 { Text("+\(Fmt.whole(t.income))").foregroundStyle(Theme.income) }

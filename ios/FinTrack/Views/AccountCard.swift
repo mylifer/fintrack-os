@@ -49,10 +49,9 @@ struct AccountCardView: View {
             }
         } bottom: {
             Text(subtitle(balance)).font(.subheadline).opacity(0.85).lineLimit(1)
-            Text(Fmt.currency(balance, account.currency))
+            RollingText(value: balance, format: { Fmt.currency($0, account.currency) }, alignment: .leading)
                 .font(.system(size: 30, weight: .bold).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.5)
-                .countUp(balance)
         }
         .accessibilityElement(children: .combine)
         .task(id: src?.key) {
@@ -87,10 +86,9 @@ struct TotalCardView: View {
             }
         } bottom: {
             Text("Net varlık").font(.subheadline).opacity(0.8)
-            Text(Fmt.currency(model.netWorth))
+            RollingText(value: model.netWorth, alignment: .leading)
                 .font(.system(size: 30, weight: .bold).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.5)
-                .countUp(model.netWorth)
         }
         .accessibilityElement(children: .combine)
     }

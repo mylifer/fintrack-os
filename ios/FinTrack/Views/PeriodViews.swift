@@ -81,7 +81,7 @@ struct FlowSummary: View {
                 if showTransfer {
                     StatBox(label: "Transfer", value: Fmt.currency(transfer), color: .secondary, raw: transfer)
                 } else {
-                    StatBox(label: "Net", value: Fmt.signed(flow.net), color: flow.net < 0 ? Theme.expense : Theme.income, raw: flow.net)
+                    StatBox(label: "Net", value: Fmt.signed(flow.net), color: flow.net < 0 ? Theme.expense : Theme.income, raw: flow.net, signed: true)
                 }
             }
             if total > 0 {
@@ -99,9 +99,8 @@ struct FlowSummary: View {
             HStack {
                 Text("\(real.count) işlem")
                 Spacer()
-                Text("Net \(Fmt.signed(flow.net))")
+                RollingText(value: flow.net, format: { "Net \(Fmt.signed($0))" })
                     .foregroundStyle(flow.net < 0 ? Theme.expense : Theme.income)
-                    .countUp(flow.net)
             }
             .font(.caption.weight(.medium).monospacedDigit())
             .foregroundStyle(.secondary)

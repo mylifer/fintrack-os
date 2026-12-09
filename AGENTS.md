@@ -102,6 +102,17 @@ başlamadan önce o dosya ve `README.md` okunur.
 - Force push yapılmaz. PR'lar squash merge edildiği için push reddedilirse:
   `git fetch origin <dal> && git merge -s ours --no-edit FETCH_HEAD && git push`.
 - GitHub'a yalnız `gh api` (REST) ile erişilir; `gh pr` / `gh issue` çalışmaz.
+- **Paralel sohbetler var** (kullanıcı web ve iOS işlerini ayrı sohbetlerde aynı
+  anda yürütüyor). `master`'a başka oturumların PR'ları her an girebilir.
+  - Dalı `master` ile eşitlerken `-s ours` **kullanılmaz**: dalda `master`'daki
+    yeni değişiklikleri siler ve sonraki PR onları sessizce geri alır (8 Ara
+    2026'da #206 böyle kayboluyordu). Doğru yol: `git fetch origin master &&
+    git merge origin/master`. Çakışmada yalnız kendi dosyaların için `--ours`,
+    o da `git diff <kendi son squash'ın> origin/master -- <dosya>` boşsa.
+  - PR açmadan önce `git diff --stat origin/master HEAD` yalnız bu işin
+    dosyalarını göstermeli; başka dosyalarda silme varsa PR açılmaz, önce
+    eşitlenir.
+  - Yukarıdaki `-s ours` yalnız kendi dalının reddedilen push'u içindir.
 
 ### Test
 

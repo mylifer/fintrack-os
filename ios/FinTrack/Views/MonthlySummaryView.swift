@@ -43,7 +43,7 @@ struct MonthlySummaryView: View {
                 Section { ProgressView().frame(maxWidth: .infinity) }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .navigationTitle("Aylık özet")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -181,7 +181,7 @@ struct MonthlySummaryView: View {
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     } trailing: {
-                        Text(Fmt.currency(model.fx.baseAmount(t)))
+                        RollingText(value: model.fx.baseAmount(t), format: { Fmt.currency($0) })
                             .font(.subheadline.monospacedDigit().weight(.semibold))
                             .lineLimit(1)
                     }
@@ -211,7 +211,7 @@ struct MonthlySummaryView: View {
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(Fmt.currency(c.amount)).font(.subheadline.monospacedDigit().weight(.semibold)).lineLimit(1)
+                RollingText(value: c.amount, format: { Fmt.currency($0) }).font(.subheadline.monospacedDigit().weight(.semibold)).lineLimit(1)
                 changeBadge(c.change)
             }
         }

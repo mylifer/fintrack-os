@@ -13,23 +13,16 @@ struct MainTabView: View {
     @State private var warmed = MainTabView.didWarm
     nonisolated(unsafe) private static var didWarm = false
 
-    enum Tab: String, CaseIterable { case home, transactions, budgets, investments, menu }
+    enum Tab: String, CaseIterable { case home, transactions, reports, investments, budgets }
 
     var body: some View {
         @Bindable var router = router
-        // Menü sekmesi çekmeceyi açar; açıkken sekme çubuğunda Menü seçili görünür,
-        // kapanınca bulunulan sekmeye döner. `tab` hep gerçek sekmedir (sayfalar onda açılır).
+        // Çekmece artık ana sayfanın sol üstündeki düğmeyle açılır (sekme değil)
         let r = self.router
         let selection = Binding<Tab>(
-            get: { r.menuOpen ? .menu : r.tab },
+            get: { r.tab },
             set: { t in
-                if t == .menu {
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { r.menuOpen = true }
-                } else if r.menuOpen {
-                    // Çekmece açıkken bir sekmeye dokunuldu: çekmece kapanır, o sekmeye geçilir
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { r.menuOpen = false }
-                    r.tab = t
-                } else if t == r.tab {
+                if t == r.tab {
                     // Aynı sekmeye yeniden dokununca köke dön (iOS alışkanlığı)
                     r.select(t)
                 } else {
@@ -47,18 +40,15 @@ struct MainTabView: View {
                 TabStack(tab: .transactions) { TransactionsView() }.equatable()
                     .tabItem { Label("İşlemler", systemImage: "list.bullet.rectangle") }
                     .tag(Tab.transactions)
-                TabStack(tab: .budgets) { BudgetsTabView() }.equatable()
-                    .tabItem { Label("Bütçe", systemImage: "chart.pie") }
-                    .tag(Tab.budgets)
+                TabStack(tab: .reports) { ReportsView() }.equatable()
+                    .tabItem { Label("Raporlar", systemImage: "chart.bar.xaxis") }
+                    .tag(Tab.reports)
                 TabStack(tab: .investments) { InvestmentsView() }.equatable()
                     .tabItem { Label("Yatırımlar", systemImage: "chart.line.uptrend.xyaxis") }
                     .tag(Tab.investments)
-                // Çekmecenin arkasında görünen düz zemin
-                Theme.background.ignoresSafeArea()
-                    .tabItem { Label("Menü", systemImage: "line.3.horizontal") }
-                    // Ödeme Takibi Menü'de: bekleyen ödeme sayısı burada görünür
-                    .badge(model.derived?.paymentBadge ?? 0)
-                    .tag(Tab.menu)
+                TabStack(tab: .budgets) { BudgetsTabView() }.equatable()
+                    .tabItem { Label("Bütçe", systemImage: "chart.pie") }
+                    .tag(Tab.budgets)
             }
             MenuDrawer()
             // Açılış örtüsü: altında sekmeler bir kez kurulur, sonra kalkar
@@ -122,7 +112,7 @@ struct MainTabView: View {
         }
         let original = router.tab
         PerfRecorder.shared.note("ön kurulum başladı")
-        for t in [Tab.transactions, .budgets, .investments, .home] where t != original {
+        for t in [Tab.transactions, .reports, .investments, .budgets, .home] where t != original {
             router.tab = t
             try? await Task.sleep(for: .milliseconds(60))
         }
@@ -148,7 +138,7 @@ private struct TabStack<Root: View>: View, Equatable {
         // gövde yolun içeriğini okumaz. Aynı yol yeniden yazılmaz (TabPath).
         @Bindable var stack = router.stacks[tab]!
         NavigationStack(path: $stack.path) {
-            root().mainToolbar().appDestinations()
+            root().pageEntrance().mainToolbar(home: tab == .home).appDestinations()
         }
     }
 }
@@ -165,6 +155,8 @@ struct QuickAddSheet: View {
 /// seçici; sağda Ara, İşlem ekle (+) ve tutarları gizle. İşlem eklemenin tek yolu
 /// buradaki "+" — sayfalarda ayrıca ekle düğmesi yok.
 struct MainToolbar: ViewModifier {
+    /// Ana sayfa: solda çekmece düğmesi ve çalışma alanı seçici; göz düğmesi yok
+    var home = false
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @AppStorage("fintrack.amountsHidden") private var amountsHidden = false
@@ -172,40 +164,75 @@ struct MainToolbar: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var router = router
         content.toolbar {
+            if home {
+                ToolbarItem(placement: .topBarLeading) { DrawerButton() }
+                if !model.workspaces.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) { WorkspaceMenu() }
+                }
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { router.openSearch() } label: { Image(systemName: "magnifyingglass") }
                     .accessibilityLabel("Ara")
                 AddButton(isPresented: $router.quickAdd)
-                Button { amountsHidden.toggle() } label: {
-                    Image(systemName: amountsHidden ? "eye.slash" : "eye")
-                        .contentTransition(.symbolEffect(.replace))
+                if !home {
+                    Button { amountsHidden.toggle() } label: {
+                        Image(systemName: amountsHidden ? "eye.slash" : "eye")
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .accessibilityLabel(amountsHidden ? "Tutarları göster" : "Tutarları gizle")
                 }
-                .accessibilityLabel(amountsHidden ? "Tutarları göster" : "Tutarları gizle")
             }
         }
     }
 }
 
+/// Soldan açılan çekmecenin düğmesi; bekleyen ödeme varsa üstünde sayı rozeti
+struct DrawerButton: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        let badge = model.derived?.paymentBadge ?? 0
+        Button {
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { router.menuOpen = true }
+        } label: {
+            Image(systemName: "line.3.horizontal")
+                .overlay(alignment: .topTrailing) {
+                    if badge > 0 {
+                        Text("\(min(badge, 99))")
+                            .font(.system(size: 12, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 4)
+                            .frame(minWidth: 17, minHeight: 17)
+                            .background(Theme.expense, in: Capsule())
+                            .offset(x: 10, y: -9)
+                    }
+                }
+        }
+        .accessibilityLabel(badge > 0 ? "Menü, \(badge) bekleyen ödeme" : "Menü")
+    }
+}
+
 extension View {
-    func mainToolbar() -> some View { modifier(MainToolbar()) }
+    func mainToolbar(home: Bool = false) -> some View { modifier(MainToolbar(home: home)) }
 
     /// Sekmelerin ve Menü'nün gezinme hedefleri tek yerde: bir ekran hangi
     /// sekmeden açılırsa açılsın aynı sayfaya gider.
     func appDestinations() -> some View {
         self
-            .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0) }
-            .navigationDestination(for: Account.self) { AccountDetailView(account: $0) }
-            .navigationDestination(for: Debt.self) { DebtDetailView(debt: $0) }
-            .navigationDestination(for: CardStatementsRoute.self) { CardStatementsView(accountId: $0.accountId) }
-            .navigationDestination(for: BudgetRoute.self) { BudgetDetailView(budget: $0.budget, month: $0.month) }
-            .navigationDestination(for: ForecastRoute.self) { _ in ForecastView() }
-            .navigationDestination(for: CategoryReportRoute.self) { _ in CategoryReportView() }
-            .navigationDestination(for: CategoryTxRoute.self) { CategoryTransactionsView(route: $0) }
-            .navigationDestination(for: MonthlySummaryRoute.self) { _ in MonthlySummaryView() }
-            .navigationDestination(for: TagRoute.self) { TagTransactionsView(route: $0) }
-            .navigationDestination(for: RecurringTransaction.self) { RecurringDetailView(template: $0) }
-            .navigationDestination(for: SubscriptionKey.self) { SubscriptionDetailView(key: $0.key) }
-            .navigationDestination(for: InvestmentAssetRoute.self) { InvestmentDetailView(asset: $0.asset) }
+            .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0).pageAppear() }
+            .navigationDestination(for: Account.self) { AccountDetailView(account: $0).pageAppear() }
+            .navigationDestination(for: Debt.self) { DebtDetailView(debt: $0).pageAppear() }
+            .navigationDestination(for: CardStatementsRoute.self) { CardStatementsView(accountId: $0.accountId).pageAppear() }
+            .navigationDestination(for: BudgetRoute.self) { BudgetDetailView(budget: $0.budget, month: $0.month).pageAppear() }
+            .navigationDestination(for: ForecastRoute.self) { _ in ForecastView().pageAppear() }
+            .navigationDestination(for: CategoryReportRoute.self) { _ in CategoryReportView().pageAppear() }
+            .navigationDestination(for: CategoryTxRoute.self) { CategoryTransactionsView(route: $0).pageAppear() }
+            .navigationDestination(for: MonthlySummaryRoute.self) { _ in MonthlySummaryView().pageAppear() }
+            .navigationDestination(for: TagRoute.self) { TagTransactionsView(route: $0).pageAppear() }
+            .navigationDestination(for: RecurringTransaction.self) { RecurringDetailView(template: $0).pageAppear() }
+            .navigationDestination(for: SubscriptionKey.self) { SubscriptionDetailView(key: $0.key).pageAppear() }
+            .navigationDestination(for: InvestmentAssetRoute.self) { InvestmentDetailView(asset: $0.asset).pageAppear() }
     }
 }
 
@@ -238,6 +265,7 @@ struct WorkspaceMenu: View {
                 Text(model.workspaces.first { $0.id == model.activeWorkspaceId }?.name ?? "Çalışma alanı")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
+                    .frame(maxWidth: 150, alignment: .leading)
                 Image(systemName: "chevron.down").font(.caption.weight(.semibold))
             }
             .foregroundStyle(.primary)
