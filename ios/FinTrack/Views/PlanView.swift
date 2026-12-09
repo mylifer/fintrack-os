@@ -85,7 +85,7 @@ struct GoalsContent: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .listSectionSpacing(12)
         .overlay {
             if model.goals.isEmpty {
@@ -144,7 +144,7 @@ struct GoalCard: View {
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(Fmt.currency(progress.current))
+                RollingText(value: progress.current, format: { Fmt.currency($0) })
                     .font(.title3.bold().monospacedDigit())
                 Text("/ \(Fmt.currency(goal.targetAmount))")
                     .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
@@ -456,7 +456,7 @@ struct RecurringContent: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .overlay {
             if model.recurring.isEmpty {
                 ContentUnavailableView("Tekrarlayan işlem yok", systemImage: "arrow.triangle.2.circlepath",
@@ -480,12 +480,12 @@ struct RecurringContent: View {
         return HStack(spacing: 0) {
             VStack(spacing: 2) {
                 Text("Aylık gider").font(.caption).foregroundStyle(.secondary)
-                Text(Fmt.whole(out)).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.expense)
+                RollingText(value: out, format: { Fmt.whole($0) }).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.expense)
             }.frame(maxWidth: .infinity)
             Divider().frame(height: 32)
             VStack(spacing: 2) {
                 Text("Aylık gelir").font(.caption).foregroundStyle(.secondary)
-                Text(Fmt.whole(inc)).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.income)
+                RollingText(value: inc, format: { Fmt.whole($0) }).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.income)
             }.frame(maxWidth: .infinity)
         }
         .accessibilityElement(children: .combine)
@@ -649,7 +649,7 @@ struct RecurringDetailView: View {
             }
             if let n = r.notes, !n.isEmpty { Section("Not") { Text(n) } }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .navigationTitle(r.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

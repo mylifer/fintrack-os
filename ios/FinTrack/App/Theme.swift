@@ -151,6 +151,13 @@ struct SplashView: View {
 
 extension View {
     /// Ekran zemini (web --background); listelerin kendi zemini gizlenir.
+    /// Uygulama genelindeki liste görünümü: ana sayfa zemini, belirgin başlıklar, ferah bölüm aralığı
+    func homeList() -> some View {
+        listStyle(.insetGrouped)
+            .listSectionSpacing(20)
+            .orbitBackdrop()
+    }
+
     func orbitBackdrop() -> some View {
         scrollContentBackground(.hidden)
             .background(Theme.background.ignoresSafeArea())

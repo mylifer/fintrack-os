@@ -53,7 +53,7 @@ struct CategoryReportView: View {
                 }
                 .buttonStyle(.borderless)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(Fmt.currency(total))
+                    RollingText(value: total, format: { Fmt.currency($0) })
                         .font(.system(size: 30, weight: .bold).monospacedDigit())
                         .contentTransition(.numericText())
                     if prevTotal > 0 {
@@ -84,9 +84,9 @@ struct CategoryReportView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .navigationTitle("Raporlar")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
     }
 
     private func link(_ node: Node, total: Double, parent: Node?) -> some View {
@@ -117,7 +117,7 @@ struct CategoryReportView: View {
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(Fmt.currency(node.amount)).font(.subheadline.monospacedDigit().weight(.semibold))
+                    RollingText(value: node.amount, format: { Fmt.currency($0) }).font(.subheadline.monospacedDigit().weight(.semibold))
                     Text("%\((share * 100).rounded().safeInt)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }

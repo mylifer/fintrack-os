@@ -377,7 +377,7 @@ struct TransactionList: View {
             }
             loadMore
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .textCase(nil)
         .sheet(item: $refunding) { RefundSheet(original: $0) }
     }

@@ -65,7 +65,7 @@ struct PaymentsView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .overlay {
             if board.targets.filter(\.isActive).isEmpty {
                 ContentUnavailableView("Takip edilen ödeme yok", systemImage: "calendar.badge.checkmark",

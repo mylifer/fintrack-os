@@ -61,12 +61,12 @@ struct ForecastView: View {
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Bugün").font(.caption).foregroundStyle(.secondary)
-                                Text(Fmt.whole(r.start)).font(.headline.monospacedDigit())
+                                RollingText(value: r.start, format: { Fmt.whole($0) }).font(.headline.monospacedDigit())
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
                                 Text(DateUtil.display(r.horizonEnd)).font(.caption).foregroundStyle(.secondary)
-                                Text(Fmt.whole(r.points.last?.balance ?? r.start))
+                                RollingText(value: r.points.last?.balance ?? r.start, format: { Fmt.whole($0) })
                                     .font(.headline.monospacedDigit())
                                     .foregroundStyle((r.points.last?.balance ?? 0) < 0 ? Theme.expense : .primary)
                             }
@@ -116,9 +116,9 @@ struct ForecastView: View {
                                 }
                                 Spacer()
                                 VStack(alignment: .trailing, spacing: 2) {
-                                    Text(Fmt.signed(e.delta)).font(.subheadline.monospacedDigit().weight(.semibold))
+                                    RollingText(value: e.delta, format: { Fmt.signed($0) }).font(.subheadline.monospacedDigit().weight(.semibold))
                                         .foregroundStyle(e.delta >= 0 ? Theme.income : .primary)
-                                    Text(Fmt.whole(e.balanceAfter)).font(.caption.monospacedDigit())
+                                    RollingText(value: e.balanceAfter, format: { Fmt.whole($0) }).font(.caption.monospacedDigit())
                                         .foregroundStyle(e.balanceAfter < 0 ? Theme.expense : .secondary)
                                 }
                             }
@@ -130,7 +130,7 @@ struct ForecastView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .homeList()
         .task(id: cacheKey) { cached = (cacheKey, compute()) }
         .navigationTitle("Nakit akışı tahmini")
         .navigationBarTitleDisplayMode(.inline)

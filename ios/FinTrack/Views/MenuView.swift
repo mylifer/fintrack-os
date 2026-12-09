@@ -293,7 +293,7 @@ struct SearchSheet: View {
                     results(q)
                 }
             }
-            .listStyle(.insetGrouped)
+            .homeList()
             .scrollDismissesKeyboard(.immediately)
             .searchable(text: $query, isPresented: $searching,
                         placement: .navigationBarDrawer(displayMode: .always),
