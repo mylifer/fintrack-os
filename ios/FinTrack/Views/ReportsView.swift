@@ -28,7 +28,7 @@ struct ReportsView: View {
             VStack(alignment: .leading, spacing: 26) {
                 monthBar
                 summaryCard(flow, prev: prev)
-                    .revealOnScroll()
+                    .revealOnScroll(replay: true)
 
                 if series.contains(where: { $0.flow.income > 0 || $0.flow.expense > 0 }) {
                     card("Nakit akışı", action: { router.openPage(.monthly) }, actionTitle: "Aylık özet") {
@@ -80,7 +80,7 @@ struct ReportsView: View {
                         .padding(.vertical, 6)
                         .homeCard()
                     }
-                    .revealOnScroll()
+                    .revealOnScroll(replay: true)
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
@@ -237,7 +237,7 @@ struct ReportsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .homeCard()
         }
-        .revealOnScroll()
+        .revealOnScroll(replay: true)
     }
 
     private func tagRow(_ t: Tags.Aggregate, max: Double) -> some View {

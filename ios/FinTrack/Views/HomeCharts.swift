@@ -71,7 +71,7 @@ struct HomeCharts: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .homeCard()
         }
-        .revealOnScroll()
+        .revealOnScroll(replay: true)
     }
 
     /// Bu ayın giderleri üst kategoriye toplanır; en büyük 4 + "Diğer"

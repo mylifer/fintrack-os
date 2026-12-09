@@ -138,7 +138,7 @@ private struct TabStack<Root: View>: View, Equatable {
         // gövde yolun içeriğini okumaz. Aynı yol yeniden yazılmaz (TabPath).
         @Bindable var stack = router.stacks[tab]!
         NavigationStack(path: $stack.path) {
-            root().pageEntrance().unlessFlag("-xnotoolbar") { $0.mainToolbar(home: tab == .home) }.appDestinations()
+            root().pageEntrance().mainToolbar(home: tab == .home).appDestinations()
         }
     }
 }
@@ -243,8 +243,8 @@ struct InvestmentAssetRoute: Hashable {
 }
 
 /// Bütçe detayı hangi ayın harcamasını göstersin. Kimlik yalnız bütçe kimliği ve
-/// ay: gezinme yolu her yazılışta karşılaştırılıyor; bütçenin ham satırını (raw)
-/// karşılaştırmak hem gereksiz hem de satır eşitlemede değişince yolu "farklı" sayıyordu.
+/// ay: gezinme yolu her yazılışta karşılaştırılıyor, bütçenin ham satırını (raw)
+/// karşılaştırmaya gerek yok.
 struct BudgetRoute: Hashable {
     var budget: Budget
     var month: MonthYear

@@ -278,6 +278,13 @@ private struct PageEntrance: ViewModifier {
         content
             .opacity(on ? 1 : 0)
             .offset(y: on ? 0 : 10)
+            // Büyük başlık yok: iOS 26'da büyük başlıklı sayfaya iç sayfadan geri
+            // dönülünce gezinme çubuğu kaydırma alanının iç boşluğunu değiştiriyor,
+            // kaydırma alanı da çubuğu yeniden güncelletiyordu; bu döngü (iOS'un
+            // "feedback loop" uyarısı) ana akışı kilitleyip uygulamayı kapatıyordu.
+            // İçerik yüksekliği ekrana yakın sayfada çıkıyordu (Bütçe → Yemek → geri;
+            // simülatörde 1 MB yığınla kanıtlandı, küçük başlıkla 4/4 temiz).
+            .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 PageClock.appearedAt = CACurrentMediaTime()
                 guard moves else { return }

@@ -19,34 +19,19 @@ struct BudgetsTabView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 if !model.budgets.isEmpty {
-                    #if DEBUG
-                    if DebugFlags.oldCode {
-                        BudgetSummaryCard(states: states, month: $month).modifier(OldRevealOnScroll(replay: true))
-                    } else {
-                        BudgetSummaryCard(states: states, month: $month).revealOnScroll()
-                    }
-                    #else
-                    BudgetSummaryCard(states: states, month: $month).revealOnScroll()
-                    #endif
+                    BudgetSummaryCard(states: states, month: $month)
+                        .revealOnScroll(replay: true)
                     HomeSectionHeader(title: "Bütçeler") {
                         Text("\(states.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     }
-                    #if DEBUG
-                    if DebugFlags.oldCode {
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
-                                  spacing: 12) {
-                            ForEach(states, id: \.budget.id) { s in
-                                NavigationLink(value: BudgetRoute(budget: s.budget, month: month)) { BudgetRing(state: s) }
-                                    .buttonStyle(PressStyle())
-                                    .modifier(OldRevealOnScroll(replay: false))
-                            }
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                              spacing: 12) {
+                        ForEach(states, id: \.budget.id) { s in
+                            NavigationLink(value: BudgetRoute(budget: s.budget, month: month)) { BudgetRing(state: s) }
+                                .buttonStyle(PressStyle())
+                                .revealOnScroll()
                         }
-                    } else {
-                        budgetGrid(states)
                     }
-                    #else
-                    budgetGrid(states)
-                    #endif
                 }
                 Button { newBudget = true } label: {
                     HStack(spacing: 10) {
@@ -67,7 +52,7 @@ struct BudgetsTabView: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .unlessFlag("-xnobg") { $0.background(Theme.background.ignoresSafeArea()) }
+        .background(Theme.background.ignoresSafeArea())
         .overlay {
             if model.budgets.isEmpty {
                 ContentUnavailableView("Bütçe yok", systemImage: "chart.pie",
@@ -75,11 +60,8 @@ struct BudgetsTabView: View {
                     .allowsHitTesting(false)
             }
         }
-        .unlessFlag("-xnorefresh") { $0.refreshable { await model.refresh() } }
+        .refreshable { await model.refresh() }
         .navigationTitle("Bütçe")
-        #if DEBUG
-        .navigationBarTitleDisplayMode(DebugFlags.has("-xinline") ? .inline : .automatic)
-        #endif
         .sheet(isPresented: $newBudget) { BudgetFormView(editing: nil) }
         .onAppear {
             #if DEBUG
@@ -98,8 +80,8 @@ struct BudgetsTabView: View {
                         router.push(BudgetRoute(budget: b, month: month))
                         guard back else { break }
                         try? await Task.sleep(for: .seconds(1.5))
-                        // Telefondaki geri düğmesi gibi UIKit üzerinden (yoksa yoldan)
-                        if !DebugFlags.has("-xpath"), DebugNav.popVisible() {
+                        // Telefondaki geri düğmesi gibi UIKit üzerinden (bulunamazsa yoldan)
+                        if DebugNav.popVisible() {
                             print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) geri \(i) (UIKit)")
                         } else {
                             print("DEBUGNAV \(String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))) geri \(i) (yol)")
@@ -114,29 +96,6 @@ struct BudgetsTabView: View {
             }
             #endif
         }
-    }
-
-    private func budgetGrid(_ states: [Calc.BudgetState]) -> some View {
-        // Tembel olmayan ızgara: birkaç bütçe var; tembel ızgara geri dönüşte
-        // hücreleri geçişin ortasında yeniden kurup bağlantıları baştan bağlıyordu
-        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-            ForEach(Array(stride(from: 0, to: states.count, by: 2)), id: \.self) { i in
-                GridRow {
-                    budgetCell(states[i])
-                    if i + 1 < states.count {
-                        budgetCell(states[i + 1])
-                    } else {
-                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                    }
-                }
-            }
-        }
-    }
-
-    private func budgetCell(_ s: Calc.BudgetState) -> some View {
-        NavigationLink(value: BudgetRoute(budget: s.budget, month: month)) { BudgetRing(state: s) }
-            .buttonStyle(PressStyle())
-            .revealOnScroll()
     }
 }
 
@@ -412,13 +371,11 @@ struct BudgetDetailView: View {
         let txs = self.txs
         let state = Calc.enrichBudget(budget, model.reportTransactions, month, categories: model.categories, fx: model.fx)
         TransactionList(transactions: txs, editing: $editing, pendingDelete: $pendingDelete)
-            .unlessFlag("-xnodetailinset") {
-                $0.safeAreaInset(edge: .top) {
-                    BudgetProgressRow(state: state)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 12)
-                        .background(.bar)
-                }
+            .safeAreaInset(edge: .top) {
+                BudgetProgressRow(state: state)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    .background(.bar)
             }
             .overlay {
                 if txs.isEmpty { ContentUnavailableView("Bu ay harcama yok", systemImage: "tray") }
