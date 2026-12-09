@@ -1,6 +1,8 @@
 import { test, expect, openApp, createAccount, importCsv, trDate } from './helpers'
 
 test('dökümden içe aktarma → aylık özet ve dönem kıyası', async ({ page }, testInfo) => {
+  // Ayarlar, Raporlar ve Aylık Özet ilk açılışta derlenir: soğuk sunucuda 90 sn yetmiyor
+  test.setTimeout(180_000)
   await openApp(page)
   const dlg = await createAccount(page, 'E2E Banka')
   await dlg.getByRole('button', { name: 'Kaydet' }).click()
