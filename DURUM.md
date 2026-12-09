@@ -434,6 +434,11 @@ kart `components/reports/sections/CategoryStoriesCard.tsx`. Karşılaştırma
 dönemi Gelişmiş Analiz'deki "Önceki dönem / Geçen yıl" seçimini izler.
 Telefonda ilk 2 kart görünür, üçüncüsü düğmeyle açılır. iOS'a geçmedi.
 
+**Ekstre yükleme: asıl ad başlığın altında (9 Ara 2026)** — Kullanıcı
+talebi: önizlemede düzenlenmiş başlığın ("Amazon") altında ekstredeki/dökümdeki
+asıl ad küçük yazıyla görünür; başlıkla aynıysa (yalnız harf farkı) yazılmaz.
+Yalnız bu ekranda; kayda yazılmaz (`sourceName`, `lib/statement-import/commit.ts`).
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 

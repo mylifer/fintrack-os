@@ -11,7 +11,7 @@ import { foldText } from '@/lib/auto-category'
 import { usePeopleStore } from '@/store'
 import type { Category, Person } from '@/types'
 import { optionDisplayOrder, type PlanRow, type RowKind, type RowOption, type RowStatus } from '@/lib/statement-import/classify'
-import { chosenIndex, rowTitle, selectedOption, type RowChoices, type RowEdit } from '@/lib/statement-import/commit'
+import { chosenIndex, rowTitle, selectedOption, sourceName, type RowChoices, type RowEdit } from '@/lib/statement-import/commit'
 import { RefundLinkPicker, refundLinkable, refundLinkSelection } from './RefundLinkPicker'
 
 /* ── Önizleme listesi ────────────────────────────────────────────────────────
@@ -108,6 +108,7 @@ function Amount({ row, quiet, recorded }: { row: PlanRow; quiet?: boolean; recor
 }
 
 const Dot = () => <span className="text-muted-foreground/50">·</span>
+
 
 interface ListProps {
   rows: PlanRow[]
@@ -295,6 +296,8 @@ export function PreviewList(props: ListProps) {
     const selOpt = r.options[selectedOption(r, choices) ?? -1]
     const linking = refundLinkable(r, selOpt)
     const opts = decisionOptions(r)
+    const title = rowTitle(r, choices, edit)
+    const source = sourceName(r, title)
     return (
       <div
         key={r.key}
@@ -313,8 +316,13 @@ export function PreviewList(props: ListProps) {
         <div className="text-xs text-muted-foreground tabular-nums whitespace-nowrap pt-0.5 md:pt-0">{formatDate(r.date, 'd MMM')}</div>
         <div className="min-w-0">
           <div className={cn('text-sm truncate group-hover:underline underline-offset-2', quiet ? 'text-foreground/80' : 'font-medium')} title={`${r.raw} — ayrıntı için tıklayın`}>
-            {rowTitle(r, choices, edit)}{r.lines.length > 1 && <span className="text-muted-foreground font-normal"> · {r.lines.length} satır</span>}
+            {title}{r.lines.length > 1 && <span className="text-muted-foreground font-normal"> · {r.lines.length} satır</span>}
           </div>
+          {source && (
+            <div className="mt-0.5 text-xs text-muted-foreground line-clamp-2 [overflow-wrap:anywhere]" title={source} data-testid="stmt-source-name">
+              {source}
+            </div>
+          )}
           {/* Telefonda alıcı ve kategori başlığın altında */}
           <div className="mt-0.5 flex md:hidden items-center gap-1.5 text-xs text-muted-foreground min-w-0 overflow-hidden whitespace-nowrap">
             {[recipientCell(r), categoryCell(r)].filter(Boolean).flatMap((b, i) => (i ? [<Dot key={`m${i}`} />, <span key={`c${i}`} className="contents">{b}</span>] : [<span key={`c${i}`} className="contents">{b}</span>]))}
