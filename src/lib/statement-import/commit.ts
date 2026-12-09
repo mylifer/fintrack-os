@@ -136,6 +136,16 @@ export function rowTitle(row: PlanRow, choices: Readonly<RowChoices>, edit?: Pic
   return creates.length === 1 && creates[0].type === 'create' ? creates[0].draft.description : row.title
 }
 
+/** Ekstredeki/dökümdeki asıl ad, başlıktan farklıysa (kullanıcı talebi, 9 Ara
+ *  2026): "Amazon" gibi düzenlenmiş başlığın hangi satırdan geldiği görünsün.
+ *  Yalnız bu ekranda gösterilir, kayda yazılmaz. Ekstre satırı olmayan (ters
+ *  kontrol) satırda gösterilmez. */
+export function sourceName(row: Pick<PlanRow, 'raw' | 'lines'>, title: string): string | null {
+  const raw = row.raw.trim()
+  if (!raw || row.lines.length === 0) return null
+  return foldText(raw).replace(/\s+/g, ' ') === foldText(title).replace(/\s+/g, ' ') ? null : raw
+}
+
 /** Seçili seçenek: kullanıcı seçimi, yoksa satırın varsayılanı. */
 export function selectedOption(row: PlanRow, choices: Readonly<RowChoices>): number | null {
   return chosenIndex(row, choices) ?? row.defaultOption
