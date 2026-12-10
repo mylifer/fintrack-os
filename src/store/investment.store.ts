@@ -21,7 +21,7 @@ import { findNewOversell } from '@/lib/utils/sell-limit'
 import { planSellLedger, planSellResync, isManual, type SellResync, type SellResyncManual, type SellResyncContext } from '@/lib/utils/sell-ledger'
 import { useUndoStore } from './undo.store'
 import { formatDate } from '@/lib/utils/date'
-import { applyTurkishGold, fetchTurkishGoldClient } from '@/lib/turkish-gold'
+import { applyTurkishGold, fetchTurkishGoldQuote, pickTurkishGold, type ServerGoldSource } from '@/lib/turkish-gold'
 import { readSharedPrices, writeSharedPrices } from '@/lib/price-snapshot'
 import { isMarketAsset, marketKind, marketSymbol, marketAssetsIn, MARKET_KIND_META } from '@/lib/market'
 import type {
@@ -586,6 +586,8 @@ interface InvestmentState {
   ready:             boolean
   /** İlk piyasa fiyatı isteği sonuçlandı (başarılı ya da hatalı). */
   pricesSettled:     boolean
+  /** Altın fiyatı eski (önbellekteki) Kapalıçarşı kotasyonundansa alındığı an (ms); taze ise null */
+  goldStaleAt:       number | null
 
   load:                    () => Promise<void>
   addTransaction:          (tx: InvestmentTransaction) => Promise<void>
@@ -612,6 +614,7 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
   loading:           false,
   ready:             false,
   pricesSettled:     false,
+  goldStaleAt:       null,
 
   load: async () => {
     get().hydrateLastPrices()
@@ -743,24 +746,31 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
       // Ortak fiyat kaydı (0036): bu dakikada başka cihaz (iOS ya da başka
       // sekme) fiyatı çektiyse aynısı kullanılır — ekranlar kuruşu kuruşuna tutsun.
       let data = await readSharedPrices()
+      let goldStaleAt: number | null = null
       if (!data) {
         // Kapalıçarşı kotasyonu tarayıcıdan paralel çekilir; sunucunun altın
         // alanlarının üstüne yazılır (sunucu truncgil'e aralıklı erişiyor ve
         // erişemediğinde spot türetiyor — bkz. lib/turkish-gold.ts).
-        const [res, trGold] = await Promise.all([
+        const [res, quote] = await Promise.all([
           fetch('/api/prices', { cache: 'no-store' }),
-          fetchTurkishGoldClient(),
+          fetchTurkishGoldQuote(),
         ])
         if (!res.ok) throw new Error(`${res.status}`)
         const server: PriceData = await res.json()
         if ('error' in server) throw new Error(String((server as Record<string, unknown>).error))
-        // Aynı dakikada öteki cihaz önce yazdıysa onun fiyatı döner
-        data = await writeSharedPrices(applyTurkishGold(server, trGold))
+        // Eski önbellek yalnız sunucu spottan türettiyse uygulanır (denetim #6)
+        const source = res.headers?.get?.('X-Gold-Source') as ServerGoldSource
+        const pick = pickTurkishGold(quote, source === 'kapalicarsi' || source === 'spot' ? source : null)
+        const merged = applyTurkishGold(server, pick.gold)
+        goldStaleAt = pick.staleAt
+        // Eski kotasyonlu fiyat ortak kayda yazılmaz (iOS'a da geçmesin); taze
+        // fiyatta aynı dakikada öteki cihaz önce yazdıysa onun fiyatı döner
+        data = goldStaleAt ? merged : await writeSharedPrices(merged)
       }
       // Kurlar store'dan ÖNCE yayınlanır: prices değişimi bakiyeleri yeniden
       // hesaplatır (DataProvider) ve o hesap canlı kuru görmeli
       setBaseRates(data) // publish live FX rates for base-currency normalization (S2/S3)
-      set({ prices: data, pricesError: null })
+      set({ prices: data, pricesError: null, goldStaleAt })
       writeLastPrices({ prices: data })
     } catch (err) {
       set({ pricesError: err instanceof Error ? err.message : 'Bağlantı hatası' })

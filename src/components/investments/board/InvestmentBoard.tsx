@@ -61,6 +61,7 @@ export function InvestmentBoard() {
   const prices            = useInvestmentStore(s => s.prices)
   const pricesLoading     = useInvestmentStore(s => s.pricesLoading)
   const pricesError       = useInvestmentStore(s => s.pricesError)
+  const goldStaleAt       = useInvestmentStore(s => s.goldStaleAt)
   const fetchPrices       = useInvestmentStore(s => s.fetchPrices)
   const fundPrices        = useInvestmentStore(s => s.fundPrices)
   const fundPricesError   = useInvestmentStore(s => s.fundPricesError)
@@ -233,6 +234,7 @@ export function InvestmentBoard() {
         loading={pricesLoading}
         error={pricesError ?? fundPricesError}
         onRefresh={fetchPrices}
+        goldStaleAt={goldStaleAt}
       />
 
       {deleteError && (
