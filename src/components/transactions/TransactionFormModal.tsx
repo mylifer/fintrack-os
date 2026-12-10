@@ -24,7 +24,7 @@ import { dedupeTags } from '@/lib/utils/tags'
 import { isSubscriptionTag } from '@/lib/subscriptions/brands'
 import { CategorySplitField } from '@/components/transactions/CategorySplitField'
 import { distributeSplits } from '@/lib/utils/categorySplits'
-import { TABS, buildSuggestions, rememberKeepOpen, type Suggestion, type TxForm } from '@/components/transactions/form/form-model'
+import { TABS, accountChangePatch, buildSuggestions, rememberKeepOpen, type Suggestion, type TxForm } from '@/components/transactions/form/form-model'
 import { Field, AppSelect, PersonField } from '@/components/transactions/form/fields'
 import { DescriptionAutocomplete } from '@/components/transactions/form/DescriptionAutocomplete'
 import { AmountHero } from '@/components/transactions/form/AmountHero'
@@ -352,7 +352,7 @@ export function TransactionFormModal() {
             <Field label={incomingLeg ? 'Hedef Hesap' : 'Hesap'} error={errors.accountId}>
               <AppSelect
                 value={form.accountId}
-                onChange={v => patch({ accountId: v })}
+                onChange={v => patch(accountChangePatch(form, v))}
                 options={accountOptions}
                 placeholder="Seçin..."
                 error={!!errors.accountId}

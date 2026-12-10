@@ -307,6 +307,18 @@ export interface ValidateInput {
   manualAmounts:       string[] | null
 }
 
+// Transferde kaynak ile hedef aynı hesap olamaz: para aynı hesaptan çıkıp
+// girer, eski kaynaktaki etki sessizce kaybolur.
+export const SAME_ACCOUNT_ERROR = 'Kaynak ile hedef aynı hesap olamaz'
+
+/** "Hesap" değişince form yaması: yeni kaynak hedefle aynıysa hedef temizlenir.
+ *  Hedef listesi kaynağı gizlediği için alan boş görünüp değer kalıyordu. */
+export function accountChangePatch(form: Pick<TxForm, 'toAccountId'>, accountId: string): Partial<TxForm> {
+  return form.toAccountId && form.toAccountId === accountId
+    ? { accountId, toAccountId: undefined }
+    : { accountId }
+}
+
 export function validateTransactionForm({
   amountStr, form, tab, isCollection, splits, isInterest, taxRate, selectedReceivable,
   receivableRemaining, accounts, isRecurring, rec, manualAmounts,
@@ -343,9 +355,13 @@ export function validateTransactionForm({
     if (!rec.name.trim())                          e.name        = 'Ad girin'
     if (!rec.startDate)                            e.startDate   = 'Başlangıç tarihi seçin'
     if (tab === 'transfer' && !form.toAccountId)   e.toAccountId = 'Hedef hesap seçin'
+    else if (tab === 'transfer' && form.toAccountId === form.accountId) e.toAccountId = SAME_ACCOUNT_ERROR
   } else {
     if (!form.date)                                e.date        = 'Tarih seçin'
     if (tab === 'transfer' && !form.isDebtPayment && !form.toAccountId) e.toAccountId = 'Hedef hesap seçin'
+    else if (tab === 'transfer' && !form.isDebtPayment && form.toAccountId === form.accountId) {
+      e.toAccountId = SAME_ACCOUNT_ERROR
+    }
     if (tab === 'transfer' && form.isDebtPayment && !form.debtId)       e.debtId      = 'Borç seçin'
     if (!form.description.trim())                  e.description = 'Açıklama girin'
     // Büyüklüğe bakılır: iade grubunun taksitleri de (eski "-495" dahil) geçerlidir.

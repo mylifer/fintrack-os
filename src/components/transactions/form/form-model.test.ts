@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   toAmountStr, formatTurkishDisplay, newForm, formForNextEntry, buildInitialForm,
   buildSuggestions, validateTransactionForm, newRecurringForm, installGroupSeed, signedInstallmentAmounts,
-  type ValidateInput,
+  accountChangePatch, SAME_ACCOUNT_ERROR, type ValidateInput,
 } from './form-model'
 import type { Account, Transaction } from '@/types'
 
@@ -97,6 +97,19 @@ describe('validateTransactionForm', () => {
       .toBe('Aynı kategori birden fazla payda seçilemez')
     expect(validateTransactionForm(base({ splits: [{ categoryId: 'a', amount: 100 }, { categoryId: 'b', amount: 0 }] })).categorySplits)
       .toBe('Her payın tutarı 0’dan büyük olmalı')
+  })
+  it('transferde kaynak ile hedef aynı hesap olamaz', () => {
+    const f = { ...base().form, toAccountId: 'a1' }
+    expect(validateTransactionForm(base({ tab: 'transfer', form: f })).toAccountId).toBe(SAME_ACCOUNT_ERROR)
+    expect(validateTransactionForm(base({ tab: 'transfer', form: { ...f, toAccountId: 'a2' } }))).toEqual({})
+    const rec = { ...newRecurringForm(), name: 'Birikim' }
+    expect(validateTransactionForm(base({ tab: 'transfer', form: f, isRecurring: true, rec })).toAccountId)
+      .toBe(SAME_ACCOUNT_ERROR)
+  })
+  it('kaynak hedefle aynı yapılınca hedef temizlenir, farklıysa kalır', () => {
+    expect(accountChangePatch({ toAccountId: 'b' }, 'b')).toEqual({ accountId: 'b', toAccountId: undefined })
+    expect(accountChangePatch({ toAccountId: 'b' }, 'c')).toEqual({ accountId: 'c' })
+    expect(accountChangePatch({ toAccountId: undefined }, 'c')).toEqual({ accountId: 'c' })
   })
   it('tekrarlayan şablon ad ister, açıklama istemez', () => {
     const e = validateTransactionForm(base({ isRecurring: true, form: { ...base().form, description: '' } }))
