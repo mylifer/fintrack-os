@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { buildCommit, chosenIndex, selectedOption, sourceName, withRecommended } from './commit'
-import type { DraftTx, PlanRow, RowOption } from './classify'
+import { buildCommit, chosenIndex, commitEffect, selectedOption, sourceName, withRecommended } from './commit'
+import { txIdFromSeed, type DraftTx, type PlanRow, type RowOption } from './classify'
+import type { Transaction } from '@/types'
 
 const draft: DraftTx = {
   type: 'expense', amount: 100, date: '2026-10-21', description: 'ATM', merchant: 'ATM',
@@ -59,6 +60,52 @@ describe('önerilen kararlar baştan uygulanır', () => {
     expect(withRecommended([row([create, skip])], {}).auto.size).toBe(0)
     expect(withRecommended([{ ...row([create]), recommended: -1 }], {}).auto.size).toBe(0)
     expect(withRecommended([{ ...row([create]), recommended: 0, status: 'new' } as PlanRow], {}).auto.size).toBe(0)
+  })
+})
+
+describe('borca transfer', () => {
+  const transfer: RowOption = { key: 'm-transfer', label: 'Transfer', actions: [{ type: 'create', draft: { ...draft, type: 'transfer', description: 'Borç', manual: true, transferMode: 'account' } }] }
+  const run = (existing: Map<string, Transaction>) => buildCommit({
+    rows: [row([transfer])], choices: { l0: 'm-transfer' }, edits: { l0: { transferMode: 'debt', debtId: 'debt-1' } },
+    accountId: 'acc', existing, people: [], nowIso: '2026-11-03T00:00:00Z', todayStr: '2026-11-03', newId: () => 'p',
+  })
+
+  it('kayıt yazılınca borç ödemesi bir kez eklenir', () => {
+    const res = run(new Map())
+    expect(res.createdTxIds).toEqual([txIdFromSeed('seed-1')])
+    expect(res.debtPayments).toEqual([{ debtId: 'debt-1', amount: 100 }])
+  })
+
+  it('kayıt kimliğinden zaten varsa (aynı satır yeniden onaylandı) borç ikinci kez ödenmez', () => {
+    const id = txIdFromSeed('seed-1')
+    const res = run(new Map([[id, { id } as Transaction]]))
+    expect(res.createdTxIds).toEqual([])
+    expect(res.debtPayments).toEqual([])
+  })
+})
+
+describe('commitEffect: onayın karta etkisi önce/sonra farkıdır', () => {
+  const t = (id: string, p: Partial<Transaction> = {}) => ({ id, type: 'expense', amount: 100, amountTry: 100, currency: 'TRY', date: '2026-11-05', accountId: 'acc', description: 'x', isInstallment: false, createdAt: '', updatedAt: '', ...p } as Transaction)
+  const old = t('old')
+  const existing = new Map([[old.id, old]])
+
+  it('yeni kayıt sayılır, silinen düşülür', () => {
+    expect(commitEffect([{ kind: 'upsert', table: 'transactions', entity: t('new', { amount: 40 }) }], 'acc', existing)).toBe(40)
+    expect(commitEffect([{ kind: 'patchMany', table: 'transactions', ids: ['old'], patch: { deleted_at: 'x' } }], 'acc', existing)).toBe(-100)
+  })
+
+  it('var olan kaydın yeniden yazılması ya da açıklama yaması etki yapmaz', () => {
+    expect(commitEffect([{ kind: 'upsert', table: 'transactions', entity: { ...old, description: 'yeni' } as Transaction }], 'acc', existing)).toBe(0)
+    expect(commitEffect([{ kind: 'patch', table: 'transactions', id: 'old', patch: { notes: 'not' } }], 'acc', existing)).toBe(0)
+  })
+
+  it('tutar ve tarih yaması sayılır', () => {
+    expect(commitEffect([{ kind: 'patch', table: 'transactions', id: 'old', patch: { amount: 150, amountTry: 150 } }], 'acc', existing)).toBe(50)
+    expect(commitEffect([{ kind: 'patch', table: 'transactions', id: 'old', patch: { amount: -100 } }], 'acc', existing)).toBe(-200)
+    // Kesim tarihinden sonraya taşınan kayıt o günkü borçtan çıkar; öncesine çekilen girer
+    expect(commitEffect([{ kind: 'patch', table: 'transactions', id: 'old', patch: { date: '2026-12-01' } }], 'acc', existing, '2026-11-20')).toBe(-100)
+    const late = t('late', { date: '2026-12-01' })
+    expect(commitEffect([{ kind: 'patch', table: 'transactions', id: 'late', patch: { date: '2026-11-10' } }], 'acc', new Map([[late.id, late]]), '2026-11-20')).toBe(100)
   })
 })
 

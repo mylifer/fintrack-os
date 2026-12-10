@@ -208,8 +208,11 @@ export function explainBankDiff(
     const te = eff.get(t.id)!
     const flip = Math.sign(te) !== Math.sign(le)
     const amount = amountFor(t, le)
-    // Vadesizde yön değişimi gider ↔ gelir demektir (kategori de değişir): elle
-    const ok = safe(t) && amount !== null && (isCard || !flip)
+    // Vadesizde yön değişimi gider ↔ gelir demektir (kategori de değişir): elle.
+    // Taksit grubundaki tek kaydın yönü çevrilmez: grup artı/eksi karışık olur
+    // (AGENTS.md: işareti karışık grup her zaman bozuktur) → "Aç", elle düzeltilir
+    const grouped = !!t.installGroupId || t.isInstallment
+    const ok = safe(t) && amount !== null && (isCard || !flip) && !(flip && grouped)
     take(l, t)
     causes.push({
       id: `${flip ? 'sign' : 'amount'}:${t.id}`,
@@ -218,11 +221,12 @@ export function explainBankDiff(
       txIds: [t.id],
       line: l.index,
       title: flip ? (isCard && le < 0 ? 'Ters yönde iade' : 'Ters yönde kayıt') : 'Tutar farklı',
-      text: flip
+      text: (flip
         ? le < 0
           ? `${txName(t)} ${fmtTl(te)} ${outWord} olarak girilmiş. Bankada ${fmtTl(le)} ${inWord}${isCard ? ' (alacak)' : ''}.`
           : `${txName(t)} ${fmtTl(te)} ${inWord} olarak girilmiş. Bankada ${fmtTl(le)} ${outWord}.`
-        : `${txName(t)} · ${fmtDay(t.date)} sistemde ${fmtTl(te)}, bankada ${fmtTl(le)}.`,
+        : `${txName(t)} · ${fmtDay(t.date)} sistemde ${fmtTl(te)}, bankada ${fmtTl(le)}.`) +
+        (flip && grouped ? ' Kayıt taksitli bir alımın parçası; tek taksiti ters çevirmek grubu bozar. Kaydı açıp elle düzelt.' : ''),
       impact: toMajor(te - le),
       fix: ok ? { type: 'patch', patches: [{ txId: t.id, patch: { amount: amount! } }] } : { type: 'open', txId: t.id },
       fixLabel: ok ? (flip ? (le < 0 ? 'İadeye çevir' : 'Harcamaya çevir') : 'Bankadaki tutarı yaz') : 'Aç',

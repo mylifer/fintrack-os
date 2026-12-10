@@ -17,6 +17,7 @@ import { ActivityLogCard } from '@/components/settings/ActivityLogCard'
 import { ErrorLogsCard } from '@/components/settings/ErrorLogsCard'
 import { InstallmentSplitRepair } from '@/components/settings/InstallmentSplitRepair'
 import { RefundSignRepair } from '@/components/settings/RefundSignRepair'
+import { AccountRefundRepair } from '@/components/settings/AccountRefundRepair'
 import { DebtPaidRepair } from '@/components/settings/DebtPaidRepair'
 import { InvestmentLedgerRepair } from '@/components/settings/InvestmentLedgerRepair'
 import { SettingsBackBar, SettingsMobileIndex, useHashSection, type SettingsSectionId } from '@/components/settings/SettingsSectionNav'
@@ -381,6 +382,9 @@ export default function SettingsPage() {
 
                 {/* Taksit grubunda işareti bozulmuş iadeler */}
                 <RefundSignRepair />
+
+                {/* Vadesiz dökümde gider yazılmış iadeler */}
+                <AccountRefundRepair />
 
                 {/* İki cihazdan girilen borç ödemesinin toplamdan düşmesi */}
                 <DebtPaidRepair />

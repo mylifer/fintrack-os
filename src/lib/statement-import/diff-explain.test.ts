@@ -157,6 +157,25 @@ describe('explainCardDiff — dokunulmayanlar ve kapsam', () => {
     expect(ex.causes[0].fix?.type).toBe('open')
   })
 
+  it('taksitli iade satırı, alım grubunun tek taksitini eksiye çevirmez (grup karışık işaretli olmasın)', () => {
+    const g = (i: number, date: string) => tx({ description: 'Teknosa', merchant: 'TEKNOSA', amount: 100, date, isInstallment: true, installGroupId: 'G', installIndex: i, installTotal: 3 })
+    const txs = [g(1, '2026-10-05'), g(2, '2026-11-20'), g(3, '2026-12-20')]
+    const lines = [line({ date: '2026-11-20', description: 'TEKNOSA', amount: -100, installment: { index: 2, count: 3, total: 300 }, kind: 'refund' })]
+    const ex = explainCardDiff(stmt(lines, 100), card, txs)!
+    const sign = ex.causes.find(c => c.kind === 'sign')!
+    expect(sign.fix).toEqual({ type: 'open', txId: txs[1].id })
+    expect(sign.fixLabel).toBe('Aç')
+    expect(autoFixable(sign)).toBe(false)
+    // Toplu düzeltme grubun işaretlerini karıştırmaz
+    expect(new Set(applyAuto(txs, ex).filter(t => t.installGroupId === 'G').map(t => Math.sign(t.amount))).size).toBe(1)
+  })
+
+  it('tek çekimde ters yönde iade hâlâ tek tıkla düzelir', () => {
+    const t = tx({ description: 'Trendyol', merchant: 'TRENDYOL', amount: 250, date: '2026-12-02' })
+    const ex = explainCardDiff(stmt([line({ date: '2026-12-02', description: 'TRENDYOL', amount: -250, kind: 'refund' })], 0), card, [t])!
+    expect(ex.causes.find(c => c.kind === 'sign')?.fix).toEqual({ type: 'patch', patches: [{ txId: t.id, patch: { amount: -250 } }] })
+  })
+
   it('kesilmemiş dönem, elle eşlenmiş döküm, kart olmayan hesap: açıklama yok', () => {
     expect(explainCardDiff(stmt([], 0, { provisional: true }), card, [])).toBeNull()
     expect(explainCardDiff(stmt([], 0, { mapped: { signature: 'x', hasBalance: false } }), card, [])).toBeNull()

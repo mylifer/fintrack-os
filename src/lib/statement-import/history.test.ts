@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { txIdFromSeed, type DraftTx, type PlanRow, type RowOption } from './classify'
-import { buildHistoryCommit, changedRows, skippedAsOf, transactionsAsOf, type CommittedBaseline } from './history'
+import { buildHistoryCommit, changedRows, skippedAsOf, touchingChoiceCount, transactionsAsOf, type CommittedBaseline } from './history'
+import type { RowEdit } from './commit'
 import type { Transaction } from '@/types'
 
 const draft = (seed: string, extra: Partial<DraftTx> = {}): DraftTx => ({
@@ -82,22 +83,115 @@ describe('yüklenmiş ekstrede kararı değiştirip kaydetmek', () => {
     expect(res.undo).toContainEqual({ kind: 'patchMany', table: 'transactions', ids: [idA], patch: { deleted_at: null } })
   })
 
-  it('gider → gelir: aynı kayıt yeniden yazılır, ilk giriş zamanı korunur, geri alma eski hali koyar', () => {
+  it('gider → gelir: aynı kayıt yeniden yazılır (yalnız değişen alan), ilk giriş zamanı korunur, geri alma eski hali koyar', () => {
     const rows = [row('L0', 'a')]
     const old = tx(idA)
     const res = commit(rows, { L0: 'income' }, base({ L0: 'create' }, [idA]), [old])
     expect(res.createdTxIds).toEqual([])
     expect(res.rewrittenTxIds).toEqual([idA])
-    const up = res.ops.find(o => o.kind === 'upsert') as unknown as { entity: Transaction }
-    expect(up.entity.type).toBe('income')
-    expect(up.entity.createdAt).toBe(old.createdAt)
-    expect(res.undo).toContainEqual({ kind: 'upsert', table: 'transactions', entity: old })
+    expect(res.ops.some(o => o.kind === 'upsert')).toBe(false)
+    expect(res.ops).toContainEqual({ kind: 'patch', table: 'transactions', id: idA, patch: { type: 'income' } })
+    expect(res.undo).toContainEqual({ kind: 'patch', table: 'transactions', id: idA, patch: { type: 'expense' } })
     expect(res.undo.some(o => o.kind === 'patchMany' && o.ids.includes(idA))).toBe(false)
+  })
+
+  it('not eklenince kayıtta sonradan yapılan düzenlemeler (pay, kategori, fiş, tutar) korunur', () => {
+    const rows = [row('L0', 'a')]
+    const edited = tx(idA, {
+      categoryId: 'c-ev', amount: 120, amountTry: 120,
+      categorySplits: [{ categoryId: 'c-ev', amount: 70 }, { categoryId: 'c-nakit', amount: 50 }],
+      receipt: { path: 'u/r.jpg', name: 'r.jpg', type: 'image/jpeg', size: 1 },
+    })
+    const res = buildHistoryCommit({
+      rows, choices: { L0: 'create' }, edits: { L0: { notes: 'haftalık' } }, accountId: 'acc',
+      existing: new Map([[idA, edited]]), people: [], nowIso: '2026-11-16T00:00:00Z', todayStr: '2026-11-16', newId: () => 'p',
+      base: base({ L0: 'create' }, [idA]), liveMatches: new Map(),
+    })
+    expect(res.problems).toEqual([])
+    expect(res.ops).toEqual([{ kind: 'patch', table: 'transactions', id: idA, patch: { notes: 'haftalık' } }])
+    expect(res.undo).toContainEqual({ kind: 'patch', table: 'transactions', id: idA, patch: { notes: null } })
+  })
+
+  it('sonradan kategorilere bölünmüş kaydın türü buradan değişmez (paylar bozulmasın)', () => {
+    const rows = [row('L0', 'a')]
+    const split = tx(idA, { categorySplits: [{ categoryId: 'c-ev', amount: 60 }, { categoryId: 'c-nakit', amount: 40 }] })
+    const res = commit(rows, { L0: 'income' }, base({ L0: 'create' }, [idA]), [split])
+    expect(res.problems.map(p => p.rowKey)).toEqual(['L0'])
+    expect(res.ops).toEqual([])
+  })
+
+  it('düzenleme kayda bir şey değiştirmiyorsa yazılmaz', () => {
+    const rows = [row('L0', 'a')]
+    const res = buildHistoryCommit({
+      rows, choices: { L0: 'create' }, edits: { L0: { categoryAuto: true } }, accountId: 'acc',
+      existing: new Map([[idA, tx(idA)]]), people: [], nowIso: '2026-11-16T00:00:00Z', todayStr: '2026-11-16', newId: () => 'p',
+      base: base({ L0: 'create' }, [idA]), liveMatches: new Map(),
+    })
+    expect(res.ops).toEqual([])
+    expect(res.rewrittenTxIds).toEqual([])
   })
 
   it('sonradan başka bir kayıtla girilmiş satır yeniden girilmez (mükerrer)', () => {
     const rows = [row('L0', 'a')]
     const res = commit(rows, { L0: 'create' }, base({ L0: 'skip' }), [tx('elle')], new Map([['s-L0', ['elle']]]))
     expect(res.problems.map(p => p.rowKey)).toEqual(['L0'])
+  })
+})
+
+describe('yüklenmiş ekstrede borç ödemesi satırı', () => {
+  const idA = txIdFromSeed('a')
+  // "Transfer → borç": hedef borç onay ekranında seçilir (elle transfer)
+  const debtRow = (): PlanRow => {
+    const r = row('L0', 'a')
+    const d = draft('a', { type: 'transfer', amount: 1000, description: 'Borç ödemesi', categoryId: undefined, manual: true, transferMode: 'account' })
+    return { ...r, options: [{ key: 'm-transfer', label: 'Transfer', actions: [{ type: 'create', draft: d }] }, ...r.options] }
+  }
+  const paid = (debtId = 'debt-1') => tx(idA, { type: 'transfer', debtId, description: 'Borç ödemesi', amount: 1000, amountTry: 1000 })
+  const debtEdit = (debtId: string, extra: RowEdit = {}): Record<string, RowEdit> => ({ L0: { transferMode: 'debt', debtId, ...extra } })
+  const run = (choices: Record<string, string>, edits: Record<string, RowEdit>, existing: Transaction[]) => buildHistoryCommit({
+    rows: [debtRow()], choices, edits, accountId: 'acc', existing: new Map(existing.map(t => [t.id, t])), people: [],
+    nowIso: '2026-11-16T00:00:00Z', todayStr: '2026-11-16', newId: () => 'p',
+    base: { ownTxIds: new Set([idA]), committedAt: '2026-11-01T10:00:00Z', choices: { L0: 'm-transfer' }, edits: debtEdit('debt-1') },
+    liveMatches: new Map(),
+  })
+
+  it('yalnız not değişince borç ikinci kez ödenmez', () => {
+    const res = run({ L0: 'm-transfer' }, debtEdit('debt-1', { notes: 'Mehmet’e' }), [paid()])
+    expect(res.problems).toEqual([])
+    expect(res.ops).toEqual([{ kind: 'patch', table: 'transactions', id: idA, patch: { notes: 'Mehmet’e' } }])
+    expect(res.debtPayments).toEqual([])
+  })
+
+  it('"Girme"ye çevrilince transfer silinir ve borçtan düşülen tutar geri alınır', () => {
+    const res = run({ L0: 'skip' }, {}, [paid()])
+    expect(res.deletedTxIds).toEqual([idA])
+    expect(res.debtPayments).toEqual([{ debtId: 'debt-1', amount: -1000 }])
+  })
+
+  it('başka borca çevrilince eskisinden geri alınır, yenisine ödenir', () => {
+    const res = run({ L0: 'm-transfer' }, debtEdit('debt-2'), [paid()])
+    expect(res.debtPayments).toEqual([{ debtId: 'debt-1', amount: -1000 }, { debtId: 'debt-2', amount: 1000 }])
+  })
+
+  it('kayıt sonradan silinmişse (ödemesi zaten geri alınmış) borç ikinci kez geri alınmaz', () => {
+    const res = run({ L0: 'skip' }, {}, [])
+    expect(res.debtPayments).toEqual([])
+  })
+
+  it('"Girme" → borca transfer: ödeme bir kez yazılır', () => {
+    const res = buildHistoryCommit({
+      rows: [debtRow()], choices: { L0: 'm-transfer' }, edits: debtEdit('debt-1'), accountId: 'acc', existing: new Map(), people: [],
+      nowIso: '2026-11-16T00:00:00Z', todayStr: '2026-11-16', newId: () => 'p',
+      base: { ownTxIds: new Set(), committedAt: '2026-11-01T10:00:00Z', choices: { L0: 'skip' }, edits: {} }, liveMatches: new Map(),
+    })
+    expect(res.createdTxIds).toEqual([idA])
+    expect(res.debtPayments).toEqual([{ debtId: 'debt-1', amount: 1000 }])
+  })
+})
+
+describe('geri almada geri gelmeyen kararlar', () => {
+  it('var olan kaydı silen ya da değiştiren kararlar sayılır', () => {
+    expect(touchingChoiceCount({ L0: 'create', L1: 'skip', L2: 'cancel-group', L3: 'delete', L4: 'refund-whole', L5: 'fix', L6: 'same' })).toBe(5)
+    expect(touchingChoiceCount({})).toBe(0)
   })
 })

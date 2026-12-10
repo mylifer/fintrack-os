@@ -714,7 +714,10 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
         const seedGroup = txIdFromSeed(installmentGroupSeed(acc, g[0], st.statementDate))
         groupTx = live.filter(t => t.installGroupId === seedGroup)
       }
-      const deletable = groupTx.length > 0 && groupTx.every(t => !t.debtId && !t.refundOfId)
+      // Borca bağlı, iadeye bağlanmış ya da kategorilere bölünmüş kayda kendiliğinden
+      // dokunulmaz (AGENTS.md): grup silinmeye önerilmez, elle kontrol istenir
+      const deletable = groupTx.length > 0 && groupTx.every(t => !t.debtId && !t.refundOfId && !t.categorySplits?.length)
+      const locked = groupTx.length > 0 && !deletable
       const onlyCredits = members.every(l => l.amount! < 0)
       const hasFirst = members.some(l => l.installment!.index === 1)
       const net = toMajor(members.reduce((s, l) => s + minor(l.amount!), 0))
@@ -745,8 +748,11 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
         kind: 'cancel',
         title: `${title} · ${head.installment!.count} taksitli ${onlyCredits ? 'iade' : 'alım iptal edilmiş'}`,
         ...ruleBits(rule),
-        issue: onlyCredits ? 'Taksitli iade' : 'İptal edilen taksitli alım',
-        reason: unclear
+        issue: `${onlyCredits ? 'Taksitli iade' : 'İptal edilen taksitli alım'}${locked ? ' · elle kontrol et' : ''}`,
+        reason: locked
+          ? `${fmtDayYear(pd)} tarihli ${fmtTr(head.installment!.total)} ₺'lik alım iade edilmiş ve sistemde bu alımın ${groupTx.length} taksiti var. ` +
+            'Aralarında borca bağlı, iadeye bağlanmış ya da kategorilere bölünmüş kayıt olduğu için taksitler kendiliğinden silinmez: İşlemler\'den elle kontrol et, sonra burada kararını ver.'
+          : unclear
           ? `${fmtTr(head.installment!.total)} ₺'lik bir iade ${head.installment!.count} taksitte karta geri ödeniyor; bu ekstredeki taksitlerin (${members.map(l => `${l.installment!.index}/${l.installment!.count}`).join(', ')}) sistemde karşılığı yok. ` +
             'İadeyi hesabın açılış bakiyesine dahil ettiysen girme; etmediysen satırları ayrı ayrı gir.'
           : deletable
@@ -755,7 +761,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
             ? `${fmtTr(head.installment!.total)} ₺ ${head.installment!.count} taksitte karta geri ödeniyor. Banka iadenin tamamını kullanılabilir limite tek seferde geri yükler; önerilen: tek iade olarak gir. Sonraki taksitler sonraki ekstrelerde "zaten var" görünür.`
             : `${fmtDayYear(pd)} tarihli ${fmtTr(head.installment!.total)} ₺'lik taksitli alım iade edilmiş; sistemde bu alımın taksitleri yok. Bu satırların karta net etkisi ${fmtTr(net)} ₺. Önerilen: hiçbirini girme.`,
         options,
-        recommended: unclear ? null : recommended,
+        recommended: unclear || locked ? null : recommended,
         defaultOption: null,
         sideEffects: [],
       })
