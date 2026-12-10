@@ -160,7 +160,7 @@ function dropRemoved(all: Transaction[], group: Transaction[], peers: Transactio
   return { removed, remaining }
 }
 
-function txSortComparator(a: Transaction, b: Transaction): number {
+export function txSortComparator(a: Transaction, b: Transaction): number {
   const d = b.date.localeCompare(a.date)
   if (d !== 0) return d
   const ca = b.createdAt.localeCompare(a.createdAt)

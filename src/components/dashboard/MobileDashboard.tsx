@@ -46,13 +46,15 @@ const MAX_ALERTS = 6
 interface Props {
   /** Masaüstü panosuyla aynı net varlık (hesaplar + portföy − borç yükü). */
   netWorth: number
+  /** Fiyatı/kuru bilinmediği için toplama katılmayanlar ("AFA fiyatı bekleniyor"); yoksa null. */
+  valuationNote?: string | null
   /** Gelir/gider akışı için işlemler (taksitler toplu, fon anahtarına göre süzülmüş). */
   flowTxs: Transaction[]
   /** Bütçe harcaması için işlemler (taksitler toplu). */
   reportTxs: Transaction[]
 }
 
-export function MobileDashboard({ netWorth, flowTxs, reportTxs }: Props) {
+export function MobileDashboard({ netWorth, valuationNote = null, flowTxs, reportTxs }: Props) {
   const storeAccounts = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
   const { order } = useAccountOrder()
   const accounts = useMemo(() => applyOrder(storeAccounts, order), [storeAccounts, order])
@@ -80,7 +82,7 @@ export function MobileDashboard({ netWorth, flowTxs, reportTxs }: Props) {
         <h1 className="text-2xl font-semibold text-foreground">Ana Sayfa</h1>
       </header>
 
-      <CardStrip accounts={accounts} netWorth={netWorth} />
+      <CardStrip accounts={accounts} netWorth={netWorth} valuationNote={valuationNote} />
 
       <div className="grid grid-cols-3 gap-2 px-4 mt-4" data-testid="mobile-month-stats">
         <Stat label="Gelir" value={formatCurrency(income, 'TRY')} tone="pos" />
@@ -109,7 +111,7 @@ export function MobileDashboard({ netWorth, flowTxs, reportTxs }: Props) {
 
 /* ── Kart şeridi ─────────────────────────────────────────────────────────── */
 
-function CardStrip({ accounts, netWorth }: { accounts: Account[]; netWorth: number }) {
+function CardStrip({ accounts, netWorth, valuationNote }: { accounts: Account[]; netWorth: number; valuationNote: string | null }) {
   const scroller = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState(0)
   const count = accounts.length + 1
@@ -142,6 +144,11 @@ function CardStrip({ accounts, netWorth }: { accounts: Account[]; netWorth: numb
           <span>
             <span className="block text-sm opacity-80">Net varlık</span>
             <span className="block text-3xl font-bold tabular-nums truncate">{formatCurrency(netWorth, 'TRY')}</span>
+            {valuationNote && (
+              <span className="block text-xs opacity-80 truncate" data-testid="mobile-valuation-note">
+                {valuationNote} · toplama katılmadı
+              </span>
+            )}
           </span>
         </Link>
         {accounts.map(a => <AccountCard key={a.id} account={a} />)}

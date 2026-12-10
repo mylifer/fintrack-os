@@ -4,6 +4,7 @@ import { BoundedCache } from '@/lib/server/bounded-cache'
 import { fetchMarketHistory } from '@/lib/server/yahoo'
 import { parseMarketAsset } from '@/lib/market'
 import { rateLimit } from '@/lib/server/rate-limit'
+import { clampHistoryFrom } from '@/lib/server/history-range'
 
 export const dynamic = 'force-dynamic'
 
@@ -143,13 +144,15 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url)
   const asset        = searchParams.get('asset') as AssetGroup | null
-  const from         = searchParams.get('from')
+  const rawFrom      = searchParams.get('from')
   const code         = searchParams.get('code')
 
   // `from` feeds new Date(from) → start.toISOString(); a non-date value makes
   // that throw RangeError and surface as an unhandled 500. Validate the shape
   // up front.
-  if (!asset || !from || !['GOLD', 'USD', 'EUR', 'GBP', 'TEFAS', 'MARKET'].includes(asset) || !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
+  // 2000 öncesi reddedilir, daha eskisi döngüden önce 4000 güne çekilir (denetim #12)
+  const from = rawFrom ? clampHistoryFrom(rawFrom) : null
+  if (!asset || !from || !['GOLD', 'USD', 'EUR', 'GBP', 'TEFAS', 'MARKET'].includes(asset)) {
     return NextResponse.json({ error: 'Invalid params' }, { status: 400 })
   }
 

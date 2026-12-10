@@ -15,6 +15,8 @@ import {
 import { useFundTaxConfig } from '@/store/settings.store'
 import { fundTaxRate, taxOnGain, fmtRate } from '@/lib/utils/fund-tax'
 import { avgCostAt } from '@/lib/utils/investment-returns'
+import { exceedsQty, sellLimitAt } from '@/lib/utils/sell-limit'
+import { rateOn } from '@/lib/utils/investment-ledger-fix'
 import type { InvestmentAsset, InvestmentTransaction, TefasFundPrice } from '@/types'
 
 // Varlık seçiminde '*_NEW' sentinel'leri: kod girilerek yeni fon / hisse /
@@ -287,11 +289,12 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
     fetch(`/api/prices/history?${params}`, { signal: ctrl.signal })
       .then(r => r.ok ? r.json() : Promise.reject())
       .then((pts: { date: string; price: number }[]) => {
-        // TEFAS/borsada seçilen gün tatilse ilk sonraki işlem günü; kurlarda seri
-        // bugüne kadar uzandığından son nokta en yakın değerdir
-        const pt = pts.find(p => p.date === date) ?? (group === 'TEFAS' || group === 'MARKET' ? pts[0] : pts[pts.length - 1])
-        if (pt) {
-          const unitPrice = group === 'GOLD' ? pt.price * gramMult : pt.price
+        // O gün ya da öncesindeki son kapanış; seri o günden sonra başlıyorsa
+        // (tatil/hafta sonu) en çok 7 gün sonraki ilk nokta. Eskiden kurlarda
+        // serinin son noktası — yani BUGÜNÜN fiyatı — yazılıyordu (denetim #10).
+        const found = Array.isArray(pts) ? rateOn(pts, date) : null
+        if (found) {
+          const unitPrice = group === 'GOLD' ? found * gramMult : found
           setPrice(unitPrice.toFixed(priceDecimals))
         } else {
           setPriceFetchFailed(true)
@@ -389,16 +392,18 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
     visibleAssets.find(a => a.asset === asset)
     ?? ASSETS.find(a => a.asset === asset)
     ?? { asset, label: 'TEFAS Fonu', emoji: '📊', unit: 'pay' }
-  const currentHolding  = resolvedAsset ? holdings.find(h => h.asset === resolvedAsset) : undefined
-  const heldQty         = currentHolding?.quantity ?? 0
-  // Düzenlenen satış yalnızca AYNI varlıkta geri eklenir; varlık değiştirildiyse
-  // eski satışın miktarı yeni varlığın satılabilir miktarını şişirmemeli.
-  const editOffset      = isEdit && editingTx?.type === 'sell' && resolvedAsset === editingTx.asset
-    ? editingTx.quantity : 0
-  const maxSell         = txType === 'sell'
-    ? heldQty + (isEdit && txType === editingTx?.type ? editOffset : 0)
-    : Infinity
-  const sellExceeded = txType === 'sell' && qtyNum > maxSell
+  // Sınır SATIŞ TARİHİNDEKİ eldeki miktar ve sonraki satışları eksiye
+  // düşürmeyen en çok miktar (denetim #3); bugünkü portföy değil. Düzenlenen
+  // işlem hesaba katılmaz (yerine yenisi yazılacak). Yeni kayıt "şimdi"
+  // oluşturulmuş sayılır — store da öyle sıralar.
+  const sellLimit       = txType === 'sell' && resolvedAsset
+    ? sellLimitAt(investTxs, resolvedAsset, { date, createdAt: editingTx?.createdAt ?? new Date().toISOString() }, editingTx?.id)
+    : null
+  const maxSell         = sellLimit ? sellLimit.max : Infinity
+  const laterSalesCap   = !!sellLimit && exceedsQty(sellLimit.held, sellLimit.max)
+  // Toleranslı: 0,7 + 0,1 alımda elde 0,7999999999999999 kalır, "Tümünü sat"
+  // 0,8 yazar — düz `>` kaydı kapatıyordu (denetim #7)
+  const sellExceeded = txType === 'sell' && exceedsQty(qtyNum, maxSell)
 
   /* Satış önizlemesi — kaydedilecek defter satırlarının aynısı hesaplanır
      (investment.store/createSellLinkedTxs ile AYNI formül): ortalama maliyet
@@ -600,14 +605,19 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
                 {assetMeta.unit}
               </span>
             </div>
-            {txType === 'sell' && maxSell < Infinity && maxSell > 0 && (
+            {sellLimit && (sellLimit.held > 0 || maxSell > 0) && (
               <div className="mt-1 text-xs text-muted-foreground">
-                Portföyde: {maxSell.toLocaleString('tr-TR', { maximumFractionDigits: 8 })} {assetMeta.unit}
+                {date < today() ? 'Bu tarihte elde' : 'Portföyde'}: {sellLimit.held.toLocaleString('tr-TR', { maximumFractionDigits: 8 })} {assetMeta.unit}
+                {laterSalesCap && (
+                  <> · sonraki satışların yüzünden en çok {maxSell.toLocaleString('tr-TR', { maximumFractionDigits: 8 })} {assetMeta.unit} satabilirsin</>
+                )}
               </div>
             )}
             {sellExceeded && (
               <div className="mt-1 text-xs text-destructive font-medium">
-                Portföyden fazla miktar satılamaz.
+                {laterSalesCap
+                  ? 'Bu miktar sonraki satışları elde olmayan miktarı satmış gibi gösterir.'
+                  : 'Bu tarihte elde olandan fazlasını satamazsın.'}
               </div>
             )}
           </div>
@@ -644,7 +654,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
             </div>
             {priceFetchFailed && !fetchingPrice && (
               <div className="mt-1 text-xs text-destructive font-medium">
-                Seçilen tarihin fiyatı alınamadı — fiyatı elle girebilirsiniz.
+                Seçilen tarihin fiyatı bulunamadı — fiyatı elle girebilirsin.
               </div>
             )}
           </div>

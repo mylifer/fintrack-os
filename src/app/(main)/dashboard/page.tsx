@@ -13,14 +13,15 @@ import {
 import { format, parseISO, startOfMonth, subDays, differenceInDays } from 'date-fns'
 import { calcNetWorth, calcTotalAssets, calcPeriodFlow, calcDebtBurden, calcDebtBurdenAsOf, computeTransactionEffect, isPosted, isRealizedInvestmentPnlTx, resolveBudgetCategories } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
-import { computeHoldings, getAssetPrice, GOLD_GRAMS } from '@/store/investment.store'
+import { computeHoldings, getAssetPrice, GOLD_GRAMS, valuePortfolio, assetLabel } from '@/store/investment.store'
+import { unvaluedCurrencies, valuationGapLabel } from '@/lib/utils/valuation'
 import { fxPricesAt, historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
 import { useFxHistories } from '@/lib/hooks/useFxHistories'
 import { useToday } from '@/lib/hooks/useToday'
 import { addMoney, sumBy } from '@/lib/utils/money'
 import { clipToElapsed } from '@/lib/utils/period-compare'
 import { tefasCodesIn } from '@/lib/tefas'
-import { calcFundPeriodGain, type FundPricePoint } from '@/lib/utils/fund-period-gain'
+import { calcFundPeriodGain, calcFundRealizedGain, fundIncomeGain, type FundPricePoint } from '@/lib/utils/fund-period-gain'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { getPeriodRangeAt, formatPeriodLabel, formatDate, daysUntil, isOverdue, today } from '@/lib/utils/date'
 import { approveRecurring } from '@/lib/utils/recurring-actions'
@@ -144,10 +145,14 @@ function MobileHome() {
     fetchPrices()
     return everyMinute(fetchPrices)
   }, [fetchPrices])
-  const investValue = useMemo(
-    () => (prices ? computeHoldings(investTxs, prices, fundPrices).reduce((s, h) => s + h.currentValue, 0) : 0),
+  // Fiyatı hiç bilinmeyen varlık / kuru bilinmeyen hesap toplama katılmaz ve
+  // kartta belirtilir (masaüstü Net Varlık kartıyla aynı kural)
+  const portfolio = useMemo(
+    () => valuePortfolio(computeHoldings(investTxs, prices, fundPrices)),
     [investTxs, prices, fundPrices],
   )
+  const investValue = portfolio.value
+  const valuationNote = valuationGapLabel(portfolio.unpriced.map(assetLabel), unvaluedCurrencies(accounts, prices))
   const reportTxs = useMemo(() => collapseInstallments(transactions), [transactions])
   const flowTxs = useMemo(
     () => includeFundGain ? reportTxs : reportTxs.filter(t => !isRealizedInvestmentPnlTx(t)),
@@ -157,7 +162,7 @@ function MobileHome() {
   return (
     <>
       <MonthRecap />
-      <MobileDashboard netWorth={netWorth} flowTxs={flowTxs} reportTxs={reportTxs} />
+      <MobileDashboard netWorth={netWorth} valuationNote={valuationNote} flowTxs={flowTxs} reportTxs={reportTxs} />
     </>
   )
 }
@@ -186,11 +191,14 @@ function DesktopDashboard() {
     // Dakika başında: iOS ile aynı anda yenilensin (ortak fiyat kaydı)
     return everyMinute(fetchPrices)
   }, [fetchPrices])
-  const holdings     = useMemo(
-    () => prices ? computeHoldings(investTxs, prices, fundPrices) : [],
+  // Fiyatı HİÇ bilinmeyen varlık 0 sayılmaz: toplamdan ve önceki dönem
+  // kıyasından çıkar, kartta belirtilir (bkz. valuePortfolio)
+  const portfolio    = useMemo(
+    () => valuePortfolio(computeHoldings(investTxs, prices, fundPrices)),
     [investTxs, prices, fundPrices],
   )
-  const investValue  = useMemo(() => holdings.reduce((s, h) => s + h.currentValue, 0), [holdings])
+  const investValue  = portfolio.value
+  const valuationNote = valuationGapLabel(portfolio.unpriced.map(assetLabel), unvaluedCurrencies(accounts, prices))
   const getBudgets   = useBudgetStore(s => s.getMonthBudgets)
   const getActive    = useDebtStore(s => s.getActive)
   // Ham dizi: geçmiş yükümlülük yürüyüşü kapanmış borçları da görmek zorunda
@@ -278,7 +286,10 @@ function DesktopDashboard() {
   // fonlu/fonsuz geliri görebilsin. Negatif dönem getirisi gelire yansıtılmaz (gelir
   // nakdin altına inmesin); yalnız bilgi satırında gösterilir.
   const includeFundGain = useSettingsStore(s => s.includeFundGain)
-  const fundGain = includeFundGain && fundPeriodNet > 0 ? fundPeriodNet : 0
+  // Kırpma "dönem getirisi + dönemin satış kârı" toplamına uygulanır (denetim #5):
+  // önceki ay eklenen kâğıt kazanç satışla gerçekleşince iki kez sayılmasın.
+  const fundRealized = useMemo(() => calcFundRealizedGain(investTxs, from, to), [investTxs, from, to])
+  const fundGain = includeFundGain ? fundIncomeGain(fundPeriodNet, fundRealized) : 0
   // Anahtar KAPALIYKEN gelir/net "fon-sız" olmalı: gerçekleşmemiş fon getirisi
   // (fundGain=0) YANINDA gerçekleşen "… Satış Kârı/Zararı" satırları da akıştan
   // düşülür. Açıkken mevcut davranış (hepsi dahil) korunur.
@@ -362,12 +373,14 @@ function DesktopDashboard() {
     // hareketini kıyastan tamamen düşürüyordu.
     const priceAt = makePriceAt({
       goldGrams: GOLD_GRAMS,
-      liveOf: asset => (prices ? getAssetPrice(asset, prices, fundPrices) : 0),
+      liveOf: asset => getAssetPrice(asset, prices, fundPrices),
       histories: { ...fxHistories, ...historiesFromCache() },
     })
-    const prevInvestValue = prices
-      ? computeHoldings(prevInvestTxs, prices, fundPrices).reduce((s, h) => s + h.quantity * priceAt(h.asset, prevRange.to), 0)
-      : 0
+    // Bugün fiyatı bilinmeyen varlık önceki tarafta da sayılmaz (sahte düşüş olmasın)
+    const unpriced = new Set(portfolio.unpriced)
+    const prevInvestValue = computeHoldings(prevInvestTxs, prices, fundPrices)
+      .filter(h => !unpriced.has(h.asset))
+      .reduce((s, h) => s + h.quantity * priceAt(h.asset, prevRange.to), 0)
     const prevPrices = prices && fxPricesAt(prices, priceAt, prevRange.to)
     // Önceki dönemin yükümlülüğü de O TARİHE göre: bugünden geriye yürünür,
     // yoksa trend oku borcu iki kez saymış olur. Yürüyüş o tarihten SONRAKİ
@@ -379,7 +392,7 @@ function DesktopDashboard() {
       netWorth: calcNetWorth(prevAccounts, prevPrices) + prevInvestValue - prevBurden,
       totalAssets: calcTotalAssets(prevAccounts, prevPrices) + prevInvestValue,
     }
-  }, [accounts, transactions, investTxs, prices, fundPrices, prevRange, allDebts, fxHistories])
+  }, [accounts, transactions, investTxs, prices, fundPrices, prevRange, allDebts, fxHistories, portfolio])
 
   // Son eklenenler: işlem tarihinden bağımsız, ekleme zamanına (createdAt) göre
   // Gelecek tarihli (planlı) işlemler kutu işaretlenmedikçe gizli (Telefonla aynı ayar)
@@ -466,8 +479,10 @@ function DesktopDashboard() {
               // hesaba katılmadığından ham gelir/gider bilgisi gösterilir.
               sub: !includeFundGain
                 ? (income === 0 ? 'işlem yok' : `${formatCompact(expense)} gider`)
-                : fundPeriodNet > 0.005 // yarım kuruş eşiği: float tozu "±₺0" satırı üretmesin
-                  ? `${formatCompact(fundPeriodNet)} ${fundGainLabel} fon getirisi dahil`
+                : fundGain > 0.005 // yarım kuruş eşiği: float tozu "±₺0" satırı üretmesin
+                  ? `${formatCompact(fundGain)} ${fundGainLabel} fon getirisi dahil`
+                  : fundGain < -0.005
+                  ? `−${formatCompact(Math.abs(fundGain))} ${fundGainLabel} fon değişimi dahil (satış kârına karşılık)`
                   : fundPeriodNet < -0.005
                     ? `−${formatCompact(Math.abs(fundPeriodNet))} ${fundGainLabel} fon değişimi (gelire eklenmedi)`
                     : income === 0 ? 'işlem yok' : `${formatCompact(expense)} gider`,
@@ -481,9 +496,11 @@ function DesktopDashboard() {
               label: 'Net Varlık',
               value: (netWorth < 0 ? '−' : '') + formatCompact(animNetWorth),
               // Borç düşüldüğü GÖRÜNSÜN — sessizce küçülen bir sayı bırakmayız.
-              sub: debtBurden > 0
-                ? `${accounts.length} hesap · −${formatCompact(debtBurden)} borç`
-                : `${accounts.length} hesap`,
+              sub: valuationNote
+                ? `${valuationNote} · hariç`
+                : debtBurden > 0
+                  ? `${accounts.length} hesap · −${formatCompact(debtBurden)} borç`
+                  : `${accounts.length} hesap`,
               ok: netWorth >= 0,
               trendDiff: prevWorth ? netWorth - prevWorth.netWorth : null,
               betterWhenHigher: true,
@@ -491,7 +508,9 @@ function DesktopDashboard() {
             {
               label: 'Toplam Varlık',
               value: formatCompact(animTotalAssets),
-              sub: investValue > 0 ? `${formatCompact(investValue)} yatırım` : 'hesaplar + yatırımlar',
+              sub: valuationNote
+                ? `${valuationNote} · hariç`
+                : investValue > 0 ? `${formatCompact(investValue)} yatırım` : 'hesaplar + yatırımlar',
               ok: true,
               trendDiff: prevWorth ? totalAssets - prevWorth.totalAssets : null,
               betterWhenHigher: true,

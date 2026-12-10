@@ -135,7 +135,7 @@ describe('geriye tarihli satış — as-of maliyet bazı (#7)', () => {
     const { useInvestmentStore } = await import('./investment.store')
     useInvestmentStore.setState({ transactions: [
       inv({ quantity: 100, pricePerUnit: 100, date: '2026-01-10', createdAt: '2026-01-10T10:00:00.000Z' }),
-      inv({ type: 'sell', quantity: 100, pricePerUnit: 150, date: '2026-06-10', createdAt: '2026-06-10T10:00:00.000Z' }),
+      inv({ type: 'sell', quantity: 90, pricePerUnit: 150, date: '2026-06-10', createdAt: '2026-06-10T10:00:00.000Z' }),
     ] })
     await useInvestmentStore.getState().addTransaction(inv({
       type: 'sell', quantity: 10, pricePerUnit: 1000, targetAccountId: 'try-acc',

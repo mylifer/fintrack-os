@@ -188,7 +188,7 @@ export function SidebarPanel() {
   const shortcut = useSyncExternalStore(noopSubscribe, shortcutLabel, () => 'Ctrl K')
   const {
     pathname, accounts, accountMonthChange, accountsSummary, budgets, allCategories, dueCount, paymentAlertCount, draftCount,
-    totalWealth, animTotalWealth, trendAmount, trendPct,
+    totalWealth, animTotalWealth, trendAmount, trendPct, valuationNote,
     isOnAccounts, isOnBudgets,
     handleSignOut,
   } = useSidebarData()
@@ -654,7 +654,7 @@ export function SidebarPanel() {
       <div className="flex-shrink-0 border-t border-border pt-3 pb-4 flex flex-col px-3">
         <div className={`grid transition-[grid-template-rows] ${EASE} ${mini ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}`}>
           <div className="min-h-0 overflow-hidden">
-            <Link href="/dashboard" tabIndex={mini ? -1 : 0} className={`mb-1 px-2.5 pb-1 flex flex-col gap-0.5 rounded-[8px] whitespace-nowrap ${fade}`} title="Toplam net varlık (borçlar düşülmüş)">
+            <Link href="/dashboard" tabIndex={mini ? -1 : 0} className={`mb-1 px-2.5 pb-1 flex flex-col gap-0.5 rounded-[8px] whitespace-nowrap ${fade}`} title={valuationNote ? `Toplam net varlık (borçlar düşülmüş). ${valuationNote}; toplama katılmadı.` : 'Toplam net varlık (borçlar düşülmüş)'}>
               <span className="flex items-baseline justify-between gap-2">
                 <span className="text-[12px] text-muted-foreground">Net varlık</span>
                 <span className={`text-[14px] font-semibold tabular-nums ${totalWealth >= 0 ? 'text-foreground' : 'text-destructive'}`}>
@@ -667,6 +667,10 @@ export function SidebarPanel() {
                 <span className="text-xs text-muted-foreground/80">geçen aya göre</span>
                 <NetWorthTrend amount={trendAmount} pct={trendPct} />
               </span>
+              {/* Fiyatı/kuru hiç bilinmeyen kalem toplama katılmadı — sessizce küçülen sayı bırakılmaz */}
+              {valuationNote && (
+                <span className="text-xs text-muted-foreground/80 truncate">{valuationNote} · hariç</span>
+              )}
             </Link>
           </div>
         </div>

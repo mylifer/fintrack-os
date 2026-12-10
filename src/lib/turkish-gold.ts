@@ -11,10 +11,13 @@ import type { PriceData } from '@/types'
    bağlanıyor — kotasyon burada çekilip sunucu yanıtının altın alanlarının
    üstüne yazılır.
 
-   Tarayıcıdan da alınamazsa SON BAŞARILI kotasyon (en çok 24 saatlik) kullanılır:
-   birkaç saatlik Kapalıçarşı fiyatı, anlık spot fiyattan tutarlıdır. O da yoksa
-   sunucunun verdiği değer olduğu gibi kalır. iOS uygulaması aynı kuralı izler
-   (ios/FinTrackKit/Sources/FinTrackData/PricesService.swift).
+   Tarayıcıdan da alınamazsa SON BAŞARILI kotasyon (en çok 24 saatlik) kullanılır,
+   ama YALNIZ sunucu da Kapalıçarşı'ya erişemeyip spottan türettiyse (denetim #6):
+   sunucu taze Kapalıçarşı fiyatı getirdiyse saatlik eski önbellek onu ezmez.
+   Eski kotasyonla kurulan fiyat ortak fiyat kaydına (price_snapshots) yazılmaz ve
+   ekranda yaşı gösterilir. Sunucunun kaynağı `X-Gold-Source` başlığındadır.
+   iOS uygulaması önbelleği koşulsuz uyguluyor
+   (ios/FinTrackKit/Sources/FinTrackData/PricesService.swift) — taşınmalı.
 ──────────────────────────────────────────────────────────────────────── */
 
 const URL = 'https://finans.truncgil.com/v4/today.json'
@@ -49,12 +52,12 @@ export function parseTurkishGold(data: unknown): TurkishGold | null {
   return gold.gram || gold.quarter || gold.half || gold.full || gold.bracelet ? gold : null
 }
 
-function readCache(now: number): TurkishGold | null {
+function readCache(now: number): GoldQuote | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY)
     if (!raw) return null
     const { at, gold } = JSON.parse(raw) as { at: number; gold: TurkishGold }
-    return typeof at === 'number' && now - at <= MAX_AGE_MS ? gold : null
+    return typeof at === 'number' && now - at <= MAX_AGE_MS && gold ? { gold, at, fresh: false } : null
   } catch {
     return null
   }
@@ -64,19 +67,49 @@ function writeCache(gold: TurkishGold, now: number): void {
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: now, gold })) } catch { /* storage kapalı */ }
 }
 
-/** Tarayıcıdan taze kotasyon; olmazsa en çok 24 saatlik son başarılı kotasyon; o da yoksa null. */
-export async function fetchTurkishGoldClient(now = Date.now()): Promise<TurkishGold | null> {
+export interface GoldQuote {
+  gold: TurkishGold
+  /** Kotasyonun alındığı an (ms) */
+  at: number
+  /** false → önbellekten (tarayıcı truncgil'e erişemedi) */
+  fresh: boolean
+}
+
+/** Tarayıcıdan taze kotasyon; olmazsa en çok 24 saatlik son başarılı kotasyon (yaşıyla); o da yoksa null. */
+export async function fetchTurkishGoldQuote(now = Date.now()): Promise<GoldQuote | null> {
   try {
     const res = await fetch(URL, { cache: 'no-store', signal: AbortSignal.timeout(6000) })
     if (res.ok) {
       const gold = parseTurkishGold(await res.json())
       if (gold) {
         writeCache(gold, now)
-        return gold
+        return { gold, at: now, fresh: true }
       }
     }
   } catch { /* ağ / zaman aşımı → önbellek */ }
   return readCache(now)
+}
+
+/** Geriye dönük kısayol: yalnız kotasyon. */
+export async function fetchTurkishGoldClient(now = Date.now()): Promise<TurkishGold | null> {
+  return (await fetchTurkishGoldQuote(now))?.gold ?? null
+}
+
+/** Sunucunun altın kaynağı (`X-Gold-Source` başlığı): 'kapalicarsi' | 'spot' | null (bilinmiyor). */
+export type ServerGoldSource = 'kapalicarsi' | 'spot' | null
+
+/**
+ * Sunucu yanıtının üstüne hangi kotasyonun yazılacağı (denetim #6):
+ * - taze tarayıcı kotasyonu → her zaman
+ * - önbellekteki (eski) kotasyon → yalnız sunucu Kapalıçarşı'ya erişemediyse
+ *   (spot ya da kaynağı bilinmiyor); `staleAt` ile yaşı bildirilir
+ * - sunucu taze Kapalıçarşı fiyatı getirdiyse eski önbellek kullanılmaz.
+ */
+export function pickTurkishGold(q: GoldQuote | null, server: ServerGoldSource): { gold: TurkishGold | null; staleAt: number | null } {
+  if (!q) return { gold: null, staleAt: null }
+  if (q.fresh) return { gold: q.gold, staleAt: null }
+  if (server === 'kapalicarsi') return { gold: null, staleAt: null }
+  return { gold: q.gold, staleAt: q.at }
 }
 
 /** Sunucu yanıtının altın alanlarını Kapalıçarşı kotasyonuyla değiştirir. Eksik

@@ -5,7 +5,7 @@ import type { PriceData, TefasFundPrice } from '@/types'
 /* Canlı fiyat şeridi — sayfanın üstünde, dört görünümde de aynı. */
 
 export function PriceTicker({
-  prices, fundPrices, wsFundCodes, loading, error, onRefresh,
+  prices, fundPrices, wsFundCodes, loading, error, onRefresh, goldStaleAt = null,
 }: {
   prices:      PriceData | null
   fundPrices:  Record<string, TefasFundPrice>
@@ -13,7 +13,10 @@ export function PriceTicker({
   loading:     boolean
   error:       string | null
   onRefresh:   () => void
+  /** Altın fiyatı eski Kapalıçarşı kotasyonundansa alındığı an (ms) */
+  goldStaleAt?: number | null
 }) {
+  const goldAge = goldStaleAt ? staleLabel(goldStaleAt) : null
   const updatedAt = prices?.updatedAt
     ? new Date(prices.updatedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
     : null
@@ -54,6 +57,11 @@ export function PriceTicker({
             ))}
           <div className="ml-auto flex items-center gap-3 flex-shrink-0">
             {error && <span className="text-xs text-destructive font-medium">{error}</span>}
+            {goldAge && (
+              <span className="text-xs text-amber-600 dark:text-amber-400" title="Kapalıçarşı fiyatına şu an ulaşılamadı; son alınan fiyat gösteriliyor.">
+                Altın: {goldAge} fiyatı
+              </span>
+            )}
             <span className="text-xs text-muted-foreground">
               {loading ? 'Güncelleniyor...' : updatedAt ? `Son: ${updatedAt}` : ''}
             </span>
@@ -105,4 +113,10 @@ function Ticker({ label, value, current, previous }: {
       </div>
     </div>
   )
+}
+
+/** "3 saat önceki" / "25 dk önceki" — eski altın kotasyonunun yaşı */
+export function staleLabel(at: number, now = Date.now()): string {
+  const min = Math.max(1, Math.round((now - at) / 60_000))
+  return min < 60 ? `${min} dk önceki` : `${Math.round(min / 60)} saat önceki`
 }

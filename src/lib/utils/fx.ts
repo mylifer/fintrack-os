@@ -14,22 +14,73 @@ import { mulMoney } from './money'
    module has NO store imports (avoids an import cycle: stores → fx → money).
 ──────────────────────────────────────────────────────────────────────── */
 
-let rates: { usdTry: number; eurTry: number; gbpTry: number } | null = null
+type Rates = { usdTry: number; eurTry: number; gbpTry: number }
+
+/* İki kaynak: `rates` bu oturumda sunucudan gelen CANLI kurlar; `cachedRates`
+   cihazda saklanan SON BİLİNEN kurlar (açılışta, canlı gelene kadar; bkz.
+   lib/last-prices). Okuma/çevirme ikisini de kullanır — kur gelene kadar dolar
+   bakiyesini 1:1 TL saymaktansa dünkü kurla göstermek doğrudur. Kalıcı
+   `amountTry` damgası (baseSnapshot) ise yalnız canlı kurla vurulur. */
+let rates: Rates | null = null
+let cachedRates: Rates | null = null
+
+const pick = (p: PriceData): Rates => ({ usdTry: p.usdTry, eurTry: p.eurTry, gbpTry: p.gbpTry })
 
 /** Publish the latest live rates (called after prices are fetched). */
 export function setBaseRates(prices: PriceData | null): void {
   if (!prices) return
-  rates = { usdTry: prices.usdTry, eurTry: prices.eurTry, gbpTry: prices.gbpTry }
+  rates = pick(prices)
 }
 
-/** TRY per 1 unit of `currency`; null when unknown/unavailable. */
-export function rateFor(currency: CurrencyCode): number | null {
+/** Cihazda saklı son bilinen kurları yayınla (açılışta). Canlı kur varsa o önceliklidir. */
+export function setCachedBaseRates(prices: PriceData | null): void {
+  if (!prices) return
+  cachedRates = pick(prices)
+}
+
+function rateIn(r: Rates | null, currency: CurrencyCode): number | null {
   if (currency === 'TRY') return 1
-  if (!rates) return null
-  if (currency === 'USD') return rates.usdTry
-  if (currency === 'EUR') return rates.eurTry
-  if (currency === 'GBP') return rates.gbpTry
-  return null
+  if (!r) return null
+  const v = currency === 'USD' ? r.usdTry
+    : currency === 'EUR' ? r.eurTry
+    : currency === 'GBP' ? r.gbpTry
+    : null
+  // 0/negatif kur (bütün kaynaklar düştüyse) "kur yok" sayılır
+  return v != null && v > 0 ? v : null
+}
+
+/** TRY per 1 unit of `currency` — canlı, yoksa cihazda saklı son bilinen;
+ *  ikisi de yoksa null. */
+export function rateFor(currency: CurrencyCode): number | null {
+  return rateIn(rates, currency) ?? rateIn(cachedRates, currency)
+}
+
+/** Yalnız bu oturumda sunucudan gelmiş canlı kur (kalıcı damga için). */
+export function liveRateFor(currency: CurrencyCode): number | null {
+  return rateIn(rates, currency)
+}
+
+/** Kur bilinmediği için kalıcı yazma yapılamayan durumların ortak uyarısı. */
+export function missingRateMessage(currency: CurrencyCode): string {
+  return `${currency} kuru henüz yüklenmedi, bu yüzden tutarı TL'ye çeviremiyoruz. İnternet bağlantını kontrol edip biraz sonra yeniden dene.`
+}
+
+/** Kalıcı tutar yazan bir yolda kur yokken fırlatılır (ham tutar 1:1 TL yazılmasın). */
+export class MissingRateError extends Error {
+  readonly currency: CurrencyCode
+  constructor(currency: CurrencyCode) {
+    super(missingRateMessage(currency))
+    this.name = 'MissingRateError'
+    this.currency = currency
+  }
+}
+
+/** Çevirisi gerekecek her para biriminin kuru (canlı ya da son bilinen) var mı;
+ *  yoksa HİÇBİR şey yazılmadan MissingRateError. TRY'nin kuru her zaman 1. */
+export function assertRates(...currencies: CurrencyCode[]): void {
+  for (const c of currencies) {
+    if (rateFor(c) === null) throw new MissingRateError(c)
+  }
 }
 
 /** Convert an amount in `currency` into base TRY. Falls back to the raw amount
@@ -50,13 +101,16 @@ export function toBaseTry(amount: number, currency: CurrencyCode): number {
  *  damgalamak $100'ü sonsuza dek 100₺ yapar. Bu yüzden yazma yolunun tamamı
  *  (withBase + update) kararı BURADAN alır; null gelince alan temizlenir. */
 export function baseSnapshot(amount: number, currency: CurrencyCode): number | null {
-  return rateFor(currency) === null ? null : toBaseTry(amount, currency)
+  // Yalnız CANLI kur: cihazda saklı eski kur kalıcı damgaya yazılmaz (null
+  // bırakılan damgayı baseAmount okurken güncel kurla çevirir).
+  const r = liveRateFor(currency)
+  return r === null ? null : mulMoney(amount, r)
 }
 
 /** Convert a base-TRY amount back into `currency` (cross-currency transfer legs). */
 export function fromBaseTry(amountTry: number, currency: CurrencyCode): number {
   const r = rateFor(currency)
-  if (r === null || r === 0) return amountTry
+  if (r === null) return amountTry
   return mulMoney(amountTry, 1 / r)
 }
 

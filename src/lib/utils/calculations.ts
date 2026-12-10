@@ -4,6 +4,7 @@ import { isReconciliation } from './reconciliation'
 import { toMinor, toMajor, sumBy, subMoney } from './money'
 import { baseAmount, fromBaseTry } from './fx'
 import { expandByCategory } from './categorySplits'
+import { accountTryRate } from './valuation'
 
 // A transaction is "posted" once its date has arrived AND it is not waiting for
 // user approval. approvalStatus null/undefined = legacy row: auto-posts on its
@@ -92,17 +93,16 @@ export function txTouchesAccount(
   return t.accountId === accountId || t.toAccountId === accountId
 }
 
+// Kuru HİÇ bilinmeyen (ne verilen fiyat setinde ne fx'te canlı/son bilinen)
+// döviz hesabı ham sayıyla TOPLANMAZ — eskiden 10.000 $ net varlığa 10.000 ₺
+// diye giriyordu. Dışarıda kalır; ekran bunu unvaluedCurrencies ile belirtir.
 export function calcNetWorth(accounts: Account[], prices?: PriceData | null): number {
   let minor = 0
   for (const a of accounts) {
     if (a.isArchived) continue
-    let balance = a.balance
-    if (prices && a.currency !== 'TRY') {
-      if (a.currency === 'USD') balance *= prices.usdTry
-      else if (a.currency === 'EUR') balance *= prices.eurTry
-      else if (a.currency === 'GBP') balance *= prices.gbpTry
-    }
-    minor += toMinor(balance)
+    const rate = accountTryRate(a.currency, prices)
+    if (rate === null) continue
+    minor += toMinor(a.currency === 'TRY' ? a.balance : a.balance * rate)
   }
   return toMajor(minor)
 }
@@ -113,12 +113,9 @@ export function calcTotalAssets(accounts: Account[], prices?: PriceData | null):
   let minor = 0
   for (const a of accounts) {
     if (a.isArchived) continue
-    let balance = a.balance
-    if (prices && a.currency !== 'TRY') {
-      if (a.currency === 'USD') balance *= prices.usdTry
-      else if (a.currency === 'EUR') balance *= prices.eurTry
-      else if (a.currency === 'GBP') balance *= prices.gbpTry
-    }
+    const rate = accountTryRate(a.currency, prices)   // calcNetWorth ile aynı kural
+    if (rate === null) continue
+    const balance = a.currency === 'TRY' ? a.balance : a.balance * rate
     if (balance > 0) minor += toMinor(balance)
   }
   return toMajor(minor)

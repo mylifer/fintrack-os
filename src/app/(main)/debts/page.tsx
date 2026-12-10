@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { AlertDialog } from 'radix-ui'
 import { Header } from '@/components/layout/Header'
-import { useDebtStore, useAccountStore, useTransactionStore, useCategoryStore, useUIStore } from '@/store'
+import { useDebtStore, useAccountStore, useTransactionStore, useCategoryStore, useUIStore, useInvestmentStore } from '@/store'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
@@ -16,7 +16,8 @@ import { formatDate, daysUntil, isOverdue, today } from '@/lib/utils/date'
 import { useCountUp } from '@/lib/hooks/useCountUp'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { parseCurrencyInput } from '@/lib/utils/currency'
-import { toBaseTry, fromBaseTry } from '@/lib/utils/fx'
+import { toBaseTry, fromBaseTry, missingRateMessage } from '@/lib/utils/fx'
+import { accountTryRate } from '@/lib/utils/valuation'
 import type { Account, Debt, DebtType, DebtDirection, DebtWithRemaining, Transaction } from '@/types'
 import { enrichDebt, DEBT_COLLECTION_ICON } from '@/lib/utils/calculations'
 import { buildPaymentPlan, type PlanRow } from '@/lib/utils/debt-plan'
@@ -208,6 +209,8 @@ export default function DebtsPage() {
   const addTx         = useTransactionStore(s => s.add)
   const updateTx      = useTransactionStore(s => s.update)
   const recordPayment = useDebtStore(s => s.recordPayment)
+  // Kurlar (canlı / son bilinen) gelince ödeme penceresindeki kur uyarısı kalksın
+  const prices        = useInvestmentStore(s => s.prices)
 
   const [showForm, setShowForm]         = useState(false)
   const [editingDebt, setEditingDebt]   = useState<Debt | undefined>()
@@ -411,6 +414,12 @@ export default function DebtsPage() {
     setPayForm(emptyPayForm())
   }
 
+  // Borçlar TL bazlıdır: döviz hesabından ödemede tutar kurla çevrilir. Kur
+  // yokken (ne canlı ne son bilinen) çeviri ham tutara düşerdi ve 500 $'lık
+  // ödeme borçtan kalıcı olarak 500 ₺ düşerdi — kayıt kapatılır, uyarı gösterilir.
+  const payAccount     = accounts.find(a => a.id === payForm.accountId)
+  const payRateMissing = !!payAccount && accountTryRate(payAccount.currency, prices) === null
+
   // Tahsilat kalan alacağı aşamaz (alacak TL bazlı; yabancı para hesapta çevrilir).
   const collectionOverflow = (() => {
     if (!payingDebt || payingDebt.direction !== 'owed') return false
@@ -425,6 +434,7 @@ export default function DebtsPage() {
     const amount  = parseCurrencyInput(payForm.amountStr)
     const account = accounts.find(a => a.id === payForm.accountId)
     if (!amount || amount <= 0 || !account) return
+    if (payRateMissing) return
     // Alacak: ödeme bana gelir → gelir tipli, debtId'li TAHSİLAT satırı
     // (isDebtCollectionTx). Para hesaba girer ama gelir sayılmaz; işlem
     // eklemedeki "Gelir | Alacak" moduyla birebir aynı satır.
@@ -906,6 +916,9 @@ export default function DebtsPage() {
               options={accounts.map(a => ({ value: a.id, label: `${a.name} (${a.currency})` }))}
               placeholder="Hesap seçin"
             />
+            {payRateMissing && payAccount && (
+              <p role="alert" className="-mt-1 text-xs text-destructive">{missingRateMessage(payAccount.currency)}</p>
+            )}
 
             <Input
               label="Tarih"
@@ -918,7 +931,7 @@ export default function DebtsPage() {
               <Button
                 onClick={handlePay}
                 loading={payLoading}
-                disabled={!parseCurrencyInput(payForm.amountStr) || !payForm.accountId || collectionOverflow}
+                disabled={!parseCurrencyInput(payForm.amountStr) || !payForm.accountId || collectionOverflow || payRateMissing}
                 fullWidth
               >
                 {payingDebt.direction === 'owed' ? 'Tahsilatı Kaydet' : 'Ödemeyi Kaydet'}
