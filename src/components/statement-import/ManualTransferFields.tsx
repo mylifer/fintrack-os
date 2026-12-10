@@ -46,7 +46,7 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
     <div className="flex rounded border border-input overflow-hidden text-xs" role="tablist" aria-label={label}>
       {options.map((o, i) => (
         <button key={o.key} type="button" role="tab" aria-selected={value === o.key} onClick={() => onChange(o.key)}
-          className={cn('px-2 py-0.5 transition-colors', i > 0 && 'border-l border-input',
+          className={cn('px-2 py-0.5 whitespace-nowrap transition-colors', i > 0 && 'border-l border-input',
             value === o.key ? 'bg-primary/10 text-primary font-medium' : 'text-muted-foreground hover:text-foreground')}>
           {o.label}
         </button>
@@ -59,22 +59,75 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <div className="h-9 flex items-center px-3 rounded-md border border-input bg-muted/50 text-sm text-muted-foreground select-none">{children}</div>
 }
 
-/** Gelen transferin kaynak hesabı (İşlem Ekle'deki "Hesap" alanının yerinde) */
+/** Seçilen diğer alanın canlı TL hesapları (ham Dexie — o alan bellekte değil) */
+function useWsAccounts(wsId: string | undefined): Account[] {
+  const [data, setData] = useState<{ wsId: string; accounts: Account[] } | null>(null)
+  useEffect(() => {
+    if (!wsId) return
+    let cancelled = false
+    db.accounts.toArray().then(rows => {
+      if (cancelled) return
+      setData({ wsId, accounts: (rows.filter(isLive) as Account[]).filter(a => rowInWorkspace(a, wsId) && !a.isArchived && a.currency === 'TRY') })
+    })
+    return () => { cancelled = true }
+  }, [wsId])
+  return data && data.wsId === wsId ? data.accounts : []
+}
+
+/** Gelen transferin kaynağı (İşlem Ekle'deki "Hesap" alanının yerinde): bu
+ *  alandaki bir hesap ya da başka çalışma alanındaki TL hesap. Diğer alan
+ *  seçilince kayıtta o alanda çıkış, bu hesapta giriş yazılır. */
 export function TransferSourceSelect({ draft, edit, accountId, onEdit, onOpenChange }: Pick<Props, 'draft' | 'edit' | 'accountId' | 'onEdit'> & { onOpenChange?: (o: boolean) => void }) {
-  const accounts = useAccountStore(s => s.accounts)
+  const accounts   = useAccountStore(s => s.accounts)
+  const workspaces = useWorkspaceStore(s => s.workspaces)
+  const activeWsId = useWorkspaceStore(s => s.activeId)
+  const otherWs = useMemo(() => workspaces.filter(w => w.id !== activeWsId), [workspaces, activeWsId])
   const options = useMemo(
     () => accounts.filter(a => !a.isArchived && a.id !== accountId).map(a => ({ value: a.id, label: a.name, icon: <AccountAvatar account={a} size="xs" /> })),
     [accounts, accountId],
   )
+  const src = edit?.fromWs ?? undefined
+  const mode: 'account' | 'workspace' = src ? 'workspace' : 'account'
+  const wsAccounts = useWsAccounts(src?.workspaceId || undefined)
+  const from = edit?.fromAccountId ?? draft.fromAccountId ?? ''
+
   return (
-    <AppSelect
-      value={edit?.fromAccountId ?? draft.fromAccountId ?? ''}
-      onChange={v => onEdit({ fromAccountId: v || undefined })}
-      options={options}
-      placeholder="Paranın geldiği hesap…"
-      error={!(edit?.fromAccountId ?? draft.fromAccountId)}
-      onOpenChange={onOpenChange}
-    />
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <span className="text-sm font-medium">Kaynak</span>
+        {otherWs.length > 0 && (
+          <Segmented label="Kaynak türü" value={mode}
+            options={[{ key: 'account', label: 'Hesap' }, { key: 'workspace', label: 'Diğer Alan' }]}
+            onChange={m => onEdit({ fromWs: m === 'workspace' ? { workspaceId: otherWs.length === 1 ? otherWs[0].id : '' } : null })} />
+        )}
+      </div>
+      {mode === 'account' ? (
+        <AppSelect
+          value={from}
+          onChange={v => onEdit({ fromAccountId: v || undefined })}
+          options={options}
+          placeholder="Paranın geldiği hesap…"
+          error={!from}
+          onOpenChange={onOpenChange}
+        />
+      ) : (
+        <div className="flex flex-col gap-2">
+          <AppSelect value={src?.workspaceId ?? ''} placeholder="Çalışma alanı seçin..." error={!src?.workspaceId} onOpenChange={onOpenChange}
+            onChange={v => onEdit({ fromWs: { workspaceId: v } })}
+            options={otherWs.map(w => ({ value: w.id, label: w.name }))} />
+          {src?.workspaceId && (wsAccounts.length === 0
+            ? <Empty>Bu alanda TL hesap bulunamadı</Empty>
+            : <AppSelect value={src.accountId ?? ''} error={!src.accountId} onOpenChange={onOpenChange}
+                placeholder="Paranın çıktığı hesap..."
+                onChange={v => onEdit({ fromWs: { workspaceId: src.workspaceId, accountId: v || undefined } })}
+                options={wsAccounts.map(a => ({ value: a.id, label: a.name }))} />
+          )}
+          <p className="text-xs text-muted-foreground">
+            Kayıt iki alanda birden yazılır: seçtiğin hesaptan çıkış, bu hesaba giriş.
+          </p>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -131,7 +184,7 @@ export function TransferTargetFields({ draft, edit, accountId, outgoing, onEdit,
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="text-sm font-medium">Hedef</span>
         <Segmented label="Hedef türü" value={mode} options={otherWs.length ? MODES : MODES.filter(m => m.key !== 'workspace')} onChange={pickMode} />
       </div>

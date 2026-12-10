@@ -58,6 +58,9 @@ export interface DraftTx {
   refundOfId?: string
   /** Hesaba GELEN transferin kaynak hesabı (karta ödeme, vadesize giriş) */
   fromAccountId?: string
+  /** Hesaba GELEN transferin kaynağı başka çalışma alanındaki bir hesap
+   *  (fromAccountId yerine): kayıtta o alanda çıkış, bu hesapta giriş yazılır */
+  fromWs?: CrossWsSource
   /** Hesaptan GİDEN transferin hedef hesabı (vadesizden kart ödemesi vb.) */
   toAccountId?: string
   /** Taksitli grup: her taksitin tutarı ve tarihi */
@@ -86,6 +89,12 @@ export interface DraftTx {
 }
 
 export type TransferMode = 'account' | 'debt' | 'workspace'
+
+export interface CrossWsSource {
+  workspaceId: string
+  /** Paranın çıktığı o alandaki TL hesap */
+  accountId?: string
+}
 
 export interface CrossWsTarget {
   workspaceId: string

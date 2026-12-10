@@ -173,3 +173,35 @@ describe('satır düzenlemesinde çoklu kategori', () => {
     expect(tx.categoryId).toBe('a')
   })
 })
+
+describe('gelen transferin kaynağı başka çalışma alanında', () => {
+  const incoming = { ...draft, type: 'transfer', amount: 500, description: 'Transfer', manual: true, idSeed: 'seed-in' } as DraftTx
+  const run = (edit: Record<string, unknown>) => buildCommit({
+    rows: [row([{ key: 'm', label: 'Transfer', actions: [{ type: 'create', draft: incoming }] }])],
+    choices: { l0: 'm' }, edits: { l0: edit }, accountId: 'acc', existing: new Map(), people: [],
+    nowIso: '2026-11-03T00:00:00Z', todayStr: '2026-11-03', newId: () => 'p', workspaceId: 'ws-ev',
+  })
+  const written = (r: ReturnType<typeof buildCommit>) =>
+    r.ops.flatMap(o => (o.kind === 'upsert' && o.table === 'transactions' ? [o.entity as Transaction] : []))
+
+  it('kaynak alanda çıkış, bu hesapta giriş; ortak bağla', () => {
+    const r = run({ fromWs: { workspaceId: 'ws-is', accountId: 'acc-is' } })
+    expect(r.problems).toEqual([])
+    const [inc, out] = written(r)
+    expect(inc).toMatchObject({ id: txIdFromSeed('seed-in'), type: 'income', amount: 500, accountId: 'acc', workspaceId: 'ws-ev', peerWorkspaceId: 'ws-is' })
+    expect(out).toMatchObject({ type: 'expense', amount: 500, accountId: 'acc-is', workspaceId: 'ws-is', peerWorkspaceId: 'ws-ev' })
+    expect(inc.workspaceTransferId).toBeTruthy()
+    expect(out.workspaceTransferId).toBe(inc.workspaceTransferId)
+    expect(r.createdTxIds).toHaveLength(2)
+  })
+
+  it('alan ya da hesap seçilmeden onay engellenir', () => {
+    expect(run({ fromWs: { workspaceId: '' } }).problems[0].message).toMatch(/çalışma alanı/)
+    expect(run({ fromWs: { workspaceId: 'ws-is' } }).problems[0].message).toMatch(/Kaynak hesap/)
+  })
+
+  it('bu alandaki hesaba dönülünce (null) sıradan transfer yazılır', () => {
+    const [tx] = written(run({ fromWs: null, fromAccountId: 'acc-2' }))
+    expect(tx).toMatchObject({ type: 'transfer', accountId: 'acc-2', toAccountId: 'acc' })
+  })
+})
