@@ -688,7 +688,11 @@ export function StatementImport() {
           <div className="text-base font-semibold">{done.undone ? 'Yükleme geri alındı' : 'Ekstre işlendi'}</div>
           <div className="text-sm text-muted-foreground mt-1 tabular-nums">
             {done.undone
-              ? 'Bütün değişiklikler geri alındı.'
+              ? (archive?.state === 'saved'
+                  // Belge arşivi geri alınmaz: belge buluttadır ve aynı ekstrenin daha önce
+                  // arşivlenmiş belgesi olabilir; kendiliğinden silmek güvenli değil
+                  ? 'Kayıtlar, borçlar ve kartın ekstre tarihleri geri alındı. Ekstrenin aslı hesabın belge arşivinde kaldı; istemiyorsan hesabın Belgeler bölümünden silebilirsin.'
+                  : 'Bütün değişiklikler geri alındı.')
               : <>{done.created} kayıt eklendi{done.people ? `, ${done.people} yeni alıcı` : ''}{done.deleted ? `, ${done.deleted} kayıt silindi` : ''}{done.patched ? `, ${done.patched} kayıt güncellendi (onay / karşı taraf adı)` : ''}{done.calendar ? '; kartın ekstre tarihleri güncellendi' : ''}.</>}
           </div>
         </div>
