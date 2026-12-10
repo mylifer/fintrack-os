@@ -24,6 +24,11 @@
    açıklamalı kayıtlar, belirsizse atlanır). Tespit hiçbir şey yazmaz. Takip
    başlangıcından önceki aylarda bulunan ödemeler de geçmiş kaydı olarak görünür
    (kullanıcı isteği: geçmiş ödemeler Yıllık Plan'a işlensin).
+   Aylık tutarı bilinen BORÇTA pencere kuralı yerine ödemeler aylara en eskiden
+   başlayarak toplu dağıtılır (allocateDebtPayments): geç, erken ya da fazla
+   ödeme komşu aya sayılır. Kartta pencere kuralı sürer — ekstre tutarı çoğu ay
+   bilinmiyor ve karta yapılan fazla ödeme genelde yeni harcamaları kapatır,
+   geçmiş bir ekstrenin geç ödemesi olduğu söylenemez.
 
    Takip başlangıcından (startMonth) önceki ve borcun son taksitinden sonraki
    aylar AÇIK satır üretmez: modül ilk açıldığında geçmiş aylar için yığınla
@@ -441,6 +446,112 @@ export interface ScheduleInput {
   cardPayments?: ReadonlyMap<string, readonly Transaction[]>
 }
 
+/** Borçta ayın, havuzdan aldığı pay (allocateDebtPayments). */
+interface DebtAlloc {
+  paid: number
+  transactionIds: string[]
+  lastDate: string | null
+  /** En az bir ödeme işleminden pay aldı (yoksa yalnız uygulama öncesi ödeme). */
+  viaTx: boolean
+}
+
+/** Borç ödemelerini aylara EN ESKİDEN başlayarak toplu dağıtır (ödeme denetimi #3).
+ *
+ *  Eskiden her ay yalnız kendi ödeme penceresindeki işlemi görüyordu: geciken
+ *  Eylül taksiti 5 Ekim'de Ekim'le birlikte ödenince Eylül sonsuza kadar
+ *  "Gecikti" kalıyor, erken ödenen Kasım taksiti Kasım'ı "Gecikti" yapıyor,
+ *  fazla ödeme hiçbir aya geçmiyordu. Şimdi takip başlangıcından sonraki
+ *  ödemeler (ve uygulama öncesi ödenen tutar) tek havuzda toplanır; takip
+ *  edilen aylar sırayla bu havuzdan tutarları kadar pay alır.
+ *  - Takip başlangıcından önceki pencerelere düşen işlemler havuza girmez
+ *    (o aylar geçmiş kaydı olarak eski kuralla görünür; takip öncesi ödenmemiş
+ *    taksitler yeni ödemeleri yutmasın).
+ *  - Elle "ödendi" işaretli ay havuzdan pay almaz; ama işaretlenirken içine
+ *    sayılmış tespit/uygulama öncesi tutarı havuzdan düşülür, yoksa aynı para
+ *    iki aya sayılırdı: bağlı işlemi olan ayda (paidAmount − işlem) kadarı,
+ *    işlemsiz işarette yalnız kendi penceresindeki ödemeler.
+ *  Sonuç aralığın sonundan (`to`) bağımsızdır: bir ayın payı yalnız önceki
+ *  aylara ve elle işaretli aylara bağlıdır. */
+function allocateDebtPayments(opts: {
+  target: PaymentTarget
+  payments: readonly Transaction[]
+  prior: number
+  occurrences: readonly PaymentOccurrence[]
+  linked: ReadonlySet<string>
+  txById: ReadonlyMap<string, Transaction>
+  statusOf: (o: PaymentOccurrence | null) => PaymentOccurrence['status']
+  dueOf: (m: MonthKey) => string
+  to: MonthKey
+}): { allocBy: Map<MonthKey, DebtAlloc>; pooled: Set<string> } {
+  const { target, statusOf, dueOf } = opts
+  const winOf = (m: MonthKey) => ({
+    from: addDaysIso(dueOf(shiftMonth(m, -1)), DETECT_GRACE_DAYS),
+    to: addDaysIso(dueOf(m), DETECT_GRACE_DAYS),
+  })
+  const tracked = (m: MonthKey) => m >= target.startMonth && (target.endMonth === null || m <= target.endMonth)
+  const value = (t: Transaction) => paymentValue(target, t)
+
+  const boundary = winOf(target.startMonth).from
+  const pooledTx = opts.payments
+    .filter(t => !opts.linked.has(t.id) && t.date.slice(0, 10) > boundary && value(t) > 0)
+    .sort((a, b) => a.date.localeCompare(b.date))
+  // Uygulama öncesi ödenen tutar en başta: işlemlerden önce yapılmış sayılır.
+  const chunks: { id: string | null; date: string; left: number }[] = []
+  if (opts.prior > 0) chunks.push({ id: null, date: '', left: opts.prior })
+  for (const t of pooledTx) chunks.push({ id: t.id, date: t.date.slice(0, 10), left: value(t) })
+  const take = (c: { left: number }, want: number): number => {
+    const n = Math.min(c.left, want)
+    c.left = roundMoney(c.left - n)
+    return n
+  }
+
+  // Elle işaretli ayların içine sayılmış tutarı havuzdan düş.
+  for (const o of opts.occurrences) {
+    if (o.targetKind !== target.kind || o.targetId !== target.id) continue
+    if (statusOf(o) !== 'paid' || !tracked(o.month)) continue
+    const linkedTx = o.transactionId ? opts.txById.get(o.transactionId) : undefined
+    let want = linkedTx
+      ? Math.max(0, roundMoney((o.paidAmount ?? 0) - value(linkedTx)))
+      : (o.paidAmount ?? o.amount ?? target.defaultAmount ?? 0)
+    const win = winOf(o.month)
+    for (const c of chunks) {
+      if (want <= 0) break
+      if (c.id !== null && c.date > win.from && c.date <= win.to) want = roundMoney(want - take(c, want))
+    }
+    if (linkedTx) {
+      for (const c of chunks) {
+        if (want <= 0) break
+        want = roundMoney(want - take(c, want))
+      }
+    }
+  }
+
+  const allocBy = new Map<MonthKey, DebtAlloc>()
+  for (const month of monthKeys(target.startMonth, opts.to)) {
+    if (!tracked(month)) break
+    const occ = opts.occurrences.find(o => o.targetKind === target.kind && o.targetId === target.id && o.month === month) ?? null
+    if (statusOf(occ)) continue
+    const amount = occ?.amount ?? target.defaultAmount
+    if (!amount || amount <= 0) continue
+    const a: DebtAlloc = { paid: 0, transactionIds: [], lastDate: null, viaTx: false }
+    let want = amount
+    for (const c of chunks) {
+      if (want <= 0) break
+      if (c.left <= 0) continue
+      const n = take(c, want)
+      want = roundMoney(want - n)
+      a.paid = roundMoney(a.paid + n)
+      if (c.id !== null) {
+        a.transactionIds.push(c.id)
+        a.viaTx = true
+        if (!a.lastDate || c.date > a.lastDate) a.lastDate = c.date
+      }
+    }
+    if (a.paid > 0) allocBy.set(month, a)
+  }
+  return { allocBy, pooled: new Set(pooledTx.map(t => t.id)) }
+}
+
 /** [from, to] aylarındaki ödeme satırları, vade tarihine göre sıralı.
  *  Pasif (takipten çıkarılmış) ve ödeme günü girilmemiş hedefler satır üretmez. */
 export function buildSchedule(input: ScheduleInput): PaymentRow[] {
@@ -459,9 +570,9 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
   // "Öde" ile yazılan işlem sonradan silindiyse ayın "ödendi" işareti artık bir
   // ödemeye dayanmaz: ay ödenmemiş sayılır (ödeme denetimi #2). İşlemsiz
   // "ödendi" işareti (createTransaction: false) olduğu gibi kalır.
-  const txIds = new Set(transactions.map(t => t.id))
+  const txById = new Map(transactions.map(t => [t.id, t]))
   const statusOf = (o: PaymentOccurrence | null): PaymentOccurrence['status'] =>
-    o?.status === 'paid' && o.transactionId && !txIds.has(o.transactionId) ? null : o?.status ?? null
+    o?.status === 'paid' && o.transactionId && !txById.has(o.transactionId) ? null : o?.status ?? null
 
   const rows: PaymentRow[] = []
 
@@ -504,6 +615,12 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
         prior = Math.max(0, roundMoney(prior - before * target.defaultAmount))
       }
     }
+    // Aylık tutarı bilinen borçta ödemeler aylara en eskiden başlayarak dağıtılır
+    // (allocateDebtPayments); tutar bilinmiyorsa eski pencere kuralı geçerli.
+    const fifo = target.kind === 'debt' && target.defaultAmount !== null
+      ? allocateDebtPayments({ target, payments, prior, occurrences, linked, txById, statusOf, dueOf, to })
+      : null
+    if (fifo) prior = 0
 
     for (const month of monthKeys(walkFrom, to)) {
       const occ = occBy.get(occKey(target.kind, target.id, month)) ?? null
@@ -520,7 +637,7 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
       const winFrom = addDaysIso(prevDue, DETECT_GRACE_DAYS)
       const winTo   = addDaysIso(dueDate, DETECT_GRACE_DAYS)
       const detected = payments.filter(t => {
-        if (linked.has(t.id)) return false
+        if (linked.has(t.id) || fifo?.pooled.has(t.id)) return false
         const d = t.date.slice(0, 10)
         return d > winFrom && d <= winTo
       })
@@ -542,7 +659,7 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
       let paidVia: PaymentRow['paidVia'] = null
       let transactionIds: string[] = []
 
-      if (status === 'paid') {
+      if (status === 'paid' && occ) {
         state = 'paid'
         paidVia = 'manual'
         paidAmount = occ.paidAmount ?? amount ?? 0
@@ -550,6 +667,18 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
         transactionIds = occ.transactionId ? [occ.transactionId] : []
       } else if (status === 'skipped') {
         state = 'skipped'
+      } else if (fifo && tracked) {
+        const a = fifo.allocBy.get(month)
+        if (a && amount !== null) {
+          paidVia = a.viaTx ? 'detected' : 'prior'
+          paidAmount = a.paid
+          paidDate = a.lastDate
+          transactionIds = a.transactionIds
+          // Tamamı uygulama öncesi ödemeyle kapanan ay satır üretmez (aşağıda).
+          state = a.paid >= amount ? (a.viaTx ? 'paid' : 'clear') : 'partial'
+        } else {
+          state = amount === 0 ? 'clear' : 'open'
+        }
       } else if (detectedSum > 0) {
         paidVia = 'detected'
         paidAmount = detectedSum
