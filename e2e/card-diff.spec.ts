@@ -111,5 +111,46 @@ for (const [name, viewport] of [['bilgisayar', { width: 1440, height: 1000 }], [
       await page.keyboard.press('Escape')
       await expect(dlg).toHaveCount(0)
     })
+
+    test('ana sayfa farkı haber verir; "Bu değil" tahmini gizler ve hatırlanır', async ({ page }) => {
+      test.setTimeout(180_000)
+      await openApp(page)
+      const accId = await seed(page)
+      await expect(page.getByTestId('card-diff')).toContainText('fark ₺2.580,25')
+
+      await page.goto('/dashboard')
+      const alert = viewport.width < 500
+        ? page.getByTestId('mobile-alerts').getByRole('link', { name: /E2E Kart bankayla tutmuyor/ })
+        : page.getByTestId('bank-diff-alert').getByRole('link', { name: /E2E Kart · fark ₺2\.580,25/ })
+      await expect(alert).toBeVisible()
+      if (viewport.width < 500) await expect(alert).toContainText('fark ₺2.580,25 · 14 Kas ekstresi')
+      if (process.env.SHOT_DIR) {
+        await alert.evaluate(el => el.scrollIntoView({ block: 'center' }))
+        await page.screenshot({ path: `${process.env.SHOT_DIR}/diff-alert-${viewport.width}.png` })
+      }
+      await alert.click()
+      await expect(page).toHaveURL(new RegExp(`/accounts/${accId}\\?fark=1`))
+
+      // Uyarıdan gelince açıklama açık gelir
+      const box = page.getByTestId('card-diff')
+      const causes = box.getByTestId('card-diff-cause')
+      await expect(causes).toHaveCount(4)
+      // Yalnız olası neden gizlenebilir (eksik satır); kesinlerde bağlantı yok
+      await expect(box.getByTestId('card-diff-dismiss')).toHaveCount(1)
+      await causes.nth(3).getByTestId('card-diff-dismiss').click()
+      await expect(causes).toHaveCount(3)
+      await expect(box.getByTestId('card-diff-unexplained')).toContainText('−₺48,25')
+      await expect(box.getByTestId('card-diff-hidden')).toContainText('1 tahmini')
+      await expect(box).toContainText('fark ₺2.580,25')
+      if (process.env.SHOT_DIR) await box.screenshot({ path: `${process.env.SHOT_DIR}/diff-dismissed-${viewport.width}.png` })
+      if (viewport.width < 500) expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+
+      // Sayfa yenilense de hatırlanır; "Geri getir" geri koyar
+      await page.reload()
+      await expect(causes).toHaveCount(3)
+      await box.getByRole('button', { name: 'Geri getir' }).click()
+      await expect(causes).toHaveCount(4)
+      await expect(box.getByTestId('card-diff-unexplained')).toHaveCount(0)
+    })
   })
 }

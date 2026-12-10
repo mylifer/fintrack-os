@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { IconAlertTriangle, IconArrowBackUp, IconArrowBarToRight, IconCheck, IconCopy, IconHistory, IconPlus, IconQuestionMark, IconArrowsExchange } from '@tabler/icons-react'
 import { Button } from '@/components/ui/button'
 import { useTransactionStore, useUIStore } from '@/store'
@@ -8,9 +9,11 @@ import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { toMinor } from '@/lib/utils/money'
-import { autoFixable, explainBankDiff, simulateOps, type DiffCause, type DiffCauseKind } from '@/lib/statement-import/diff-explain'
+import { autoFixable, explainBankDiff, simulateOps, withoutDismissed, type DiffCause, type DiffCauseKind } from '@/lib/statement-import/diff-explain'
+import { diffDismissKey, useDismissedCauses } from '@/lib/statement-import/diff-dismiss'
 import type { ParsedStatement } from '@/lib/statement-import/statement'
-import { isCommitted, useStatementDraftsStore } from '@/store/statement-drafts.store'
+import { useStatementDraftsStore } from '@/store/statement-drafts.store'
+import { latestDiffDraft } from './useBankDiffs'
 import type { BatchOp } from '@/lib/sync/engine'
 import type { Account, Transaction } from '@/types'
 
@@ -22,7 +25,11 @@ import type { Account, Transaction } from '@/types'
 
    Onay ekranında (`preview`) hesap, onay yazılmış gibi yapılır. Henüz
    yazılmamış yeni bir kayda ya da ekstre satırına dayanan nedenin düğmesi
-   "Satırı aç"tır: düzeltme o satırın kararında yapılır. */
+   "Satırı aç"tır: düzeltme o satırın kararında yapılır.
+
+   Olası (kesin olmayan) nedenler "Bu değil, gizle" ile kapatılabilir: tutarı
+   "Açıklanamayan"a geçer, tercih cihazda hatırlanır (diff-dismiss.ts). Onay
+   ekranında kapalı: oradaki nedenler henüz yazılmamış satırlara dayanır. */
 
 const ICON: Record<DiffCauseKind, { icon: typeof IconCopy; cls: string }> = {
   sign:          { icon: IconArrowBackUp,     cls: 'bg-red-500/10 text-red-600 dark:text-red-400' },
@@ -68,7 +75,11 @@ export function StatementDiffExplainer({ statement, account, defaultOpen = false
     const sim = simulateOps(transactions, ops)
     return { txs: sim, newTx: new Set(sim.filter(t => !known.has(t.id)).map(t => t.id)) }
   }, [transactions, ops])
-  const ex = useMemo(() => explainBankDiff(statement, account, txs), [statement, account, txs])
+  const raw = useMemo(() => explainBankDiff(statement, account, txs), [statement, account, txs])
+  const dismissKey = raw && !preview ? diffDismissKey(account.id, raw.kind, raw.date) : null
+  const dismissed = useDismissedCauses(dismissKey)
+  const ex = useMemo(() => (raw ? withoutDismissed(raw, new Set(dismissed.ids)) : null), [raw, dismissed.ids])
+  const hidden = raw && ex ? raw.causes.length - ex.causes.length : 0
 
   const [open, setOpen] = useState(defaultOpen)
   const [busy, setBusy] = useState<string | null>(null)
@@ -197,6 +208,12 @@ export function StatementDiffExplainer({ statement, account, defaultOpen = false
                       </span>
                     </div>
                     <div className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{c.text}</div>
+                    {!fixed && !c.sure && dismissKey && (
+                      <button type="button" className="mt-1 py-1 text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                        onClick={() => dismissed.dismiss(c.id)} data-testid="card-diff-dismiss">
+                        Bu değil, gizle
+                      </button>
+                    )}
                     {blocked && (
                       <div className="mt-1 text-sm font-medium text-amber-700 dark:text-amber-400" data-testid="card-diff-blocked">
                         Bu satır şu an girilmeyecek: {blocked.toLocaleLowerCase('tr-TR')}. Satırı açıp tamamlarsan fark kapanır.
@@ -238,6 +255,13 @@ export function StatementDiffExplainer({ statement, account, defaultOpen = false
             )}
           </ul>
 
+          {hidden > 0 && (
+            <div className="flex flex-wrap items-center gap-x-2 border-t border-border py-2 text-xs text-muted-foreground" data-testid="card-diff-hidden">
+              <span>{hidden} tahmini “bu değil” diye gizledin; tutarı açıklanamayana eklendi.</span>
+              <button type="button" className="py-1 font-medium underline underline-offset-2 hover:text-foreground" onClick={dismissed.restore}>Geri getir</button>
+            </div>
+          )}
+
           {sureFixes.length > 1 && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
               <span className="text-xs text-muted-foreground">Kesin nedenler tek seferde düzeltilir; bildirimdeki “Geri al” ile geri alınır.</span>
@@ -254,17 +278,14 @@ export function StatementDiffExplainer({ statement, account, defaultOpen = false
 
 /** Hesap sayfası: hesabın en son yüklenen ekstresine (kart: kesilmiş ekstre,
  *  vadesiz: bakiyeli döküm) göre fark varsa aynı açıklamayı gösterir. Ekstre
- *  yoksa ya da fark 0 ise hiçbir şey çizmez. */
+ *  yoksa ya da fark 0 ise hiçbir şey çizmez. Ana sayfadaki uyarıdan
+ *  (`?fark=1`) gelindiyse açıklama açık gelir. */
 export function AccountStatementDiff({ account }: { account: Account }) {
   const drafts = useStatementDraftsStore(s => s.drafts)
   const load = useStatementDraftsStore(s => s.load)
   useEffect(() => { load() }, [load])
-  const isCard = account.type === 'credit_card'
-  const latest = useMemo(() => drafts
-    .filter(d => isCommitted(d) && d.accountId === account.id && (isCard
-      ? d.statement.type === 'credit_card' && !d.statement.provisional && !d.statement.mapped && d.statement.summary
-      : d.statement.type === 'checking' && d.statement.account && (!d.statement.mapped || d.statement.mapped.hasBalance)))
-    .sort((a, b) => b.statement.statementDate.localeCompare(a.statement.statementDate))[0], [drafts, account.id, isCard])
+  const fromAlert = useSearchParams().has('fark')
+  const latest = useMemo(() => latestDiffDraft(drafts, account), [drafts, account])
   if (!latest) return null
-  return <StatementDiffExplainer key={latest.id} statement={latest.statement} account={account} className="px-6 lg:px-8 py-4 border-b border-border flex-shrink-0" />
+  return <StatementDiffExplainer key={latest.id} statement={latest.statement} account={account} defaultOpen={fromAlert} className="px-6 lg:px-8 py-4 border-b border-border flex-shrink-0" />
 }

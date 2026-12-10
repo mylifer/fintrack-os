@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Transaction } from '@/types'
-import { autoFixable, explainBankDiff, explainCardDiff, simulateOps, type DiffExplanation } from './diff-explain'
+import { autoFixable, explainBankDiff, explainCardDiff, simulateOps, withoutDismissed, type DiffExplanation } from './diff-explain'
 import type { StatementLine } from './statement'
 
 const card = { id: 'card', type: 'credit_card' as const, initialBalance: 0, currency: 'TRY' as const }
@@ -69,6 +69,17 @@ describe('explainCardDiff — tasarımdaki örnek', () => {
     expect(ex.unexplained).toBe(0)
     expect(ex.causes[0].fixLabel).toBe('İadeye çevir')
     expect(ex.causes[0].fix).toEqual({ type: 'patch', patches: [{ txId: txs[4].id, patch: { amount: -1483 } }] })
+  })
+
+  it('"Bu değil" denen olası neden açıklanamayana geçer; kesin neden gizlenmez', () => {
+    const ex = explainCardDiff(st, card, txs)!
+    const missing = ex.causes.find(c => c.kind === 'missing')!
+    const sign = ex.causes.find(c => c.kind === 'sign')!
+    const out = withoutDismissed(ex, new Set([missing.id, sign.id]))
+    expect(out.causes.map(c => c.kind)).toEqual(['sign', 'shift-in', 'duplicate'])
+    expect(out.unexplained).toBe(-48.25)
+    expect(out.total).toBe(ex.total)
+    expect(withoutDismissed(ex, new Set())).toBe(ex)
   })
 
   it('kaymış taksit: o ve sonraki taksitler kesim tarihine çekilir', () => {

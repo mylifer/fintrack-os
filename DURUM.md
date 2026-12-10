@@ -546,6 +546,17 @@ yok) satırın "Eksik satır" nedeni "Eksik bilgi · Kesin" başlığı ve "Bu s
 notuyla gösterilir. Kaynak `preview.problems` ("Karar verilmedi" hariç),
 `DiffPreview.blockedBy(rowKey)` ile verilir.
 
+**Ana sayfada fark uyarısı ve "Bu değil" (10 Ara 2026)** — `useBankDiffs()`
+(`statement-import/useBankDiffs.ts`) her hesabın son onaylı ekstresiyle farkını
+hesap sayfasıyla aynı hesapla (`explainBankDiff`) bulur; kayıtlar yüklenmeden
+boş döner. Masaüstü: ana sayfanın üstünde `BankDiffAlert` şeridi. Telefon:
+"Dikkat" listesinde "Fark" satırı. İkisi de `/accounts/<id>?fark=1`'e gider;
+`AccountStatementDiff` bu parametreyle açıklamayı açık getirir. Olası nedenler
+"Bu değil, gizle" ile kapatılır (`withoutDismissed`: tutar "Açıklanamayan"a
+geçer, kesin nedenler gizlenmez). Tercih cihazda: localStorage
+`fintrack:diff-dismissed`, anahtar `hesap|tür|tarih` (`diff-dismiss.ts`, en çok
+40 anahtar). Onay ekranında gizleme kapalı.
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 
