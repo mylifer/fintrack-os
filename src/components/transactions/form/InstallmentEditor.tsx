@@ -65,7 +65,7 @@ export function InstallmentEditor({
                 </button>
               )}
             </div>
-            <div className="max-h-44 overflow-y-auto flex flex-col gap-1.5 pr-1">
+            <div className="max-h-44 overflow-y-auto overflow-x-hidden flex flex-col gap-1.5 pr-1">
               {rows.map((val, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground w-32 shrink-0">

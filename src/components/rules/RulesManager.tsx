@@ -395,7 +395,7 @@ function ApplyToHistoryModal({ rule, onClose }: { rule: TransactionRule; onClose
             <span className="text-muted-foreground">{selected.size} seçili</span>
           </div>
         )}
-        <ul className="max-h-[50vh] overflow-y-auto flex flex-col divide-y divide-border rounded-lg border border-border">
+        <ul className="max-h-[50vh] overflow-y-auto overflow-x-hidden flex flex-col divide-y divide-border rounded-lg border border-border">
           {changes.map(c => (
             <li key={c.tx.id}>
               <label className="flex items-start gap-2 px-3 py-2 text-sm cursor-pointer">

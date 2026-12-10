@@ -180,7 +180,7 @@ export function TransactionHistoryPanel({ txId, currency }: {
           )}
 
           {!loading && !!rows?.length && (
-            <ul className="flex max-h-56 flex-col gap-2.5 overflow-y-auto">
+            <ul className="flex max-h-56 flex-col gap-2.5 overflow-y-auto overflow-x-hidden">
               {rows.map(row => {
                 const changes = visibleChanges(row.changes)
                 return (

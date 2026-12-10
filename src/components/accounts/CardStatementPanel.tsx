@@ -190,7 +190,7 @@ function StatementBody({ account, result, hasDueDay }: { account: Account; resul
   const paidPct   = lastTotal > 0 ? Math.min(100, Math.round((lastPaid / lastTotal) * 100)) : 0
 
   return (
-    <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-6 pt-4.5 pb-6 max-sm:px-4 max-sm:pb-[calc(1.5rem+var(--safe-bottom))]">
+    <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overflow-x-hidden px-6 pt-4.5 pb-6 max-sm:px-4 max-sm:pb-[calc(1.5rem+var(--safe-bottom))]">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {last && (
           <div className="rounded-2xl bg-muted/60 px-4 py-3.5">

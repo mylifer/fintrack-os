@@ -309,7 +309,7 @@ export function TransactionFormModal() {
 
         {/* ── Form body ──────────────────────────────────────────────────── */}
         <div className={cn(
-          "flex flex-col gap-4 px-6 py-5 overflow-y-auto",
+          "flex flex-col gap-4 px-6 py-5 overflow-y-auto overflow-x-hidden",
           showSession ? "max-h-[36vh]" : "max-h-[55vh]",
         )}>
 

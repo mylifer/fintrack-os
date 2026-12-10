@@ -72,7 +72,7 @@ function RecapBody({ month, onClose }: { month: MonthYear; onClose: () => void }
   const top = s.categories.slice(0, 3)
 
   return (
-    <div className="flex flex-col gap-5 px-6 py-5 overflow-y-auto">
+    <div className="flex flex-col gap-5 px-6 py-5 overflow-y-auto overflow-x-hidden">
       {/* Alt alta satırlar: eksi işaretli büyük tutar yan yana üç kutuya sığmıyordu */}
       <div className="flex flex-col divide-y divide-border rounded-xl border border-border">
         <Stat label="Gelir" value={cur.income} cls="text-green-600" />

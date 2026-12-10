@@ -734,7 +734,7 @@ export default function DebtsPage() {
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-card overflow-hidden">
-                  <div className="max-h-64 overflow-y-auto">
+                  <div className="max-h-64 overflow-y-auto overflow-x-hidden">
                     {paymentPlan.map((row, i) => {
                       const status = PLAN_STATUS[row.status]
                       const isNext = row.status !== 'paid' && paymentPlan.slice(0, i).every(r => r.status === 'paid')
