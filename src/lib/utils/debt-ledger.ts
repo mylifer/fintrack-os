@@ -47,3 +47,34 @@ export function findDebtPaidFixes(debts: readonly Debt[], transactions: readonly
   }
   return fixes
 }
+
+/** Ödenen toplamı defterdeki ödemelerden FAZLA olan borçlar — otomatik
+ *  onarılmaz, "elle kontrol et" diye gösterilir (veri denetimi #5). Fazlası
+ *  meşru olabilir (borcu eklerken girilen önceden ödenmiş tutar) ama bir
+ *  ödemenin işlemi geri alınıp borç yaması kalmışsa da böyle görünür. */
+export interface DebtPaidExcess {
+  debt: Debt
+  ledger: number          // debtId'li ödemelerin TL toplamı
+  count: number
+  excess: number          // paidAmount − ledger (> 0)
+}
+
+export function findDebtPaidExcess(debts: readonly Debt[], transactions: readonly Transaction[]): DebtPaidExcess[] {
+  const sums = new Map<string, { minor: number; count: number }>()
+  for (const t of transactions) {
+    if (!t.debtId || !isLive(t)) continue
+    const cur = sums.get(t.debtId) ?? { minor: 0, count: 0 }
+    cur.minor += Math.abs(toMinor(baseAmount(t)))
+    cur.count += 1
+    sums.set(t.debtId, cur)
+  }
+  const out: DebtPaidExcess[] = []
+  for (const d of debts) {
+    if (!isLive(d)) continue
+    const s = sums.get(d.id) ?? { minor: 0, count: 0 }
+    const paid = toMinor(d.paidAmount)
+    if (paid <= s.minor) continue
+    out.push({ debt: d, ledger: toMajor(s.minor), count: s.count, excess: toMajor(paid - s.minor) })
+  }
+  return out
+}

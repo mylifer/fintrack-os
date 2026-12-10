@@ -132,6 +132,24 @@ async function setDeletedWithDebts(
   useDebtStore.getState().applyLocal(patches)
 }
 
+/** İşlem yazması + (varsa) borç yamaları tek IndexedDB işleminde (veri
+ *  denetimi #5). Yama yoksa eski tek satırlık yazma (localUpsert/localPatch). */
+async function writeWithDebts(
+  op: Extract<BatchOp, { kind: 'upsert' | 'patch' }>, source: TxHistorySource,
+  debtPatches?: Map<string, Partial<Debt>>,
+): Promise<void> {
+  if (!debtPatches?.size) {
+    if (op.kind === 'upsert') await localUpsert('transactions', op.entity, { source })
+    else await localPatch('transactions', op.id, op.patch, { source })
+    return
+  }
+  await localBatch([
+    op,
+    ...[...debtPatches].map(([id, patch]): BatchOp => ({ kind: 'patch', table: 'debts', id, patch })),
+  ], { source })
+  useDebtStore.getState().applyLocal(debtPatches)
+}
+
 /** Silinen grup + karşı bacakları bellekteki listeden düşürür. `removed`,
  *  bellekte bulunan karşı bacaklardır (undo onları geri ekler). */
 function dropRemoved(all: Transaction[], group: Transaction[], peers: Transaction[]) {
@@ -248,7 +266,9 @@ interface TransactionState {
   loading: boolean
   ready: boolean
   load: () => Promise<void>
-  add: (tx: Transaction, source?: TxHistorySource) => Promise<void>
+  /** `debtPatches`: borç ödemesinin yamaları (debtPaymentEditPatches) — işlemle
+   *  AYNI localBatch'te yazılır: İşlem Kaydı'nda tek grup, birlikte geri alınır. */
+  add: (tx: Transaction, source?: TxHistorySource, debtPatches?: Map<string, Partial<Debt>>) => Promise<void>
   addCrossWorkspaceTransfer: (input: CrossWorkspaceTransferInput) => Promise<void>
   /** Kayıtlı bir transferi alanlar arası transfere çevirir ya da var olan
    *  alanlar arası transferin (çıkış bacağı `id`) hedefini/tutarını/tarihini
@@ -290,7 +310,7 @@ interface TransactionState {
   /** Kart farkı ekranının düzeltmeleri: tutar/tarih yamaları ve silmeler tek
    *  seferde yazılır, tek "Geri al" ile geri alınır (bkz. diff-explain.ts). */
   applyDiffFixes: (label: string, fixes: { patches: { txId: string; patch: Partial<Pick<Transaction, 'amount' | 'date'>> }[]; deletes: string[] }) => Promise<void>
-  update: (id: string, patch: Partial<Transaction>, source?: TxHistorySource) => Promise<void>
+  update: (id: string, patch: Partial<Transaction>, source?: TxHistorySource, debtPatches?: Map<string, Partial<Debt>>) => Promise<void>
   updateMany: (
     ids: string[],
     patch: Partial<Transaction>,
@@ -322,11 +342,11 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
     }
   },
 
-  add: async (tx, source = 'form') => {
+  add: async (tx, source = 'form', debtPatches) => {
     // Base-currency snapshot (S2/S3) + onay kapısı + çoklu kategori değişmezi
     // + durable write (C1).
     const stamped = withSplits(withApproval(withBase(tx)))
-    await localUpsert('transactions', stamped, { source })
+    await writeWithDebts({ kind: 'upsert', table: 'transactions', entity: stamped }, source, debtPatches)
     // Pure updater: compute next array, set it, THEN fire the cross-store effect.
     const next = [stamped, ...get().transactions]
     next.sort(txSortComparator)
@@ -1011,7 +1031,7 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
     })
   },
 
-  update: async (id, patch, source = 'form') => {
+  update: async (id, patch, source = 'form', debtPatches) => {
     const now = new Date().toISOString()
     const updated: Partial<Transaction> = { ...patch, updatedAt: now }
     // Re-snapshot amountTry whenever amount or currency changes (S2/S3).
@@ -1081,8 +1101,8 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
     const persisted: Record<string, unknown> = { ...updated }
     if (clearBase)   persisted.amountTry     = null
     if (clearSplits) persisted.categorySplits = null
-    await localPatch('transactions', id, persisted, { source })
-    // NOT: Borç paidAmount mutabakatı burada YAPILMAZ — düzenleme akışının tek
+    await writeWithDebts({ kind: 'patch', table: 'transactions', id, patch: persisted }, source, debtPatches)
+    // NOT: Borç paidAmount mutabakatı burada HESAPLANMAZ — düzenleme akışının tek
     // sahibi TransactionFormModal'dır (borç değişimi/kaldırma dahil tüm dalları
     // yönetir). Burada da ayarlamak çift sayıma yol açıyordu.
     // Pure updater: compute next array, set it, THEN fire the cross-store effect.

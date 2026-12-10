@@ -145,8 +145,16 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     const defaultWs = rows.find(w => w.isDefault) ?? rows[0]
     setDefaultWorkspaceId(defaultWs.id)
 
+    // Sekmenin KENDİ seçimi önce (hâlâ geçerliyse). Tarayıcı belleğindeki kayıt
+    // sekmeler arasında ortaktır: başka sekme alan değiştirdiyse, bu sekmede
+    // canlı eşitlemenin tetiklediği yeniden yükleme aktif alanı sessizce o
+    // alana çeviriyor, açık formdan kaydedilen işlem yanlış alana yazılıyordu
+    // (veri denetimi #6). Tarayıcı belleği yalnız ilk açılışta kullanılır.
+    const current = get().activeId
     const persisted = getPersistedActiveWorkspaceId()
-    const activeId = rows.some(w => w.id === persisted) ? persisted! : defaultWs.id
+    const activeId = current && rows.some(w => w.id === current)
+      ? current
+      : rows.some(w => w.id === persisted) ? persisted! : defaultWs.id
     setActiveWorkspaceId(activeId)
 
     set({ workspaces: sortWorkspaces(rows), activeId, ready: true })

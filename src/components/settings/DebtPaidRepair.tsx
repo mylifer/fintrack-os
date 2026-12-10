@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useDebtStore, useTransactionStore } from '@/store'
-import { findDebtPaidFixes, type DebtPaidFix } from '@/lib/utils/debt-ledger'
+import { findDebtPaidExcess, findDebtPaidFixes, type DebtPaidExcess, type DebtPaidFix } from '@/lib/utils/debt-ledger'
 import { formatCurrency } from '@/lib/utils/currency'
 
 /* Borçların "ödenen" toplamını defterdeki ödemelerle karşılaştırır. İki cihazdan
@@ -16,6 +16,8 @@ export function DebtPaidRepair() {
   const transactions = useTransactionStore(s => s.transactions)
 
   const [scan, setScan] = useState<DebtPaidFix[] | null>(null)
+  // Ödenen toplamı ödemelerden fazla olanlar: otomatik onarılmaz, gösterilir
+  const [excess, setExcess] = useState<DebtPaidExcess[]>([])
   const [fixing, setFixing] = useState(false)
   const [done, setDone] = useState<number | null>(null)
 
@@ -42,7 +44,11 @@ export function DebtPaidRepair() {
             Toplam, borca bağlı ödeme işlemlerinin toplamına çekilir. Borcu eklerken girdiğin önceden ödenmiş tutara dokunulmaz.
           </div>
         </div>
-        <Button size="sm" variant="secondary" onClick={() => { setDone(null); setScan(findDebtPaidFixes(debts, transactions)) }}
+        <Button size="sm" variant="secondary" onClick={() => {
+          setDone(null)
+          setScan(findDebtPaidFixes(debts, transactions))
+          setExcess(findDebtPaidExcess(debts, transactions))
+        }}
           className="flex-shrink-0 rounded-xl px-4 h-9">
           Tara
         </Button>
@@ -57,7 +63,11 @@ export function DebtPaidRepair() {
       {scan && (
         <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
           {scan.length === 0 ? (
-            <div className="text-xs text-muted-foreground">Düzeltilecek borç yok — ödenen toplamlar ödemelerle tutarlı.</div>
+            <div className="text-xs text-muted-foreground">
+              {excess.length === 0
+                ? 'Düzeltilecek borç yok — ödenen toplamlar ödemelerle tutarlı.'
+                : 'Eksik kalmış ödenen toplam yok.'}
+            </div>
           ) : (
             <>
               <div className="flex items-center justify-between gap-3">
@@ -78,6 +88,26 @@ export function DebtPaidRepair() {
                 ))}
               </ul>
             </>
+          )}
+          {excess.length > 0 && (
+            <div className="flex flex-col gap-1 pt-2 border-t border-border" data-testid="debt-paid-excess">
+              <div className="text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">Elle kontrol et:</span> bu borçların ödenen toplamı,
+                bağlı ödeme işlemlerinden fazla. Borcu eklerken önceden ödenmiş tutar girdiysen doğrudur; bir ödemeyi
+                sildiysen ya da geri aldıysan borcu düzenleyip ödenen tutarı düzelt.
+              </div>
+              <ul className="max-h-60 overflow-y-auto overflow-x-hidden flex flex-col gap-1 text-xs">
+                {excess.map(x => (
+                  <li key={x.debt.id} className="flex items-center justify-between gap-3">
+                    <span className="truncate font-medium">{x.debt.name}</span>
+                    <span className="flex-shrink-0 tabular-nums text-muted-foreground">
+                      {formatCurrency(x.debt.paidAmount, 'TRY')} ödendi · ödemeler {formatCurrency(x.ledger, 'TRY')}
+                      {' '}(<span className="text-foreground">+{formatCurrency(x.excess, 'TRY')}</span>)
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       )}

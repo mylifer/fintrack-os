@@ -4,7 +4,10 @@ import { useEffect, type ReactNode } from 'react'
 import { refreshTufe } from '@/lib/inflation/refresh'
 import { useAccountStore, useTransactionStore, useInvestmentStore, useUIStore } from '@/store'
 import { useWorkspaceStore } from '@/store/workspace.store'
-import { startAutoSync, guardUserSwitch, lastPullWasAuthoritative, withLocalOnlyPulls, type SyncTable } from '@/lib/sync/engine'
+import {
+  startAutoSync, guardUserSwitch, lastPullWasAuthoritative, withLocalOnlyPulls, onCloudVersionAdopted,
+  type SyncTable,
+} from '@/lib/sync/engine'
 import { db } from '@/lib/db'
 import { reloadAllStores, reloadTable } from '@/lib/reload-stores'
 import { startRealtime } from '@/lib/sync/realtime'
@@ -47,6 +50,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       // yapıldıysa önceki hesabın yerel kalıntıları yüklemeden ÖNCE temizlenir
       // (yoksa pull onları yeni hesaba itmeye çalışır; bkz. engine.ts).
       await guardUserSwitch()
+
+      // Sunucu bir yazmayı daha yeni bulut sürümü yüzünden reddederse motor o
+      // sürümü yerele yazar; ekrandaki liste de onu göstersin (bkz. engine.ts
+      // keptCloudVersion).
+      onCloudVersionAdopted(table => {
+        reloadTable(table).catch(err => console.error(`[sync:adopt:${table}]`, err))
+      })
 
       const prices = fetchPrices()
       // Yeni ayın TÜFE'si açıklanmış ama gömülü veride yoksa TCMB'den al

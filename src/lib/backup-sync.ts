@@ -71,7 +71,7 @@ export async function cloudReplaceAll(data: BackupData, userId: string): Promise
 }
 
 /** RPC'nin kapsamı DIŞINDA kalan, geri yüklemede outbox üzerinden değiştirilen
- *  tablolar. BackupManager.writeDexie bunların bekleyen outbox girdilerini
+ *  tablolar. backup-restore.writeRestoredLocal bunların bekleyen outbox girdilerini
  *  silmez — bkz. replaceOutboxTables. */
 export const OUTBOX_RESTORED_TABLES = ['payment_plans', 'payment_occurrences', 'savings_goals', 'transaction_rules'] as const
 type OutboxRestoredTable = typeof OUTBOX_RESTORED_TABLES[number]
@@ -90,7 +90,7 @@ type OutboxRestoredTable = typeof OUTBOX_RESTORED_TABLES[number]
  * çevrimdışıysa bağlantı gelince tamamlanır. Yedek bir tabloyu taşımıyorsa
  * (eski yedek) o tablo olduğu gibi kalır.
  *
- * Çağıran: geri yükleme RPC'si COMMIT olduktan SONRA — writeDexie outbox'ı
+ * Çağıran: geri yükleme RPC'si COMMIT olduktan SONRA — writeRestoredLocal outbox'ı
  * temizlediği için bu girdiler ondan sonra eklenmeli.
  */
 export async function replaceOutboxTables(data: BackupData): Promise<void> {

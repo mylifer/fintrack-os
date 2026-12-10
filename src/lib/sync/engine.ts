@@ -560,6 +560,58 @@ function isMissingTable(error: { code?: string; message: string }): boolean {
  *  bunu "bulutta yok" sanıp yanlış uyarı vermesin diye tutulur. */
 const ackedAt = new Map<string, number>()
 
+/* ── Sunucunun sessizce reddettiği yazma (veri denetimi #1) ───────────────
+   keep_newer_row (0016) eski damgalı bir yazmayı HATA VERMEDEN reddeder: satır
+   buluttaki daha yeni sürümde kalır. Eskiden istemci bunu başarı sanıp girdiyi
+   siliyordu; çekiş de bekleyen yazma yüzünden o satırı atlayıp imleci ileri
+   taşıdığından bulut sürümü bir daha gelmiyordu. Cihaz eski veriyi gösteriyor,
+   sonraki bir düzenleme de satırın tamamını yeni damgayla gönderip öbür
+   cihazın değişikliğini siliyordu. Artık push dönen satırı ister; damga
+   gönderilenden farklıysa bulut sürümü yerele yazılır. */
+
+type CloudRow = Record<string, unknown> & { id: string }
+
+/** Sunucunun sakladığı satır, gönderdiğimiz sürümden farklıysa onu döndürür.
+ *  Damgalar Date.parse ile kıyaslanır (timestamptz "+00:00" biçiminde döner).
+ *  Bilgi yoksa (satır dönmedi, damga yok) null: eski davranış, girdi silinir.
+ *  `newer`: buluttaki damga bizimkinden yeni, yani yazma reddedildi. Değilse
+ *  sunucu yalnız damgayı düzeltmiştir (0039: bozuk/ileri tarihli damga) —
+ *  satır yine de bulut sürümüyle eşitlenir ama kullanıcıya bildirilmez. */
+export function keptCloudVersion(
+  payload: Record<string, unknown>, data: unknown,
+): { row: CloudRow; newer: boolean } | null {
+  const row = (Array.isArray(data) ? data[0] : data) as CloudRow | null | undefined
+  if (!row || typeof row !== 'object' || row.id !== payload.id) return null
+  const sent = payload.updatedAt
+  const kept = row.updatedAt
+  if (typeof sent !== 'string' || typeof kept !== 'string') return null
+  const s = Date.parse(sent)
+  const k = Date.parse(kept)
+  if (!Number.isFinite(s) || !Number.isFinite(k)) return sent === kept ? null : { row, newer: false }
+  return s === k ? null : { row, newer: k > s }
+}
+
+/** Bulut sürümünü yerele yazar ve girdiyi kuyruktan siler — yalnız push
+ *  ettiğimiz sürüm hâlâ kuyruktaysa (arada yapılan taze düzenleme korunur,
+ *  sıradaki push onu daha yeni damgayla gönderir). */
+async function adoptCloudVersion(table: SyncTable, e: OutboxEntry, row: CloudRow): Promise<boolean> {
+  const t = DEXIE[table]
+  return db.transaction('rw', t, db._outbox, async () => {
+    const cur = await db._outbox.get(e.id)
+    if (cur && (cur as OutboxRow).seq !== (e as OutboxRow).seq) return false
+    await t.put(row as unknown as Row)
+    if (cur) await db._outbox.delete(e.id)
+    return true
+  })
+}
+
+/** Bulut sürümü yerele yazılan tablolar için dinleyici (DataProvider ilgili
+ *  store'u yeniden yükler; motor store'ları tanımaz). */
+let cloudVersionListener: ((table: SyncTable) => void) | null = null
+export function onCloudVersionAdopted(fn: ((table: SyncTable) => void) | null): void {
+  cloudVersionListener = fn
+}
+
 /** Debounced, fire-and-forget trigger to drain the outbox. */
 export function kickSync(): void {
   if (typeof window === 'undefined') return
@@ -582,6 +634,7 @@ export async function flushOutbox(): Promise<void> {
       if (!userId) break // not signed in — keep entries durable for a later session
 
       let failed = 0
+      const adopted = new Map<SyncTable, { rejected: number }>()
       for (const e of entries) {
         // Cross-tenant guard (shared-device leak): an entry created by a
         // DIFFERENT user's session must NEVER be replayed into the current
@@ -609,14 +662,17 @@ export async function flushOutbox(): Promise<void> {
         // olan eski satırlar da kendiliğinden düzelsin — bkz. sync/sanitize.ts.
         const payload: Record<string, unknown> = sanitizeIdRefs({ ...e.snapshot, user_id: userId })
         if (tablesWithoutUpdatedAt.has(e.table)) delete payload.updatedAt
-        let { error, status } = await supabase.from(e.table).upsert(payload, { onConflict: 'id' })
+        // `.select()`: sunucunun SAKLADIĞI satır döner — keep_newer_row eski
+        // damgalı yazmayı reddettiyse buluttaki daha yeni sürüm (bkz. keptCloudVersion).
+        const push = () => supabase.from(e.table).upsert(payload, { onConflict: 'id' }).select()
+        let { data, error, status } = await push()
         // Geçiş güvenliği: 0016 uygulanmadan bu istemci yayına girdiyse tabloda
         // "updatedAt" sütunu yoktur ve PostgREST tüm yazmayı reddeder (PGRST204).
         // Alan atılıp aynı yazma tekrarlanır; tablo bu oturum için işaretlenir.
         if (error && isMissingUpdatedAtColumn(error)) {
           tablesWithoutUpdatedAt.add(e.table)
           delete payload.updatedAt
-          ;({ error, status } = await supabase.from(e.table).upsert(payload, { onConflict: 'id' }))
+          ;({ data, error, status } = await push())
         }
 
         // Sürüm kapısı: push AĞ üzerinden sürerken kullanıcı aynı kaydı
@@ -657,7 +713,16 @@ export async function flushOutbox(): Promise<void> {
             await db._outbox.update(e.id, { attempts, lastError: error.message, updatedAt: now() })
           }
         } else if (!stale) {
-          await db._outbox.delete(e.id)  // ACK
+          const kept = isSyncTable(e.table) ? keptCloudVersion(payload, data) : null
+          if (kept && await adoptCloudVersion(e.table as SyncTable, e, kept.row)) {
+            const a = adopted.get(e.table as SyncTable) ?? { rejected: 0 }
+            if (kept.newer) a.rejected++
+            adopted.set(e.table as SyncTable, a)
+          } else if (!kept) {
+            await db._outbox.delete(e.id)  // ACK
+          } else {
+            rerun = true                   // arada taze düzenleme geldi: o gönderilecek
+          }
           ackedAt.set(`${e.table}:${e.entityId}`, Date.now())
         } else {
           // Taze düzenleme kuyrukta kalır; kickSync/rerun onu bu turda ya da
@@ -666,6 +731,7 @@ export async function flushOutbox(): Promise<void> {
         }
       }
 
+      if (adopted.size > 0) reportAdopted(adopted)
       if (failed > 0) { failStreak++; scheduleRetry(); break }
       failStreak = 0
     } while (rerun)
@@ -675,6 +741,18 @@ export async function flushOutbox(): Promise<void> {
   } finally {
     flushing = false
     void refreshSyncStatus()
+  }
+}
+
+function reportAdopted(adopted: Map<SyncTable, { rejected: number }>): void {
+  const rejected = [...adopted.values()].reduce((sum, a) => sum + a.rejected, 0)
+  if (rejected > 0) {
+    useSyncStatusStore.getState().notify(
+      `${rejected} kayıt başka bir cihazda daha yeni düzenlenmişti; bu cihazdaki eski düzenleme yerine o sürüm alındı.`,
+    )
+  }
+  for (const table of adopted.keys()) {
+    try { cloudVersionListener?.(table) } catch (err) { console.error('[sync:adopt]', err) }
   }
 }
 
