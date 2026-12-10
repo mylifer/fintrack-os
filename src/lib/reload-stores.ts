@@ -128,7 +128,12 @@ export async function reloadTable(table: SyncTable): Promise<void> {
     case 'workspaces': {
       const before = useWorkspaceStore.getState().activeId
       await useWorkspaceStore.getState().load()
-      if (useWorkspaceStore.getState().activeId !== before) await reloadAllStores()
+      // Aktif alan silindi/erişim kalktı: eski alanın verisi ekranda kalmasın
+      // (setActive ile aynı sıra)
+      if (useWorkspaceStore.getState().activeId !== before) {
+        resetDataStores()
+        await reloadAllStores()
+      }
       break
     }
   }
