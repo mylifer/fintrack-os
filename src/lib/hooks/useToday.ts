@@ -9,7 +9,7 @@ import { today } from '@/lib/utils/date'
    dönemde takılı kalmasın. DataProvider'daki gün kontrolüyle aynı yöntem:
    dakikalık kontrol + sekme öne gelince kontrol. Değer bir dizge olduğundan
    gün değişmedikçe yeniden çizim olmaz. */
-function subscribe(onChange: () => void): () => void {
+export function subscribeDayChange(onChange: () => void): () => void {
   const id = setInterval(onChange, 60_000)
   document.addEventListener('visibilitychange', onChange)
   window.addEventListener('focus', onChange)
@@ -21,5 +21,5 @@ function subscribe(onChange: () => void): () => void {
 }
 
 export function useToday(): string {
-  return useSyncExternalStore(subscribe, today, today)
+  return useSyncExternalStore(subscribeDayChange, today, today)
 }
