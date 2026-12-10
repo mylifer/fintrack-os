@@ -6,8 +6,8 @@ import { rescaleSplits, type DraftSplit } from '@/lib/utils/categorySplits'
 import { groupCategorySplits } from '@/lib/utils/installments'
 import type { Transaction, ModalPayload, RecurringTransaction } from '@/types'
 import {
-  buildInitialForm, crossWsLegDirection, newRecurringForm, recallKeepOpen, recallLastAccount, toAmountStr,
-  type Tab, type SessionRow,
+  buildInitialForm, crossWsLegDirection, installGroupSeed, newRecurringForm, recallKeepOpen, recallLastAccount,
+  toAmountStr, type Tab, type SessionRow,
 } from './form-model'
 
 // İşlem formunun tüm yerel durumu. Modal her açılışta `key` ile yeniden
@@ -48,18 +48,17 @@ export function useTransactionFormState({
     : newRecurringForm())
   const [amountStr, setAmountStr] = useState(() => {
     // Taksitli grup düzenleniyorsa 'Tutar' toplamı gösterir (ilk-giriş gibi).
-    const seed = installGroup.length
-      ? sumMoney(installGroup.map(t => t.amount))
-      : editingRec?.amount ?? (isEdit && editingTx ? editingTx.amount : modalPayload?.prefill?.amount)
-    return seed !== undefined
-      ? new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2, useGrouping: false }).format(Math.abs(seed))
-      : ''
+    if (installGroup.length) return installGroupSeed(installGroup).amountStr
+    const seed = editingRec?.amount ?? (isEdit && editingTx ? editingTx.amount : modalPayload?.prefill?.amount)
+    return seed !== undefined ? toAmountStr(Math.abs(seed)) : ''
   })
   // Sign of the amount. Always +1 except when editing a refund (negative
   // expense), where we preserve the negative so a save doesn't flip it positive.
-  // Önceden doldurulan iade (eksi gider) de eksi kalır.
+  // Önceden doldurulan iade (eksi gider) de eksi kalır. Taksitli grupta işaret
+  // ilk taksitten gelir (bkz. installGroupSeed).
   const [amountSign, setAmountSign] = useState(() =>
-    (isEdit && editingTx ? editingTx.amount : modalPayload?.prefill?.amount ?? 0) < 0 ? -1 : 1)
+    installGroup.length ? installGroupSeed(installGroup).sign
+      : (isEdit && editingTx ? editingTx.amount : modalPayload?.prefill?.amount ?? 0) < 0 ? -1 : 1)
   // Faiz stopajı: girilen tutar brüt faiz mi, bankanın yatırdığı net mi; oran
   // null = hesabın mevduat stopajı / varsayılan. Varsayılan BRÜT: bankalar
   // kazanılan faizi brüt gösterip stopajı ayrı keser (22,27 brüt → 3,90
@@ -77,9 +76,9 @@ export function useTransactionFormState({
   // null → otomatik bölüşüm (splitInstallments: banka kuralı). Toplam tutar veya taksit sayısı
   // değişince elle girilenler geçersizleşir, otomatiğe dönülür (onChange'lerde
   // sıfırlanır — effect içinde setState lint'e takılıyor). Taksitli grup
-  // düzenleniyorsa mevcut taksit tutarlarıyla tohumlanır (gerçek tutarlar görünür).
+  // düzenleniyorsa mevcut taksit tutarlarıyla (BÜYÜKLÜK) tohumlanır.
   const [manualAmounts, setManualAmounts] = useState<string[] | null>(() =>
-    installGroup.length ? installGroup.map(t => toAmountStr(t.amount)) : null)
+    installGroup.length ? installGroupSeed(installGroup).manualAmounts : null)
   // ── Çoklu kategori (oran barı) ─────────────────────────────────────────
   // null → bölme kapalı (tek kategori, alan bugünkü haliyle çalışır).
   // Paylar BÜYÜKLÜK uzayında tutulur; işaret kayıtta amountSign ile verilir.

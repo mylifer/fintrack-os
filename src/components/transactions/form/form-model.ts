@@ -2,6 +2,7 @@ import { amountAt } from '@/lib/utils/recurring-amount'
 import { today } from '@/lib/utils/date'
 import { isDebtCollectionTx } from '@/lib/utils/calculations'
 import { parseCurrencyInput, formatCurrency } from '@/lib/utils/currency'
+import { splitInstallments, sumMoney } from '@/lib/utils/money'
 import { toBaseTry } from '@/lib/utils/fx'
 import { dedupeTags } from '@/lib/utils/tags'
 import { hasDuplicateCategory, type DraftSplit } from '@/lib/utils/categorySplits'
@@ -208,6 +209,35 @@ export function toAmountStr(v: number): string {
   return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2, useGrouping: false }).format(v)
 }
 
+// ── Taksitli grup: işaret ve büyüklük ─────────────────────────────────────────
+// Bir taksit grubu ya tamamen borç ya tamamen iadedir. Form tutarları BÜYÜKLÜK
+// olarak tutar (toplam alanı ve taksit kutuları işaretsiz); işaret ayrı taşınır
+// ve ilk taksitten gelir. Eskiden eksi taksitler "-495" diye yükleniyordu: grup
+// kaydedilemiyor ("0'dan büyük olmalı"), tutar yeniden yazılınca da artıya
+// dönüp kart borcuna ekleniyordu.
+
+/** Taksitli grup düzenlenirken formun tohumları (toplam, işaret, taksitler). */
+export function installGroupSeed(group: readonly Pick<Transaction, 'amount'>[]): {
+  amountStr: string; sign: 1 | -1; manualAmounts: string[]
+} {
+  return {
+    amountStr:     toAmountStr(sumMoney(group.map(t => Math.abs(t.amount)))),
+    sign:          (group[0]?.amount ?? 0) < 0 ? -1 : 1,
+    manualAmounts: group.map(t => toAmountStr(Math.abs(t.amount))),
+  }
+}
+
+/** Kaydedilecek taksit tutarları: elle girilenler ya da otomatik bölüşüm,
+ *  büyüklük olarak okunup gruba işaretle yazılır. */
+export function signedInstallmentAmounts(
+  amountStr: string, installments: number, manualAmounts: string[] | null, sign: number,
+): number[] {
+  const total = Math.abs(parseCurrencyInput(amountStr))
+  const rows  = manualAmounts ?? splitInstallments(total, installments).map(toAmountStr)
+  const s     = sign < 0 ? -1 : 1
+  return rows.map(r => s * Math.abs(parseCurrencyInput(r)))
+}
+
 export function formatTurkishDisplay(raw: string): string {
   if (!raw) return '0'
   const commaIdx = raw.indexOf(',')
@@ -318,7 +348,8 @@ export function validateTransactionForm({
     if (tab === 'transfer' && !form.isDebtPayment && !form.toAccountId) e.toAccountId = 'Hedef hesap seçin'
     if (tab === 'transfer' && form.isDebtPayment && !form.debtId)       e.debtId      = 'Borç seçin'
     if (!form.description.trim())                  e.description = 'Açıklama girin'
-    if (form.isInstallment && manualAmounts?.some(s => !(parseCurrencyInput(s) > 0))) {
+    // Büyüklüğe bakılır: iade grubunun taksitleri de (eski "-495" dahil) geçerlidir.
+    if (form.isInstallment && manualAmounts?.some(s => !(Math.abs(parseCurrencyInput(s)) > 0))) {
       e.installments = 'Tüm taksit tutarları 0’dan büyük olmalı'
     }
   }
