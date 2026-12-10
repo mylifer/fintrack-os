@@ -539,6 +539,13 @@ karar penceresi). Kategorisiz gider onaya yazılmadığı için onu da eksik
 sayar (doğru). Hesap sayfası (`AccountStatementDiff`) vadesiz hesapta son
 bakiyeli dökümü kullanır.
 
+**Farkta "bu satır girilmeyecek" notu (10 Ara 2026)** — Onay ekranındaki fark
+açıklamasında, kararı verilmiş ama eksik bilgisi olan (kategori/alıcı/açıklama
+yok) satırın "Eksik satır" nedeni "Eksik bilgi · Kesin" başlığı ve "Bu satır
+şu an girilmeyecek: kategori seçilmedi. Satırı açıp tamamlarsan fark kapanır."
+notuyla gösterilir. Kaynak `preview.problems` ("Karar verilmedi" hariç),
+`DiffPreview.blockedBy(rowKey)` ile verilir.
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 

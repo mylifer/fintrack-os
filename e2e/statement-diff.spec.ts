@@ -36,17 +36,30 @@ for (const [name, viewport] of [['bilgisayar', { width: 1440, height: 1000 }], [
       const bar = page.getByTestId('bulk-edit-bar')
       await page.getByRole('checkbox', { name: /MARKET A KADIKOY seç/i }).click()
       await bar.getByRole('button', { name: /^Gider olarak gir/ }).click()
-      // Kategorisiz gider onaya yazılmaz (fark onu da eksik sayar): kategori verilir
+      await bar.getByRole('button', { name: 'Bitti' }).click()
+      await pickDecision(page, 'ATM para çekme', 'Girme')
+
+      // Kategorisiz gider onaya yazılmaz: fark onu da eksik sayar ve nedenini söyler
+      const box = page.getByTestId('card-diff')
+      await expect(box).toContainText('fark ₺750,00')
+      await box.getByRole('button', { name: 'Farkı açıkla' }).click()
+      const blocked = box.getByTestId('card-diff-blocked')
+      await expect(blocked).toHaveCount(1)
+      await expect(blocked).toContainText('Bu satır şu an girilmeyecek: kategori seçilmedi')
+      await expect(box.getByTestId('card-diff-cause').filter({ has: page.getByTestId('card-diff-blocked') })).toContainText('Eksik bilgi')
+      if (process.env.SHOT_DIR) await box.screenshot({ path: `${process.env.SHOT_DIR}/diff-blocked-${viewport.width}.png` })
+
+      // Kategori verilince satır girilecek olur: uyarı kalkar, fark ATM'ye iner
+      await page.getByRole('button', { name: 'Toplu düzenle' }).click()
+      await page.getByRole('checkbox', { name: /MARKET A KADIKOY seç/i }).click()
       await bar.getByRole('combobox').filter({ hasText: 'Kategori seç' }).click()
       await page.getByPlaceholder('Kategori ara...').fill('E2E Market')
       await page.getByRole('button', { name: /“E2E Market” kategorisini ekle/ }).click()
       await expect(bar.getByRole('status')).toHaveText('1 satıra uygulandı')
       await bar.getByRole('button', { name: 'Bitti' }).click()
-      await pickDecision(page, 'ATM para çekme', 'Girme')
 
-      const box = page.getByTestId('card-diff')
       await expect(box).toContainText('Hesap bakiyen onaydan sonra da bankayla tutmuyor: fark ₺500,00')
-      await box.getByRole('button', { name: 'Farkı açıkla' }).click()
+      await expect(blocked).toHaveCount(0)
       const cause = box.getByTestId('card-diff-cause')
       await expect(cause).toHaveCount(1)
       await expect(cause).toContainText('Eksik satır')
