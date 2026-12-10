@@ -542,7 +542,7 @@ struct AiryHome: View {
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(DateUtil.display(DateUtil.today(), "MMMM")) harcaması")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.secondary)
                     RollingAmount(value: flow.expense, font: .title.bold())
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text(budgets.isEmpty ? "Gelir \(Fmt.currency(flow.income))" : "Bütçede \(Fmt.currency(left)) kaldı")
@@ -805,13 +805,13 @@ struct LayeredHome: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(DateUtil.display(DateUtil.today(), "MMMM")) harcaması")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.secondary)
                     Text(Fmt.currency(flow.expense)).font(.headline.monospacedDigit())
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 3) {
                     Text(budgets.isEmpty ? "Gelir" : "Bütçede kalan")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.secondary)
                     Text(Fmt.currency(budgets.isEmpty ? flow.income : left)).font(.headline.monospacedDigit())
                 }
             }

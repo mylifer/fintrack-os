@@ -60,12 +60,12 @@ struct ForecastView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Bugün").font(.caption).foregroundStyle(.secondary)
+                                Text("Bugün").font(.footnote).foregroundStyle(.secondary)
                                 RollingText(value: r.start, format: { Fmt.whole($0) }, alignment: .leading).font(.headline.monospacedDigit())
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text(DateUtil.display(r.horizonEnd)).font(.caption).foregroundStyle(.secondary)
+                                Text(DateUtil.display(r.horizonEnd)).font(.footnote).foregroundStyle(.secondary)
                                 RollingText(value: r.points.last?.balance ?? r.start, format: { Fmt.whole($0) })
                                     .font(.headline.monospacedDigit())
                                     .foregroundStyle((r.points.last?.balance ?? 0) < 0 ? Theme.expense : .primary)
@@ -181,8 +181,8 @@ struct ForecastView: View {
 
     private func tile(_ label: String, _ value: String, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(color)
+            Text(label).font(.footnote).foregroundStyle(.secondary)
+            Text(value).font(.headline.monospacedDigit()).foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

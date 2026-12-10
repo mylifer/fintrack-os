@@ -87,13 +87,15 @@ struct StatisticsView: View {
                 .environment(\.locale, Locale(identifier: "tr_TR"))
                 HStack {
                     VStack(alignment: .leading) {
-                        Text("En yüksek").font(.caption).foregroundStyle(.secondary)
-                        RollingText(value: hi, format: { Fmt.whole($0) }, alignment: .leading).font(.caption.monospacedDigit())
+                        Text("En yüksek").font(.footnote).foregroundStyle(.secondary)
+                        RollingText(value: hi, format: { Fmt.whole($0) }, alignment: .leading)
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
                     }
                     Spacer()
                     VStack(alignment: .trailing) {
-                        Text("Bugün").font(.caption).foregroundStyle(.secondary)
-                        RollingText(value: pts.last?.value ?? 0, format: { Fmt.whole($0) }).font(.caption.monospacedDigit().bold())
+                        Text("Bugün").font(.footnote).foregroundStyle(.secondary)
+                        RollingText(value: pts.last?.value ?? 0, format: { Fmt.whole($0) })
+                            .font(.headline.monospacedDigit())
                     }
                 }
             } header: {
@@ -124,8 +126,9 @@ struct StatisticsView: View {
 
     private func stat(_ label: String, _ v: Double) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            RollingText(value: v, format: { Fmt.whole($0) }, alignment: .leading).font(.caption.monospacedDigit())
+            Text(label).font(.footnote).foregroundStyle(.secondary)
+            RollingText(value: v, format: { Fmt.whole($0) }, alignment: .leading)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
         }
     }
 

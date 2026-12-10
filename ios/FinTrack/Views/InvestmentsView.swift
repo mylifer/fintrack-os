@@ -223,26 +223,26 @@ struct InvestmentsView: View {
         let day = withPrev.isEmpty ? nil : Money.sum(withPrev) { $0.dayChange ?? 0 }
         let dayBase = Money.sum(withPrev) { $0.currentValue - ($0.dayChange ?? 0) }
         let missing = pt?.missing ?? model.holdings.filter { !$0.hasPrice }.count
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Portföy değeri").font(.subheadline).foregroundStyle(.secondary)
-            RollingText(value: value, alignment: .leading)
-                .font(.system(size: 32, weight: .bold).monospacedDigit())
-                .minimumScaleFactor(0.6).lineLimit(1)
-            HStack(alignment: .top, spacing: 8) {
-                metric("Maliyet", Fmt.currency(cost), .primary)
-                metric(pt == nil ? "Kâr/Zarar" : "Dönem K/Z", Fmt.signed(pnl), pnl >= 0 ? Theme.income : Theme.expense,
-                       note: pnlNote)
-                if let day {
-                    metric("Bugün", Fmt.signed(day), day >= 0 ? Theme.income : Theme.expense,
-                           note: percentText(day, of: dayBase))
+        return VStack(alignment: .leading, spacing: 0) {
+            // Baş değer: portföyün bugünkü değeri ve günlük değişim
+            KeyFigure(label: "Portföy değeri", value: value,
+                      delta: day.map { MetricDelta(amount: $0, percent: percentText($0, of: dayBase), context: "bugün") })
+            Divider().padding(.vertical, 14)
+            // Ara değerler: neye mal oldu, ne kazandırdı (üstten hizalı, aynı boyda)
+            Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 0) {
+                GridRow {
+                    MetricCell(label: "Maliyet", value: Fmt.currency(cost))
+                    MetricCell(label: pt == nil ? "Kâr/Zarar" : "Dönem K/Z", value: Fmt.signed(pnl),
+                               color: MetricTone.of(pnl), note: pnlNote)
                 }
             }
             if missing > 0 {
                 Label("\(missing) varlığın fiyatı alınamadı; toplamlara katılmadı.", systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Theme.warning)
+                    .font(.footnote).foregroundStyle(Theme.warning)
+                    .padding(.top, 12)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
     }
 
     /// Getiri kartı (web ReturnsPanel). Tümü: gerçekleşen, bu yıl, gerçekleşmemiş, toplam,
@@ -253,56 +253,68 @@ struct InvestmentsView: View {
         let inPeriod = r.map { r in sales.filter { DateUtil.isInRange($0.date, r.from, r.to) } } ?? sales
         let realized = Money.sum(inPeriod) { $0.gain }
         let hasSales = !inPeriod.isEmpty
+        let allPriced = model.holdings.allSatisfy(\.hasPrice)
+        let xirr = allPriced ? InvestmentReturns.investmentXirr(model.investments, currentValue: model.investValue) : nil
         if period.kind == .all {
             let year = String(DateUtil.today().prefix(4))
             let realizedYear = Money.sum(sales.filter { $0.date.hasPrefix(year) }) { $0.gain }
             let unrealized = Money.sum(priced) { $0.pnl }
             let total = Money.add(realized, unrealized)
-            let allPriced = model.holdings.allSatisfy(\.hasPrice)
-            let xirr = allPriced ? InvestmentReturns.investmentXirr(model.investments, currentValue: model.investValue) : nil
-            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
-                      alignment: .leading, spacing: 14) {
-                metric("Gerçekleşen K/Z", hasSales ? Fmt.signed(realized) : "—", tone(hasSales ? realized : nil),
-                       note: hasSales ? "satışlardan" : "Henüz satış yok")
-                metric("\(year) gerçekleşen", hasSales ? Fmt.signed(realizedYear) : "—", tone(hasSales ? realizedYear : nil))
-                metric("Gerçekleşmemiş K/Z", Fmt.signed(unrealized), tone(unrealized), note: "eldeki varlıklar")
-                metric("Toplam K/Z", Fmt.signed(total), tone(total))
-                metric("Yıllık getiri", rateText(xirr), tone(xirr),
-                       note: xirr == nil ? "30 günden kısa geçmiş ya da eksik fiyat" : "XIRR")
+            // Baş değer toplam K/Z; altında onu oluşturan iki kalem. Bu yılın payı ancak
+            // tüm satışlardan farklıysa yazılır (aynıysa tekrar olur)
+            let yearNote = hasSales && Money.toMinor(realizedYear) != Money.toMinor(realized)
+                ? " · \(year): \(Fmt.signed(realizedYear))" : ""
+            returnsLayout(headline: "Toplam K/Z", total: total, xirr: xirr, xirrLabel: "Yıllık") {
+                LedgerRow(label: "Gerçekleşen", detail: hasSales ? "satışlardan" + yearNote : "Henüz satış yok",
+                          value: hasSales ? Fmt.signed(realized) : "—", color: tone(hasSales ? realized : nil))
+                LedgerRow(label: "Gerçekleşmemiş", detail: "eldeki varlıklar",
+                          value: Fmt.signed(unrealized), color: tone(unrealized))
             }
-            .padding(.vertical, 4)
         } else {
             // web ReturnsPanel dönem görünümü: fiyat etkisi = dönem K/Z − dönemdeki satış kârı
             let periodPnl = periodTotals?.pnl ?? 0
             let priceEffect = Money.sub(periodPnl, realized)
-            let allPriced = model.holdings.allSatisfy(\.hasPrice)
-            let xirr = allPriced ? InvestmentReturns.investmentXirr(model.investments, currentValue: model.investValue) : nil
-            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
-                      alignment: .leading, spacing: 14) {
-                metric("Gerçekleşen K/Z", hasSales ? Fmt.signed(realized) : "—", tone(hasSales ? realized : nil),
-                       note: hasSales ? "\(inPeriod.count) satış" : "Bu dönemde satış yok")
-                metric("Fiyat etkisi", Fmt.signed(priceEffect), tone(priceEffect))
-                metric("Dönem K/Z", Fmt.signed(periodPnl), tone(periodPnl))
-                metric("Yıllık getiri (tüm zamanlar)", rateText(xirr), tone(xirr),
-                       note: xirr == nil ? "30 günden kısa geçmiş ya da eksik fiyat" : "XIRR")
+            returnsLayout(headline: "Dönem K/Z", total: periodPnl, xirr: xirr, xirrLabel: "Yıllık (tümü)") {
+                LedgerRow(label: "Gerçekleşen", detail: hasSales ? "\(inPeriod.count) satış" : "Bu dönemde satış yok",
+                          value: hasSales ? Fmt.signed(realized) : "—", color: tone(hasSales ? realized : nil))
+                LedgerRow(label: "Fiyat etkisi", detail: "eldeki varlıkların değer değişimi",
+                          value: Fmt.signed(priceEffect), color: tone(priceEffect))
             }
-            .padding(.vertical, 4)
         }
+    }
+
+    /// Getiri kartı düzeni: üstte baş değer ve yıllık getiri rozeti, çizginin altında döküm
+    private func returnsLayout<Rows: View>(headline: String, total: Double, xirr: Double?, xirrLabel: String,
+                                           @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(headline).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    Text(Fmt.signed(total))
+                        .font(.title.weight(.bold).monospacedDigit())
+                        .foregroundStyle(tone(total))
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                }
+                Spacer(minLength: 8)
+                if xirr != nil {
+                    MetricChip(label: xirrLabel, value: rateText(xirr), color: tone(xirr))
+                        .accessibilityLabel("\(xirrLabel) getiri (XIRR) \(rateText(xirr))")
+                }
+            }
+            Divider().padding(.vertical, 12)
+            VStack(alignment: .leading, spacing: 14) { rows() }
+            if xirr == nil {
+                Text("Yıllık getiri için 30 günden uzun geçmiş ve tüm fiyatlar gerekli.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .padding(.top, 12)
+            }
+        }
+        .padding(.vertical, 6)
     }
 
     private func tone(_ v: Double?) -> Color {
         guard let v else { return .secondary }
         return v > 0 ? Theme.income : v < 0 ? Theme.expense : .primary
-    }
-
-    private func metric(_ label: String, _ value: String, _ color: Color, note: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            Text(value).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(color)
-                .lineLimit(1).minimumScaleFactor(0.7)
-            if let note { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var pricesFooter: some View {

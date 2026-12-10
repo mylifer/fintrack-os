@@ -612,6 +612,14 @@ belge arşivini gerçek ekstreyle denemesi beklenir.
 - Her değişikliğin **canlıya alınması** ayrı ayrı onaylandı ("canlıya al").
 - **Web ve telefonda fiyatlar ortak kayıttan gelsin** (8 Ara 2026, "evet ortak
   fiyat kaydını yap"); veritabanına `price_snapshots` tablosu eklendi.
+- **iOS rakam kutularında görsel/tipografik hiyerarşi** (9 Ara 2026, "Devam").
+  Dört seviye: 1) ana değer (`.largeTitle`/`.title` kalın, `KeyFigure`),
+  2) ikincil değer (`.headline`, `MetricCell` / `RollingMetricCell`),
+  3) etiket (`.footnote`, soluk, değerin üstünde), 4) not (`.footnote`, soluk).
+  Ortak bileşenler `ios/FinTrack/Views/Metrics.swift` (`KeyFigure`, `DeltaLine`,
+  `MetricCell`, `LedgerRow`, `MetricChip`). Hücreler üstten hizalı; aynı bilgi
+  iki kez yazılmaz; ana değer ile ikincil ızgara arasında `Divider`. Yeni rakam
+  kartı yazarken sabit `.system(size:)` ya da `.caption` etiket kullanılmaz.
 
 ### Yalnızca önerilen / kodlayanın kararı olanlar (onay alınmadı)
 

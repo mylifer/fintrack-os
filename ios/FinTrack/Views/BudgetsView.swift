@@ -164,8 +164,8 @@ struct BudgetSummaryCard: View {
                     .opacity(month == .current() ? 0.35 : 1)
             }
             Text(over ? "Aşım" : "Kalan")
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                .padding(.top, 14)
+                .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                .padding(.top, 16)
             RollingAmount(value: abs(left), font: .system(size: 38, weight: .bold))
                 .foregroundStyle(over ? Theme.expense : .primary)
                 .lineLimit(1).minimumScaleFactor(0.6)
@@ -179,14 +179,17 @@ struct BudgetSummaryCard: View {
             .frame(height: 10)
             .padding(.top, 14)
             .accessibilityHidden(true)
-            HStack(spacing: 8) {
-                mini("Harcanan", spent)
-                mini("Limit", limit)
-                if let days, days > 0, !over {
-                    mini("Günlük", left / Double(days))
+            Divider().padding(.top, 18).padding(.bottom, 14)
+            // Ara değerler: aynı boyda, üstten hizalı (kutucuksuz; kart zaten kutu)
+            Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 0) {
+                GridRow {
+                    RollingMetricCell(label: "Harcanan", value: spent)
+                    RollingMetricCell(label: "Limit", value: limit)
+                    if let days, days > 0, !over {
+                        RollingMetricCell(label: "Günlük pay", value: left / Double(days))
+                    }
                 }
             }
-            .padding(.top, 16)
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -207,19 +210,6 @@ struct BudgetSummaryCard: View {
         }
         .buttonStyle(PressStyle(scale: 0.9))
         .accessibilityLabel(label)
-    }
-
-    private func mini(_ label: String, _ value: Double) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            RollingText(value: value, alignment: .leading)
-                .font(.subheadline.weight(.semibold).monospacedDigit())
-                .lineLimit(1).minimumScaleFactor(0.6)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemFill).opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     /// Bu ayda kalan gün (geçmiş ayda nil)

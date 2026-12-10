@@ -173,7 +173,7 @@ struct ReportsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Net").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                 RollingText(value: flow.net, format: { Fmt.signed($0) }, alignment: .leading)
-                    .font(.system(size: 36, weight: .bold).monospacedDigit())
+                    .font(.largeTitle.weight(.bold).monospacedDigit())
                     .foregroundStyle(flow.net >= 0 ? Color.primary : Theme.expense)
                     .lineLimit(1).minimumScaleFactor(0.6)
                 // Bu ay: geçen ayın aynı dönemiyle (1…bugün); geçmiş ay: geçen ayın tamamıyla
@@ -187,45 +187,27 @@ struct ReportsView: View {
                         Image(systemName: change <= 0 ? "arrow.down.right" : "arrow.up.right")
                         Text("Gider \(isCurrent ? "geçen ayın aynı dönemine" : "geçen aya") göre %\(Int(abs(change).rounded()))\(change <= 0 ? " az" : " fazla")")
                     }
-                    .font(.caption.weight(.medium))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(change <= 0 ? Theme.income : Theme.expense)
                 }
             }
-            HStack(spacing: 8) {
-                mini("Gelir", flow.income, color: Theme.income)
-                mini("Gider", flow.expense, color: Theme.expense)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Tasarruf").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Divider()
+            // Ara değerler: aynı boyda, üstten hizalı
+            Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 0) {
+                GridRow {
+                    RollingMetricCell(label: "Gelir", value: flow.income, color: Theme.income)
+                    RollingMetricCell(label: "Gider", value: flow.expense, color: Theme.expense)
                     if let rate {
-                        RollingText(value: rate, format: { "%\($0.rounded().safeInt)" }, alignment: .leading)
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                        RollingMetricCell(label: "Tasarruf", value: rate, format: { "%\($0.rounded().safeInt)" })
                     } else {
-                        Text("—").font(.subheadline.weight(.semibold))
+                        MetricCell(label: "Tasarruf", value: "—", color: .secondary)
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.tertiarySystemFill).opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .homeCard()
-    }
-
-    private func mini(_ label: String, _ value: Double, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            RollingText(value: value, alignment: .leading)
-                .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(color)
-                .lineLimit(1).minimumScaleFactor(0.6)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemFill).opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func card<C: View>(_ title: String, action: (() -> Void)?, actionTitle: String = "Detay",

@@ -70,12 +70,13 @@ struct DebtDetailView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(d.owe ? "Kalan borç" : "Kalan alacak").font(.subheadline).foregroundStyle(.secondary)
-                    RollingText(value: d.remaining, format: { Fmt.currency($0) }, alignment: .leading).font(.system(size: 30, weight: .bold).monospacedDigit())
+                    Text(d.owe ? "Kalan borç" : "Kalan alacak").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    RollingText(value: d.remaining, format: { Fmt.currency($0) }, alignment: .leading).font(.largeTitle.weight(.bold).monospacedDigit())
+                        .minimumScaleFactor(0.6).lineLimit(1)
                         .contentTransition(.numericText())
                     ProgressView(value: d.progress, total: 100).tint(d.owe ? Theme.accent : Theme.income)
                     Text("\(Fmt.currency(d.paidAmount)) / \(Fmt.currency(d.totalAmount)) ödendi · %\(d.progress.rounded().safeInt)")
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
             }
