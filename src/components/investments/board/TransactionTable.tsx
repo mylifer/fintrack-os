@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { assetMeta, fmtQty } from './shared'
+import { AssetLogo } from './AssetLogo'
 import type { Account, InvestmentTransaction, TefasFundPrice } from '@/types'
 
 /* ── İşlem geçmişi ───────────────────────────────────────────────────────────
@@ -62,7 +63,10 @@ export function TransactionTable({
 
                 {showAsset && (
                   <td className="px-3 whitespace-nowrap">
-                    <span className="font-medium text-foreground" title={meta.subLabel}>{meta.label}</span>
+                    <span className="inline-flex items-center gap-2">
+                      <AssetLogo asset={tx.asset} name={meta.subLabel} size={20} />
+                      <span className="font-medium text-foreground" title={meta.subLabel}>{meta.label}</span>
+                    </span>
                   </td>
                 )}
 
