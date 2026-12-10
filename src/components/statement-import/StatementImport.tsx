@@ -16,7 +16,7 @@ import { localBatch, lastPullWasAuthoritative } from '@/lib/sync/engine'
 import { foldText, recipientCategory } from '@/lib/auto-category'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
-import { formatDate, today } from '@/lib/utils/date'
+import { formatDate, localDay, today } from '@/lib/utils/date'
 import { readPdfPages } from '@/lib/statement-import/pdf-text'
 import { readImagesText } from '@/lib/statement-import/ocr'
 import { parseScreenshots, parseStatement, UnrecognizedStatementError, type ParsedStatement } from '@/lib/statement-import/statement'
@@ -89,7 +89,7 @@ function baselineOf(d: Pick<StatementDraft, 'committedAt' | 'createdTxIds' | 'ch
 
 /** Yüklenmiş ekstre açılınca gösterilen bilgi */
 function committedNotice(d: Pick<StatementDraft, 'committedAt'>, st: ParsedStatement): string {
-  const at = d.committedAt ? formatDate(d.committedAt.slice(0, 10), 'd MMM yyyy') : ''
+  const at = d.committedAt ? formatDate(localDay(d.committedAt), 'd MMM yyyy') : ''
   return `${statementKind(st) === 'period' ? 'Bu dönem içi liste' : 'Bu ekstre'} ${at} tarihinde onaylandı. Liste ilk yüklediğin haliyle, verdiğin kararlarla gösteriliyor (“Girme” dediklerin dahil). Bir kararı değiştirip kaydedersen yalnız o satır güncellenir.`
 }
 

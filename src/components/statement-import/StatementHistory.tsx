@@ -14,7 +14,7 @@ import { useAccountStore, useInvestmentStore, usePeopleStore, useTransactionStor
 import { isCommitted, statementKind, useStatementDraftsStore, type StatementDraft, type StatementKind } from '@/store/statement-drafts.store'
 import { rowInWorkspace } from '@/lib/workspace-context'
 import { foldText } from '@/lib/auto-category'
-import { formatDate } from '@/lib/utils/date'
+import { formatDate, localDay } from '@/lib/utils/date'
 import { cn } from '@/lib/utils'
 import { StatementDocumentsButton } from '@/components/accounts/AccountDocuments'
 import { statementDocMeta } from '@/lib/account-documents'
@@ -38,7 +38,7 @@ import type { Transaction } from '@/types'
    onaylanabilir. Mevcut kayıtlara yapılan yamalar (onay, karşı taraf adı) ve
    Kart Takvimi değişiklikleri onay anında saklanmadığı için geri alınmaz. */
 
-const stamp = (iso: string) => formatDate(iso.slice(0, 10), 'd MMM yyyy') + ' ' + new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+const stamp = (iso: string) => formatDate(localDay(iso), 'd MMM yyyy') + ' ' + new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
 
 export function StatementHistory() {
   const workspaceId = useWorkspaceStore(s => s.activeId)

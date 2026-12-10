@@ -11,14 +11,14 @@ import { isCommitted, statementKind, useStatementDraftsStore, type StatementKind
 import { useSearchParams } from 'next/navigation'
 import { KindTabs } from './StatementHistory'
 import { StatementCardHeader } from './StatementCardHeader'
-import { formatDate } from '@/lib/utils/date'
+import { formatDate, localDay } from '@/lib/utils/date'
 import { cn } from '@/lib/utils'
 
 /* Yüklenip onaylanmamış ekstreler. Her biri kaldığı yerden açılır; mükerrer
    kontrolü açıldığı anki kayıtlarla yeniden yapılır. Taslaklar yalnız bu
    cihazda saklanır. */
 
-const savedAt = (iso: string) => formatDate(iso.slice(0, 10), 'd MMM') + ' ' + new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+const savedAt = (iso: string) => formatDate(localDay(iso), 'd MMM') + ' ' + new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
 
 export function StatementDrafts() {
   const accounts    = useAccountStore(s => s.accounts)

@@ -20,6 +20,13 @@ export function formatDate(iso: string, fmt = 'd MMM yyyy'): string {
   return isValid(d) ? format(d, fmt, { locale: tr }) : iso
 }
 
+/** Zaman damgasının (ISO, UTC) YEREL günü, "yyyy-MM-dd". `iso.slice(0, 10)`
+ *  UTC günüdür: Türkiye'de 00:00–03:00 arası damga bir önceki güne düşer. */
+export function localDay(iso: string): string {
+  const d = new Date(iso)
+  return isValid(d) ? format(d, 'yyyy-MM-dd') : iso.slice(0, 10)
+}
+
 export function formatDateShort(iso: string): string {
   return formatDate(iso, 'd MMM')
 }
