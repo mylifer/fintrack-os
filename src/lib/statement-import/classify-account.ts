@@ -320,7 +320,10 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
     if (!t.merchant || seenTx.has(t.id)) continue
     pushShape(t.merchant, effectOn(t, A) > 0, shapeOf(t, A))
   }
-  const shapesFor = (l: StatementLine) => shapesByKey.get(`${merchantKey(infoOf.get(l.index)!.label)}|${signed(l) > 0 ? 'in' : 'out'}`) ?? []
+  // Çıkış satırına gelir biçimi önerilmez: gelir taslağı hep artıdır (DraftTx),
+  // eksi gelirden öğrenilmiş biçim para çıkışını gelir diye yazardı.
+  const shapesFor = (l: StatementLine) => (shapesByKey.get(`${merchantKey(infoOf.get(l.index)!.label)}|${signed(l) > 0 ? 'in' : 'out'}`) ?? [])
+    .filter(s => signed(l) > 0 || s.type !== 'income')
 
   const recipients = input.people
     .filter(p => p.role === 'recipient' && !p.isArchived && !p.deleted_at)
@@ -347,9 +350,12 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
   // ── Satır taslakları ──
   const draft = (l: StatementLine, s: Partial<Shape> & { type: Shape['type'] }, label: string, extra: Partial<DraftTx> = {}): DraftTx => {
     const incoming = signed(l) > 0
+    const size = toMajor(Math.abs(signed(l)))
     const base: DraftTx = {
       type: s.type,
-      amount: toMajor(Math.abs(signed(l))),
+      // Gider biçimiyle kurulan GİRİŞ satırı iadedir (eksi gider): hesaba para
+      // girer. Artı yazılsaydı bakiye artacağına azalırdı (denetim, 10 Ara 2026).
+      amount: s.type === 'expense' && incoming ? -size : size,
       date: l.date!,
       description: s.description ?? label,
       merchant: label,
@@ -365,13 +371,13 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
     }
     return base
   }
-  const shapeLabel = (s: Shape) => {
+  const shapeLabel = (s: Shape, incoming: boolean) => {
     if (s.type === 'transfer') {
       const other = s.otherAccountId ? accountById.get(s.otherAccountId)?.name ?? 'hesap' : 'hesap'
       return `Transfer: ${other}`
     }
     const who = s.recipientId ? peopleById.get(s.recipientId)?.name : undefined
-    return `${s.type === 'income' ? 'Gelir' : 'Gider'}: ${s.description}${who && who !== s.description ? ` (${who})` : ''}`
+    return `${s.type === 'income' ? 'Gelir' : incoming ? 'İade (gider)' : 'Gider'}: ${s.description}${who && who !== s.description ? ` (${who})` : ''}`
   }
   const createOpt = (key: string, label: string, d: DraftTx): RowOption => ({ key, label, actions: [{ type: 'create', draft: d }] })
   const skip = (label = 'Girme'): RowOption => ({ key: 'skip', label, actions: [] })
@@ -408,7 +414,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
     raw: ls.map(l => l.description).join(' + '),
     foreign: null,
   })
-  const kindOf = (s: Shape['type'], incoming: boolean): RowKind => (s === 'transfer' ? (incoming ? 'transfer-in' : 'transfer-out') : s === 'income' ? 'income' : 'purchase')
+  const kindOf = (s: Shape['type'], incoming: boolean): RowKind => (s === 'transfer' ? (incoming ? 'transfer-in' : 'transfer-out') : s === 'income' ? 'income' : incoming ? 'refund' : 'purchase')
   const decorate = (r: Row, d?: DraftTx): Row => {
     if (!d || d.type === 'transfer') {
       const other = d?.fromAccountId ?? d?.toAccountId
@@ -470,7 +476,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
         const tally = new Map<string, number>()
         for (const x of g) tally.set(x.description, (tally.get(x.description) ?? 0) + 1)
         const desc = [...tally].sort((a, b) => b[1] - a[1])[0][0]   // en sık; eşitlikte en yeni (g yeniden eskiye)
-        return createOpt(`h${i}`, shapeLabel({ ...g[0], description: desc }), draft(l, { ...g[0], description: desc }, it.label))
+        return createOpt(`h${i}`, shapeLabel({ ...g[0], description: desc }, incoming), draft(l, { ...g[0], description: desc }, it.label))
       })
       const d0 = (opts[0].actions[0] as { draft: DraftTx }).draft
       const sure = ranked.length === 1 && (d0.type === 'transfer' ? !!(d0.fromAccountId ?? d0.toAccountId) : true)

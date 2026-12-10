@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Account, Category, Person, Transaction } from '@/types'
 import type { ParsedStatement, StatementLine } from './statement'
-import { analyzeLine, buildAccountPlan } from './classify-account'
+import { analyzeLine, buildAccountPlan, systemBalance } from './classify-account'
 import { buildCommit } from './commit'
 import { txIdFromSeed, type DraftTx, type ImportPlan, type PlanRow } from './classify'
 
@@ -175,6 +175,34 @@ describe('buildAccountPlan', () => {
     expect(row(again, 0)).toMatchObject({ status: 'exists', match: { txIds: [made[0].id] } })
     expect(row(again, 1)).toMatchObject({ status: 'exists', match: { txIds: [made[1].id] } })
     expect(again.rows.filter(r => r.kind === 'orphan')).toEqual([])
+  })
+
+  it('iade olarak hatırlanan karşı taraftan gelen para eksi gider (iade) yazılır', () => {
+    // Ekim: Trendyol'dan gelen 250 TL "İade (gider)" olarak girilmiş (eksi gider)
+    const refund = tx({ type: 'expense', amount: -250, date: '2026-10-05', description: '[İade] Trendyol', merchant: 'Trendyol', recipientId: 'p-ali', categoryId: 'c-kira' })
+    const p = buildAccountPlan({
+      statement: { ...statement([['2026-11-10', '10:00', -400, 'Banka: 0062 SN: 1 TRENDYOL Açk: iade']]), account: { iban: 'TR09', owner: 'AYŞE YILMAZ', periodStart: '2026-11-01', periodEnd: '2026-11-30', openingBalance: 0, closingBalance: 0 } },
+      account, accounts, transactions: [refund], people, categories, todayStr: '2026-12-01',
+    })
+    const r = row(p, 0)
+    expect(r.status).toBe('new')
+    expect(r.kind).toBe('refund')
+    expect(r.options[0].label).toContain('İade')
+    expect(draftOf(r)).toMatchObject({ type: 'expense', amount: -400, description: '[İade] Trendyol' })
+    const res = buildCommit({ rows: p.rows, choices: {}, edits: {}, accountId: A, existing: new Map(), people, nowIso: '2026-12-01T00:00:00Z', todayStr: '2026-12-01' })
+    expect(res.problems).toEqual([])
+    const made = res.ops.filter(o => o.kind === 'upsert').map(o => (o as unknown as { entity: Transaction }).entity)
+    expect(made.map(t => [t.type, t.amount])).toEqual([['expense', -400]])
+    // Bakiye 400 artar (banka: giriş)
+    const before = systemBalance({ id: A, initialBalance: 0 }, [refund], '2026-11-30')
+    expect(systemBalance({ id: A, initialBalance: 0 }, [refund, ...made], '2026-11-30') - before).toBe(400)
+  })
+
+  it('çıkış satırına gelir biçimi önerilmez (eksi gelirden öğrenilmiş biçim)', () => {
+    const reversed = tx({ type: 'income', amount: -100, date: '2026-10-05', description: 'Maaş iadesi', merchant: 'Mehmet Ali Kaya', categoryId: 'c-faiz' })
+    const p = plan([['2026-10-20', '10:00', 300, 'Banka: 0010 SN: 63 Mehmet Ali Kaya Açk: geri']], [reversed])
+    const r = row(p, 0)
+    expect(r.options.some(o => o.actions.some(a => a.type === 'create' && a.draft.type === 'income'))).toBe(false)
   })
 
   it('sistemde olup dökümde olmayan kayıt için uyarı verilmez', () => {
