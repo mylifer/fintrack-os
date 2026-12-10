@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { addMonths, format } from 'date-fns'
 import type { Account, Budget, Category, Debt, PriceData, Transaction } from '@/types'
-import { awaitsApproval, buildDebtBurdenSeries, calcAvailableCredit, calcNetWorthDelta, netWorthDelta, calcBudgetSpent, calcPendingInstallments, calcDebtBurden, calcDebtBurdenAsOf, calcPeriodFlow, computeTransactionEffect, enrichBudget, enrichDebt, excludeFuture, expandCategoryIds, isDebtCollectionTx, isDebtPrincipalTx, isFlowTx, isInvestmentPrincipalTx, isPrincipalMoveTx, isRealizedInvestmentPnlTx, isPosted, sumByType, sumExpenseByKey, sumIncomeByKey, txTouchesAccount } from './calculations'
+import { awaitsApproval, buildDebtBurdenSeries, calcAvailableCredit, calcNetWorthDelta, debtBirthDate, netWorthDelta, calcBudgetSpent, calcPendingInstallments, calcDebtBurden, calcDebtBurdenAsOf, calcPeriodFlow, computeTransactionEffect, enrichBudget, enrichDebt, excludeFuture, expandCategoryIds, isDebtCollectionTx, isDebtPrincipalTx, isFlowTx, isInvestmentPrincipalTx, isPrincipalMoveTx, isRealizedInvestmentPnlTx, isPosted, sumByType, sumExpenseByKey, sumIncomeByKey, txTouchesAccount } from './calculations'
 import { setBaseRates } from './fx'
 
 const tx = (o: Partial<Transaction>): Transaction => ({
@@ -538,6 +538,27 @@ describe('borç yükümlülüğü (net değer)', () => {
     const pay = tx({ id: 'p1', type: 'transfer', amount: 300, amountTry: 300, date: '2026-02-05', debtId: 'd1' })
     expect(calcDebtBurdenAsOf(debts, [pay], '2026-01-31')).toBe(1000)
     expect(calcDebtBurdenAsOf(debts, [], '2026-01-31')).toBe(700)   // eski (yanlış) çağrı
+  })
+
+  it('borç, ilk taksitte değil paranın hesaba girdiği gün (borrowDate) doğar', () => {
+    // Denetim senaryosu: bugün (10 Ara) 100.000 ₺ kredi, ilk taksit 10 Ocak.
+    // Başlık borcu 100.000 sayarken grafiğin bugünkü noktası 0 sayıyordu.
+    const debts = [debt({ id: 'd1', totalAmount: 100000, paidAmount: 0, borrowDate: '2026-12-10', startDate: '2027-01-10' })]
+    expect(buildDebtBurdenSeries(debts, [], ['2026-12-09', '2026-12-10'])).toEqual([0, 100000])
+    expect(calcDebtBurdenAsOf(debts, [], '2026-12-10')).toBe(calcDebtBurden(debts))
+  })
+
+  it('borrowDate yoksa anapara satırının tarihi, o da yoksa startDate', () => {
+    const legacy = debt({ id: 'd1', name: 'Kredi', startDate: '2026-02-10' })
+    const linked = tx({ id: 'pr', type: 'income', icon: '🏦', amount: 1000, date: '2026-01-12', description: 'Başka ad', debtPrincipalId: 'd1' })
+    expect(debtBirthDate(legacy, [linked])).toBe('2026-01-12')
+    // Alan eklenmeden önceki satır: açıklama + ikon eşleşmesi (tek aday)
+    const byName = tx({ id: 'pr2', type: 'income', icon: '🏦', amount: 1000, date: '2026-01-14', description: 'Kredi — borç girişi' })
+    expect(debtBirthDate(legacy, [byName])).toBe('2026-01-14')
+    expect(debtBirthDate(legacy, [])).toBe('2026-02-10')
+    expect(debtBirthDate({ ...legacy, borrowDate: '2026-01-05' }, [linked])).toBe('2026-01-05')
+    // Yürüyüş de aynı tarihi kullanır: 13 Ocak'ta borç vardı
+    expect(buildDebtBurdenSeries([legacy], [linked], ['2026-01-11', '2026-01-13'])).toEqual([0, 1000])
   })
 
   it('borç ödemesi net değeri OYNATMAZ: nakit ve yükümlülük aynı tutarda düşer', () => {

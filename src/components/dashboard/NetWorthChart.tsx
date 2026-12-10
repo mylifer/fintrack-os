@@ -275,7 +275,8 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     }
 
     // Yükümlülük serisi: bugünkü kalan borçtan gün gün geriye (o günden sonra
-    // yapılan ödemeler geri eklenir; borç startDate'inden önce sayılmaz).
+    // yapılan ödemeler geri eklenir; borç doğmadan — paranın hesaba girdiği
+    // günden (debtBirthDate) — önce sayılmaz).
     // Borç ödemesi hem nakdi hem yükümlülüğü aynı tutarda düşürdüğü için net
     // varlık o gün DEĞİŞMEZ — grafikte sahte düşüş oluşmaz.
     const burden = buildDebtBurdenSeries(debts, transactions, days)

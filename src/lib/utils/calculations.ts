@@ -455,6 +455,37 @@ export function isDebtPrincipalTx(t: Pick<Transaction, 'icon' | 'description'>):
   )
 }
 
+/* Borç ANAPARASI satırının borcuyla eşleştirilmesi (debt-links.ts buradan
+   yeniden dışa aktarır; yükümlülük yürüyüşü de borcun doğum tarihi için
+   kullandığından burada durur — döngüsel içe aktarma olmasın diye).
+     1. ID bağı — `debtPrincipalId` borcun id'sini taşıyorsa yalnız o satır.
+     2. Alan eklenmeden ÖNCE yazılmış satırlar → icon + açıklama eşleşmesi;
+        yalnız TEK aday varsa döner (yanlış satırı seçmektense hiç seçmemek). */
+type PrincipalTxCandidate = Pick<Transaction, 'icon' | 'description' | 'debtPrincipalId'>
+
+/** Anapara satırının açıklaması — akış toplamlarından dışlanmayı sağlayan
+ *  son ek (isDebtPrincipalTx) buradan gelir, tek kaynak. */
+export function debtPrincipalDescription(debt: Pick<Debt, 'name' | 'direction'>): string {
+  const suffix = debt.direction === 'owe' ? DEBT_PRINCIPAL_IN_SUFFIX : DEBT_PRINCIPAL_OUT_SUFFIX
+  return `${debt.name} — ${suffix}`
+}
+
+export function findDebtPrincipalTx<T extends PrincipalTxCandidate>(
+  debt: Pick<Debt, 'id' | 'name' | 'direction'>,
+  transactions: readonly T[],
+): T | undefined {
+  const linked = transactions.find(t => t.debtPrincipalId === debt.id)
+  if (linked) return linked
+
+  const description = debtPrincipalDescription(debt)
+  const matches = transactions.filter(t =>
+    !t.debtPrincipalId &&          // başka bir borca bağlanmış satır aday değil
+    isDebtPrincipalTx(t) &&
+    t.description === description,
+  )
+  return matches.length === 1 ? matches[0] : undefined
+}
+
 // Çalışma alanları arası transferin bacağı — kaynak alandaki 'expense' ve hedef
 // alandaki 'income' (borç ödemeli transferde ayrıca 'transfer' tipli ödeme).
 // İki alan da aynı kullanıcınındır: para yalnızca kendi cepleri arasında yer
@@ -684,8 +715,9 @@ export function enrichDebt(debt: Debt): DebtWithRemaining {
 
    GEÇMİŞ DEĞERLER: bugünkü kalan KESİNDİR (totalAmount − paidAmount). Geçmiş bir
    tarihin yükümlülüğü bugünden GERİYE yürünerek bulunur: o tarihten SONRA yapılan
-   ödemeler geri eklenir (o gün borç daha yüksekti) ve borç kendi startDate'inden
-   önce hiç sayılmaz. Bu, net-varlık grafiklerinin nakdi bugünkü bakiyeden geriye
+   ödemeler geri eklenir (o gün borç daha yüksekti) ve borç DOĞMADAN önce hiç
+   sayılmaz (debtBirthDate: paranın hesaba girdiği gün — ilk taksit değil).
+   Bu, net-varlık grafiklerinin nakdi bugünkü bakiyeden geriye
    yürütmesiyle AYNI çıpa mantığıdır — böylece grafik ile başlık aynı değeri verir.
    Sapma kaynağı: işlem karşılığı olmayan elle "Ödenen" düzeltmeleri yalnızca
    GEÇMİŞ noktaları etkiler; bugünkü değer her koşulda kesindir. */
@@ -696,6 +728,20 @@ export function enrichDebt(debt: Debt): DebtWithRemaining {
  *  doğru şekilde büyütür). */
 function debtRemainingNow(d: Debt): number {
   return d.isSettled ? 0 : Math.max(0, subMoney(d.totalAmount, d.paidAmount))
+}
+
+/** Borcun DOĞDUĞU gün: `borrowDate` (paranın el değiştirdiği gün) ?? anapara
+ *  satırının tarihi (alan eklenmeden önceki borçlar) ?? `startDate`. startDate
+ *  "ilk taksit" tarihidir; kredide genelde paradan ~1 ay sonradır. Onu doğum
+ *  sayınca anapara hesaba girdiği halde yükümlülük bir ay sayılmıyor, grafiğin
+ *  bugünkü noktası başlıktan kredi kadar yüksek çıkıyordu. */
+export function debtBirthDate(
+  debt: Pick<Debt, 'id' | 'name' | 'direction' | 'borrowDate' | 'startDate'>,
+  transactions: readonly (PrincipalTxCandidate & Pick<Transaction, 'date'>)[],
+): string {
+  if (debt.borrowDate) return debt.borrowDate.slice(0, 10)
+  const principal = findDebtPrincipalTx(debt, transactions)
+  return (principal?.date ?? debt.startDate).slice(0, 10)
 }
 
 /** Bugünkü yükümlülük — kapanmamış 'owe' borçların kalan toplamı (TRY). */
@@ -734,14 +780,14 @@ export function buildDebtBurdenSeries(
   for (const d of owe) {
     const pays       = paysByDebt.get(d.id) ?? []
     const totalMinor = toMinor(d.totalAmount)
-    const start      = d.startDate.slice(0, 10)
+    const start      = debtBirthDate(d, transactions)
     let remMinor     = toMinor(debtRemainingNow(d))
     let p = 0
     for (let i = dates.length - 1; i >= 0; i--) {
       const day = dates[i]
       // O günden SONRA yapılmış ödemeleri geri ekle (borç o gün daha yüksekti)
       while (p < pays.length && pays[p].date > day) { remMinor += toMinor(pays[p].amount); p++ }
-      // Borç o tarihte henüz doğmamışsa hiç sayılmaz
+      // Borç o tarihte henüz doğmamışsa (para hesaba girmemişse) hiç sayılmaz
       if (start <= day) outMinor[i] += Math.min(totalMinor, Math.max(0, remMinor))
     }
   }

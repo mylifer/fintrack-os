@@ -1,5 +1,5 @@
 import type { Debt, Transaction } from '@/types'
-import { DEBT_PRINCIPAL_IN_SUFFIX, DEBT_PRINCIPAL_OUT_SUFFIX, isDebtPrincipalTx } from './calculations'
+import { debtPrincipalDescription, findDebtPrincipalTx } from './calculations'
 
 /* ────────────────────────────────────────────────────────────────────────
    Borç ANAPARASI satırının (paranın hesaba girişi / hesaptan çıkışı)
@@ -19,28 +19,9 @@ import { DEBT_PRINCIPAL_IN_SUFFIX, DEBT_PRINCIPAL_OUT_SUFFIX, isDebtPrincipalTx 
 
 type PrincipalTxCandidate = Pick<Transaction, 'icon' | 'description' | 'debtPrincipalId'>
 
-/** Anapara satırının açıklaması — akış toplamlarından dışlanmayı sağlayan
- *  son ek (isDebtPrincipalTx) buradan gelir, tek kaynak. */
-export function debtPrincipalDescription(debt: Pick<Debt, 'name' | 'direction'>): string {
-  const suffix = debt.direction === 'owe' ? DEBT_PRINCIPAL_IN_SUFFIX : DEBT_PRINCIPAL_OUT_SUFFIX
-  return `${debt.name} — ${suffix}`
-}
-
-export function findDebtPrincipalTx<T extends PrincipalTxCandidate>(
-  debt: Pick<Debt, 'id' | 'name' | 'direction'>,
-  transactions: readonly T[],
-): T | undefined {
-  const linked = transactions.find(t => t.debtPrincipalId === debt.id)
-  if (linked) return linked
-
-  const description = debtPrincipalDescription(debt)
-  const matches = transactions.filter(t =>
-    !t.debtPrincipalId &&          // başka bir borca bağlanmış satır aday değil
-    isDebtPrincipalTx(t) &&
-    t.description === description,
-  )
-  return matches.length === 1 ? matches[0] : undefined
-}
+// Eşleştirme kuralı calculations.ts'te (yükümlülük yürüyüşü de borcun doğum
+// tarihi için kullanıyor); buradan aynı adlarla dışa aktarılır.
+export { debtPrincipalDescription, findDebtPrincipalTx }
 
 /** Borca bağlı TÜM işlemler: ödemeler (debtId) ve anapara satırı. Taksitli bir
  *  ödeme seçilirse grubun tamamı dahil edilir (grup yarım silinmesin). */

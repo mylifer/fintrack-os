@@ -18,7 +18,7 @@ import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { isReconciliation } from '@/lib/utils/reconciliation'
-import { isPrincipalMoveTx, isRealizedInvestmentPnlTx, calcNetWorth, netWorthDelta, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
+import { isPrincipalMoveTx, isRealizedInvestmentPnlTx, calcNetWorth, netWorthDelta, excludeFuture, calcDebtBurden, buildDebtBurdenSeries, debtBirthDate } from '@/lib/utils/calculations'
 import { computeHoldings, getAssetPrice } from '@/store/investment.store'
 import { usePeopleStore } from '@/store'
 import { today, elapsedPeriodDays } from '@/lib/utils/date'
@@ -288,8 +288,9 @@ export function DetailedStats({
     const add = (d: string, minor: number) => deltaByDate.set(d, (deltaByDate.get(d) ?? 0) + minor)
     // Ortak kural (netWorthDelta): "Tüm Hesaplar" ana sayfa grafiğiyle aynı
     // kapsamı kullanır; tek hesapta yalnız o hesabın bacakları sayılır.
-    const scope = accountId === 'all' ? undefined : (id: string) => selectedIds.has(id)
-    for (const t of excludeFuture(transactions)) add(t.date.slice(0, 10), toMinor(netWorthDelta(t, scope)))
+    const scope  = accountId === 'all' ? undefined : (id: string) => selectedIds.has(id)
+    const posted = excludeFuture(transactions)
+    for (const t of posted) add(t.date.slice(0, 10), toMinor(netWorthDelta(t, scope)))
     if (includeInvest) {
       for (const t of investTxs) {
         const v = (t.type === 'buy' ? 1 : -1) * t.quantity * getAssetPrice(t.asset, prices!, fundPrices)
@@ -305,20 +306,22 @@ export function DetailedStats({
 
     // Yürüyüş tarihleri: nakit/yatırım deltası olan günler + dönem sınırları +
     // borç doğum tarihleri (nakit hareketi olmayan yükümlülük değişimi de
-    // örneklensin). Yükümlülük serisi bu tarihler için bir kez hesaplanır.
+    // örneklensin). Doğum = paranın hesaba girdiği gün (debtBirthDate), ilk
+    // taksit değil — yükümlülük serisiyle aynı tarih. Yükümlülük serisi bu
+    // tarihler için bir kez hesaplanır.
     const walkDates = [...new Set([
       from,
       ...[...deltaByDate.keys()].filter(d => d >= from && d <= walkEnd),
       ...(includeDebt
         ? debts
             .filter(d => d.direction === 'owe')
-            .map(d => d.startDate.slice(0, 10))
+            .map(d => debtBirthDate(d, posted))
             .filter(d => d >= from && d <= walkEnd)
         : []),
       walkEnd,
     ])].sort()
     const burdens = includeDebt
-      ? buildDebtBurdenSeries(debts, excludeFuture(transactions), walkDates)
+      ? buildDebtBurdenSeries(debts, posted, walkDates)
       : walkDates.map(() => 0)
 
     // Dönem içinde ileri yürüyüş (bugünle sınırlı), en yüksek/en düşüğü izle.
