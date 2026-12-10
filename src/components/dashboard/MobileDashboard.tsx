@@ -7,7 +7,7 @@ import {
   useAccountStore, useBudgetStore, useCategoryStore, useDebtStore, usePaymentsStore,
   useRecurringStore, useTransactionStore,
 } from '@/store'
-import { calcPeriodFlow, resolveBudgetCategories } from '@/lib/utils/calculations'
+import { calcPeriodFlow, resolveBudgetCategories, topLevelBudgets } from '@/lib/utils/calculations'
 import { assignCardPayments, buildSchedule, buildTargets, isActionable, monthOf, shiftMonth } from '@/lib/payments/schedule'
 import { formatCurrency } from '@/lib/utils/currency'
 import { currentMonthYear, formatDateShort, getPeriodRangeAt, today } from '@/lib/utils/date'
@@ -70,7 +70,9 @@ export function MobileDashboard({ netWorth, flowTxs, reportTxs }: Props) {
     () => { void budgetRows; void todayStr; return getBudgets(currentMonthYear(), reportTxs) },
     [getBudgets, reportTxs, budgetRows, todayStr],
   )
-  const budgetLeft = toMajor(budgets.reduce((s, b) => s + Math.max(0, toMinor(b.remaining)), 0))
+  // İç içe bütçeler (Yemek ⊃ Restoran) bir kez sayılır: üst bütçe altı kapsar.
+  const allCategories = useCategoryStore(s => s.categories)
+  const budgetLeft = toMajor(topLevelBudgets(budgets, allCategories).reduce((s, b) => s + Math.max(0, toMinor(b.remaining)), 0))
 
   return (
     <div className="pb-6">

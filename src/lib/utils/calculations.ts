@@ -170,7 +170,7 @@ export function calcAvailableCredit(account: Account, transactions: Transaction[
 }
 
 // categoryId can hold a plain UUID or a JSON-encoded string[] for multi-category budgets
-export function getBudgetCategoryIds(budget: Budget): string[] {
+export function getBudgetCategoryIds(budget: Pick<Budget, 'categoryId'>): string[] {
   const raw = budget.categoryId
   if (raw && raw.trimStart().startsWith('[')) {
     try {
@@ -228,6 +228,32 @@ export function expandCategoryIds(ids: string[], categories: Category[]): Set<st
     if (children) stack.push(...children)
   }
   return result
+}
+
+/** İç içe bütçelerden yalnız EN ÜSTTEKİLER. Üst kategori bütçesi alt
+ *  kategorilerin harcamasını zaten kapsar (calcBudgetSpent → expandCategoryIds);
+ *  "Yemek" ve "Restoran" bütçelerini özet toplamında yan yana toplamak
+ *  Restoran'daki 1.000 ₺'yi 2.000 ₺ harcanmış gösteriyordu. Bir bütçenin TÜM
+ *  kategorileri başka bir bütçenin (alt kategorileriyle) kapsamındaysa o bütçe
+ *  özete girmez; aynı kategoriye iki bütçe varsa biri kalır. Kısmi örtüşme
+ *  (çok kategorili bütçe) olduğu gibi bırakılır. */
+export function topLevelBudgets<T extends Pick<Budget, 'id' | 'categoryId'>>(
+  budgets: T[],
+  categories: Category[],
+): T[] {
+  const scopes = budgets.map(b => {
+    const own = getBudgetCategoryIds(b)
+    return { b, own, all: expandCategoryIds(own, categories) }
+  })
+  const within = (inner: typeof scopes[number], outer: typeof scopes[number]) =>
+    inner.own.length > 0 && inner.own.every(id => outer.all.has(id))
+  return scopes
+    .filter((x, i) => !scopes.some((y, j) => {
+      if (i === j || !within(x, y)) return false
+      // Karşılıklı kapsama (aynı kategori kümesi): listede önce gelen kalır
+      return !within(y, x) || j < i
+    }))
+    .map(x => x.b)
 }
 
 export function calcBudgetSpent(
@@ -395,6 +421,7 @@ export function summarizeTotalBudget(
   my: MonthYear,
   budgets: Budget[],
   asOf: string = today(),
+  categories: Category[] = [],
 ): TotalBudgetSummary {
   const e = enrichTotalBudget(total, ledger, my)
   const { from, to } = monthRange(my)
@@ -403,7 +430,12 @@ export function summarizeTotalBudget(
   const daysLeft = day > to ? 0
     : day < from ? daysInMonth
     : daysInMonth - Number(day.slice(8, 10)) + 1
-  const categoryBudgetsTotal = sumBy(budgets.filter(b => isMonthlyCategoryBudget(b) && !b.deleted_at), b => b.amount)
+  // İç içe bütçenin limiti üst bütçenin içindedir: iki kez toplanırsa "kategori
+  // bütçeleri toplam limiti aşıyor" uyarısı yanlış tetikleniyordu.
+  const categoryBudgetsTotal = sumBy(
+    topLevelBudgets(budgets.filter(b => isMonthlyCategoryBudget(b) && !b.deleted_at), categories),
+    b => b.amount,
+  )
   return {
     spent: e.spent,
     limit: e.limit,

@@ -5,7 +5,7 @@ import { useCategoryStore } from '@/store'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatMonthYear, currentMonthYear } from '@/lib/utils/date'
-import { resolveBudgetCategories } from '@/lib/utils/calculations'
+import { resolveBudgetCategories, topLevelBudgets } from '@/lib/utils/calculations'
 import { toMajor, toMinor } from '@/lib/utils/money'
 import type { BudgetStatus, BudgetWithSpent, MonthYear } from '@/types'
 
@@ -22,8 +22,11 @@ const RING: Record<BudgetStatus, string> = {
 }
 
 export function MobileBudgetSummary({ budgets, period }: { budgets: BudgetWithSpent[]; period: MonthYear }) {
-  const spent = budgets.reduce((s, b) => s + toMinor(b.spent), 0)
-  const limit = budgets.reduce((s, b) => s + toMinor(b.limit), 0)
+  // İç içe bütçeler (Yemek ⊃ Restoran) bir kez sayılır: üst bütçe altı kapsar.
+  const categories = useCategoryStore(s => s.categories)
+  const top   = topLevelBudgets(budgets, categories)
+  const spent = top.reduce((s, b) => s + toMinor(b.spent), 0)
+  const limit = top.reduce((s, b) => s + toMinor(b.limit), 0)
   const left  = limit - spent
   const pct   = limit > 0 ? Math.min(100, Math.round((spent / limit) * 100)) : 0
   const cur   = currentMonthYear()
