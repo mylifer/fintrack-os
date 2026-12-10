@@ -7,7 +7,7 @@ import { useTransactionStore } from '@/store/transactions.store'
 import { usePaymentsStore, type OccurrencePatch, type OccurrenceWrite } from '@/store/payments.store'
 import { assertRates, fromBaseTry, rateFor, toBaseTry, missingRateMessage } from '@/lib/utils/fx'
 import { roundMoney } from '@/lib/utils/money'
-import { today } from '@/lib/utils/date'
+import { localDay, today } from '@/lib/utils/date'
 import { paymentTxIdFor } from './ids'
 import { nominalDueDay, resolveCardDays } from './bank-rules'
 import { freezeClosedCycles, type CycleOverride } from './card-cycles'
@@ -332,7 +332,8 @@ export async function freezeCardHistory(
     overrides.set(o.month, { statementDate: o.statementDate ?? null, dueDate: o.dueDate ?? null })
   }
   const todayStr = today()
-  const frozen = freezeClosedCycles(oldDays, newDays, overrides, shiftMonth(monthOf(todayStr), -12), todayStr)
+  const since = account.createdAt ? localDay(account.createdAt) : undefined
+  const frozen = freezeClosedCycles(oldDays, newDays, overrides, shiftMonth(monthOf(todayStr), -12), todayStr, since)
   const writes: OccurrenceWrite[] = [...frozen].map(([month, patch]) => ({ kind: 'card', targetId: account.id, month, patch }))
   if (writes.length) await store.saveOccurrences(writes)
 }

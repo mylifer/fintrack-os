@@ -171,13 +171,20 @@ export function freezeClosedCycles(
   overrides: ReadonlyMap<MonthKey, CycleOverride>,
   fromMonth: MonthKey,
   beforeClosing: string,
+  /** Kart uygulamaya bu tarihte eklendi: öncesinde kapanan "ekstreler" takip
+   *  edilmiyordu (çoğu zaman formun varsayılan kesim günü), dondurulmaz. */
+  sinceDate?: string,
 ): Map<MonthKey, { statementDate?: string; dueDate?: string }> {
   const out = new Map<MonthKey, { statementDate?: string; dueDate?: string }>()
+  // Kesim günü hiç girilmemiş kartın "eski döngüsü" varsayılandır, gerçek bir
+  // ekstre değil: dondurulursa ilk kez girilen kesim günü bu ay yok sayılırdı.
+  if (oldDays.statementDay === null) return out
   const merged = new Map(overrides)
   let m = fromMonth
   for (let i = 0; i < 60; i++, m = shiftMonthKey(m, 1)) {
     const old = cardCycle(oldDays, m, overrides.get(m), overrides.get(shiftMonthKey(m, -1)))
     if (old.closing >= beforeClosing) break
+    if (sinceDate && old.closing < sinceDate) continue
     const nw = cardCycle(newDays, m, merged.get(m), merged.get(shiftMonthKey(m, -1)))
     const patch: { statementDate?: string; dueDate?: string } = {}
     if (nw.closing !== old.closing) patch.statementDate = old.closing

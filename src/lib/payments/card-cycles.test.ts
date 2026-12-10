@@ -26,6 +26,19 @@ describe('freezeClosedCycles (#4)', () => {
     const custom = new Map([['2026-11', { statementDate: '2026-10-22', dueDate: '2026-11-02' }]])
     expect(freezeClosedCycles(oldDays, newDays, custom, '2026-11', '2026-11-15').size).toBe(0)
   })
+
+  it('kart uygulamaya eklenmeden önce kapanan döngüler dondurulmaz', () => {
+    // Kart 10 Ara'da eklendi (formun varsayılan kesimi 1): 1 Ara "ekstresi" yoktu
+    const formDefault: CardDays = { statementDay: 1, dueDay: null, gapDays: 10, holidayRule: 'none' }
+    expect(freezeClosedCycles(formDefault, newDays, new Map(), '2026-01', '2026-12-10', '2026-12-10').size).toBe(0)
+    // Eski kartta aynı değişiklik geçmişi korur
+    expect(freezeClosedCycles(formDefault, newDays, new Map(), '2026-11', '2026-12-10', '2026-10-01').size).toBeGreaterThan(0)
+  })
+
+  it('kesim günü hiç girilmemiş kartta dondurulacak gerçek ekstre yok', () => {
+    const unknown: CardDays = { statementDay: null, dueDay: null, gapDays: null, holidayRule: 'none' }
+    expect(freezeClosedCycles(unknown, newDays, new Map(), '2026-01', '2026-12-10').size).toBe(0)
+  })
 })
 
 describe('lastClosingBefore', () => {

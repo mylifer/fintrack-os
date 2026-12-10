@@ -1,4 +1,5 @@
 import { cardCycle, freezeClosedCycles, shiftMonthKey, type CardDays, type CycleOverride, type MonthKey } from '@/lib/payments/card-cycles'
+import { localDay } from '@/lib/utils/date'
 import { MAX_GAP, MIN_GAP, nominalDueDay, resolveCardDays } from '@/lib/payments/bank-rules'
 import { occurrenceIdFor, planIdFor } from '@/lib/payments/ids'
 import type { BatchOp } from '@/lib/sync/engine'
@@ -45,7 +46,7 @@ interface Cycle { month: MonthKey; closing: string; due: string | null }
 
 export function cardCalendarUpdate(input: {
   statement: ParsedStatement
-  account: Pick<Account, 'id' | 'name' | 'statementDay' | 'dueGapDays' | 'holidayRule'>
+  account: Pick<Account, 'id' | 'name' | 'statementDay' | 'dueGapDays' | 'holidayRule'> & { createdAt?: string }
   plan: PaymentPlan | undefined
   occurrences: readonly PaymentOccurrence[]
   nowIso: string
@@ -118,7 +119,8 @@ export function cardCalendarUpdate(input: {
   // ekstreler eski tarihleriyle sabitlenir (ödeme denetimi #4): yoksa yeni
   // günle yeniden kurulur, ödenmiş ekstreler "Gecikti" görünürdü.
   const firstMonth = cycles[0].month
-  const frozen = freezeClosedCycles(cur, days, overrides, shiftMonthKey(firstMonth, -12), cycles[0].closing)
+  const since = account.createdAt ? localDay(account.createdAt) : undefined
+  const frozen = freezeClosedCycles(cur, days, overrides, shiftMonthKey(firstMonth, -12), cycles[0].closing, since)
   let frozenCount = 0
   for (const [m, patch] of frozen) {
     if (m >= firstMonth) continue
