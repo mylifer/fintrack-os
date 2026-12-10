@@ -251,8 +251,8 @@ export default function ReportsPage() {
   }, [trendCatKey, comparisonData])
 
   const catTrendData    = useMemo(
-    () => activeTrendCat ? buildCategoryTrendData(postedTxs, activeTrendCat.categoryId) : [],
-    [postedTxs, activeTrendCat],
+    () => activeTrendCat ? buildCategoryTrendData(postedTxs, activeTrendCat.categoryId, accountId) : [],
+    [postedTxs, activeTrendCat, accountId],
   )
 
   const prevPeriodLabel = useMemo(

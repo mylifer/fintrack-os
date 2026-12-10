@@ -159,6 +159,7 @@ export function buildPeriodComparison(
 ): ComparisonRow[] {
   const { from: prevFrom, to: prevTo } = prevRange
 
+  // Kuruş (minor) biriktirme — ondalık `+=` kuruş altı sapma bırakıyordu.
   const catMap = new Map<string, { current: number; prev: number }>()
 
   // Çoklu kategori: karşılaştırma da kategori paylarını sayar (bkz. expandByCategory).
@@ -169,16 +170,19 @@ export function buildPeriodComparison(
     const key = tx.categoryId ?? '__none__'
     if (!catMap.has(key)) catMap.set(key, { current: 0, prev: 0 })
     const entry = catMap.get(key)!
-    const amt = baseAmount(tx)
-    if (tx.date >= dateRange.from && tx.date <= dateRange.to) {
+    const amt = toMinor(baseAmount(tx))
+    const d = tx.date.slice(0, 10)   // eski tam tarih-saatli satır son günde dışarıda kalmasın
+    if (d >= dateRange.from && d <= dateRange.to) {
       entry.current += amt
-    } else if (tx.date >= prevFrom && tx.date <= prevTo) {
+    } else if (d >= prevFrom && d <= prevTo) {
       entry.prev += amt
     }
   }
 
   return [...catMap.entries()]
-    .map(([key, { current, prev }]) => {
+    .map(([key, minor]) => {
+      const current = toMajor(minor.current)
+      const prev    = toMajor(minor.prev)
       const cat = categories.find(c => c.id === key)
       const pct = prev > 0 ? ((current - prev) / prev) * 100 : current > 0 ? 100 : 0
       return {
@@ -200,6 +204,9 @@ export function buildPeriodComparison(
 export function buildCategoryTrendData(
   transactions: Transaction[],
   categoryId: string | null,
+  // Hesap filtresi: yanındaki karşılaştırma tablosuyla (buildPeriodComparison)
+  // aynı kural — "Garanti Kart" seçiliyken trend de yalnız o kartı gösterir.
+  accountId: string = 'all',
 ): CategoryTrendPoint[] {
   const now = new Date()
   // Çoklu kategori: bölünmüş satırlar paylarına açılır → trend, kategoriye
@@ -209,15 +216,15 @@ export function buildCategoryTrendData(
     const mDate = subMonths(now, 5 - i)
     const mFrom = format(startOfMonth(mDate), 'yyyy-MM-dd')
     const mTo   = format(endOfMonth(mDate),   'yyyy-MM-dd')
-    const amount = sliced
+    const matching = sliced
       .filter(tx => {
         if (tx.type !== 'expense' || tx.icon) return false
         if (isReconciliation(tx)) return false  // ghost reconciliation — exclude from trend
+        if (accountId !== 'all' && tx.accountId !== accountId) return false
         const d = tx.date.slice(0, 10)          // gün-sınırı toleransı (bkz. buildCashFlowData)
         if (d < mFrom || d > mTo) return false
         return categoryId === null ? !tx.categoryId : tx.categoryId === categoryId
       })
-      .reduce((s, tx) => s + baseAmount(tx), 0)
-    return { label: format(mDate, 'MMM yy', { locale: tr }), amount }
+    return { label: format(mDate, 'MMM yy', { locale: tr }), amount: sumBy(matching, baseAmount) }
   })
 }
