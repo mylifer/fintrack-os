@@ -321,7 +321,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
               <div className="grid grid-cols-2 gap-3">
                 {draft.type === 'transfer' && !outflow ? (
                   <>
-                    <Field label="Hesap"><TransferSourceSelect draft={draft} edit={edit} accountId={accountId} onEdit={onEdit} onOpenChange={onSelectOpen} /></Field>
+                    <TransferSourceSelect draft={draft} edit={edit} accountId={accountId} onEdit={onEdit} onOpenChange={onSelectOpen} />
                     <Field label="Hedef Hesap"><AppSelect value={accountId} onChange={() => {}} options={lockedAccount} disabled /></Field>
                   </>
                 ) : (

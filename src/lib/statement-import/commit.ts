@@ -3,7 +3,7 @@ import { toMajor, toMinor } from '@/lib/utils/money'
 import type { BatchOp } from '@/lib/sync/engine'
 import type { CategorySplit, Person, Transaction } from '@/types'
 import { hasDuplicateCategory, primarySplitCategoryId, rescaleSplits, splitsForInstallments } from '@/lib/utils/categorySplits'
-import { txIdFromSeed, type Action, type CrossWsTarget, type DraftTx, type PlanRow, type TransferMode } from './classify'
+import { txIdFromSeed, type Action, type CrossWsSource, type CrossWsTarget, type DraftTx, type PlanRow, type TransferMode } from './classify'
 import { simulateOps } from './diff-explain'
 
 /* ── Onaylanan kararlardan tek seferlik yazım ────────────────────────────────
@@ -38,6 +38,8 @@ export interface RowEdit {
   linkFill?: true
   /** Transferin karşı hesabı (gelen transferde kaynak, giden transferde hedef) */
   fromAccountId?: string
+  /** Gelen transferin kaynağı başka çalışma alanında (null: bu alandaki hesaba dönüldü) */
+  fromWs?: CrossWsSource | null
   toAccountId?: string
   /** Elle giden transferin hedef türü ve hedefi (bkz. DraftTx.transferMode) */
   transferMode?: TransferMode
@@ -204,6 +206,10 @@ function transferExtras(d: DraftTx): Partial<Transaction> {
 
 function applyEdit(draft: DraftTx, e: RowEdit | undefined): DraftTx {
   const d = applyCommon(draft, e)
+  // Gelen transfer, kaynağı başka çalışma alanındaki bir hesap
+  if (d.type === 'transfer' && !d.toAccountId && !d.transferMode && e?.fromWs) {
+    return { ...d, fromAccountId: undefined, fromWs: e.fromWs }
+  }
   // Elle transfer: hedef onay ekranında seçilir (hesap / borç / diğer alan)
   if (d.manual && d.type === 'transfer') {
     const out = { ...d }
@@ -355,6 +361,28 @@ export function buildCommit(input: CommitInput): CommitResult {
         const { icon: _icon, ...fields } = incoming
         if (push({ ...fields, id: txIdFromSeed(d.idSeed, 'ws-debt'), type: 'transfer', debtId: t.debtId })) debtPayments.push({ debtId: t.debtId, amount })
       }
+      return
+    }
+    if (d.type === 'transfer' && d.fromWs) {
+      // Gelen para başka alandaki hesaptan: addCrossWorkspaceTransfer ile AYNI
+      // biçim, yön ters — kaynak alanda gider (çıkış), bu hesapta gelir (giriş),
+      // ortak bağ kimliği. Satırın kendi kaydı bu alandaki giriştir.
+      const s = d.fromWs
+      if (!s.workspaceId) { problems.push({ rowKey, message: 'Kaynak çalışma alanı seçilmedi' }); return }
+      if (!s.accountId) { problems.push({ rowKey, message: 'Kaynak hesap seçilmedi' }); return }
+      const amount = Math.abs(d.amount)
+      const link = txIdFromSeed(d.idSeed, 'ws-link')
+      const incoming: Transaction = {
+        id: txIdFromSeed(d.idSeed), type: 'income', amount, amountTry: amount, currency: 'TRY', date: d.date,
+        accountId, icon: '⇄', description: d.description.trim(), ...transferExtras(d), isInstallment: false, createdAt: nowIso, updatedAt: nowIso,
+        ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
+        workspaceTransferId: link, peerWorkspaceId: s.workspaceId,
+      }
+      push(incoming)
+      push({
+        ...incoming, id: txIdFromSeed(d.idSeed, 'ws-out'), type: 'expense', accountId: s.accountId,
+        workspaceId: s.workspaceId, peerWorkspaceId: input.workspaceId ?? undefined,
+      })
       return
     }
     if (d.type === 'transfer') {

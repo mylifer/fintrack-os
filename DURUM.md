@@ -19,6 +19,15 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Ekstrede gelen transferin kaynağı diğer çalışma alanı (10 Ara 2026)** —
+Satır penceresinde gelen transferin "Kaynak" alanında "Hesap / Diğer Alan"
+seçimi (`TransferSourceSelect`). Diğer alan + o alandaki TL hesap seçilince
+`buildCommit` iki bacak yazar: bu hesapta gelir (satırın kendi kaydı, kimlik
+tohumdan), kaynak alanda gider; ortak `workspaceTransferId`
+(addCrossWorkspaceTransfer ile aynı biçim, yön ters). Düzenleme
+`RowEdit.fromWs` (null: bu alandaki hesaba dönüldü). Test:
+`e2e/statement-cross-ws-source.spec.ts`.
+
 **Ekstre satırında çoklu kategori (10 Ara 2026)** — Ekstre önizlemesindeki
 satır penceresinde (RowModal) kategori yanında "Böl": İşlem Ekle'deki
 `CategorySplitField` ile aynı. Paylar `RowEdit.categorySplits` (büyüklük) olarak
