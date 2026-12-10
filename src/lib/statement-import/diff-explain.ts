@@ -452,3 +452,18 @@ export function simulateOps(transactions: readonly Transaction[], ops: readonly 
 
 /** Tek tıkla uygulanabilen düzeltme mi (form açmadan) */
 export const autoFixable = (c: DiffCause) => c.fix?.type === 'patch' || c.fix?.type === 'delete'
+
+/** Kullanıcının "Bu değil" dediği olası nedenler listeden çıkar; tutarları
+ *  "açıklanamayan" kısma geçer (fark gerçek, yalnız tahmin reddedildi).
+ *  Kesin nedenler gizlenmez. */
+export function withoutDismissed(ex: DiffExplanation, ids: ReadonlySet<string>): DiffExplanation {
+  if (!ids.size) return ex
+  const gone = ex.causes.filter(c => !c.sure && ids.has(c.id))
+  if (!gone.length) return ex
+  const moved = gone.reduce((s, c) => s + toMinor(c.impact), 0)
+  return {
+    ...ex,
+    causes: ex.causes.filter(c => !gone.includes(c)),
+    unexplained: toMajor(toMinor(ex.unexplained) + moved) || 0,
+  }
+}
