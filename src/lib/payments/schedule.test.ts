@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Account, Debt, PaymentOccurrence, PaymentPlan, Transaction } from '@/types'
 import {
-  buildSchedule, buildTargets, defaultDueDate, dueDateFor, estimateStatement, monthKeys, occurrenceIdFor, planIdFor,
+  buildSchedule, buildTargets, countPaymentAlerts, defaultDueDate, dueDateFor, estimateStatement, monthKeys, occurrenceIdFor, planIdFor,
   shiftMonth, statementWindow, summarizeRows,
 } from './schedule'
 
@@ -477,6 +477,28 @@ describe('buildSchedule — bağlı işlem silinmiş (#2)', () => {
     const paid = occ({ targetKind: 'card', targetId: 'card1', month: '2026-09', status: 'paid', amount: 4_000, paidAmount: 4_000, transactionId: 'gone' })
     const [row] = schedule({ accounts: [card()], plans: [cardPlan({ amount: 4_000 })], occurrences: [paid], from: '2026-09' })
     expect(row).toMatchObject({ state: 'open', timing: 'overdue', remaining: 4_000 })
+  })
+})
+
+/* ── Rozet — ödeme denetimi #8 ───────────────────────────────────────────
+   Kesim 21 + fark 10: "Ocak" döngüsünün son ödemesi 31 Aralık. Rozet yalnız
+   bugünün ayına kadar baktığı için 31 Aralık'ta bu ödemeyi saymıyordu.
+──────────────────────────────────────────────────────────────────────── */
+describe('countPaymentAlerts (#8)', () => {
+  const c = card({ statementDay: 21, dueGapDays: 10, holidayRule: 'none', createdAt: '2026-11-25T09:00:00.000Z' })
+  const targets = buildTargets({ accounts: [c], debts: [], plans: [cardPlan({ dayOfMonth: 31, amount: 5_000 })] })
+
+  it('son ödemesi bugün olan gelecek ay döngüsünü sayar', () => {
+    // Aralık döngüsü (1 Aralık) gecikmiş + Ocak döngüsü (31 Aralık) bugün
+    expect(countPaymentAlerts({ targets, occurrences: [], transactions: [], todayStr: '2026-12-31' })).toBe(2)
+  })
+
+  it('gelecek ayın henüz vadesi gelmemiş satırı sayılmaz', () => {
+    expect(countPaymentAlerts({ targets, occurrences: [], transactions: [], todayStr: '2026-12-30' })).toBe(1)
+  })
+
+  it('hedef yoksa 0', () => {
+    expect(countPaymentAlerts({ targets: [], occurrences: [], transactions: [], todayStr: '2026-12-31' })).toBe(0)
   })
 })
 

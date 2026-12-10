@@ -637,6 +637,20 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
     a.dueDate.localeCompare(b.dueDate) || a.target.name.localeCompare(b.target.name, 'tr'))
 }
 
+/** Ödeme Takibi rozeti: gecikmiş ya da son günü bugün olan satır sayısı.
+ *  Takip başlangıcından GELECEK aya kadar bakılır: kart döngüsü ödeme ayıyla
+ *  anılır ve son ödemesi bir önceki takvim ayına düşebilir (kesim 21 + 10 →
+ *  "Ocak" döngüsü 31 Aralık'ta). Rozet eskiden yalnız bugünün ayına kadar
+ *  bakıyor, bildirim merkezinin saydığı o satırı kaçırıyordu (ödeme denetimi #8). */
+export function countPaymentAlerts(input: Omit<ScheduleInput, 'from' | 'to'>): number {
+  if (input.targets.length === 0) return 0
+  const current = monthOf(input.todayStr)
+  const from = input.targets.reduce((m, t) => (t.startMonth < m ? t.startMonth : m), current)
+  return buildSchedule({ ...input, from, to: shiftMonth(current, 1) })
+    .filter(r => r.timing === 'overdue' || r.timing === 'today')
+    .length
+}
+
 /* ── Özet ────────────────────────────────────────────────────────────────── */
 
 export interface PaymentSummary {
