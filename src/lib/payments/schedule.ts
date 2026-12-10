@@ -143,6 +143,36 @@ export interface PaymentTarget {
   debt?: Debt
 }
 
+/** Zaman damgasının YEREL günü (createdAt UTC tutulur: yerel 1 Aralık 01:30,
+ *  UTC'de 30 Kasım'dır). Yalnız gün olan değer olduğu gibi alınır. */
+function localDay(stamp: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(stamp)) return stamp
+  const d = new Date(stamp)
+  return Number.isNaN(d.getTime()) ? stamp.slice(0, 10) : format(d, 'yyyy-MM-dd')
+}
+
+/** Kartın takip başlangıç ayı: uygulamaya eklendiği (yerel) günden SONRAKİ ilk
+ *  son ödemenin ayı. Eklendiği aydaki geçmiş son ödeme büyük olasılıkla
+ *  uygulama dışında ödenmişti; hemen "Gecikti" görünüyordu (ödeme denetimi #7).
+ *  Ödeme günü bilinmiyorsa eklendiği ay. TRACKING_EPOCH'tan önceye inmez. */
+function cardTrackingStart(a: Account, plan: PaymentPlan | null, day: number | null): MonthKey {
+  if (!a.createdAt) return TRACKING_EPOCH
+  const created = localDay(a.createdAt)
+  let month = monthOf(created)
+  if (day !== null) {
+    const days = resolveCardDays(a, plan).days
+    // Döngü ödeme ayıyla anılır; son ödeme bir önceki ya da sonraki takvim
+    // ayına düşebilir (kesim 21 + 10 → "Ocak" 31 Aralık'ta) — bir ay geriden başla.
+    month = shiftMonth(month, -1)
+    for (let i = 0; i < 4; i++) {
+      const due = cardCycle(days, month).dueDate ?? dueDateFor(month, day)
+      if (due > created) break
+      month = shiftMonth(month, 1)
+    }
+  }
+  return maxMonth(TRACKING_EPOCH, month)
+}
+
 export function buildTargets(input: {
   accounts: readonly Account[]
   debts: readonly Debt[]
@@ -155,9 +185,9 @@ export function buildTargets(input: {
   for (const a of input.accounts) {
     if (a.type !== 'credit_card' || a.isArchived) continue
     const plan = planBy.get(`card:${a.id}`) ?? null
-    const created = a.createdAt ? monthOf(a.createdAt) : TRACKING_EPOCH
     // account.dueDay KULLANILMAZ: formda alanı yok, her karta 10 yazılıyor.
     const day = plan?.dayOfMonth != null ? clampDay(plan.dayOfMonth) : null
+    const created = cardTrackingStart(a, plan, day)
     cards.push({
       key: `card:${a.id}`,
       kind: 'card',

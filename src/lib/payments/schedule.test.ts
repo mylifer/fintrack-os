@@ -123,6 +123,49 @@ describe('buildTargets', () => {
     expect(t.endMonth).toBe('2027-02')
   })
 
+  /* Ödeme denetimi #7: kart 10 Aralık'ta eklenince 4 Aralık son ödemesi anında
+     "Gecikti" oluyordu; ayrıca ay UTC damgasından okunuyordu. */
+  it('kart takibi eklenme gününden sonraki ilk son ödemenin ayından başlar', () => {
+    const late = card({ createdAt: '2026-12-10T07:00:00.000Z', statementDay: 24 })
+    const [t] = buildTargets({ accounts: [late], debts: [], plans: [cardPlan({ dayOfMonth: 4 })] })
+    expect(t.startMonth).toBe('2027-01')
+    const rows = buildSchedule({ targets: [t], occurrences: [], transactions: [], from: '2026-12', to: '2027-01', todayStr: '2026-12-10' })
+    expect(rows.map(r => [r.month, r.timing])).toEqual([['2027-01', 'later']])
+  })
+
+  it('eklendiği ayın son ödemesi henüz gelmediyse o aydan başlar', () => {
+    const late = card({ createdAt: '2026-12-02T07:00:00.000Z', statementDay: 24 })
+    const [t] = buildTargets({ accounts: [late], debts: [], plans: [cardPlan({ dayOfMonth: 4 })] })
+    expect(t.startMonth).toBe('2026-12')
+  })
+
+  it('son ödemesi önceki takvim ayına düşen döngüde ayı doğru seçer (kesim 21 + 10)', () => {
+    // "2027-01" döngüsünün son ödemesi 31 Aralık; 20 Aralık'ta eklenen kart onu takip eder
+    const late = card({ createdAt: '2026-12-20T07:00:00.000Z', statementDay: 21, dueGapDays: 10 })
+    const [t] = buildTargets({ accounts: [late], debts: [], plans: [cardPlan({ dayOfMonth: 31 })] })
+    expect(t.startMonth).toBe('2027-01')
+  })
+
+  it('ödeme günü girilmemiş kartta eklendiği ay; eski kartta TRACKING_EPOCH', () => {
+    const late = card({ createdAt: '2026-12-10T07:00:00.000Z' })
+    expect(buildTargets({ accounts: [late], debts: [], plans: [] })[0].startMonth).toBe('2026-12')
+    expect(buildTargets({ accounts: [card()], debts: [], plans: [cardPlan()] })[0].startMonth).toBe('2026-09')
+  })
+
+  it('eklenme ayı yerel güne göre okunur (UTC gece yarısı kayması yok)', () => {
+    const prevTz = process.env.TZ
+    process.env.TZ = 'Europe/Istanbul'
+    try {
+      // Yerel 1 Aralık 01:30 = UTC 30 Kasım 22:30
+      const late = card({ createdAt: '2026-11-30T22:30:00.000Z' })
+      expect(buildTargets({ accounts: [late], debts: [], plans: [] })[0].startMonth).toBe('2026-12')
+      const [t] = buildTargets({ accounts: [late], debts: [], plans: [cardPlan({ dayOfMonth: 4 })] })
+      expect(t.startMonth).toBe('2026-12')
+    } finally {
+      process.env.TZ = prevTz
+    }
+  })
+
   it('plan varsayılanları uygular', () => {
     const [t] = buildTargets({
       accounts: [card()],
