@@ -219,6 +219,20 @@ export function PreviewList(props: ListProps) {
   const categoryCell = (r: PlanRow): React.ReactNode => {
     if (noParty(r)) return null
     const edit = edits[r.key]
+    if (edit?.categorySplits && edit.categorySplits.length > 1) {
+      const names = edit.categorySplits.map(x => catById.get(x.categoryId)?.name).filter(Boolean).join(', ')
+      return (
+        <span className="inline-flex items-center gap-1.5 min-w-0" title={names}>
+          <span className="flex items-center">
+            {edit.categorySplits.slice(0, 3).map((x, i) => {
+              const c = catById.get(x.categoryId)
+              return c ? <span key={`${x.categoryId}-${i}`} className={cn('flex', i > 0 && '-ml-1')}><CategoryIcon icon={c.icon} color={c.color} size={10} /></span> : null
+            })}
+          </span>
+          <span className="truncate">{edit.categorySplits.length} kategori</span>
+        </span>
+      )
+    }
     const cat = catById.get(edit?.categoryId ?? r.categoryId ?? '')
     if (!cat) {
       // "Girme" gibi kayıt oluşturmayan bir karar seçildiyse kategori gerekmez;

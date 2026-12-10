@@ -1,7 +1,7 @@
 import { foldText, recipientCategory } from '@/lib/auto-category'
 import { deterministicUuid } from '@/lib/utils/id'
 import { toMajor, toMinor } from '@/lib/utils/money'
-import type { Account, Category, Person, Transaction, TransactionRule } from '@/types'
+import type { Account, Category, CategorySplit, Person, Transaction, TransactionRule } from '@/types'
 import type { ParsedStatement, StatementLine } from './statement'
 import { buildRuleBook, merchantKey, merchantLabel, prettyMerchant, type MerchantRule } from './merchant'
 import { applyUserRulesToRows } from './user-rules'
@@ -49,6 +49,9 @@ export interface DraftTx {
   /** Onayda oluşturulacak yeni alıcının adı (recipientId yerine) */
   newRecipient?: string
   categoryId?: string
+  /** Çoklu kategori payları (büyüklük; toplamı kaydın tutarı). Yalnız satır
+   *  düzenlemesinden gelir; kayıtta her işlemin tutarına ve işaretine göre yazılır. */
+  categorySplits?: CategorySplit[]
   familyMemberId?: string | null
   tags?: string[]
   notes?: string

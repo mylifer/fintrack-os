@@ -791,13 +791,13 @@ export function StatementImport() {
     const typeChanged = typeOf(prevIdx !== null ? row.options[prevIdx] : undefined) !== typeOf(opt)
     setEdits(e => {
       const cur = e[key]
-      if (!cur || (cur.recipientId === undefined && cur.newRecipient === undefined && !(typeChanged && cur.categoryId !== undefined) && !cur.linkFill && cur.amount === undefined)) return e
+      if (!cur || (cur.recipientId === undefined && cur.newRecipient === undefined && !(typeChanged && (cur.categoryId !== undefined || cur.categorySplits !== undefined)) && !cur.linkFill && cur.amount === undefined)) return e
       const rest = { ...cur }
       // Tutar seçeneğe göredir (taksit ↔ toplam): elle düzeltilen tutar karar değişince sıfırlanır
       delete rest.amount
       delete rest.recipientId
       delete rest.newRecipient
-      if (typeChanged) { delete rest.categoryId; delete rest.categoryAuto }
+      if (typeChanged) { delete rest.categoryId; delete rest.categoryAuto; delete rest.categorySplits }
       // "İade, alıma bağla"dan çıkınca seçilen alımın doldurdukları da geri alınır
       if (cur.linkFill) {
         for (const k of ['refundOfId', 'description', 'categoryId', 'familyMemberId', 'tags', 'linkFill'] as const) delete rest[k]
@@ -828,7 +828,7 @@ export function StatementImport() {
 
   function bulkCategory(categoryId: string, scope: 'expense' | 'income') {
     const t = categoryTargets(selectedRows, decisions, scope)
-    for (const row of t.apply) editRow(row, { categoryId, categoryAuto: false })
+    for (const row of t.apply) editRow(row, { categoryId, categoryAuto: false, categorySplits: null })
     bulkReport(t.apply.length, t.skip.length, scope === 'income' ? 'gelir olarak girmiyor' : 'gider olarak girmiyor')
   }
 

@@ -123,3 +123,53 @@ describe('sourceName: ekstredeki asıl ad başlığın altında', () => {
     expect(sourceName({ raw: '  ', lines: [0] }, 'Market')).toBeNull()
   })
 })
+
+describe('satır düzenlemesinde çoklu kategori', () => {
+  const run = (d: DraftTx, edit: Record<string, unknown>) => buildCommit({
+    rows: [row([{ key: 'create', label: 'Gir', actions: [{ type: 'create', draft: d }] }])],
+    choices: { l0: 'create' }, edits: { l0: edit }, accountId: 'acc', existing: new Map(), people: [],
+    nowIso: '2026-11-03T00:00:00Z', todayStr: '2026-11-03', newId: () => 'p',
+  })
+  const written = (r: ReturnType<typeof buildCommit>) =>
+    r.ops.flatMap(o => (o.kind === 'upsert' && o.table === 'transactions' ? [o.entity as Transaction] : []))
+
+  it('paylar kayda yazılır, kategori en büyük payla damgalanır', () => {
+    const r = run(draft, { categorySplits: [{ categoryId: 'a', amount: 30, pinned: true }, { categoryId: 'b', amount: 70 }] })
+    const [tx] = written(r)
+    expect(tx.categorySplits).toEqual([{ categoryId: 'a', amount: 30 }, { categoryId: 'b', amount: 70 }])
+    expect(tx.categoryId).toBe('b')
+    expect(r.problems).toEqual([])
+  })
+
+  it('iade (eksi tutar) paylarının işareti kayıtla aynı', () => {
+    const [tx] = written(run({ ...draft, amount: -100 }, { categorySplits: [{ categoryId: 'a', amount: 40 }, { categoryId: 'b', amount: 60 }] }))
+    expect(tx.categorySplits).toEqual([{ categoryId: 'a', amount: -40 }, { categoryId: 'b', amount: -60 }])
+  })
+
+  it('tutar sonradan düzeltildiyse paylar yeni tutara ölçeklenir', () => {
+    const [tx] = written(run(draft, { amount: 200, categorySplits: [{ categoryId: 'a', amount: 50 }, { categoryId: 'b', amount: 50 }] }))
+    expect(tx.categorySplits).toEqual([{ categoryId: 'a', amount: 100 }, { categoryId: 'b', amount: 100 }])
+  })
+
+  it('taksitli alımda paylar taksitlere kuruşu kuruşuna dağıtılır', () => {
+    const inst = { ...draft, amount: 100, installments: { amounts: [33.34, 33.33, 33.33], dates: ['2026-10-21', '2026-11-21', '2026-12-21'] } }
+    const txs = written(run(inst, { categorySplits: [{ categoryId: 'a', amount: 50 }, { categoryId: 'b', amount: 50 }] }))
+    expect(txs).toHaveLength(3)
+    for (const t of txs) expect(Math.round(t.categorySplits!.reduce((s, x) => s + x.amount, 0) * 100)).toBe(Math.round(t.amount * 100))
+    const sumOf = (id: string) => Math.round(txs.reduce((s, t) => s + t.categorySplits!.find(x => x.categoryId === id)!.amount, 0) * 100)
+    expect(sumOf('a')).toBe(5000)
+    expect(sumOf('b')).toBe(5000)
+  })
+
+  it('kategorisi seçilmemiş pay onayı engeller', () => {
+    const r = run(draft, { categorySplits: [{ categoryId: 'a', amount: 50 }, { categoryId: '', amount: 50 }] })
+    expect(written(r)).toHaveLength(0)
+    expect(r.problems[0].message).toMatch(/Kategori payları/)
+  })
+
+  it('bölme kaldırılınca (null) tek kategori yazılır', () => {
+    const [tx] = written(run(draft, { categorySplits: null, categoryId: 'a' }))
+    expect(tx.categorySplits).toBeUndefined()
+    expect(tx.categoryId).toBe('a')
+  })
+})

@@ -1,7 +1,8 @@
 import { foldText } from '@/lib/auto-category'
 import { toMajor, toMinor } from '@/lib/utils/money'
 import type { BatchOp } from '@/lib/sync/engine'
-import type { Person, Transaction } from '@/types'
+import type { CategorySplit, Person, Transaction } from '@/types'
+import { hasDuplicateCategory, primarySplitCategoryId, rescaleSplits, splitsForInstallments } from '@/lib/utils/categorySplits'
 import { txIdFromSeed, type Action, type CrossWsTarget, type DraftTx, type PlanRow, type TransferMode } from './classify'
 import { simulateOps } from './diff-explain'
 
@@ -17,6 +18,8 @@ export interface RowEdit {
   /** Yeni alıcı adı (recipientId yerine) */
   newRecipient?: string
   categoryId?: string
+  /** Çoklu kategori payları (büyüklük, toplamı satırın tutarı). null: bölme kaldırıldı */
+  categorySplits?: CategorySplit[] | null
   /** categoryId alıcıdan otomatik geldi (elle seçilmedi): başka alıcı seçilince yenilenebilir */
   categoryAuto?: boolean
   familyMemberId?: string | null
@@ -225,9 +228,21 @@ function applyEdit(draft: DraftTx, e: RowEdit | undefined): DraftTx {
   if (e.recipientId !== undefined) { out.recipientId = e.recipientId; out.newRecipient = undefined }
   else if (e.newRecipient !== undefined) { out.newRecipient = e.newRecipient.trim() || undefined; out.recipientId = null }
   if (e.categoryId !== undefined) out.categoryId = e.categoryId
+  if (e.categorySplits !== undefined) {
+    const splits = e.categorySplits?.map(x => ({ categoryId: x.categoryId, amount: x.amount }))
+    out.categorySplits = splits && splits.length > 1 ? splits : undefined
+    // Tek kategori alanı en büyük payla damgalanır (İşlem Ekle ile aynı)
+    if (out.categorySplits) out.categoryId = primarySplitCategoryId(out.categorySplits) ?? out.categoryId
+  }
   if (e.familyMemberId !== undefined) out.familyMemberId = e.familyMemberId
   if (e.refundOfId !== undefined) out.refundOfId = e.refundOfId ?? undefined
   return out
+}
+
+/** Payları kaydın tutarına ölçekler ve kaydın işaretini verir (iade eksi) */
+function signedSplits(splits: readonly CategorySplit[], amount: number): CategorySplit[] {
+  const sign = amount < 0 ? -1 : 1
+  return rescaleSplits(splits, Math.abs(amount)).map(s => ({ categoryId: s.categoryId, amount: sign * s.amount }))
 }
 
 export function buildCommit(input: CommitInput): CommitResult {
@@ -281,6 +296,10 @@ export function buildCommit(input: CommitInput): CommitResult {
     if (d.refundOfId) refundLinks.push({ rowKey, id: d.refundOfId })
     if (d.type !== 'transfer' && !d.categoryId) {
       problems.push({ rowKey, message: 'Kategori seçilmedi' })
+      return
+    }
+    if (d.categorySplits && (d.categorySplits.some(x => !x.categoryId || !(x.amount > 0)) || hasDuplicateCategory(d.categorySplits))) {
+      problems.push({ rowKey, message: 'Kategori payları eksik ya da aynı kategori iki kez seçili' })
       return
     }
     if (d.needsRecipient && !d.recipientId && !d.newRecipient) {
@@ -355,6 +374,7 @@ export function buildCommit(input: CommitInput): CommitResult {
       push({
         ...txBase(d), id: txIdFromSeed(d.idSeed), type: 'income', amount: Math.abs(d.amount), amountTry: Math.abs(d.amount), date: d.date,
         isInstallment: false,
+        ...(d.categorySplits ? { categorySplits: signedSplits(d.categorySplits, Math.abs(d.amount)) } : {}),
         ...(d.date > todayStr ? { approvalStatus: 'approved' as const, approvedAt: nowIso } : {}),
       })
       return
@@ -363,10 +383,16 @@ export function buildCommit(input: CommitInput): CommitResult {
     if (d.installments) {
       const groupId = txIdFromSeed(d.idSeed)
       const count = d.installments.amounts.length
-      d.installments.amounts.forEach((amount, i) => {
+      const amounts = d.installments.amounts
+      // Satın alma düzeyindeki paylar taksitlere kuruşu kuruşuna dağıtılır
+      const rowSplits = d.categorySplits
+        ? splitsForInstallments(rescaleSplits(d.categorySplits, toMajor(amounts.reduce((a, x) => a + toMinor(x), 0))), amounts)
+        : null
+      amounts.forEach((amount, i) => {
         const date = d.installments!.dates[i]
         push({
           ...base, id: txIdFromSeed(d.idSeed, i + 1), type: 'expense', amount, amountTry: amount, date,
+          ...(rowSplits ? { categorySplits: rowSplits[i] } : {}),
           isInstallment: true, installTotal: count, installIndex: i + 1, installGroupId: groupId,
           // Taksitler onay kapısında beklemez (addInstallmentGroup ile aynı)
           approvalStatus: 'approved', approvedAt: nowIso,
@@ -377,6 +403,7 @@ export function buildCommit(input: CommitInput): CommitResult {
     if (d.installmentOf) {
       push({
         ...base, id: txIdFromSeed(d.idSeed), type: 'expense', amount: d.amount, amountTry: d.amount, date: d.date,
+        ...(d.categorySplits ? { categorySplits: signedSplits(d.categorySplits, d.amount) } : {}),
         isInstallment: true, installTotal: d.installmentOf.count, installIndex: d.installmentOf.index, installGroupId: d.installmentOf.groupId,
         approvalStatus: 'approved', approvedAt: nowIso,
       })
@@ -384,6 +411,7 @@ export function buildCommit(input: CommitInput): CommitResult {
     }
     push({
       ...base, id: txIdFromSeed(d.idSeed), type: 'expense', amount: d.amount, amountTry: d.amount, date: d.date,
+      ...(d.categorySplits ? { categorySplits: signedSplits(d.categorySplits, d.amount) } : {}),
       isInstallment: false,
       ...(d.date > todayStr ? { approvalStatus: 'approved' as const, approvedAt: nowIso } : {}),
     })

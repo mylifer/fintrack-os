@@ -185,7 +185,7 @@ export function buildHistoryCommit(input: HistoryCommitInput): HistoryCommitResu
     if (!Object.keys(patch).length) continue
     // Kategori payları tutara ve türe bağlı: sonradan bölünmüş kaydın türü,
     // tutarı ya da kategorisi buradan değişirse paylar bozulur
-    if (isSplitTx(prev) && ['type', 'amount', 'categoryId'].some(k => k in patch)) {
+    if (isSplitTx(prev) && !('categorySplits' in patch) && ['type', 'amount', 'categoryId'].some(k => k in patch)) {
       res.problems.push({ rowKey: rowOf.get(id) ?? '', message: 'Bu satırın kaydı sonradan kategorilere bölünmüş; türünü, tutarını ya da kategorisini İşlemler sayfasından değiştir' })
       continue
     }
