@@ -426,6 +426,12 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
     occBy.set(occKey(o.targetKind, o.targetId, o.month), o)
     if (o.transactionId) linked.add(o.transactionId)
   }
+  // "Öde" ile yazılan işlem sonradan silindiyse ayın "ödendi" işareti artık bir
+  // ödemeye dayanmaz: ay ödenmemiş sayılır (ödeme denetimi #2). İşlemsiz
+  // "ödendi" işareti (createTransaction: false) olduğu gibi kalır.
+  const txIds = new Set(transactions.map(t => t.id))
+  const statusOf = (o: PaymentOccurrence | null): PaymentOccurrence['status'] =>
+    o?.status === 'paid' && o.transactionId && !txIds.has(o.transactionId) ? null : o?.status ?? null
 
   const rows: PaymentRow[] = []
 
@@ -471,6 +477,7 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
 
     for (const month of monthKeys(walkFrom, to)) {
       const occ = occBy.get(occKey(target.kind, target.id, month)) ?? null
+      const status = statusOf(occ)
       const prev = shiftMonth(month, -1)
       const dueDate = dueOf(month)
       const prevDue = dueOf(prev)
@@ -505,13 +512,13 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
       let paidVia: PaymentRow['paidVia'] = null
       let transactionIds: string[] = []
 
-      if (occ?.status === 'paid') {
+      if (status === 'paid') {
         state = 'paid'
         paidVia = 'manual'
         paidAmount = occ.paidAmount ?? amount ?? 0
         paidDate = occ.paidDate ?? null
         transactionIds = occ.transactionId ? [occ.transactionId] : []
-      } else if (occ?.status === 'skipped') {
+      } else if (status === 'skipped') {
         state = 'skipped'
       } else if (detectedSum > 0) {
         paidVia = 'detected'
@@ -523,7 +530,7 @@ export function buildSchedule(input: ScheduleInput): PaymentRow[] {
         state = amount === 0 ? 'clear' : 'open'
       }
 
-      if (prior > 0 && tracked && !occ?.status && amount !== null && (state === 'open' || state === 'partial')) {
+      if (prior > 0 && tracked && !status && amount !== null && (state === 'open' || state === 'partial')) {
         const apply = Math.min(prior, Math.max(0, roundMoney(amount - paidAmount)))
         if (apply > 0) {
           prior = roundMoney(prior - apply)

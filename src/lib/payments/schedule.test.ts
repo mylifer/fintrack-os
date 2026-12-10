@@ -397,6 +397,46 @@ describe('buildSchedule — borç', () => {
   })
 })
 
+/* ── Bağlı ödeme işlemi silinince — ödeme denetimi #2 ──────────────────────
+   "Öde" ile ödenen ayın işlemi İşlemler'den silinince borcun ödenen tutarı
+   geri alınıyor ama ay "Ödendi" kalıyordu: gecikme uyarısı çıkmıyor, bir
+   taksit hiçbir aya düşmüyordu.
+──────────────────────────────────────────────────────────────────────── */
+describe('buildSchedule — bağlı işlem silinmiş (#2)', () => {
+  const paidSep = occ({
+    targetKind: 'debt', targetId: 'debt1', month: '2026-09', status: 'paid',
+    amount: 5_000, paidAmount: 5_000, paidDate: '2026-09-15', transactionId: 'p-sep',
+  })
+
+  it('işlem silinmişse ay ödenmemiş sayılır ve gecikir; plan toplamı kalan borca eşit', () => {
+    const rows = schedule({ debts: [debt({ paidAmount: 0 })], occurrences: [paidSep], from: '2026-09', to: '2027-03' })
+    expect(rows[0]).toMatchObject({ month: '2026-09', state: 'open', timing: 'overdue', remaining: 5_000, paidVia: null })
+    expect(rows.reduce((s, r) => s + r.remaining, 0)).toBe(30_000)
+  })
+
+  it('işlem duruyorsa ay ödendi kalır', () => {
+    const rows = schedule({
+      debts: [debt({ paidAmount: 5_000 })],
+      occurrences: [paidSep],
+      transactions: [tx({ id: 'p-sep', date: '2026-09-15', amount: 5_000, type: 'transfer', debtId: 'debt1' })],
+      from: '2026-09',
+    })
+    expect(rows[0]).toMatchObject({ state: 'paid', paidVia: 'manual', transactionIds: ['p-sep'] })
+  })
+
+  it('işlemsiz "ödendi" işareti olduğu gibi kalır', () => {
+    const marked = occ({ targetKind: 'debt', targetId: 'debt1', month: '2026-09', status: 'paid', paidAmount: 5_000 })
+    const [row] = schedule({ debts: [debt()], occurrences: [marked], from: '2026-09' })
+    expect(row).toMatchObject({ state: 'paid', paidVia: 'manual' })
+  })
+
+  it('kartta da silinmiş ödeme işlemi ayı açık bırakır', () => {
+    const paid = occ({ targetKind: 'card', targetId: 'card1', month: '2026-09', status: 'paid', amount: 4_000, paidAmount: 4_000, transactionId: 'gone' })
+    const [row] = schedule({ accounts: [card()], plans: [cardPlan({ amount: 4_000 })], occurrences: [paid], from: '2026-09' })
+    expect(row).toMatchObject({ state: 'open', timing: 'overdue', remaining: 4_000 })
+  })
+})
+
 describe('summarizeRows', () => {
   it('ödenen, kalan, gecikmiş ve sıradakini toplar; tutarı girilmemişi ayrı sayar', () => {
     const rows = schedule({
