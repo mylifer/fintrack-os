@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildCommit, chosenIndex, selectedOption, sourceName, withRecommended } from './commit'
+import { buildCommit, chosenIndex, commitEffect, selectedOption, sourceName, withRecommended } from './commit'
 import { txIdFromSeed, type DraftTx, type PlanRow, type RowOption } from './classify'
 import type { Transaction } from '@/types'
 
@@ -81,6 +81,31 @@ describe('borca transfer', () => {
     const res = run(new Map([[id, { id } as Transaction]]))
     expect(res.createdTxIds).toEqual([])
     expect(res.debtPayments).toEqual([])
+  })
+})
+
+describe('commitEffect: onayın karta etkisi önce/sonra farkıdır', () => {
+  const t = (id: string, p: Partial<Transaction> = {}) => ({ id, type: 'expense', amount: 100, amountTry: 100, currency: 'TRY', date: '2026-11-05', accountId: 'acc', description: 'x', isInstallment: false, createdAt: '', updatedAt: '', ...p } as Transaction)
+  const old = t('old')
+  const existing = new Map([[old.id, old]])
+
+  it('yeni kayıt sayılır, silinen düşülür', () => {
+    expect(commitEffect([{ kind: 'upsert', table: 'transactions', entity: t('new', { amount: 40 }) }], 'acc', existing)).toBe(40)
+    expect(commitEffect([{ kind: 'patchMany', table: 'transactions', ids: ['old'], patch: { deleted_at: 'x' } }], 'acc', existing)).toBe(-100)
+  })
+
+  it('var olan kaydın yeniden yazılması ya da açıklama yaması etki yapmaz', () => {
+    expect(commitEffect([{ kind: 'upsert', table: 'transactions', entity: { ...old, description: 'yeni' } as Transaction }], 'acc', existing)).toBe(0)
+    expect(commitEffect([{ kind: 'patch', table: 'transactions', id: 'old', patch: { notes: 'not' } }], 'acc', existing)).toBe(0)
+  })
+
+  it('tutar ve tarih yaması sayılır', () => {
+    expect(commitEffect([{ kind: 'patch', table: 'transactions', id: 'old', patch: { amount: 150, amountTry: 150 } }], 'acc', existing)).toBe(50)
+    expect(commitEffect([{ kind: 'patch', table: 'transactions', id: 'old', patch: { amount: -100 } }], 'acc', existing)).toBe(-200)
+    // Kesim tarihinden sonraya taşınan kayıt o günkü borçtan çıkar; öncesine çekilen girer
+    expect(commitEffect([{ kind: 'patch', table: 'transactions', id: 'old', patch: { date: '2026-12-01' } }], 'acc', existing, '2026-11-20')).toBe(-100)
+    const late = t('late', { date: '2026-12-01' })
+    expect(commitEffect([{ kind: 'patch', table: 'transactions', id: 'late', patch: { date: '2026-11-10' } }], 'acc', new Map([[late.id, late]]), '2026-11-20')).toBe(100)
   })
 })
 

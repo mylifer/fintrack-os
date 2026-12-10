@@ -3,6 +3,7 @@ import { toMajor, toMinor } from '@/lib/utils/money'
 import type { BatchOp } from '@/lib/sync/engine'
 import type { Person, Transaction } from '@/types'
 import { txIdFromSeed, type Action, type CrossWsTarget, type DraftTx, type PlanRow, type TransferMode } from './classify'
+import { simulateOps } from './diff-explain'
 
 /* ── Onaylanan kararlardan tek seferlik yazım ────────────────────────────────
    SAF: kararlar + düzenlemeler → localBatch işlemleri ve geri alma işlemleri.
@@ -459,15 +460,27 @@ function outflow(t: Transaction, accountId: string): number {
 
 /** Hesaba net etki (önizleme özeti için): + çıkış (kartta borç artışı), − giriş.
  *  `upTo` verilirse yalnız o tarihe kadarki kayıtlar sayılır (bankayla kıyasta
- *  ileri ayların taksitleri kesim tarihindeki borca girmez). */
+ *  ileri ayların taksitleri kesim tarihindeki borca girmez).
+ *  Önce/sonra farkıdır: işlemlerin dokunduğu her kaydın onaydan sonraki hali
+ *  (simulateOps — fark açıklamasıyla aynı) eksi önceki hali. Var olan kaydın
+ *  yeniden yazılması yeni kayıt sayılmaz; tutar ya da tarih yaması sayılır. */
 export function commitEffect(ops: readonly BatchOp[], accountId: string, existing: ReadonlyMap<string, Transaction>, upTo?: string): number {
-  const inRange = (t: Transaction) => !upTo || t.date <= upTo
-  let m = 0
+  const counts = (t: Transaction | undefined): t is Transaction => !!t && !t.deleted_at && (!upTo || t.date <= upTo)
+  const touched = new Set<string>()
   for (const op of ops) {
-    if (op.kind === 'upsert' && op.table === 'transactions' && inRange(op.entity as Transaction)) m += outflow(op.entity as Transaction, accountId)
-    if (op.kind === 'patchMany' && op.table === 'transactions' && op.patch.deleted_at) {
-      for (const id of op.ids) { const t = existing.get(id); if (t && inRange(t)) m -= outflow(t, accountId) }
-    }
+    if (op.table !== 'transactions') continue
+    if (op.kind === 'upsert') touched.add(op.entity.id)
+    else if (op.kind === 'patch') touched.add(op.id)
+    else op.ids.forEach(id => touched.add(id))
+  }
+  const before = [...touched].map(id => existing.get(id)).filter((t): t is Transaction => !!t)
+  const after = new Map(simulateOps(before, ops).map(t => [t.id, t]))
+  let m = 0
+  for (const id of touched) {
+    const was = existing.get(id)
+    const now = after.get(id)
+    if (counts(now)) m += outflow(now, accountId)
+    if (counts(was)) m -= outflow(was, accountId)
   }
   return toMajor(m)
 }
