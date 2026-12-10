@@ -1,6 +1,8 @@
 import type { BatchOp } from '@/lib/sync/engine'
 import type { Transaction } from '@/types'
 import { isSplitTx } from '@/lib/utils/categorySplits'
+import { baseAmount } from '@/lib/utils/fx'
+import { subMoney } from '@/lib/utils/money'
 import type { PlanRow } from './classify'
 import { buildCommit, selectedOption, type CommitInput, type CommitResult, type RowChoices, type RowEdit } from './commit'
 
@@ -22,7 +24,9 @@ import { buildCommit, selectedOption, type CommitInput, type CommitResult, type 
    Değişen satırın kaydı da baştan yazılmaz: eski kararın yazdığı kayıtla yenisi
    karşılaştırılır, yalnız FARKLI alanlar yamalanır. Kayıtta sonradan yapılan
    düzenlemeler (kategori payları, borç bağı, fiş, elle değişen tutar/tarih)
-   korunur (denetim, 10 Ara 2026). */
+   korunur (denetim, 10 Ara 2026). Borç ödemeleri de baştan değil, kayıtların
+   önce/sonra halinden yön işaretli fark olarak hesaplanır: not değişince borç
+   aynı kalır, "Girme"de eski ödeme geri alınır. */
 
 export interface CommittedBaseline {
   /** Bu ekstrenin onaylarında girilen işlemler */
@@ -75,6 +79,46 @@ function fieldPatch(was: Transaction, now: Transaction): Record<string, unknown>
   return out
 }
 
+/** Kaydın bir borca ödemesi (silinince geri alınan ödemeyle aynı tanım:
+ *  debtId'li canlı satır, TL tutarı — bkz. transactions.store setDeletedWithDebts) */
+function paymentOf(t: Transaction | undefined): { debtId: string; amount: number } | undefined {
+  if (!t || t.deleted_at || !t.debtId) return undefined
+  return { debtId: t.debtId, amount: Math.abs(baseAmount(t)) }
+}
+
+/** İşlemlerin kayıtlara uygulanmış hali (yalnız dokunulan kayıtlar) */
+function applyTxOps(existing: ReadonlyMap<string, Transaction>, ops: readonly BatchOp[]): Map<string, Transaction | undefined> {
+  const out = new Map<string, Transaction | undefined>()
+  const cur = (id: string) => (out.has(id) ? out.get(id) : existing.get(id))
+  const merge = (t: Transaction | undefined, patch: Record<string, unknown>) => {
+    if (!t) return t
+    const next = { ...t } as unknown as Record<string, unknown>
+    for (const [k, v] of Object.entries(patch)) { if (v === null || v === undefined) delete next[k]; else next[k] = v }
+    return next as unknown as Transaction
+  }
+  for (const op of ops) {
+    if (op.table !== 'transactions') continue
+    if (op.kind === 'upsert') out.set(op.entity.id, op.entity as Transaction)
+    else if (op.kind === 'patch') out.set(op.id, merge(cur(op.id), op.patch))
+    else for (const id of op.ids) out.set(id, merge(cur(id), op.patch))
+  }
+  return out
+}
+
+/** Borç ödemelerinin yön işaretli farkı: kaydın önceki ödemesi geri alınır (−),
+ *  sonraki ödemesi uygulanır (+). Aynı borca aynı tutarsa hiçbir şey yazılmaz. */
+function debtDelta(existing: ReadonlyMap<string, Transaction>, ops: readonly BatchOp[]): { debtId: string; amount: number }[] {
+  const out: { debtId: string; amount: number }[] = []
+  for (const [id, after] of applyTxOps(existing, ops)) {
+    const was = paymentOf(existing.get(id))
+    const now = paymentOf(after)
+    if (was && now && was.debtId === now.debtId && subMoney(was.amount, now.amount) === 0) continue
+    if (was) out.push({ debtId: was.debtId, amount: -was.amount })
+    if (now) out.push(now)
+  }
+  return out
+}
+
 export interface HistoryCommitResult extends CommitResult {
   /** Değişen satır sayısı */
   changed: number
@@ -93,7 +137,9 @@ export interface HistoryCommitInput extends CommitInput {
 
 /** Yalnız değişen satırları yazar. Değişen satırın bu ekstreyle girilmiş eski
  *  kaydı yeni kararla yeniden yazılır (aynı kimlik; yalnız değişen alanlar),
- *  yeni karar onu girmiyorsa silinir. */
+ *  yeni karar onu girmiyorsa silinir. `debtPayments` burada YÖN İŞARETLİ
+ *  farktır (− eski ödeme geri alınır); çağıran onu `debtPaymentPatches(…, 1)`
+ *  ile uygular. */
 export function buildHistoryCommit(input: HistoryCommitInput): HistoryCommitResult {
   const { base } = input
   const rows = changedRows(input.rows, input.choices, input.edits, base)
@@ -168,6 +214,8 @@ export function buildHistoryCommit(input: HistoryCommitInput): HistoryCommitResu
     createdTxIds: fresh,
     deletedTxIds: [...res.deletedTxIds, ...drop],
     patchedTxIds: [...res.patchedTxIds, ...rewritten],
+    // Eski kararın ödemesi zaten borçta: yalnız fark yazılır
+    debtPayments: debtDelta(input.existing, ops),
     changed: rows.length,
     unskippedKeys,
     rewrittenTxIds: [...rewritten],

@@ -290,19 +290,22 @@ export function buildCommit(input: CommitInput): CommitResult {
       problems.push({ rowKey, message: 'Açıklama boş' })
       return
     }
-    const push = (tx: Transaction) => {
-      if (input.existing.has(tx.id) || createdTxIds.includes(tx.id)) return   // kimlikten: zaten var
+    /** Yazılırsa true; kimlikten zaten varsa false (borç ödemesi de yazılmaz) */
+    const push = (tx: Transaction): boolean => {
+      if (input.existing.has(tx.id) || createdTxIds.includes(tx.id)) return false   // kimlikten: zaten var
       ops.push({ kind: 'upsert', table: 'transactions', entity: tx })
       createdTxIds.push(tx.id)
+      return true
     }
     if (d.type === 'transfer' && d.transferMode === 'debt') {
       if (!d.debtId) { problems.push({ rowKey, message: 'Ödenecek borç seçilmedi' }); return }
       const amount = Math.abs(d.amount)
-      push({
+      const wrote = push({
         id: txIdFromSeed(d.idSeed), type: 'transfer', amount, amountTry: amount, currency: 'TRY', date: d.date,
         accountId, debtId: d.debtId, description: d.description.trim(), ...transferExtras(d), isInstallment: false, createdAt: nowIso, updatedAt: nowIso,
       })
-      debtPayments.push({ debtId: d.debtId, amount })
+      // Kayıt zaten varsa ödemesi de borçta: ikinci kez ödenmez
+      if (wrote) debtPayments.push({ debtId: d.debtId, amount })
       return
     }
     if (d.type === 'transfer' && d.transferMode === 'workspace') {
@@ -330,8 +333,7 @@ export function buildCommit(input: CommitInput): CommitResult {
       if (t.payDebt && t.debtId) {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { icon: _icon, ...fields } = incoming
-        push({ ...fields, id: txIdFromSeed(d.idSeed, 'ws-debt'), type: 'transfer', debtId: t.debtId })
-        debtPayments.push({ debtId: t.debtId, amount })
+        if (push({ ...fields, id: txIdFromSeed(d.idSeed, 'ws-debt'), type: 'transfer', debtId: t.debtId })) debtPayments.push({ debtId: t.debtId, amount })
       }
       return
     }

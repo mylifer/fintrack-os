@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { buildCommit, chosenIndex, selectedOption, sourceName, withRecommended } from './commit'
-import type { DraftTx, PlanRow, RowOption } from './classify'
+import { txIdFromSeed, type DraftTx, type PlanRow, type RowOption } from './classify'
+import type { Transaction } from '@/types'
 
 const draft: DraftTx = {
   type: 'expense', amount: 100, date: '2026-10-21', description: 'ATM', merchant: 'ATM',
@@ -59,6 +60,27 @@ describe('önerilen kararlar baştan uygulanır', () => {
     expect(withRecommended([row([create, skip])], {}).auto.size).toBe(0)
     expect(withRecommended([{ ...row([create]), recommended: -1 }], {}).auto.size).toBe(0)
     expect(withRecommended([{ ...row([create]), recommended: 0, status: 'new' } as PlanRow], {}).auto.size).toBe(0)
+  })
+})
+
+describe('borca transfer', () => {
+  const transfer: RowOption = { key: 'm-transfer', label: 'Transfer', actions: [{ type: 'create', draft: { ...draft, type: 'transfer', description: 'Borç', manual: true, transferMode: 'account' } }] }
+  const run = (existing: Map<string, Transaction>) => buildCommit({
+    rows: [row([transfer])], choices: { l0: 'm-transfer' }, edits: { l0: { transferMode: 'debt', debtId: 'debt-1' } },
+    accountId: 'acc', existing, people: [], nowIso: '2026-11-03T00:00:00Z', todayStr: '2026-11-03', newId: () => 'p',
+  })
+
+  it('kayıt yazılınca borç ödemesi bir kez eklenir', () => {
+    const res = run(new Map())
+    expect(res.createdTxIds).toEqual([txIdFromSeed('seed-1')])
+    expect(res.debtPayments).toEqual([{ debtId: 'debt-1', amount: 100 }])
+  })
+
+  it('kayıt kimliğinden zaten varsa (aynı satır yeniden onaylandı) borç ikinci kez ödenmez', () => {
+    const id = txIdFromSeed('seed-1')
+    const res = run(new Map([[id, { id } as Transaction]]))
+    expect(res.createdTxIds).toEqual([])
+    expect(res.debtPayments).toEqual([])
   })
 })
 

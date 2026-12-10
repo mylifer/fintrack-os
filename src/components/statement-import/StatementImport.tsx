@@ -518,6 +518,9 @@ export function StatementImport() {
       const cal = applyCalendar ? calendarFor(statement, accountId) : null
       // Borç ödemeleri (bu alandaki ya da başka alandaki borç): yamalar kayıtlarla
       // aynı işlemde yazılır; geri alma borcun ÖNCEKİ değerlerini geri koyar.
+      // Yüklenmiş ekstrede (buildHistoryCommit) liste YÖN İŞARETLİ farktır:
+      // eski kararın ödemesi eksiyle geri alınır, yenisi artıyla uygulanır;
+      // değişmeyen ödeme listede yoktur (borç ikinci kez ödenmez).
       const debtOps: BatchOp[] = []
       const debtUndo: BatchOp[] = []
       const debtPatches = await debtPaymentPatches(res.debtPayments, 1)
