@@ -17,6 +17,8 @@ import { getFundTaxConfig } from './settings.store'
 import { fundTaxRate, taxOnGain } from '@/lib/utils/fund-tax'
 import { isTefasAsset, tefasCode, tefasCodesIn } from '@/lib/tefas'
 import { avgCostAt } from '@/lib/utils/investment-returns'
+import { findNewOversell } from '@/lib/utils/sell-limit'
+import { formatDate } from '@/lib/utils/date'
 import { applyTurkishGold, fetchTurkishGoldClient } from '@/lib/turkish-gold'
 import { readSharedPrices, writeSharedPrices } from '@/lib/price-snapshot'
 import { isMarketAsset, marketKind, marketSymbol, marketAssetsIn, MARKET_KIND_META } from '@/lib/market'
@@ -296,6 +298,25 @@ async function cleanSellLinkedTxs(investTx: InvestmentTransaction): Promise<void
   for (const id of ids) await txStore.remove(id, { undoable: false })
 }
 
+/** Değişiklik (ekleme/düzenleme/silme) bir satışı o gün elde olandan fazla
+ *  hâle getiriyorsa HİÇBİR şey yazılmadan durur (denetim #3). Geriye tarihli
+ *  satış, alımı azaltma ya da silme sonraki satışları eksiye düşüremez. */
+function assertNoNewOversell(
+  before: InvestmentTransaction[],
+  after: InvestmentTransaction[],
+  assets: InvestmentAsset[],
+  changedId: string,
+): void {
+  const p = findNewOversell(before, after, assets)
+  if (!p) return
+  const label = assetLabel(p.sale.asset)
+  const day = formatDate(p.sale.date.slice(0, 10), 'd MMMM yyyy')
+  if (p.sale.id === changedId) {
+    throw new Error(`${day} tarihinde elde ${fmtQty(p.held)} ${label} vardı; daha fazlasını satamazsın.`)
+  }
+  throw new Error(`Bu değişiklikle ${day} tarihli ${fmtQty(p.sale.quantity)} ${label} satışı, o gün elde olandan (${fmtQty(p.held)}) fazla olur. Önce o satışı düzelt ya da sil.`)
+}
+
 /* ── Portfolio calculation ───────────────────────────────────────── */
 
 export function computeHoldings(
@@ -468,6 +489,7 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
     let taxLinkedTransactionId: string | undefined
     const total = tx.quantity * tx.pricePerUnit
     assertLedgerRate(tx.type === 'buy' ? tx.sourceAccountId : tx.targetAccountId)
+    assertNoNewOversell(get().transactions, [...get().transactions, tx], [tx.asset], tx.id)
 
     if (tx.type === 'buy' && tx.sourceAccountId) {
       linkedTransactionId = await createLinkedTx(
@@ -504,6 +526,9 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
     // Eski bağlı satırlar silinmeden ÖNCE: yeni satırlar yazılamayacaksa hiç başlama
     const planned = { ...oldTx, ...patch }
     assertLedgerRate(planned.type === 'buy' ? planned.sourceAccountId : planned.targetAccountId)
+    assertNoNewOversell(
+      get().transactions, get().transactions.map(t => t.id === id ? planned : t), [oldTx.asset, planned.asset], id,
+    )
 
     await cleanLinkedTxs(oldTx)
     await cleanSellLinkedTxs(oldTx)
@@ -539,6 +564,8 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
 
   removeTransaction: async (id) => {
     const tx = get().transactions.find(t => t.id === id)
+    // Alım silinince sonraki satışlar elde olmayan miktarı satmış görünmesin
+    if (tx) assertNoNewOversell(get().transactions, get().transactions.filter(t => t.id !== id), [tx.asset], id)
 
     if (tx?.type === 'buy' && tx.sourceAccountId) {
       await cleanLinkedTxs(tx)
