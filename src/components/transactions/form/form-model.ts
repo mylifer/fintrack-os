@@ -199,6 +199,8 @@ export interface Suggestion {
 // ── Turkish amount formatter ──────────────────────────────────────────────────
 // amountStr stores raw digits + optional single comma (e.g. "1250,50")
 // Display adds dots as thousands separators (e.g. "1.250,50")
+// İstisna: kısa nokta-ondalık ("12.5") CurrencyInput'taki gibi olduğu gibi
+// kalır (bkz. toRawAmountInput); parseCurrencyInput onu 12,5 okur.
 
 // Sayıyı amountStr'nin raw biçimine çevirir (500.5 → "500,5") — taksit
 // düzenleyicisinin input değerleri de ana tutar alanıyla aynı biçimi kullanır.

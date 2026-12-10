@@ -1,6 +1,6 @@
 'use client'
 
-import { parseCurrencyInput, getCurrencySymbol, formatCurrency } from '@/lib/utils/currency'
+import { parseCurrencyInput, getCurrencySymbol, formatCurrency, toRawAmountInput } from '@/lib/utils/currency'
 import { splitInstallments, sumMoney } from '@/lib/utils/money'
 import { rebalanceInstallmentsBelow } from '@/lib/utils/installments'
 import { today } from '@/lib/utils/date'
@@ -76,9 +76,7 @@ export function InstallmentEditor({
                     inputMode="decimal"
                     value={val}
                     onChange={e => {
-                      let raw = e.target.value.replace(/[^0-9,]/g, '')
-                      const fc = raw.indexOf(',')
-                      if (fc !== -1) raw = raw.slice(0, fc + 1) + raw.slice(fc + 1).replace(/,/g, '')
+                      const raw = toRawAmountInput(e.target.value)
                       // Düzenlenen taksit ve üstündekiler aynen kalır;
                       // toplamdan kalan alttaki taksitlere eşit bölünür.
                       const balanced = rebalanceInstallmentsBelow(
