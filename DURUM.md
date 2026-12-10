@@ -19,6 +19,15 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Ekstre satırında çoklu kategori (10 Ara 2026)** — Ekstre önizlemesindeki
+satır penceresinde (RowModal) kategori yanında "Böl": İşlem Ekle'deki
+`CategorySplitField` ile aynı. Paylar `RowEdit.categorySplits` (büyüklük) olarak
+taslakta durur (taslağın `data` JSON'una isteğe bağlı alan; eski sürümler
+yok sayar, iOS taslağı okumuyor). Kayıtta `buildCommit` payları kaydın tutarına
+ölçekler, iadede eksi işaret verir, taksitli alımda `splitsForInstallments` ile
+dağıtır; kategori en büyük pay. Toplu kategori seçimi ve tür değişimi bölmeyi
+kaldırır. Test: `e2e/statement-row-split.spec.ts`.
+
 **Sistem geneli hata taraması (10 Ara 2026)** — Altı alan (para, ekstre,
 veri/eşitleme, ödemeler, yatırım/kur, arayüz/formlar) ayrı ayrı tarandı; tüm
 bulgular `audit/bug-audit-2026-12-10.md`'de. Düzeltilenlerin özeti:
@@ -587,6 +596,24 @@ geçer, kesin nedenler gizlenmez). Tercih cihazda: localStorage
 içgörü sütunu ve widget'lar (#108 – #110).
 
 ### Yarım kalan / bekleyen
+
+- **Kullanıcıya hatırlatılacaklar (10 Ara 2026, "iş sonrası hatırlat" dedi):**
+  1. Supabase panelinde Authentication → "Secure password change" açılacak
+     (kullanıcı yapacak).
+  2. iOS sohbetine taşınacak 12 madde (hata taramasının web düzeltmeleri):
+     taksitli iade grup toplamı; "12.50" tutar yazımı; transferde aynı hesap
+     engeli; tekrarlayanın sıradaki tarihi (başlangıç değişince / duraklatıp
+     açınca); borç ödemelerinin en eski aydan dağıtılması ve silinen ödemenin
+     ayı ödenmemiş; kesim günü değişince geçmiş ekstre tarihleri korunur (kart
+     eklenmeden önceki döngüler hariç); net varlıkta borç ödemesi çıkış ve
+     fiyatsız/kursuz varlık hariç; altın önbelleği ortak fiyat kaydına
+     yazılmaz (`PricesService.swift`); eski damgalı yazma reddinde bulut
+     sürümü cihaza yazılır; borç ödemesi ve hesap silme tek yazma; iç içe
+     bütçe bir kez; yatırım satışında kuruşla K/Z ve satış günündeki miktar
+     sınırı. Ayrıca ekstre satırında çoklu kategori (iOS'ta ekstre akışı varsa).
+  3. ~200 arayüz metni "siz" dilinde; "sen"e çevrilecek (liste:
+     `audit/` raporundaki arayüz bölümü).
+  4. TEFAS/Yahoo fiyat önbelleği (#12) ertelendi.
 
 - **TestFlight konusu:** kullanıcı "sonra geleceğiz" dedi. iOS uygulaması bu
   depoda değil (bkz. `docs/ios-native-plan.md`).
