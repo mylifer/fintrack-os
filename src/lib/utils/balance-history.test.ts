@@ -110,6 +110,21 @@ describe('buildBalanceHistory — backward daily walk', () => {
     expect(h.events.map(e => e.name)).toEqual(['İşlem', 'Gram Altın alımı'])  // transfer olay üretmez
   })
 
+  it('debt payment (transfer without a target) is undone like an outflow', () => {
+    // Denetim senaryosu: ödemeden önceki günlerde bakiye 10.000'di, bugün 9.000.
+    const earlier = tx({ type: 'income', amount: 500, date: '2026-07-01', description: 'Faiz' })
+    const pay = tx({ type: 'transfer', amount: 1000, date: '2026-07-05', debtId: 'd1', description: 'Kredi ödemesi' })
+    for (const mode of ['total', 'cash'] as const) {
+      const h = buildBalanceHistory({ accounts: [account()], transactions: [earlier, pay], mode, todayStr: TODAY, endBalance: 9000 })
+      expect(h.points).toEqual([
+        { date: '2026-07-01', balance: 10000 },  // ödemeden önce: 9.000 değil
+        { date: '2026-07-05', balance: 9000 },
+        { date: TODAY,        balance: 9000 },
+      ])
+      expect(h.events[1]).toEqual({ date: '2026-07-05', name: 'Kredi ödemesi', type: 'expense', amountTry: 1000 })
+    }
+  })
+
   it('cash mode: boundary transfer counts, card expense and non-TEFAS buys stay out', () => {
     const accounts = [account(), account({ id: 'cc-1', type: 'credit_card', balance: -3000 })]
     const h = buildBalanceHistory({

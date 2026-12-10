@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 9 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 10 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -18,6 +18,32 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 ## 2. Nerede kaldık
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
+
+**Sistem geneli hata taraması (10 Ara 2026)** — Altı alan (para, ekstre,
+veri/eşitleme, ödemeler, yatırım/kur, arayüz/formlar) ayrı ayrı tarandı; tüm
+bulgular `audit/bug-audit-2026-12-10.md`'de. Düzeltilenlerin özeti:
+- Formlar: "12.50" gibi noktalı tutar, eksi taksit grubu, transferde aynı hesap
+  engeli, taksitli alımda iade sınırı grup toplamı (`refund-target.ts`).
+- Ödemeler: tekrarlayanın başlangıcı değişince/duraklatılıp açılınca sıradaki
+  tarih, silinen ödeme işlemi ayı ödenmemiş yapar, borç ödemeleri en eski aydan
+  dağıtılır, kesim günü değişince geçmiş ekstre tarihleri dondurulur.
+- Ekstre: vadesiz dökümde gider yazılan iadeler için yeni onarım; geçmiş
+  düzenleme yalnız değişen alanları yazar.
+- Veri: `/reset-password` yalnız e-posta bağlantısıyla açılır (15 dk çerez);
+  sunucunun sessizce reddettiği eski yazma yerele geri yazılır; geri yükleme önce
+  buluta, paylaşılan alanlara dokunmaz (`backup-restore.ts`); borç ödemesi ve
+  hesap silme tek yazmada.
+- Net varlık/tahmin: borç ödemesi (hedefsiz transfer) net varlıkta çıkış,
+  süren dönem kıyası geçen gün sayısına kırpılır, iç içe bütçe bir kez sayılır.
+- Yatırım: fiyatı/kuru gelmeyen varlık 0 ya da 1:1 sayılmaz, "hariç" notu
+  çıkar (`last-prices.ts`); satış sınırı satış günündeki miktar; alım değişince
+  sonraki satışların kâr/zarar satırları yeniden hesaplanır (yeni onarım:
+  "Yatırım Satışlarının Kâr/Zarar Satırlarını Onar"); eski altın fiyatı ortak
+  fiyat kaydına yazılmaz.
+- Açık kalanlar: ~200 arayüz metninde "siz" dili (ayrı iş), TEFAS/Yahoo
+  önbelleği (#12, ertelendi), Supabase panelinde "Secure password change"
+  ayarı (kullanıcı açacak). iOS'a taşınacak maddeler kullanıcıya liste olarak
+  verildi.
 
 **iOS çökmesi: Bütçe → Yemek → geri (9 Ara 2026)** — Kök neden: tab kök
 sayfalarında **büyük başlık**. İç sayfadan (küçük başlık) geri dönünce iOS 26

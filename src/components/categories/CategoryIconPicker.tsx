@@ -158,7 +158,7 @@ export function CategoryIconPicker({ icon, color, onChange }: Props) {
           </div>
 
           {/* Icon grid — all icons, scrollable */}
-          <div className="overflow-y-auto" style={{ maxHeight: 272 }}>
+          <div className="overflow-y-auto overflow-x-hidden" style={{ maxHeight: 272 }}>
             <div className="p-2 flex flex-wrap gap-1">
               {visibleIcons.map(name => (
                 <IconButton

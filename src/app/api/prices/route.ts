@@ -212,6 +212,8 @@ export async function GET(request: Request) {
       prevBilezikGramTry,
       updatedAt: Date.now(),
     },
-    { headers: { 'Cache-Control': 'no-store' } },
+    // Altının kaynağı: istemci eski Kapalıçarşı önbelleğini yalnız spot
+    // türetildiyse uygular (lib/turkish-gold.ts pickTurkishGold, denetim #6)
+    { headers: { 'Cache-Control': 'no-store', 'X-Gold-Source': tr?.gram ? 'kapalicarsi' : 'spot' } },
   )
 }

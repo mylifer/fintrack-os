@@ -7,7 +7,7 @@ import {
   useAccountStore, useRecurringStore, useTransactionStore, useDebtStore, usePaymentsStore, useWorkspaceStore,
 } from '@/store'
 import { isCommitted, useStatementDraftsStore } from '@/store/statement-drafts.store'
-import { assignCardPayments, buildSchedule, buildTargets, monthOf } from '@/lib/payments/schedule'
+import { assignCardPayments, buildTargets, countPaymentAlerts } from '@/lib/payments/schedule'
 import { today } from '@/lib/utils/date'
 import type { NavItem } from './nav'
 
@@ -33,27 +33,20 @@ export function useNavBadges(): NavBadgeCounts {
   const draftCount = useStatementDraftsStore(s => s.drafts.filter(d => !isCommitted(d) && (!activeWorkspace || rowInWorkspace(d, activeWorkspace))).length)
   useEffect(() => { useStatementDraftsStore.getState().load() }, [])
 
-  // Ödeme Takibi rozeti: gecikmiş ya da son günü bugün olan kart/borç ödemesi.
-  // Sayfadaki "Gecikmiş" ile aynı kaynak (buildSchedule), takip başlangıcından
-  // bugünün ayına kadar.
+  // Ödeme Takibi rozeti: gecikmiş ya da son günü bugün olan kart/borç ödemesi
+  // (countPaymentAlerts — sayfadaki "Gecikmiş" ile aynı kaynak, gelecek aya kadar).
   const paymentPlans       = usePaymentsStore(s => s.plans)
   const paymentOccurrences = usePaymentsStore(s => s.occurrences)
-  const paymentAlertCount  = useMemo(() => {
-    const todayStr = today()
-    const current = monthOf(todayStr)
-    const targets = buildTargets({ accounts, debts, plans: paymentPlans })
-    if (targets.length === 0) return 0
-    const from = targets.reduce((m, t) => (t.startMonth < m ? t.startMonth : m), current)
+  const paymentAlertCount  = useMemo(() => countPaymentAlerts({
+    targets: buildTargets({ accounts, debts, plans: paymentPlans }),
+    occurrences: paymentOccurrences,
+    transactions,
+    todayStr: today(),
     // cardPayments TÜM hesaplardan (arşivli kartlar dahil) — bildirim merkezi ve
     // sayfayla aynı eşleme. Verilmezse "tek aktif kart" kuralı arşivli kartın
     // adını taşıyan ödemeyi aktif karta yazıp rozeti sayfadan ayırabiliyordu.
-    return buildSchedule({
-      targets, occurrences: paymentOccurrences, transactions, from, to: current, todayStr,
-      cardPayments: assignCardPayments(allAccounts, transactions),
-    })
-      .filter(r => r.timing === 'overdue' || r.timing === 'today')
-      .length
-  }, [accounts, allAccounts, debts, paymentPlans, paymentOccurrences, transactions])
+    cardPayments: assignCardPayments(allAccounts, transactions),
+  }), [accounts, allAccounts, debts, paymentPlans, paymentOccurrences, transactions])
 
   return { dueCount, paymentAlertCount, draftCount }
 }

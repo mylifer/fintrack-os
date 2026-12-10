@@ -55,3 +55,39 @@ describe('planUndo', () => {
     expect([...undoneBatches([e({ undoOf: 'b0' }), e({})])]).toEqual(['b0'])
   })
 })
+
+describe('planUndo — borca bağlı işlem (veri denetimi #5)', () => {
+  it('borç yaması aynı grupta değilse (eski kayıt) geri alınmaz, elle kontrol istenir', () => {
+    const plan = planUndo(
+      [e({ entity: 'transactions', entityId: 't1', action: 'create', label: 'Kredi ödemesi', rowUpdatedAt: 'u1' })],
+      cur({ 'transactions:t1': { id: 't1', debtId: 'd1', updatedAt: 'u1' } }), AT,
+    )
+    expect(plan.ops).toEqual([])
+    expect(plan.blocked).toMatch(/Elle kontrol et/)
+    expect(plan.blocked).toMatch(/Kredi ödemesi/)
+  })
+  it('borç değişikliği aynı gruptaysa işlem ve borç birlikte geri alınır', () => {
+    const plan = planUndo([
+      e({ entity: 'transactions', entityId: 't1', action: 'create', label: 'Kredi ödemesi', rowUpdatedAt: 'u1' }),
+      e({ entity: 'debts', entityId: 'd1', action: 'update', changes: { paidAmount: [0, 200] }, rowUpdatedAt: 'v1' }),
+    ], cur({
+      'transactions:t1': { id: 't1', debtId: 'd1', updatedAt: 'u1' },
+      'debts:d1': { id: 'd1', paidAmount: 200, updatedAt: 'v1' },
+    }), AT)
+    expect(plan.blocked).toBeNull()
+    expect(plan.ops).toEqual([
+      { table: 'transactions', id: 't1', patch: { deleted_at: AT } },
+      { table: 'debts', id: 'd1', patch: { paidAmount: 0 } },
+    ])
+  })
+  it('borcu değiştirilmiş düzenleme: eski ya da yeni borç grupta yoksa engellenir', () => {
+    const plan = planUndo([
+      e({ entity: 'transactions', entityId: 't1', changes: { debtId: ['d0', 'd1'] }, rowUpdatedAt: 'u1' }),
+      e({ entity: 'debts', entityId: 'd1', changes: { paidAmount: [0, 200] }, rowUpdatedAt: 'v1' }),
+    ], cur({
+      'transactions:t1': { id: 't1', debtId: 'd1', updatedAt: 'u1' },
+      'debts:d1': { id: 'd1', paidAmount: 200, updatedAt: 'v1' },
+    }), AT)
+    expect(plan.blocked).not.toBeNull()
+  })
+})

@@ -12,6 +12,8 @@ import { today } from '@/lib/utils/date'
 import { cn } from '@/lib/utils'
 import { dedupeTags } from '@/lib/utils/tags'
 import { rescaleSplits } from '@/lib/utils/categorySplits'
+import { toMinor } from '@/lib/utils/money'
+import { refundTarget } from '@/lib/utils/refund-target'
 import { X } from 'lucide-react'
 import type { Transaction } from '@/types'
 
@@ -48,17 +50,15 @@ export function RefundModal() {
   const [loading, setLoading]   = useState(false)
   const [error, setError]       = useState('')
 
-  const originalAmount = original ? Math.abs(original.amount) : 0
-
   if (!original) return null
 
-  // Cumulative-refund guard (S4): sum prior refunds against THIS original so
-  // the total can never exceed the original spend (which would net to phantom
-  // income). "Full" refunds only what's still refundable.
-  const alreadyRefunded = transactions
-    .filter(t => t.refundOfId === original.id)
-    .reduce((s, t) => s + Math.abs(t.amount), 0)
-  const remaining = Math.max(0, Math.round((originalAmount - alreadyRefunded) * 100) / 100)
+  // Cumulative-refund guard (S4): prior refunds are summed against the purchase
+  // so the total can never exceed the original spend (which would net to
+  // phantom income). "Full" refunds only what's still refundable.
+  // Taksitli alımda hepsi grup düzeyindedir: toplam, sınır ve bağ (1. taksit)
+  // — banka iadeyi tek seferde yapar (bkz. refundTarget).
+  const target = refundTarget(original, transactions)
+  const { anchor, total: originalAmount, remaining } = target
   const refundAmount = mode === 'full' ? remaining : parseCurrencyInput(amountStr)
 
   function validate(): boolean {
@@ -71,7 +71,7 @@ export function RefundModal() {
         setError('Geçerli bir tutar girin')
         return false
       }
-      if (refundAmount > remaining) {
+      if (toMinor(refundAmount) > toMinor(remaining)) {
         setError('İade tutarı kalan iade edilebilir tutarı aşamaz')
         return false
       }
@@ -85,28 +85,29 @@ export function RefundModal() {
     setLoading(true)
     try {
       const now = new Date().toISOString()
-      const tags = dedupeTags([...(original.tags ?? []), REFUND_TAG])
+      const tags = dedupeTags([...(anchor.tags ?? []), REFUND_TAG])
 
       await addTx({
         id:             crypto.randomUUID(),
         type:           'expense',
         amount:         -Math.abs(refundAmount),   // negative expense → nets the original spend
-        currency:       original.currency,
+        currency:       anchor.currency,
         date:           dateStr || today(),        // user-chosen refund date (period control, S4)
-        accountId:      original.accountId,
-        categoryId:     original.categoryId,
+        accountId:      anchor.accountId,
+        categoryId:     anchor.categoryId,
         // Bölünmüş işlemin iadesi payları ORANTILI geri alır — yalnız ana kategori
         // düşülünce ana kategori eksiye iniyor, diğer paylar şişik kalıyordu.
         // Paylar tutarla aynı işareti taşır; store değişmezi yeniden doğrular.
-        ...(original.categorySplits && original.categorySplits.length > 1
-          ? { categorySplits: rescaleSplits(original.categorySplits, -Math.abs(refundAmount)) }
+        // Taksitli alımda paylar grubun toplamından gelir.
+        ...(target.splits
+          ? { categorySplits: rescaleSplits(target.splits, -Math.abs(refundAmount)) }
           : {}),
-        merchant:       original.merchant,
-        description:    `[İade] ${original.description}`,
-        refundOfId:     original.id,               // link → original (cumulative guard, S4)
+        merchant:       anchor.merchant,
+        description:    `[İade] ${anchor.description}`,
+        refundOfId:     anchor.id,                 // link → purchase / 1. taksit (cumulative guard, S4)
         tags,
-        familyMemberId: original.familyMemberId ?? null,
-        recipientId:    original.recipientId ?? null,
+        familyMemberId: anchor.familyMemberId ?? null,
+        recipientId:    anchor.recipientId ?? null,
         isInstallment:  false,
         createdAt:      now,
         updatedAt:      now,
@@ -137,8 +138,13 @@ export function RefundModal() {
             </button>
           </div>
           <p className="text-sm text-muted-foreground truncate">
-            {original.description} · {formatCurrency(originalAmount, original.currency)}
+            {anchor.description} · {formatCurrency(originalAmount, anchor.currency)}
           </p>
+          {target.installments > 1 && (
+            <p className="text-xs text-muted-foreground">
+              {target.installments} taksitli alımın toplamı. Banka iadeyi tek seferde yapar; iade 1. taksite bağlanır.
+            </p>
+          )}
         </DialogHeader>
 
         {/* Body */}
@@ -171,21 +177,21 @@ export function RefundModal() {
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium">İade Tutarı</label>
               <CurrencyInput
-                currency={original.currency}
+                currency={anchor.currency}
                 value={amountStr}
                 onChange={v => { setAmountStr(v); if (error) setError('') }}
                 error={error || undefined}
                 autoFocus
               />
               <p className="text-xs text-muted-foreground">
-                Kalan iade edilebilir: {formatCurrency(remaining, original.currency)}
+                Kalan iade edilebilir: {formatCurrency(remaining, anchor.currency)}
               </p>
             </div>
           ) : (
             <div className="rounded-lg border border-dashed p-4 flex items-baseline justify-between">
               <span className="text-sm text-muted-foreground">İade Tutarı</span>
               <span className="text-xl font-bold tabular-nums text-green-600">
-                +{formatCurrency(remaining, original.currency)}
+                +{formatCurrency(remaining, anchor.currency)}
               </span>
             </div>
           )}

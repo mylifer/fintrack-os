@@ -18,7 +18,7 @@ export interface KpiCompare {
 
 /* ── KPI Cards ─────────────────────────────────────────────────────── */
 export function KpiCards({
-  isLoading, filteredTxs, kpi, incomeTotal, netTotal, rateTotal, includeInvestmentIncome, fundPeriodNet, compare,
+  isLoading, filteredTxs, kpi, incomeTotal, netTotal, rateTotal, includeInvestmentIncome, fundPeriodNet, fundGain, compare,
 }: {
   isLoading: boolean
   filteredTxs: Transaction[]
@@ -28,6 +28,8 @@ export function KpiCards({
   rateTotal: number
   includeInvestmentIncome: boolean
   fundPeriodNet: number
+  /** Gelire gerçekten eklenen fon getirisi (satış kârına karşılık negatif olabilir) */
+  fundGain: number
   /** Karşılaştırma dönemine göre nominal ve enflasyondan arındırılmış değişim */
   compare?: KpiCompare | null
 }) {
@@ -54,8 +56,10 @@ export function KpiCards({
               const n = filteredTxs.filter(t => t.type === 'income' && !isPrincipalMoveTx(t)).length
               // Anahtar açık + pozitif getiri → gelire DAHİL (dashboard ile aynı).
               // Negatif dönem getirisi eklenmez; yalnız bilgi olarak gösterilir.
-              if (includeInvestmentIncome && fundPeriodNet > 0.005)
-                return `${n} işlem · +${formatCompact(fundPeriodNet)} fon getirisi dahil`
+              if (includeInvestmentIncome && fundGain > 0.005)
+                return `${n} işlem · +${formatCompact(fundGain)} fon getirisi dahil`
+              if (includeInvestmentIncome && fundGain < -0.005)
+                return `${n} işlem · −${formatCompact(Math.abs(fundGain))} fon değişimi dahil (satış kârına karşılık)`
               if (includeInvestmentIncome && fundPeriodNet < -0.005)
                 return `${n} işlem · −${formatCompact(Math.abs(fundPeriodNet))} fon değişimi (eklenmedi)`
               return `${n} işlem`

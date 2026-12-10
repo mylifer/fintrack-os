@@ -270,7 +270,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
           </div>
         )}
 
-        <div className="max-h-[min(62vh,620px)] overflow-y-auto px-6 py-5 flex flex-col gap-4">
+        <div className="max-h-[min(62vh,620px)] overflow-y-auto overflow-x-hidden px-6 py-5 flex flex-col gap-4">
           {!draft && row.status !== 'exists' && (
             <div className="rounded-xl border border-dashed px-3.5 py-3 text-sm text-muted-foreground">
               {selOpt ? 'Bu karar kayıt girmiyor.' : 'Bu satırın nasıl girileceğini seç:'} Yukarıdan bir tür seçebilir ya da aşağıdaki Ek bilgi bölümünden kararı değiştirebilirsin.

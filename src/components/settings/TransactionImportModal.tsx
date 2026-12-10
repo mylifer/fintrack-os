@@ -429,7 +429,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
           )}
 
           {showErrors && rowErrors.length > 0 && (
-            <div className="flex flex-col gap-1 max-h-32 overflow-y-auto rounded-xl border border-destructive/20 bg-destructive/5 p-3">
+            <div className="flex flex-col gap-1 max-h-32 overflow-y-auto overflow-x-hidden rounded-xl border border-destructive/20 bg-destructive/5 p-3">
               {rowErrors.map(e => (
                 <div key={e.row} className="text-xs text-muted-foreground leading-relaxed">
                   <span className="font-semibold text-foreground">Satır {e.row}:</span> {e.message}

@@ -11,7 +11,9 @@ import type { Account, Transaction } from '@/types'
    denetim öncesi bu dosyanın hiç testi yoktu.
 
    Dexie/sync/diğer store'lar mock'lanır; test store'un KARARINI doğrular:
-   hangi işlemler için revertPayment çağrılıyor.
+   hangi işlemlerin borç ödemesi geri alınıyor. Geri alma yamaları
+   (debtPaymentPatches, −1) hesap silme ile AYNI atomik blokta yazılır
+   (veri denetimi #7) — revertPayment ile ayrı yazma yapılmaz.
 ──────────────────────────────────────────────────────────────────────── */
 
 // Dexie'deki HAM tablo — tombstone'lu satırlar da burada durur (silinmez).
@@ -36,10 +38,10 @@ vi.mock('@/lib/sync/engine', () => ({
   reconcilingPull: async () => [],
 }))
 
-// revertPayment çağrılarını kaydet — testin asıl gözlemi bu.
+// revertPayment ayrı yazmadır; artık HİÇ çağrılmamalı.
 const revertCalls: { debtId: string; amount: number }[] = []
-// Başka alandaki borç (karşı bacak) için yamalar Dexie'den hesaplanır — mock
-// yalnız çağrıyı kaydeder ve sabit bir yama döndürür.
+// Borç yamaları (−1) yazılmadan hesaplanır — mock yalnız çağrıyı kaydeder ve
+// sabit bir yama döndürür. Testin asıl gözlemi bu.
 const crossDebtCalls: { changes: { debtId: string; amount: number }[]; sign: number }[] = []
 vi.mock('./debts.store', () => ({
   useDebtStore: {
@@ -92,6 +94,7 @@ beforeEach(() => {
   dexieTransactions = []
   batches.length = 0
   revertCalls.length = 0
+  crossDebtCalls.length = 0
   storeTransactions.transactions = []
   useAccountStore.setState({ accounts: [], loading: false, ready: true })
 })
@@ -189,7 +192,12 @@ describe('remove — kaskad', () => {
 
     await useAccountStore.getState().remove('a')
 
-    expect(revertCalls).toEqual([{ debtId: 'd1', amount: 3_000 }])
+    expect(reverted()).toEqual([{ debtId: 'd1', amount: 3_000 }])
+    expect(revertCalls).toHaveLength(0)
+    // Borç yaması hesap silmeyle aynı atomik blokta (veri denetimi #7)
+    expect(batches).toHaveLength(1)
+    const ops = batches[0] as { table: string; id?: string }[]
+    expect(ops.map(o => o.table)).toEqual(['transactions', 'accounts', 'debts'])
   })
 
   it('borca bağlı OLMAYAN işlemler için revertPayment çağırmaz', async () => {
@@ -197,7 +205,7 @@ describe('remove — kaskad', () => {
     dexieTransactions = [tx({ id: 't1', type: 'expense', amount: 100, accountId: 'a' })]
 
     await useAccountStore.getState().remove('a')
-    expect(revertCalls).toHaveLength(0)
+    expect(reverted()).toHaveLength(0)
   })
 
   it('hesabı store\'dan ve işlemlerini işlem store\'undan düşürür', async () => {
@@ -239,7 +247,7 @@ describe('tombstone\'lu borç ödemesi — düzeltilen hata #4', () => {
 
     await useAccountStore.getState().remove('a')
 
-    expect(revertCalls).toHaveLength(0)
+    expect(reverted()).toHaveLength(0)
   })
 
   it('canlı + silinmiş ödeme birlikteyken YALNIZCA canlı olan geri alınır', async () => {
@@ -252,7 +260,7 @@ describe('tombstone\'lu borç ödemesi — düzeltilen hata #4', () => {
     await useAccountStore.getState().remove('a')
 
     // Düzeltme öncesi 7.000 geri alınıyordu (3.000 fazla) ve kalan borç şişiyordu.
-    expect(revertCalls).toEqual([{ debtId: 'd1', amount: 4_000 }])
+    expect(reverted()).toEqual([{ debtId: 'd1', amount: 4_000 }])
   })
 
   it('tombstone\'lu satır tombstone patch\'ine de dahil edilmez', async () => {
@@ -268,3 +276,5 @@ describe('tombstone\'lu borç ödemesi — düzeltilen hata #4', () => {
     expect(ops[0].ids).toEqual(['canli'])   // zaten ölü satır yeniden damgalanmaz
   })
 })
+
+const reverted = () => crossDebtCalls.flatMap(c => (c.sign === -1 ? c.changes : []))

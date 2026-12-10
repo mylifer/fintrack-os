@@ -1,13 +1,15 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { USER_ID_HEADER } from '@/lib/server/rate-limit'
+import { RECOVERY_COOKIE, RECOVERY_PATH, resetPasswordRedirect } from '@/lib/recovery-marker'
 
 // Oturumsuz erişilir; oturumu tam (gerekiyorsa aal2) olan kullanıcı buradan
 // /dashboard'a yönlendirilir.
 const PUBLIC_PATHS = ['/login', '/register', '/forgot-password']
 // E-posta bağlantısı akışları: oturumlu da oturumsuz da DOKUNULMADAN geçer.
-// /reset-password kurtarma oturumunu ve iki adımlı doğrulamayı kendisi yönetir.
-const AUTH_FLOW_PATHS = ['/auth/callback', '/reset-password']
+// /reset-password kurtarma oturumunu ve iki adımlı doğrulamayı kendisi yönetir
+// ama yalnız /auth/callback'in bıraktığı kurtarma işaretiyle açılır (aşağıda).
+const AUTH_FLOW_PATHS = ['/auth/callback', RECOVERY_PATH]
 
 /** Erişim token'ındaki doğrulama seviyesi ('aal1' | 'aal2'). Token'ın kendisi
  *  aynı istekte getUser() ile sunucuda doğrulandığı için yalnızca decode
@@ -183,6 +185,15 @@ export async function proxy(request: NextRequest) {
     const callback = new URL('/auth/callback', request.url)
     callback.search = request.nextUrl.search
     return withCsp(NextResponse.redirect(callback))
+  }
+
+  // Şifre sıfırlama formu eski şifreyi sormaz: kilitli ama oturumu açık bir
+  // tarayıcıda adres çubuğundan açılamasın (veri denetimi #4). Kurtarma işareti
+  // bu kullanıcıya ait ve taze değilse yönlendirilir. aal1 kurtarma oturumu da
+  // geçer: iki adımlı doğrulama kodunu sayfa kendisi ister.
+  if (pathname === RECOVERY_PATH) {
+    const to = resetPasswordRedirect(user?.id, request.cookies.get(RECOVERY_COOKIE)?.value)
+    if (to) return withCsp(NextResponse.redirect(new URL(to, request.url)))
   }
 
   if (AUTH_FLOW_PATHS.includes(pathname)) return withCsp(response)

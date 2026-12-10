@@ -186,13 +186,22 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
         <StatusPill row={row} />
       </div>
 
-      {row.paidVia === 'detected' && (
+      {row.paidVia === 'detected' && (target.kind === 'card' ? (
         <p className="text-[12px] text-muted-foreground rounded-lg bg-secondary/40 px-3 py-2">
-          {target.kind === 'card' ? 'Karta' : 'Bu borca'} bu ayın ödeme döneminde{' '}
+          Karta bu ayın ödeme döneminde{' '}
           <span className="font-semibold text-foreground">{formatCurrency(row.paidAmount, cur)}</span> ödeme işlemi bulundu
           {row.paidDate ? ` (son: ${dayMonth(row.paidDate)})` : ''}; ay otomatik olarak {row.state === 'paid' ? 'ödendi' : 'kısmen ödendi'} sayılıyor.
         </p>
-      )}
+      ) : (
+        // Borçta ödemeler aylara en eskiden başlayarak dağıtılır: tutar başka
+        // ayın döneminde yapılmış (geç, erken ya da toplu) ödemeden gelebilir.
+        <p className="text-[12px] text-muted-foreground rounded-lg bg-secondary/40 px-3 py-2">
+          Bu borca yaptığın ödemelerden{' '}
+          <span className="font-semibold text-foreground">{formatCurrency(row.paidAmount, cur)}</span> bu aya sayıldı
+          {row.paidDate ? ` (son: ${dayMonth(row.paidDate)})` : ''}; ay otomatik olarak {row.state === 'paid' ? 'ödendi' : 'kısmen ödendi'} sayılıyor.
+          Ödemeler en eski taksitten başlayarak dağıtılır.
+        </p>
+      ))}
       {row.paidVia === 'prior' && (
         <p className="text-[12px] text-muted-foreground rounded-lg bg-secondary/40 px-3 py-2">
           Borcu eklerken girdiğin ödenmiş tutardan{' '}

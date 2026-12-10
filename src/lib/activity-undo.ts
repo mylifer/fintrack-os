@@ -65,6 +65,26 @@ export function planUndo(
     return plan
   }
 
+  // Borca bağlı işlem (veri denetimi #5): borcun ödenen tutarı bu grupta
+  // DEĞİLSE (eski kayıtlarda ödeme ile borç ayrı gruplardı) işlemi tek başına
+  // geri almak borcu bozuk bırakır → otomatik geri alınmaz, elle kontrol edilir.
+  const debtsInGroup = new Set(entries.filter(e => e.entity === 'debts').map(e => e.entityId))
+  const loose = new Set<string>()
+  for (const e of entries) {
+    if (e.entity !== 'transactions') continue
+    const ids = new Set<unknown>([current.get(keyOf(e))?.debtId])
+    const pair = e.changes?.debtId as [unknown, unknown] | undefined
+    if (pair) { ids.add(pair[0]); ids.add(pair[1]) }
+    for (const id of ids) {
+      if (typeof id === 'string' && id && !debtsInGroup.has(id)) loose.add(e.label ?? 'Adsız kayıt')
+    }
+  }
+  if (loose.size > 0) {
+    plan.blocked = `Bu eylem bir borç ödemesi içeriyor (${[...loose].join(', ')}); borcun ödenen tutarı ayrı kaydedildiği `
+      + 'için otomatik geri alınamaz. Elle kontrol et: işlemi İşlemler sayfasından sil ya da düzenle, borç birlikte düzelir.'
+    return plan
+  }
+
   const groups = new Map<string, ActivityLogEntry[]>()
   for (const e of entries) {
     const k = keyOf(e)

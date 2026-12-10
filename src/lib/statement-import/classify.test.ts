@@ -214,6 +214,22 @@ describe('taksitler', () => {
     expect(c.undo).toContainEqual({ kind: 'patchMany', table: 'transactions', ids: expect.arrayContaining(['g1', 'g2', 'g3']), patch: { deleted_at: null } })
   })
 
+  it('kategorilere bölünmüş taksit grubu kendiliğinden silinmeye önerilmez, elle kontrol istenir', () => {
+    const group = [1, 2, 3].map(k => tx({ id: `s${k}`, amount: 550, date: addMonthsIso('2026-09-28', k - 1), isInstallment: true, installIndex: k, installTotal: 3, installGroupId: 'S',
+      categorySplits: [{ categoryId: 'c-ev', amount: 300 }, { categoryId: 'c-food', amount: 250 }] }))
+    const total = { index: 0, count: 3, total: 1650 }
+    const p = plan([
+      line({ description: 'BEYMEN', amount: -550, date: '2026-09-28', installment: { ...total, index: 1 } }),
+      line({ description: 'BEYMEN', amount: 550, date: '2026-10-28', installment: { ...total, index: 2 } }),
+      line({ description: 'BEYMEN', amount: -550, date: '2026-10-28', installment: { ...total, index: 2 } }),
+    ], group)
+    const cancel = p.rows.find(r => r.kind === 'cancel')!
+    expect(cancel.options.some(o => o.actions.some(a => a.type === 'delete'))).toBe(false)
+    expect(cancel.recommended).toBeNull()
+    expect(cancel.issue).toContain('elle kontrol et')
+    expect(cancel.reason).toContain('kategorilere bölünmüş')
+  })
+
   it('iadesi düşülmüş net giriş: alım ve iade dizisi sistemdeki gruba bağlanır', () => {
     const group = [1, 2, 3].map(k => tx({ id: `n${k}`, amount: 700, date: addMonthsIso('2026-08-23', k - 1), isInstallment: true, installIndex: k, installTotal: 3, installGroupId: 'N' }))
     const p = plan([

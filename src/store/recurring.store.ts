@@ -8,7 +8,8 @@ import { localUpsert, localPatch, softDelete } from '@/lib/sync/engine'
 import { rowInActiveWorkspace } from '@/lib/workspace-context'
 import { loadEntities } from './entity-helpers'
 import { useUndoStore, type RemoveOptions } from './undo.store'
-import { recurringOccurrences, nextDueAfter } from '@/lib/utils/recurrence'
+import { recurringOccurrences, nextDueAfter, resumedNextDue } from '@/lib/utils/recurrence'
+import { today } from '@/lib/utils/date'
 
 // recurringOccurrences moved to a store-free util so forecast/analytics can use
 // it without pulling in the Supabase client. Re-exported for existing importers.
@@ -73,9 +74,16 @@ export const useRecurringStore = create<RecurringState>()((set, get) => ({
     const r = get().recurring.find(x => x.id === id)
     if (!r) return
     const isActive = !r.isActive
-    await localPatch('recurring_transactions', id, { isActive })
+    // Yeniden açarken duraklatılan dönemler "bekleyen" sayılmaz: sıradaki tarih
+    // bugünden önceyse bugün ya da sonrasındaki ilk döneme alınır (ödeme denetimi #9)
+    const patch: Partial<RecurringTransaction> = { isActive }
+    if (isActive) {
+      const nextDueDate = resumedNextDue(r, today())
+      if (nextDueDate !== r.nextDueDate) patch.nextDueDate = nextDueDate
+    }
+    await localPatch('recurring_transactions', id, patch as Record<string, unknown>)
     set(s => ({
-      recurring: s.recurring.map(x => x.id === id ? { ...x, isActive } : x),
+      recurring: s.recurring.map(x => x.id === id ? { ...x, ...patch } : x),
     }))
   },
 

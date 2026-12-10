@@ -99,6 +99,21 @@ export function formatCurrencyInputLive(raw: string, prev?: string): string {
   return sign + grouped + (hasComma ? ',' + decRaw : '')
 }
 
+// Ayraçsız ham tutar biçimi ("1234,56": rakam + tek virgül, işaretsiz).
+// İşlem formunun büyük tutar alanı, taksit ve kategori payı alanları bu biçimi
+// tutar; binlik noktalarını ekranda kendileri ekler. Girdi önce
+// formatCurrencyInputLive'dan geçer, böylece CurrencyInput ile AYNI kural
+// uygulanır: uzun nokta-ondalık ("1234.56") virgüle çevrilir, TR binlik
+// noktaları ("1.234", "1.234,56") atılır. Kısa tam kısımlı nokta-ondalık
+// ("12.5", "0.99") CurrencyInput'taki gibi olduğu gibi kalır (parseCurrencyInput
+// 12,5 okur); bir hane daha gelirse ("1.234") binliğe döner — TR usulü noktalı
+// yazım bozulmaz. Eskiden nokta düpedüz siliniyordu: "12.50" 1.250 oluyordu.
+export function toRawAmountInput(typed: string): string {
+  const live = formatCurrencyInputLive(typed).replace(/^-/, '')
+  if (!live.includes(',') && DOT_DECIMAL.test(live) && !TR_GROUPED.test(live)) return live
+  return live.replace(/\./g, '')
+}
+
 // Kayıtlı bir sayıyı düzenleme inputuna TR biçiminde seed etmek için
 // ("1.234,56"). String(n) kullanmayın: JS'in nokta ondalığı ("1234.5")
 // maske tarafından binlik sanılır.

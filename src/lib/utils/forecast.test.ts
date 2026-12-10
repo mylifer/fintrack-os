@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { buildForecast, futureDebtPayments } from './forecast'
 import { setBaseRates } from './fx'
+import { deterministicUuid } from './id'
 import type { Account, Debt, RecurringTransaction, Transaction } from '@/types'
 
 /* ── Factories ──────────────────────────────────────────────────────── */
@@ -37,6 +38,13 @@ function recurring(over: Partial<RecurringTransaction> = {}): RecurringTransacti
     isActive: true,
     createdAt: '2026-01-01T00:00:00.000Z',
     ...over,
+  }
+}
+
+function oneOff(o: Partial<Transaction>): Transaction {
+  return {
+    id: `t-${++seq}`, type: 'expense', amount: 0, currency: 'TRY', date: TODAY,
+    accountId: 'acc-1', description: '', isInstallment: false, createdAt: '', updatedAt: '', ...o,
   }
 }
 
@@ -150,10 +158,6 @@ describe('buildForecast — pure cash-flow projection', () => {
   })
 
   it('future-dated one-off transactions enter the projection on their date', () => {
-    const oneOff = (o: Partial<Transaction>): Transaction => ({
-      id: `t-${++seq}`, type: 'expense', amount: 0, currency: 'TRY', date: TODAY,
-      accountId: 'acc-1', description: '', isInstallment: false, createdAt: '', updatedAt: '', ...o,
-    })
     const f = buildForecast({
       accounts: [account({ balance: 1000 })],
       recurring: [],
@@ -177,11 +181,62 @@ describe('buildForecast — pure cash-flow projection', () => {
     expect(f.totalExpense).toBe(300)
   })
 
-  it('events list every occurrence date-asc with running balanceAfter', () => {
-    const oneOff = (o: Partial<Transaction>): Transaction => ({
-      id: `t-${++seq}`, type: 'expense', amount: 0, currency: 'TRY', date: TODAY,
-      accountId: 'acc-1', description: '', isInstallment: false, createdAt: '', updatedAt: '', ...o,
+  it('ileri tarihli borç ödemesi (hedefsiz transfer) tarihinde düşülür', () => {
+    // Denetim senaryosu (ödeme #5): 15 Ara tarihli 5.000 kredi ödemesi. Ödeme
+    // kayıt anında borcun ödenen tutarına eklendiği için taksit planı onu
+    // "ödenmiş" sayar; tek görünme yeri defterdeki bu satırdır.
+    for (const mode of ['total', 'cash'] as const) {
+      const f = buildForecast({
+        accounts: [account({ balance: 20000 })],
+        recurring: [],
+        transactions: [oneOff({ type: 'transfer', amount: 5000, date: '2026-01-15', debtId: 'd-1', description: 'Kredi ödemesi' })],
+        horizonMonths: 1,
+        todayStr: TODAY,
+        mode,
+      })
+      expect(f.events).toEqual([
+        { date: '2026-01-15', name: 'Kredi ödemesi', type: 'expense', amountTry: 5000, balanceAfter: 15000 },
+      ])
+    }
+  })
+
+  it('onaylanmamış geçmiş dönem ve onay bekleyen geçmiş işlem bugün tarihli olay olur', () => {
+    // Denetim senaryosu (ödeme #6): 1 Ara kirası onaylanmamış → bakiyede de
+    // tahminde de yoktu, tahmin kira kadar iyimser çıkıyordu.
+    const today = '2026-12-10'
+    const rent = recurring({ name: 'Kira', amount: 20000, startDate: '2026-01-01', nextDueDate: '2026-12-01' })
+    const pending = oneOff({ amount: 300, date: '2026-12-05', description: 'Fatura', approvalStatus: 'pending', createdAt: '2026-12-01T00:00:00.000Z' })
+    const posted  = oneOff({ amount: 999, date: '2026-12-04', description: 'Market' })  // bakiyede zaten var
+    const f = buildForecast({
+      accounts: [account({ balance: 50000 })],
+      recurring: [rent],
+      transactions: [pending, posted],
+      horizonMonths: 1,
+      todayStr: today,
     })
+    expect(f.events.map(e => [e.date, e.name, e.amountTry])).toEqual([
+      [today, 'Kira (onay bekliyor)', 20000],
+      [today, 'Fatura (onay bekliyor)', 300],
+      ['2027-01-01', 'Kira', 20000],
+    ])
+    expect(f.points.at(-1)!.balance).toBe(9700)
+  })
+
+  it('onaylanmış ama şablonu ileri sarılmamış dönem iki kez sayılmaz', () => {
+    const today = '2026-12-10'
+    const rent = recurring({ id: 'r-kira', name: 'Kira', amount: 20000, nextDueDate: '2026-12-01' })
+    const generated = oneOff({ id: deterministicUuid('recur:r-kira:2026-12-01'), amount: 20000, date: '2026-12-01' })
+    const f = buildForecast({
+      accounts: [account({ balance: 50000 })],
+      recurring: [rent],
+      transactions: [generated],
+      horizonMonths: 1,
+      todayStr: today,
+    })
+    expect(f.events.map(e => e.date)).toEqual(['2027-01-01'])
+  })
+
+  it('events list every occurrence date-asc with running balanceAfter', () => {
     const f = buildForecast({
       accounts: [account({ balance: 1000 })],
       recurring: [recurring({ name: 'Kira', type: 'expense', amount: 700, nextDueDate: '2026-02-01' })],
@@ -293,7 +348,8 @@ describe('buildForecast — tracked debt installments', () => {
     const f = buildForecast({
       accounts: [account({ balance: 5000 })],
       recurring: [],
-      debts: [debt({ id: 'kredi', name: 'Araba Kredisi' })],  // 1000/ay, startDate=today, vade yok
+      // 1000/ay, startDate=today (bugünkü taksit ödendi), vade yok
+      debts: [debt({ id: 'kredi', name: 'Araba Kredisi', paidAmount: 1000 })],
       horizonMonths: 3,
       todayStr: TODAY,
     })
@@ -332,7 +388,7 @@ describe('buildForecast — tracked debt installments', () => {
     const f = buildForecast({
       accounts: [account({ balance: 0 })],
       recurring: [],
-      debts: [debt({ direction: 'owed' })],
+      debts: [debt({ direction: 'owed', paidAmount: 1000 })],  // bugünkü tahsilat alındı
       horizonMonths: 2,
       todayStr: TODAY,
     })
@@ -340,6 +396,21 @@ describe('buildForecast — tracked debt installments', () => {
     expect(f.totalExpense).toBe(0)
     expect(f.points.at(-1)!.balance).toBe(2000)
     expect(f.drivers[0].type).toBe('income')
+  })
+
+  it('gecikmiş (vadesi gelmiş, ödenmemiş) taksit bugün tarihli olay olur', () => {
+    // Denetim senaryosu: Kasım taksiti (5.000) ödenmemiş; bugün 10 Aralık.
+    const f = buildForecast({
+      accounts: [account({ balance: 20000 })],
+      recurring: [],
+      debts: [debt({ name: 'Kredi', totalAmount: 60000, monthlyPayment: 5000, totalInstallments: 12,
+        startDate: '2026-06-01', paidAmount: 25000 })],  // Haz–Eki ödendi, Kas + Ara (1 Ara) gecikmiş
+      horizonMonths: 1,
+      todayStr: '2026-12-10',
+    })
+    expect(f.events[0]).toEqual({ date: '2026-12-10', name: 'Kredi (gecikmiş taksit)', type: 'expense', amountTry: 10000, balanceAfter: 10000 })
+    expect(f.events.slice(1).map(e => e.date)).toEqual(['2027-01-01'])
+    expect(f.totalExpense).toBe(15000)
   })
 
   it('settled debts and those without a monthly payment produce nothing', () => {

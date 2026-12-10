@@ -1,24 +1,29 @@
 'use client'
 
 import { amountAt } from '@/lib/utils/recurring-amount'
+import { TransactionList } from '@/components/transactions/TransactionList'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useShallow } from 'zustand/react/shallow'
 import {
   useTransactionStore, useAccountStore, useUIStore,
   useInvestmentStore, useBudgetStore, useCategoryStore,
-  useDebtStore, useRecurringStore, usePeopleStore, useSettingsStore,
+  useDebtStore, useRecurringStore, useSettingsStore,
 } from '@/store'
 import { format, parseISO, startOfMonth, subDays, differenceInDays } from 'date-fns'
 import { calcNetWorth, calcTotalAssets, calcPeriodFlow, calcDebtBurden, calcDebtBurdenAsOf, computeTransactionEffect, isPosted, isRealizedInvestmentPnlTx, resolveBudgetCategories } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
-import { computeHoldings, getAssetPrice, GOLD_GRAMS } from '@/store/investment.store'
+import { computeHoldings, getAssetPrice, GOLD_GRAMS, valuePortfolio, assetLabel } from '@/store/investment.store'
+import { unvaluedCurrencies, valuationGapLabel } from '@/lib/utils/valuation'
 import { fxPricesAt, historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
 import { useFxHistories } from '@/lib/hooks/useFxHistories'
+import { useToday } from '@/lib/hooks/useToday'
+import { addMoney, sumBy } from '@/lib/utils/money'
+import { clipToElapsed } from '@/lib/utils/period-compare'
 import { tefasCodesIn } from '@/lib/tefas'
-import { calcFundPeriodGain, type FundPricePoint } from '@/lib/utils/fund-period-gain'
+import { calcFundPeriodGain, calcFundRealizedGain, fundIncomeGain, type FundPricePoint } from '@/lib/utils/fund-period-gain'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
-import { getPeriodRangeAt, formatPeriodLabel, formatDateShort, formatDate, daysUntil, isOverdue, today } from '@/lib/utils/date'
+import { getPeriodRangeAt, formatPeriodLabel, formatDate, daysUntil, isOverdue, today } from '@/lib/utils/date'
 import { approveRecurring } from '@/lib/utils/recurring-actions'
 import dynamic from 'next/dynamic'
 import { useCountUp } from '@/lib/hooks/useCountUp'
@@ -38,8 +43,6 @@ import { MobileDashboard } from '@/components/dashboard/MobileDashboard'
 import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
-import { PersonAvatar } from '@/components/people/PersonAvatar'
-import { TagBadges } from '@/components/transactions/TagBadges'
 import type { PeriodType } from '@/types'
 import { everyMinute } from '@/lib/price-snapshot'
 import { recentTransactions } from '@/lib/utils/recent'
@@ -142,10 +145,14 @@ function MobileHome() {
     fetchPrices()
     return everyMinute(fetchPrices)
   }, [fetchPrices])
-  const investValue = useMemo(
-    () => (prices ? computeHoldings(investTxs, prices, fundPrices).reduce((s, h) => s + h.currentValue, 0) : 0),
+  // Fiyatı hiç bilinmeyen varlık / kuru bilinmeyen hesap toplama katılmaz ve
+  // kartta belirtilir (masaüstü Net Varlık kartıyla aynı kural)
+  const portfolio = useMemo(
+    () => valuePortfolio(computeHoldings(investTxs, prices, fundPrices)),
     [investTxs, prices, fundPrices],
   )
+  const investValue = portfolio.value
+  const valuationNote = valuationGapLabel(portfolio.unpriced.map(assetLabel), unvaluedCurrencies(accounts, prices))
   const reportTxs = useMemo(() => collapseInstallments(transactions), [transactions])
   const flowTxs = useMemo(
     () => includeFundGain ? reportTxs : reportTxs.filter(t => !isRealizedInvestmentPnlTx(t)),
@@ -155,7 +162,7 @@ function MobileHome() {
   return (
     <>
       <MonthRecap />
-      <MobileDashboard netWorth={netWorth} flowTxs={flowTxs} reportTxs={reportTxs} />
+      <MobileDashboard netWorth={netWorth} valuationNote={valuationNote} flowTxs={flowTxs} reportTxs={reportTxs} />
     </>
   )
 }
@@ -184,18 +191,20 @@ function DesktopDashboard() {
     // Dakika başında: iOS ile aynı anda yenilensin (ortak fiyat kaydı)
     return everyMinute(fetchPrices)
   }, [fetchPrices])
-  const holdings     = useMemo(
-    () => prices ? computeHoldings(investTxs, prices, fundPrices) : [],
+  // Fiyatı HİÇ bilinmeyen varlık 0 sayılmaz: toplamdan ve önceki dönem
+  // kıyasından çıkar, kartta belirtilir (bkz. valuePortfolio)
+  const portfolio    = useMemo(
+    () => valuePortfolio(computeHoldings(investTxs, prices, fundPrices)),
     [investTxs, prices, fundPrices],
   )
-  const investValue  = useMemo(() => holdings.reduce((s, h) => s + h.currentValue, 0), [holdings])
+  const investValue  = portfolio.value
+  const valuationNote = valuationGapLabel(portfolio.unpriced.map(assetLabel), unvaluedCurrencies(accounts, prices))
   const getBudgets   = useBudgetStore(s => s.getMonthBudgets)
   const getActive    = useDebtStore(s => s.getActive)
   // Ham dizi: geçmiş yükümlülük yürüyüşü kapanmış borçları da görmek zorunda
   // (dün hâlâ ödenmemişlerdi) — getActive() onları filtreliyor.
   const allDebts     = useDebtStore(s => s.debts)
   const getDue       = useRecurringStore(s => s.getDue)
-  const people       = usePeopleStore(s => s.people)
 
   // Özel (custom) tarih aralığı — sayfa-yerel; global periodType'a dokunmaz.
   // Raporlar sayfasındaki 'custom' preset ile aynı mantık: girilmemiş uçlar için
@@ -212,15 +221,18 @@ function DesktopDashboard() {
   const periodOffset = navState.type === periodType ? navState.offset : 0
   const setPeriodOffset = (offset: number) => setNavState({ type: periodType, offset })
 
+  // Gün değişince (açık kalan PWA'da gece yarısı / ay dönümü) dönem yenilensin.
+  const todayStr = useToday()
   const { from, to } = useMemo(() => {
     if (customActive) {
       return {
         from: customFrom || format(startOfMonth(new Date()), 'yyyy-MM-dd'),
-        to:   customTo   || today(),
+        to:   customTo   || todayStr,
       }
     }
     return getPeriodRangeAt(periodType, periodOffset)
-  }, [customActive, customFrom, customTo, periodType, periodOffset])
+    // todayStr: getPeriodRangeAt "şimdi"den hesaplar; gün değişince yeniden hesaplansın
+  }, [customActive, customFrom, customTo, periodType, periodOffset, todayStr])
 
   // Net varlık grafiği özel aralıkta yalnız o aralığı gösterir; nesne her
   // render'da yeniden kurulmasın (grafiğin useMemo'su boşa çalışmasın).
@@ -274,7 +286,10 @@ function DesktopDashboard() {
   // fonlu/fonsuz geliri görebilsin. Negatif dönem getirisi gelire yansıtılmaz (gelir
   // nakdin altına inmesin); yalnız bilgi satırında gösterilir.
   const includeFundGain = useSettingsStore(s => s.includeFundGain)
-  const fundGain = includeFundGain && fundPeriodNet > 0 ? fundPeriodNet : 0
+  // Kırpma "dönem getirisi + dönemin satış kârı" toplamına uygulanır (denetim #5):
+  // önceki ay eklenen kâğıt kazanç satışla gerçekleşince iki kez sayılmasın.
+  const fundRealized = useMemo(() => calcFundRealizedGain(investTxs, from, to), [investTxs, from, to])
+  const fundGain = includeFundGain ? fundIncomeGain(fundPeriodNet, fundRealized) : 0
   // Anahtar KAPALIYKEN gelir/net "fon-sız" olmalı: gerçekleşmemiş fon getirisi
   // (fundGain=0) YANINDA gerçekleşen "… Satış Kârı/Zararı" satırları da akıştan
   // düşülür. Açıkken mevcut davranış (hepsi dahil) korunur.
@@ -300,12 +315,12 @@ function DesktopDashboard() {
   const prefix      = customActive ? 'Seçili Dönem' : isCurrentPeriod ? PERIOD_LABEL[periodType] : periodLabel
   const fundGainLabel = customActive ? 'seçili dönem' : isCurrentPeriod ? FUND_GAIN_LABEL[periodType] : periodLabel
 
-  const totalOwed = getActive().filter(d => d.direction === 'owe').reduce((s, d) => s + d.remainingAmount, 0)
+  const totalOwed = sumBy(getActive().filter(d => d.direction === 'owe'), d => d.remainingAmount)
 
-  const incomeTotal = income + fundGain
+  const incomeTotal = addMoney(income, fundGain)
   // Net kartı Gelir kartıyla aynı tabanı kullanır: Gelir fon getirisini içerdiğinde
   // Net de içermeli, aksi halde ekranda Gelir − Gider ≠ Net görünür.
-  const netTotal = net + fundGain
+  const netTotal = addMoney(net, fundGain)
 
   // Veri hazır değilken hedef 0: sayaçlar iskeletin altında ara değerlere
   // (ör. bakiyeler hesaplanmadan açılış bakiyesine) doğru saymasın; hazır
@@ -330,13 +345,19 @@ function DesktopDashboard() {
     // Gezinti sırasında karşılaştırma da kayar: Temmuz'a bakarken trend Haziran'a göre
     if (periodType === 'all') return null
     return getPeriodRangeAt(periodType, periodOffset - 1)
-  }, [customActive, from, to, periodType, periodOffset])
+    // todayStr: "şimdi"ye göre hesaplanır, gün değişince yenilensin
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customActive, from, to, periodType, periodOffset, todayStr])
   const prevFlow = useMemo(() => {
     if (!prevRange) return null
     // flowTxs: anahtar kapalıyken önceki dönem de fon-sız tabana oturur → trend
     // ('önceki dönemden') farkı aynı temele göre hesaplanır.
-    return calcPeriodFlow(flowTxs, prevRange.from, prevRange.to)
-  }, [flowTxs, prevRange])
+    // Süren dönem (1–10 Ara) önceki dönemin AYNI kesitiyle kıyaslanır (1–10 Kas);
+    // tam Kasım'la kıyas her ay başında sahte "▼" gösteriyordu. Net varlık (stok)
+    // kıyası aşağıda kırpılmamış prevRange'in sonuyla yapılır.
+    const r = clipToElapsed({ from, to }, prevRange, todayStr)
+    return calcPeriodFlow(flowTxs, r.from, r.to)
+  }, [flowTxs, prevRange, from, to, todayStr])
   const fxHistories = useFxHistories(accounts.map(a => a.currency), prevRange?.from ?? null)
   const prevWorth = useMemo(() => {
     if (!prevRange) return null
@@ -352,21 +373,26 @@ function DesktopDashboard() {
     // hareketini kıyastan tamamen düşürüyordu.
     const priceAt = makePriceAt({
       goldGrams: GOLD_GRAMS,
-      liveOf: asset => (prices ? getAssetPrice(asset, prices, fundPrices) : 0),
+      liveOf: asset => getAssetPrice(asset, prices, fundPrices),
       histories: { ...fxHistories, ...historiesFromCache() },
     })
-    const prevInvestValue = prices
-      ? computeHoldings(prevInvestTxs, prices, fundPrices).reduce((s, h) => s + h.quantity * priceAt(h.asset, prevRange.to), 0)
-      : 0
+    // Bugün fiyatı bilinmeyen varlık önceki tarafta da sayılmaz (sahte düşüş olmasın)
+    const unpriced = new Set(portfolio.unpriced)
+    const prevInvestValue = computeHoldings(prevInvestTxs, prices, fundPrices)
+      .filter(h => !unpriced.has(h.asset))
+      .reduce((s, h) => s + h.quantity * priceAt(h.asset, prevRange.to), 0)
     const prevPrices = prices && fxPricesAt(prices, priceAt, prevRange.to)
     // Önceki dönemin yükümlülüğü de O TARİHE göre: bugünden geriye yürünür,
-    // yoksa trend oku borcu iki kez saymış olur.
-    const prevBurden = calcDebtBurdenAsOf(allDebts, prevTxs, prevRange.to)
+    // yoksa trend oku borcu iki kez saymış olur. Yürüyüş o tarihten SONRAKİ
+    // ödemeleri geri eklediği için bugüne kadarki TÜM işlenmiş satırları ister;
+    // prevTxs verilince bu ayki ödeme görünmüyor, önceki net varlık ödeme kadar
+    // şişiyor ve kart sahte bir "▼" gösteriyordu.
+    const prevBurden = calcDebtBurdenAsOf(allDebts, transactions.filter(t => isPosted(t)), prevRange.to)
     return {
       netWorth: calcNetWorth(prevAccounts, prevPrices) + prevInvestValue - prevBurden,
       totalAssets: calcTotalAssets(prevAccounts, prevPrices) + prevInvestValue,
     }
-  }, [accounts, transactions, investTxs, prices, fundPrices, prevRange, allDebts, fxHistories])
+  }, [accounts, transactions, investTxs, prices, fundPrices, prevRange, allDebts, fxHistories, portfolio])
 
   // Son eklenenler: işlem tarihinden bağımsız, ekleme zamanına (createdAt) göre
   // Gelecek tarihli (planlı) işlemler kutu işaretlenmedikçe gizli (Telefonla aynı ayar)
@@ -453,8 +479,10 @@ function DesktopDashboard() {
               // hesaba katılmadığından ham gelir/gider bilgisi gösterilir.
               sub: !includeFundGain
                 ? (income === 0 ? 'işlem yok' : `${formatCompact(expense)} gider`)
-                : fundPeriodNet > 0.005 // yarım kuruş eşiği: float tozu "±₺0" satırı üretmesin
-                  ? `${formatCompact(fundPeriodNet)} ${fundGainLabel} fon getirisi dahil`
+                : fundGain > 0.005 // yarım kuruş eşiği: float tozu "±₺0" satırı üretmesin
+                  ? `${formatCompact(fundGain)} ${fundGainLabel} fon getirisi dahil`
+                  : fundGain < -0.005
+                  ? `−${formatCompact(Math.abs(fundGain))} ${fundGainLabel} fon değişimi dahil (satış kârına karşılık)`
                   : fundPeriodNet < -0.005
                     ? `−${formatCompact(Math.abs(fundPeriodNet))} ${fundGainLabel} fon değişimi (gelire eklenmedi)`
                     : income === 0 ? 'işlem yok' : `${formatCompact(expense)} gider`,
@@ -468,9 +496,11 @@ function DesktopDashboard() {
               label: 'Net Varlık',
               value: (netWorth < 0 ? '−' : '') + formatCompact(animNetWorth),
               // Borç düşüldüğü GÖRÜNSÜN — sessizce küçülen bir sayı bırakmayız.
-              sub: debtBurden > 0
-                ? `${accounts.length} hesap · −${formatCompact(debtBurden)} borç`
-                : `${accounts.length} hesap`,
+              sub: valuationNote
+                ? `${valuationNote} · hariç`
+                : debtBurden > 0
+                  ? `${accounts.length} hesap · −${formatCompact(debtBurden)} borç`
+                  : `${accounts.length} hesap`,
               ok: netWorth >= 0,
               trendDiff: prevWorth ? netWorth - prevWorth.netWorth : null,
               betterWhenHigher: true,
@@ -478,7 +508,9 @@ function DesktopDashboard() {
             {
               label: 'Toplam Varlık',
               value: formatCompact(animTotalAssets),
-              sub: investValue > 0 ? `${formatCompact(investValue)} yatırım` : 'hesaplar + yatırımlar',
+              sub: valuationNote
+                ? `${valuationNote} · hariç`
+                : investValue > 0 ? `${formatCompact(investValue)} yatırım` : 'hesaplar + yatırımlar',
               ok: true,
               trendDiff: prevWorth ? totalAssets - prevWorth.totalAssets : null,
               betterWhenHigher: true,
@@ -589,61 +621,17 @@ function DesktopDashboard() {
             <CardContent className="p-0"><SmoothHeight>
               {!txReady || !accountsReady ? (
                 <ListSkeleton rows={8} />
-              ) : recent.length === 0 ? (
-                <p className="px-6 py-4 text-sm text-muted-foreground">Henüz işlem yok.</p>
               ) : (
-                <ul className="divide-y divide-border animate-in fade-in-0 duration-300">
-                  {recent.map(tx => {
-                    const cat       = categories.find(c => c.id === tx.categoryId)
-                    const account   = allAccounts.find(a => a.id === tx.accountId)
-                    const recipient = tx.recipientId    ? people.find(p => p.id === tx.recipientId)    : null
-                    const family    = tx.familyMemberId ? people.find(p => p.id === tx.familyMemberId) : null
-                    const person    = recipient ?? family
-                    const isIncome   = tx.type === 'income'
-                    const isTransfer = tx.type === 'transfer'
-                    const isRefund   = tx.type === 'expense' && tx.amount < 0
-                    // Transferde ikon, paranın gittiği hesabın logosu
-                    const toAccount  = isTransfer && tx.toAccountId ? allAccounts.find(a => a.id === tx.toAccountId) : undefined
-                    return (
-                      <li key={tx.id} className="flex items-center gap-3 px-6 py-3">
-                        {toAccount ? (
-                          <AccountAvatar account={toAccount} size="sm" className="shrink-0" />
-                        ) : person ? (
-                          <PersonAvatar person={person} size="sm" className="shrink-0" />
-                        ) : cat ? (
-                          <span
-                            className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
-                            style={{ background: cat.color ? `${cat.color}20` : 'rgba(255,255,255,0.06)' }}
-                          >
-                            <CategoryIcon icon={cat.icon} color={cat.color} size={15} />
-                          </span>
-                        ) : (
-                          <span className="text-base w-7 text-center shrink-0 select-none">
-                            {tx.icon ?? (isTransfer ? '↔' : '·')}
-                          </span>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">
-                            {tx.description}
-                            {isRefund && (
-                              <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-semibold text-green-600">
-                                İade
-                              </span>
-                            )}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatDateShort(tx.date)} · {account?.name ?? '—'}
-                            {tx.createdAt && <> · eklendi {formatDate(tx.createdAt, 'd MMM HH:mm')}</>}
-                          </p>
-                          <TagBadges tags={tx.tags} className="mt-1" />
-                        </div>
-                        <span className={`text-sm tabular-nums shrink-0 font-medium ${isIncome || isRefund ? 'text-green-600' : isTransfer ? 'text-primary' : 'text-foreground'}`}>
-                          {isIncome || isRefund ? '+' : isTransfer ? '↔' : '−'}{formatCurrency(Math.abs(tx.amount), tx.currency)}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
+                // Ortak işlem listesi, varsayılanlarıyla (telefondaki RecentList ile aynı)
+                <div className="px-3 pb-3">
+                  <TransactionList
+                    transactions={recent}
+                    showAccount
+                    heightClass="max-h-[26rem]"
+                    emptyTitle="Henüz işlem yok"
+                    emptyDescription="Sağ üstteki + ile ilk işlemini ekle."
+                  />
+                </div>
               )}
             </SmoothHeight></CardContent>
           </Card>

@@ -36,6 +36,19 @@ function withBase(tx: Transaction): Transaction {
   return snap === null ? tx : { ...tx, amountTry: snap }
 }
 
+// Var olan bir satırın yeni TL damgası — update() ile AYNI kural: yalnız tutar
+// ya da para birimi GERÇEKTEN değiştiyse yeniden damgalanır; kur yoksa damga
+// temizlenir (null: eski damga yeni tutara ait değil). Değişmediyse
+// `undefined` döner → damgaya dokunulmaz (Ocak'taki $100'ın açıklamasını
+// düzeltmek onu bugünkü kurla yeniden damgalamasın). Taksitli grubu topluca
+// düzenleyen yollar eskiden withBase kullanıyordu: tutar değişmese de döviz
+// grubu bugünkü kurla damgalanıyor, kur yokken değişen tutarda eski damga
+// kalıyordu.
+function restampedAmountTry(cur: Transaction, next: Pick<Transaction, 'amount' | 'currency'>): number | null | undefined {
+  const changed = toMinor(next.amount) !== toMinor(cur.amount) || next.currency !== cur.currency
+  return changed ? baseSnapshot(next.amount, next.currency) : undefined
+}
+
 // Çoklu kategori değişmezini tek noktadan uygular: paylar geçerliyse (2+ pay,
 // hepsinin kategorisi dolu, toplam tutara tam eşit) `categoryId` EN BÜYÜK payla
 // damgalanır; geçersiz/tek paysa alan tamamen düşer ve işlem sıradan tek
@@ -119,6 +132,24 @@ async function setDeletedWithDebts(
   useDebtStore.getState().applyLocal(patches)
 }
 
+/** İşlem yazması + (varsa) borç yamaları tek IndexedDB işleminde (veri
+ *  denetimi #5). Yama yoksa eski tek satırlık yazma (localUpsert/localPatch). */
+async function writeWithDebts(
+  op: Extract<BatchOp, { kind: 'upsert' | 'patch' }>, source: TxHistorySource,
+  debtPatches?: Map<string, Partial<Debt>>,
+): Promise<void> {
+  if (!debtPatches?.size) {
+    if (op.kind === 'upsert') await localUpsert('transactions', op.entity, { source })
+    else await localPatch('transactions', op.id, op.patch, { source })
+    return
+  }
+  await localBatch([
+    op,
+    ...[...debtPatches].map(([id, patch]): BatchOp => ({ kind: 'patch', table: 'debts', id, patch })),
+  ], { source })
+  useDebtStore.getState().applyLocal(debtPatches)
+}
+
 /** Silinen grup + karşı bacakları bellekteki listeden düşürür. `removed`,
  *  bellekte bulunan karşı bacaklardır (undo onları geri ekler). */
 function dropRemoved(all: Transaction[], group: Transaction[], peers: Transaction[]) {
@@ -129,7 +160,7 @@ function dropRemoved(all: Transaction[], group: Transaction[], peers: Transactio
   return { removed, remaining }
 }
 
-function txSortComparator(a: Transaction, b: Transaction): number {
+export function txSortComparator(a: Transaction, b: Transaction): number {
   const d = b.date.localeCompare(a.date)
   if (d !== 0) return d
   const ca = b.createdAt.localeCompare(a.createdAt)
@@ -235,7 +266,9 @@ interface TransactionState {
   loading: boolean
   ready: boolean
   load: () => Promise<void>
-  add: (tx: Transaction, source?: TxHistorySource) => Promise<void>
+  /** `debtPatches`: borç ödemesinin yamaları (debtPaymentEditPatches) — işlemle
+   *  AYNI localBatch'te yazılır: İşlem Kaydı'nda tek grup, birlikte geri alınır. */
+  add: (tx: Transaction, source?: TxHistorySource, debtPatches?: Map<string, Partial<Debt>>) => Promise<void>
   addCrossWorkspaceTransfer: (input: CrossWorkspaceTransferInput) => Promise<void>
   /** Kayıtlı bir transferi alanlar arası transfere çevirir ya da var olan
    *  alanlar arası transferin (çıkış bacağı `id`) hedefini/tutarını/tarihini
@@ -277,7 +310,7 @@ interface TransactionState {
   /** Kart farkı ekranının düzeltmeleri: tutar/tarih yamaları ve silmeler tek
    *  seferde yazılır, tek "Geri al" ile geri alınır (bkz. diff-explain.ts). */
   applyDiffFixes: (label: string, fixes: { patches: { txId: string; patch: Partial<Pick<Transaction, 'amount' | 'date'>> }[]; deletes: string[] }) => Promise<void>
-  update: (id: string, patch: Partial<Transaction>, source?: TxHistorySource) => Promise<void>
+  update: (id: string, patch: Partial<Transaction>, source?: TxHistorySource, debtPatches?: Map<string, Partial<Debt>>) => Promise<void>
   updateMany: (
     ids: string[],
     patch: Partial<Transaction>,
@@ -309,11 +342,11 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
     }
   },
 
-  add: async (tx, source = 'form') => {
+  add: async (tx, source = 'form', debtPatches) => {
     // Base-currency snapshot (S2/S3) + onay kapısı + çoklu kategori değişmezi
     // + durable write (C1).
     const stamped = withSplits(withApproval(withBase(tx)))
-    await localUpsert('transactions', stamped, { source })
+    await writeWithDebts({ kind: 'upsert', table: 'transactions', entity: stamped }, source, debtPatches)
     // Pure updater: compute next array, set it, THEN fire the cross-store effect.
     const next = [stamped, ...get().transactions]
     next.sort(txSortComparator)
@@ -653,10 +686,13 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
       }
       if (i < existing.length) {
         const cur = existing[i]
-        const merged = withSplits(withBase({ ...cur, ...rowFields } as Transaction))
+        const draft = { ...cur, ...rowFields } as Transaction
+        const stamp = restampedAmountTry(cur, draft)
+        if (stamp !== undefined) draft.amountTry = stamp ?? undefined
+        const merged = withSplits(draft)
         const patch: Record<string, unknown> = {
           ...rowFields,
-          amountTry:  merged.amountTry ?? null,
+          ...(stamp !== undefined ? { amountTry: stamp } : {}),
           categoryId: merged.categoryId ?? null,   // paylar değiştiyse baskın kategori de taşınır
         }
         forward.push({ kind: 'patch', table: 'transactions', id: cur.id, patch })
@@ -751,10 +787,13 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
         rowFields.categorySplits = src?.length ? splitsForInstallments(src, amounts)[i] : undefined
       }
       if (i === 0) {
-        const merged = withSplits(withBase({ ...cur, ...rowFields } as Transaction))
+        const draft = { ...cur, ...rowFields } as Transaction
+        const stamp = restampedAmountTry(cur, draft)
+        if (stamp !== undefined) draft.amountTry = stamp ?? undefined
+        const merged = withSplits(draft)
         const patch: Record<string, unknown> = {
           ...rowFields,
-          amountTry:      merged.amountTry ?? null,
+          ...(stamp !== undefined ? { amountTry: stamp } : {}),
           categoryId:     merged.categoryId ?? null,
           categorySplits: merged.categorySplits ?? null,
         }
@@ -800,8 +839,10 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
   },
 
   // Tutar alanını doğrudan yamalar: toplam korunur, yalnızca kuruşlar taksitler
-  // arasında yer değiştirir. Kategori payları yeni tutara ölçeklenir; TRY
-  // karşılığı (amountTry) aynı oranla güncellenir (kur yeniden okunmaz).
+  // arasında yer değiştirir. TRY karşılığı (amountTry) aynı oranla güncellenir
+  // (kur yeniden okunmaz: kuruş kaydırması satırı bugünkü kura taşımasın).
+  // Borca bağlı ve çoklu paylı gruplar buraya hiç gelmez (findInstallmentRoundingFixes
+  // onları "elle kontrol et" listesine ayırır); aşağıdaki pay dağıtımı savunmadır.
   fixInstallmentRounding: async () => {
     const fixes = findInstallmentRoundingFixes(get().transactions)
     if (fixes.length === 0) return 0
@@ -990,7 +1031,7 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
     })
   },
 
-  update: async (id, patch, source = 'form') => {
+  update: async (id, patch, source = 'form', debtPatches) => {
     const now = new Date().toISOString()
     const updated: Partial<Transaction> = { ...patch, updatedAt: now }
     // Re-snapshot amountTry whenever amount or currency changes (S2/S3).
@@ -1060,8 +1101,8 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
     const persisted: Record<string, unknown> = { ...updated }
     if (clearBase)   persisted.amountTry     = null
     if (clearSplits) persisted.categorySplits = null
-    await localPatch('transactions', id, persisted, { source })
-    // NOT: Borç paidAmount mutabakatı burada YAPILMAZ — düzenleme akışının tek
+    await writeWithDebts({ kind: 'patch', table: 'transactions', id, patch: persisted }, source, debtPatches)
+    // NOT: Borç paidAmount mutabakatı burada HESAPLANMAZ — düzenleme akışının tek
     // sahibi TransactionFormModal'dır (borç değişimi/kaldırma dahil tüm dalları
     // yönetir). Burada da ayarlamak çift sayıma yol açıyordu.
     // Pure updater: compute next array, set it, THEN fire the cross-store effect.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findDebtPaidFixes } from './debt-ledger'
+import { findDebtPaidExcess, findDebtPaidFixes } from './debt-ledger'
 import type { Debt, Transaction } from '@/types'
 
 const debt = (p: Partial<Debt> = {}): Debt => ({
@@ -32,5 +32,19 @@ describe('findDebtPaidFixes', () => {
   it('defter toplamı borcu kapatıyorsa borç kapanır', () => {
     const [f] = findDebtPaidFixes([debt({ paidAmount: 6_000 })], [pay('p1', 6_000), pay('p2', 4_000)])
     expect(f.patch.isSettled).toBe(true)
+  })
+})
+
+describe('findDebtPaidExcess — fazla ödenmiş görünen borç (veri denetimi #5)', () => {
+  it('işlemi geri alınıp borç yaması kalan ödeme listelenir, onarılmaz', () => {
+    // 1000 TL borca 200 TL ödeme; işlem silindi ama paidAmount 200'de kaldı
+    const [x] = findDebtPaidExcess([debt({ paidAmount: 200, paidInstallments: 1 })], [pay('p1', 200, { deleted_at: '2026-10-02' })])
+    expect(x).toMatchObject({ ledger: 0, count: 0, excess: 200 })
+    expect(findDebtPaidFixes([debt({ paidAmount: 200 })], [])).toEqual([])
+  })
+  it('tutarlı ya da eksik borç listelenmez; kuruş hesabı tam', () => {
+    expect(findDebtPaidExcess([debt({ paidAmount: 0.3 })], [pay('p1', 0.1), pay('p2', 0.2)])).toEqual([])
+    expect(findDebtPaidExcess([debt({ paidAmount: 100 })], [pay('p1', 300)])).toEqual([])
+    expect(findDebtPaidExcess([debt({ paidAmount: 0.3 })], [pay('p1', 0.1)])[0].excess).toBe(0.2)
   })
 })

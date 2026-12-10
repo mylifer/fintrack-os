@@ -33,7 +33,7 @@ export function UncategorizedModal({ open, onClose }: { open: boolean; onClose: 
   const runUndo = useUndoStore(s => s.runUndo)
   return (
     <Modal open={open} onClose={onClose} title={`Kategorisiz kayıtlar${total ? ` · ${total}` : ''}`} size="lg">
-      <div className="flex flex-col overflow-y-auto">
+      <div className="flex flex-col overflow-y-auto overflow-x-hidden">
         {applied && toastAlive && (
           <div role="status" className="mx-6 mt-4 flex items-center justify-between gap-3 rounded-xl bg-green-600/10 px-4 py-2.5 text-sm">
             <span className="min-w-0">{applied.text}</span>

@@ -320,3 +320,79 @@ describe('onay damgası — tarih düzeltilince', () => {
     expect(forward[0].patch.approvedAt).toBeTruthy()
   })
 })
+
+/* ── Taksitli grup düzenleme — amountTry (update() ile aynı kural) ─────────
+   Grup yolları eskiden withBase kullanıyordu: tutar değişmese de döviz grubu
+   bugünkü kurla yeniden damgalanıyor, kur yokken değişen tutarda eski damga
+   kalıyordu. */
+describe('updateInstallmentGroup / convertToInstallmentGroup — amountTry', () => {
+  const inst = (i: number, amount: number, amountTry: number): Transaction => ({
+    ...usdTx, id: `u${i}`, amount, amountTry, isInstallment: true, installGroupId: 'UG',
+    installIndex: i, installTotal: 2, date: `2026-0${i}-10`,
+  })
+  type Op = { kind: string; id?: string; patch?: Record<string, unknown> }
+  const lastPatches = () => (batches.at(-1) as Op[]).filter(o => o.kind === 'patch')
+
+  beforeEach(() => {
+    batches.length = 0
+    setBaseRates({ usdTry: 42, eurTry: 46, gbpTry: 54 } as never)
+    useTransactionStore.setState({ transactions: [inst(1, 50, 1500), inst(2, 50, 1500)], ready: true, loading: false })
+  })
+
+  it('tutar değişmeden kaydedilince eski damga korunur', async () => {
+    await useTransactionStore.getState().updateInstallmentGroup('UG',
+      { description: 'yeni ad', currency: 'USD', date: '2026-01-10' }, [50, 50])
+    for (const op of lastPatches()) expect('amountTry' in op.patch!).toBe(false)
+    expect(useTransactionStore.getState().transactions.map(t => t.amountTry)).toEqual([1500, 1500])
+  })
+
+  it('tutarı değişen taksit bugünkü kurla damgalanır, değişmeyen dokunulmaz', async () => {
+    await useTransactionStore.getState().updateInstallmentGroup('UG',
+      { currency: 'USD', date: '2026-01-10' }, [60, 50])
+    const [p1, p2] = lastPatches()
+    expect(p1.patch!.amountTry).toBe(2520)            // 60 × 42
+    expect('amountTry' in p2.patch!).toBe(false)
+    const rows = useTransactionStore.getState().transactions
+    expect(rows.find(t => t.id === 'u1')!.amountTry).toBe(2520)
+    expect(rows.find(t => t.id === 'u2')!.amountTry).toBe(1500)
+  })
+
+  it('sonradan taksitlendirmede ilk taksit yeni tutarıyla damgalanır', async () => {
+    useTransactionStore.setState({ transactions: [{ ...usdTx, amountTry: 3000 }], ready: true, loading: false })
+    await useTransactionStore.getState().convertToInstallmentGroup('tx-usd', { currency: 'USD', date: '2026-01-10' }, [50, 50])
+    const [head] = lastPatches()
+    expect(head.patch!.amountTry).toBe(2100)          // 50 × 42
+  })
+})
+
+describe('updateInstallmentGroup — kur yokken tutar değişince damga temizlenir', () => {
+  it('eski damga kalmaz, null yazılır', async () => {
+    await withNoRates(async () => {
+      const localBatches: unknown[][] = []
+      vi.doMock('@/lib/db', () => ({
+        db: { transactions: { toArray: async () => [] }, accounts: { get: async () => undefined } },
+      }))
+      vi.doMock('@/lib/sync/engine', () => ({
+        localUpsert: async () => {}, localBulkUpsert: async () => {}, localPatch: async () => {},
+        softDelete: async () => {}, softDeleteMany: async () => {},
+        localBatch: async (ops: unknown[]) => { localBatches.push(ops) }, reconcilingPull: async () => [],
+      }))
+      vi.doMock('./accounts.store', () => ({
+        useAccountStore: { getState: () => ({ recomputeBalances: () => {}, accounts: [] }) },
+      }))
+      const fx = await import('@/lib/utils/fx')
+      expect(fx.rateFor('USD')).toBe(null)
+      const store = (await import('./transactions.store')).useTransactionStore
+      const row = (i: number): Transaction => ({
+        ...usdTx, id: `n${i}`, amount: 50, amountTry: 1500, isInstallment: true, installGroupId: 'NG',
+        installIndex: i, installTotal: 2,
+      })
+      store.setState({ transactions: [row(1), row(2)], ready: true, loading: false })
+      await store.getState().updateInstallmentGroup('NG', { currency: 'USD', date: '2026-01-10' }, [70, 50])
+      const ops = (localBatches.at(-1) as { kind: string; patch?: Record<string, unknown> }[]).filter(o => o.kind === 'patch')
+      expect(ops[0].patch!.amountTry).toBeNull()
+      expect('amountTry' in ops[1].patch!).toBe(false)
+      expect(store.getState().transactions.find(t => t.id === 'n1')!.amountTry ?? null).toBeNull()
+    })
+  })
+})

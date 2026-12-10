@@ -362,7 +362,7 @@ export default function BudgetsPage() {
               placeholder="Kategori ara..."
               className="w-full mb-2 rounded-xl border border-border bg-background px-4 py-2 text-sm outline-none focus:border-ring placeholder:text-muted-foreground/60 text-foreground"
             />
-            <div className="max-h-48 overflow-y-auto rounded-xl border border-border divide-y divide-border/50">
+            <div className="max-h-48 overflow-y-auto overflow-x-hidden rounded-xl border border-border divide-y divide-border/50">
               {availableCategories.length === 0 && selectedCatIds.length === 0 ? (
                 <div className="px-4 py-3 text-sm text-muted-foreground">
                   Tüm kategoriler başka bütçelere atanmış.

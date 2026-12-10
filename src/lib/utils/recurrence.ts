@@ -67,3 +67,48 @@ export function nextDueAfter(r: RecurringTransaction, asOf: string): string {
   }
   return d
 }
+
+// Takvimi baştan yürüten yardımcılar için daha geniş sınır: günlük şablon
+// yıllar önce başlamış olabilir (OCCURRENCE_CAP yalnız üretim sayısını sınırlar).
+const WALK_CAP = 50_000
+
+/** Başlangıç tarihi (ve belki sıklık) düzenlenen şablonun yeni sıradaki tarihi.
+ *
+ *  Eski kural sıradaki tarihi doğrudan yeni başlangıca sarıyordu: 1 Ocak'tan
+ *  beri işlenen kira şablonunun başlangıcı 5 Ocak'a düzeltilince 5 Ocak … 5
+ *  Aralık yeniden "bekleyen" oluyor ve onayda 12 çift işlem yazılıyordu
+ *  (ödeme denetimi #1). Şimdi:
+ *  - Şablon hiç işlenmemişse (lastGeneratedDate yok ve sıradaki tarih hâlâ eski
+ *    başlangıç) yeni başlangıç döner: geçmiş dönemler bilerek girilebilir.
+ *  - Değilse yeni takvimde (yeni başlangıçtan yürüyen) eski sıradaki tarihten
+ *    ÖNCE GELMEYEN ilk tarih döner; işlenmiş ya da atlanmış dönem yeniden
+ *    üretilmez. */
+export function rescheduledNextDue(
+  old: Pick<RecurringTransaction, 'startDate' | 'nextDueDate' | 'lastGeneratedDate'>,
+  newStartDate: string,
+  frequency: RecurringFrequency,
+): string {
+  if (!old.lastGeneratedDate && old.nextDueDate === old.startDate) return newStartDate
+  const anchor = anchorDayOf({ startDate: newStartDate })
+  let d = newStartDate
+  let guard = 0
+  while (d < old.nextDueDate && guard < WALK_CAP) {
+    d = advanceDueDate(d, frequency, anchor)
+    guard++
+  }
+  return d
+}
+
+/** Duraklatılıp yeniden açılan şablonun sıradaki tarihi: bugünden önceyse
+ *  bugün ya da sonrasındaki ilk döneme alınır; duraklatılan aylar "bekleyen"
+ *  sayılıp onayda üretilmez (ödeme denetimi #9). Gelecekteki tarih korunur. */
+export function resumedNextDue(r: Pick<RecurringTransaction, 'startDate' | 'nextDueDate' | 'frequency'>, asOf: string): string {
+  const anchor = anchorDayOf(r)
+  let d = r.nextDueDate
+  let guard = 0
+  while (d < asOf && guard < WALK_CAP) {
+    d = advanceDueDate(d, r.frequency, anchor)
+    guard++
+  }
+  return d
+}

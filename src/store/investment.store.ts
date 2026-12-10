@@ -3,19 +3,25 @@
 import { create } from 'zustand'
 import { db } from '@/lib/db'
 import { isLive } from '@/lib/sync/tombstone'
-import { localUpsert, localPatch, softDelete } from '@/lib/sync/engine'
+import { localUpsert, localPatch, softDelete, localBatch, type BatchOp } from '@/lib/sync/engine'
 import { rowInActiveWorkspace } from '@/lib/workspace-context'
 import { loadEntities } from './entity-helpers'
-import { fromBaseTry, rateFor, setBaseRates } from '@/lib/utils/fx'
+import { fromBaseTry, rateFor, setBaseRates, setCachedBaseRates, missingRateMessage } from '@/lib/utils/fx'
+import { readLastPrices, writeLastPrices } from '@/lib/last-prices'
+import { toMinor, toMajor, roundMoney } from '@/lib/utils/money'
 import { sellCleanupTxIds } from '@/lib/utils/investment-links'
-import { useTransactionStore } from './transactions.store'
+import { useTransactionStore, txSortComparator } from './transactions.store'
 import { useAccountStore } from './accounts.store'
 import { useCategoryStore } from './categories.store'
 import { getFundTaxConfig } from './settings.store'
-import { fundTaxRate, taxOnGain } from '@/lib/utils/fund-tax'
+import { fundTaxRate } from '@/lib/utils/fund-tax'
 import { isTefasAsset, tefasCode, tefasCodesIn } from '@/lib/tefas'
 import { avgCostAt } from '@/lib/utils/investment-returns'
-import { applyTurkishGold, fetchTurkishGoldClient } from '@/lib/turkish-gold'
+import { findNewOversell } from '@/lib/utils/sell-limit'
+import { planSellLedger, planSellResync, isManual, type SellResync, type SellResyncManual, type SellResyncContext } from '@/lib/utils/sell-ledger'
+import { useUndoStore } from './undo.store'
+import { formatDate } from '@/lib/utils/date'
+import { applyTurkishGold, fetchTurkishGoldQuote, pickTurkishGold, type ServerGoldSource } from '@/lib/turkish-gold'
 import { readSharedPrices, writeSharedPrices } from '@/lib/price-snapshot'
 import { isMarketAsset, marketKind, marketSymbol, marketAssetsIn, MARKET_KIND_META } from '@/lib/market'
 import type {
@@ -120,14 +126,15 @@ function assertLedgerRate(accountId: string | undefined): void {
   if (!accountId) return
   const currency = accountCurrency(accountId)
   if (rateFor(currency) === null) {
-    throw new Error(`${currency} kuru henüz yüklenmedi — hesaba yazılacak tutar çevrilemiyor. Biraz sonra tekrar deneyin.`)
+    throw new Error(missingRateMessage(currency))
   }
 }
 
 /** TL tutarın hesabın para birimindeki karşılığı. */
 function ledgerMoney(accountId: string, amountTry: number): Pick<Transaction, 'amount' | 'currency'> {
   const currency = accountCurrency(accountId)
-  return { currency, amount: currency === 'TRY' ? amountTry : fromBaseTry(amountTry, currency) }
+  // Defter tutarı kuruşa yuvarlanır (denetim #11): adet × birim fiyat 1524.155677489 gibi çıkabiliyor
+  return { currency, amount: roundMoney(currency === 'TRY' ? amountTry : fromBaseTry(amountTry, currency)) }
 }
 
 const ASSET_ICONS: Record<StaticInvestmentAsset, string> = {
@@ -206,6 +213,12 @@ function taxCategoryId(): string | undefined {
     .find(c => c.isSystem && c.scope === 'expense' && c.name === 'Vergi' && !c.isArchived)?.id
 }
 
+/** Satır kuru: TL hesapta 1, dövizde canlı/son bilinen (assertLedgerRate önceden denetler). */
+function ledgerRate(accountId: string): number {
+  const currency = accountCurrency(accountId)
+  return currency === 'TRY' ? 1 : (rateFor(currency) ?? 1)
+}
+
 async function createSellLinkedTxs(
   targetAccountId: string,
   asset: InvestmentAsset,
@@ -218,19 +231,22 @@ async function createSellLinkedTxs(
   const now        = createdAt ?? new Date().toISOString()
   const txStore    = useTransactionStore.getState()
   const label = assetLabel(asset)
+  const currency = accountCurrency(targetAccountId)
 
-  const hasCost    = costBasis > 0.001
-  const saleAmount = hasCost ? costBasis : total
-  const pnl        = hasCost ? total - costBasis : 0
+  // Bedel ve maliyet hesabın biriminde kuruşa çevrilir, kâr/zarar FARKTIR:
+  // anapara + kâr satırı her zaman satış bedelini tutar (denetim #11).
+  // Stopaj yalnız TEFAS fonunda, yalnız KÂRLI satışta ve ayar açıkken.
+  const plan = planSellLedger(total, costBasis, fundTaxRate(asset, getFundTaxConfig()), ledgerRate(targetAccountId))
 
   const saleLinked: Transaction = {
     id:            crypto.randomUUID(),
     type:          'income',
-    ...ledgerMoney(targetAccountId, saleAmount),
+    currency,
+    amount:        plan.sale,
     date,
     accountId:     targetAccountId,
     icon:          assetIcon(asset),
-    description:   sellDescription(asset, quantity, hasCost ? total : undefined),
+    description:   sellDescription(asset, quantity, plan.hasCost ? roundMoney(total) : undefined),
     isInstallment: false,
     createdAt:     now,
     updatedAt:     now,
@@ -238,13 +254,13 @@ async function createSellLinkedTxs(
   await txStore.add(saleLinked)
 
   let pnlId: string | undefined
-  const pnlMoney = ledgerMoney(targetAccountId, Math.abs(pnl))
-  if (hasCost && pnlMoney.amount >= 0.01) {
-    const isPnlIncome = pnl > 0
+  if (plan.hasCost && Math.abs(plan.pnl) >= 0.01) {
+    const isPnlIncome = plan.pnl > 0
     const pnlLinked: Transaction = {
       id:            crypto.randomUUID(),
       type:          isPnlIncome ? 'income' : 'expense',
-      ...pnlMoney,
+      currency,
+      amount:        Math.abs(plan.pnl),
       date,
       accountId:     targetAccountId,
       icon:          assetIcon(asset),
@@ -259,19 +275,15 @@ async function createSellLinkedTxs(
     pnlId = pnlLinked.id
   }
 
-  // Stopaj — yalnız TEFAS fonunda, yalnız KÂRLI satışta ve ayar açıkken.
   // Kesinti gerçek bir nakit çıkışıdır: satışın yattığı hesaptan gider yazılır.
-  // Oran 0 ya da ayar kapalıysa hiçbir satır üretilmez (mevcut davranış aynen
-  // korunur). Kuruş altı kalan tutarlar için satır açılmaz.
+  // Oran 0 ya da ayar kapalıysa satır üretilmez; kuruş altı tutara satır açılmaz.
   let taxId: string | undefined
-  const rate = fundTaxRate(asset, getFundTaxConfig())
-  const tax  = hasCost ? taxOnGain(pnl, rate) : 0
-  const taxMoney = ledgerMoney(targetAccountId, tax)
-  if (taxMoney.amount >= 0.01) {
+  if (plan.tax >= 0.01) {
     const taxLinked: Transaction = {
       id:            crypto.randomUUID(),
       type:          'expense',
-      ...taxMoney,
+      currency,
+      amount:        plan.tax,
       date,
       accountId:     targetAccountId,
       categoryId:    taxCategoryId(),
@@ -288,10 +300,172 @@ async function createSellLinkedTxs(
   return { saleId: saleLinked.id, pnlId, taxId }
 }
 
+/* ── Sonraki satışların defter satırlarını yeniden hesapla (denetim #2) ─────
+   Satıştan ÖNCEKİ bir alım eklenince, düzenlenince ya da silinince satışın
+   ortalama maliyeti değişir; "Satış Kârı/Zararı" ve anapara satırları eskiden
+   eski maliyetle kalıyordu (Getiri paneli 500 ₺, defter 1.000 ₺). Planlama
+   lib/utils/sell-ledger.ts'te; burada yazılır. Aynı yol Ayarlar → Veri
+   Yönetimi'ndeki onarımda geri alınabilir biçimde kullanılır. */
+
+function resyncContext(investTxs: InvestmentTransaction[]): SellResyncContext {
+  return {
+    investTxs,
+    ledger: useTransactionStore.getState().transactions,
+    rateOf: rateFor,
+    configTaxRate: sale => fundTaxRate(sale.asset, getFundTaxConfig()),
+    text: {
+      sale:   (sale, proceeds) => sellDescription(sale.asset, sale.quantity, proceeds),
+      profit: sale => `${assetLabel(sale.asset)} Satış Kârı`,
+      loss:   sale => `${assetLabel(sale.asset)} Satış Zararı`,
+      tax:    sale => `${assetLabel(sale.asset)} Satış Stopajı`,
+    },
+    icon: sale => assetIcon(sale.asset),
+    taxCategoryId: taxCategoryId(),
+    newId: () => crypto.randomUUID(),
+    now: new Date().toISOString(),
+  }
+}
+
+export interface SellLedgerScan {
+  fixes: SellResync[]
+  manual: SellResyncManual[]
+}
+
+/** Aktif çalışma alanındaki satışların defter satırlarını denetler; hiçbir şey yazmaz. */
+export function scanSellLedger(
+  investTxs: InvestmentTransaction[],
+  include: (sale: InvestmentTransaction) => boolean = () => true,
+): SellLedgerScan {
+  const ctx = resyncContext(investTxs)
+  const fixes: SellResync[] = []
+  const manual: SellResyncManual[] = []
+  for (const sale of investTxs) {
+    if (sale.type !== 'sell' || !include(sale)) continue
+    const r = planSellResync(sale, ctx)
+    if (!r) continue
+    if (isManual(r)) manual.push(r)
+    else fixes.push(r)
+  }
+  return { fixes, manual }
+}
+
+const pickBack = (row: object, keys: string[]): Record<string, unknown> =>
+  Object.fromEntries(keys.map(k => [k, (row as Record<string, unknown>)[k] ?? null]))
+
+/** Değişiklikleri tek atomik toplu yazmayla uygular, bellekteki listeleri
+ *  günceller; `undoLabel` verilirse "Geri al" bildirimi kurar. */
+export async function applySellLedgerFixes(fixes: SellResync[], undoLabel?: string): Promise<number> {
+  if (!fixes.length) return 0
+  const now = new Date().toISOString()
+  const ops: BatchOp[] = []
+  const undoOps: BatchOp[] = []
+  for (const f of fixes) {
+    for (const c of f.changes) {
+      if (c.kind === 'patch') {
+        ops.push({ kind: 'patch', table: 'transactions', id: c.before.id, patch: c.patch as Record<string, unknown> })
+        undoOps.push({ kind: 'patch', table: 'transactions', id: c.before.id, patch: pickBack(c.before, Object.keys(c.patch)) })
+      } else if (c.kind === 'create') {
+        ops.push({ kind: 'upsert', table: 'transactions', entity: c.row })
+        undoOps.push({ kind: 'patch', table: 'transactions', id: c.row.id, patch: { deleted_at: now } })
+      } else {
+        ops.push({ kind: 'patch', table: 'transactions', id: c.row.id, patch: { deleted_at: now } })
+        undoOps.push({ kind: 'patch', table: 'transactions', id: c.row.id, patch: { deleted_at: null } })
+      }
+    }
+    const linkKeys = Object.keys(f.linkPatch)
+    if (linkKeys.length) {
+      ops.push({ kind: 'patch', table: 'investment_transactions', id: f.sale.id, patch: f.linkPatch as Record<string, unknown> })
+      undoOps.push({ kind: 'patch', table: 'investment_transactions', id: f.sale.id, patch: pickBack(f.sale, linkKeys) })
+    }
+  }
+  await localBatch(ops)
+  applyFixesInMemory(fixes, 'forward')
+  if (undoLabel) {
+    useUndoStore.getState().pushUndo(undoLabel, async () => {
+      await localBatch(undoOps, { source: 'undo' })
+      applyFixesInMemory(fixes, 'back')
+    })
+  }
+  return fixes.length
+}
+
+function applyFixesInMemory(fixes: SellResync[], dir: 'forward' | 'back'): void {
+  const txStore = useTransactionStore.getState()
+  const patches = new Map<string, Partial<Transaction>>()
+  const drop = new Set<string>()
+  const add: Transaction[] = []
+  for (const f of fixes) {
+    for (const c of f.changes) {
+      if (c.kind === 'patch') {
+        patches.set(c.before.id, dir === 'forward'
+          ? c.patch
+          : Object.fromEntries(Object.keys(c.patch).map(k => [k, (c.before as unknown as Record<string, unknown>)[k]])))
+      } else if (c.kind === 'create') {
+        if (dir === 'forward') add.push(c.row); else drop.add(c.row.id)
+      } else {
+        if (dir === 'forward') drop.add(c.row.id); else add.push(c.row)
+      }
+    }
+  }
+  const next = [
+    ...txStore.transactions.filter(t => !drop.has(t.id)).map(t => (patches.has(t.id) ? { ...t, ...patches.get(t.id) } : t)),
+    ...add,
+  ].sort(txSortComparator)
+  useTransactionStore.setState({ transactions: next })
+  useAccountStore.getState().recomputeBalances(next)
+
+  const links = new Map(fixes.map(f => [f.sale.id, dir === 'forward'
+    ? f.linkPatch
+    : Object.fromEntries(Object.keys(f.linkPatch).map(k => [k, (f.sale as unknown as Record<string, unknown>)[k]]))]))
+  useInvestmentStore.setState(s => ({
+    transactions: s.transactions.map(t => (links.has(t.id) ? { ...t, ...links.get(t.id) } : t)),
+  }))
+}
+
+/** Değişen noktadan SONRAKİ aynı varlık satışlarını yeniden hesaplar (geri al
+ *  yok: tetikleyen düzenlemenin parçası). Hata asıl kaydı geri almaz, günlüğe düşer. */
+async function resyncLaterSales(
+  assets: InvestmentAsset[],
+  from: { date: string; createdAt: string },
+  skipId?: string,
+): Promise<void> {
+  try {
+    const wanted = new Set(assets)
+    const { fixes } = scanSellLedger(useInvestmentStore.getState().transactions, sale =>
+      wanted.has(sale.asset) && sale.id !== skipId &&
+      (sale.date > from.date || (sale.date === from.date && sale.createdAt > from.createdAt)))
+    await applySellLedgerFixes(fixes)
+  } catch (err) {
+    console.error('[investment:resync-sales]', err)
+  }
+}
+
+const earlier = (a: { date: string; createdAt: string }, b: { date: string; createdAt: string }) =>
+  (a.date < b.date || (a.date === b.date && a.createdAt <= b.createdAt) ? a : b)
+
 async function cleanSellLinkedTxs(investTx: InvestmentTransaction): Promise<void> {
   const txStore = useTransactionStore.getState()
   const ids = sellCleanupTxIds(investTx, assetLabel(investTx.asset), txStore.transactions)
   for (const id of ids) await txStore.remove(id, { undoable: false })
+}
+
+/** Değişiklik (ekleme/düzenleme/silme) bir satışı o gün elde olandan fazla
+ *  hâle getiriyorsa HİÇBİR şey yazılmadan durur (denetim #3). Geriye tarihli
+ *  satış, alımı azaltma ya da silme sonraki satışları eksiye düşüremez. */
+function assertNoNewOversell(
+  before: InvestmentTransaction[],
+  after: InvestmentTransaction[],
+  assets: InvestmentAsset[],
+  changedId: string,
+): void {
+  const p = findNewOversell(before, after, assets)
+  if (!p) return
+  const label = assetLabel(p.sale.asset)
+  const day = formatDate(p.sale.date.slice(0, 10), 'd MMMM yyyy')
+  if (p.sale.id === changedId) {
+    throw new Error(`${day} tarihinde elde ${fmtQty(p.held)} ${label} vardı; daha fazlasını satamazsın.`)
+  }
+  throw new Error(`Bu değişiklikle ${day} tarihli ${fmtQty(p.sale.quantity)} ${label} satışı, o gün elde olandan (${fmtQty(p.held)}) fazla olur. Önce o satışı düzelt ya da sil.`)
 }
 
 /* ── Portfolio calculation ───────────────────────────────────────── */
@@ -336,6 +510,27 @@ export function computeHoldings(
     })
   }
   return holdings
+}
+
+export interface PortfolioValuation {
+  /** Fiyatı bilinen varlıkların toplam değeri (kuruş üzerinden). */
+  value: number
+  /** Elde olup fiyatı HİÇ bilinmeyen varlıklar (ne canlı ne cihazda saklı). */
+  unpriced: InvestmentAsset[]
+}
+
+/** Net varlığa girecek portföy değeri. Fiyatı bilinmeyen varlık 0 TL SAYILMAZ:
+ *  toplamdan çıkar ve `unpriced`'da listelenir. "Geçen aya göre" kıyası aynı
+ *  varlıkları geçmiş tarafta da dışarıda bırakmalı — yoksa geçen ay geçmiş
+ *  seriden dolu, bugün 0 gelen fon sahte bir düşüş yazar (denetim #1). */
+export function valuePortfolio(holdings: readonly InvestmentHolding[]): PortfolioValuation {
+  let minor = 0
+  const unpriced: InvestmentAsset[] = []
+  for (const h of holdings) {
+    if (h.currentPrice > 0) minor += toMinor(h.currentValue)
+    else unpriced.push(h.asset)
+  }
+  return { value: toMajor(minor), unpriced }
 }
 
 /* ── TEFAS fon fiyatı isteği (modül seviyesi kuyruk) ─────────────────
@@ -392,6 +587,8 @@ interface InvestmentState {
   ready:             boolean
   /** İlk piyasa fiyatı isteği sonuçlandı (başarılı ya da hatalı). */
   pricesSettled:     boolean
+  /** Altın fiyatı eski (önbellekteki) Kapalıçarşı kotasyonundansa alındığı an (ms); taze ise null */
+  goldStaleAt:       number | null
 
   load:                    () => Promise<void>
   addTransaction:          (tx: InvestmentTransaction) => Promise<void>
@@ -402,6 +599,8 @@ interface InvestmentState {
   fetchMarketPrices:       () => Promise<void>
   getHoldings:             () => InvestmentHolding[]
   getPortfolioValue:       () => number
+  /** Cihazda saklı son fiyatları yalnız BOŞ alanlara yükler (canlı gelene kadar). */
+  hydrateLastPrices:       () => void
 }
 
 export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
@@ -416,8 +615,10 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
   loading:           false,
   ready:             false,
   pricesSettled:     false,
+  goldStaleAt:       null,
 
   load: async () => {
+    get().hydrateLastPrices()
     set({ loading: true })
     // NOTE: the two branches order differently on ties (cloud path: JS sort by
     // date desc; Dexie fallback: orderBy('date').reverse()), so the fallback
@@ -442,6 +643,7 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
     let taxLinkedTransactionId: string | undefined
     const total = tx.quantity * tx.pricePerUnit
     assertLedgerRate(tx.type === 'buy' ? tx.sourceAccountId : tx.targetAccountId)
+    assertNoNewOversell(get().transactions, [...get().transactions, tx], [tx.asset], tx.id)
 
     if (tx.type === 'buy' && tx.sourceAccountId) {
       linkedTransactionId = await createLinkedTx(
@@ -462,6 +664,8 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
     const finalTx = { ...tx, linkedTransactionId, pnlLinkedTransactionId, taxLinkedTransactionId }
     await localUpsert('investment_transactions', finalTx)
     set(s => ({ transactions: [finalTx, ...s.transactions] }))
+    // Geriye tarihli alım/satış sonraki satışların maliyetini değiştirir
+    await resyncLaterSales([tx.asset], tx, tx.id)
 
     // Yeni bir TEFAS fonu eklendiyse fiyatı hemen çek (portföy değeri güncellensin)
     if (isTefasAsset(tx.asset) && !get().fundPrices[tefasCode(tx.asset)]) {
@@ -478,6 +682,9 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
     // Eski bağlı satırlar silinmeden ÖNCE: yeni satırlar yazılamayacaksa hiç başlama
     const planned = { ...oldTx, ...patch }
     assertLedgerRate(planned.type === 'buy' ? planned.sourceAccountId : planned.targetAccountId)
+    assertNoNewOversell(
+      get().transactions, get().transactions.map(t => t.id === id ? planned : t), [oldTx.asset, planned.asset], id,
+    )
 
     await cleanLinkedTxs(oldTx)
     await cleanSellLinkedTxs(oldTx)
@@ -509,10 +716,14 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
     set(s => ({
       transactions: s.transactions.map(t => t.id === id ? { ...t, ...finalPatch } : t),
     }))
+    // Eski ve yeni konumdan erken olanından sonraki satışlar (varlık da değişmiş olabilir)
+    await resyncLaterSales([oldTx.asset, newTx.asset], earlier(oldTx, newTx), id)
   },
 
   removeTransaction: async (id) => {
     const tx = get().transactions.find(t => t.id === id)
+    // Alım silinince sonraki satışlar elde olmayan miktarı satmış görünmesin
+    if (tx) assertNoNewOversell(get().transactions, get().transactions.filter(t => t.id !== id), [tx.asset], id)
 
     if (tx?.type === 'buy' && tx.sourceAccountId) {
       await cleanLinkedTxs(tx)
@@ -524,31 +735,44 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
     // txStore.remove above, which is itself now a tombstone.
     await softDelete('investment_transactions', id)
     set(s => ({ transactions: s.transactions.filter(t => t.id !== id) }))
+    if (tx) await resyncLaterSales([tx.asset], tx, id)
   },
 
   fetchPrices: async () => {
+    // Açılışta canlı fiyat gelene kadar son bilinen fiyat/kur (bkz. lib/last-prices)
+    get().hydrateLastPrices()
     if (get().pricesLoading) return
     set({ pricesLoading: true })
     try {
       // Ortak fiyat kaydı (0036): bu dakikada başka cihaz (iOS ya da başka
       // sekme) fiyatı çektiyse aynısı kullanılır — ekranlar kuruşu kuruşuna tutsun.
       let data = await readSharedPrices()
+      let goldStaleAt: number | null = null
       if (!data) {
         // Kapalıçarşı kotasyonu tarayıcıdan paralel çekilir; sunucunun altın
         // alanlarının üstüne yazılır (sunucu truncgil'e aralıklı erişiyor ve
         // erişemediğinde spot türetiyor — bkz. lib/turkish-gold.ts).
-        const [res, trGold] = await Promise.all([
+        const [res, quote] = await Promise.all([
           fetch('/api/prices', { cache: 'no-store' }),
-          fetchTurkishGoldClient(),
+          fetchTurkishGoldQuote(),
         ])
         if (!res.ok) throw new Error(`${res.status}`)
         const server: PriceData = await res.json()
         if ('error' in server) throw new Error(String((server as Record<string, unknown>).error))
-        // Aynı dakikada öteki cihaz önce yazdıysa onun fiyatı döner
-        data = await writeSharedPrices(applyTurkishGold(server, trGold))
+        // Eski önbellek yalnız sunucu spottan türettiyse uygulanır (denetim #6)
+        const source = res.headers?.get?.('X-Gold-Source') as ServerGoldSource
+        const pick = pickTurkishGold(quote, source === 'kapalicarsi' || source === 'spot' ? source : null)
+        const merged = applyTurkishGold(server, pick.gold)
+        goldStaleAt = pick.staleAt
+        // Eski kotasyonlu fiyat ortak kayda yazılmaz (iOS'a da geçmesin); taze
+        // fiyatta aynı dakikada öteki cihaz önce yazdıysa onun fiyatı döner
+        data = goldStaleAt ? merged : await writeSharedPrices(merged)
       }
-      set({ prices: data, pricesError: null })
+      // Kurlar store'dan ÖNCE yayınlanır: prices değişimi bakiyeleri yeniden
+      // hesaplatır (DataProvider) ve o hesap canlı kuru görmeli
       setBaseRates(data) // publish live FX rates for base-currency normalization (S2/S3)
+      set({ prices: data, pricesError: null, goldStaleAt })
+      writeLastPrices({ prices: data })
     } catch (err) {
       set({ pricesError: err instanceof Error ? err.message : 'Bağlantı hatası' })
     } finally {
@@ -595,6 +819,7 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
         }
       }
 
+      writeLastPrices({ fundPrices: merged })
       set({
         fundPrices: merged,
         fundPricesError:
@@ -633,6 +858,7 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
           else if (!merged[asset]) missing.push(asset.split(':')[1] ?? asset)
         }
       }
+      writeLastPrices({ fundPrices: merged })
       set({
         fundPrices: merged,
         // TEFAS hatasını ezme; yalnız hisse/kripto fiyatı hiç yoksa bildir
@@ -647,6 +873,20 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
   },
   getHoldings:       () => computeHoldings(get().transactions, get().prices, get().fundPrices),
   getPortfolioValue: () =>
-    computeHoldings(get().transactions, get().prices, get().fundPrices)
-      .reduce((s, h) => s + h.currentValue, 0),
+    valuePortfolio(computeHoldings(get().transactions, get().prices, get().fundPrices)).value,
+
+  hydrateLastPrices: () => {
+    const last = readLastPrices()
+    if (!last) return
+    const s = get()
+    const patch: Partial<Pick<InvestmentState, 'prices' | 'fundPrices'>> = {}
+    if (!s.prices && last.prices) {
+      // Kurlar store'dan önce: prices değişimi bakiyeleri yeniden hesaplatır
+      setCachedBaseRates(last.prices)
+      patch.prices = last.prices
+    }
+    const missing = Object.entries(last.fundPrices).filter(([k]) => !s.fundPrices[k])
+    if (missing.length) patch.fundPrices = { ...Object.fromEntries(missing), ...s.fundPrices }
+    if (patch.prices || patch.fundPrices) set(patch)
+  },
 }))

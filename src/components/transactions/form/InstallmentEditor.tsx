@@ -1,6 +1,6 @@
 'use client'
 
-import { parseCurrencyInput, getCurrencySymbol, formatCurrency } from '@/lib/utils/currency'
+import { parseCurrencyInput, getCurrencySymbol, formatCurrency, toRawAmountInput } from '@/lib/utils/currency'
 import { splitInstallments, sumMoney } from '@/lib/utils/money'
 import { rebalanceInstallmentsBelow } from '@/lib/utils/installments'
 import { today } from '@/lib/utils/date'
@@ -65,7 +65,7 @@ export function InstallmentEditor({
                 </button>
               )}
             </div>
-            <div className="max-h-44 overflow-y-auto flex flex-col gap-1.5 pr-1">
+            <div className="max-h-44 overflow-y-auto overflow-x-hidden flex flex-col gap-1.5 pr-1">
               {rows.map((val, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground w-32 shrink-0">
@@ -76,9 +76,7 @@ export function InstallmentEditor({
                     inputMode="decimal"
                     value={val}
                     onChange={e => {
-                      let raw = e.target.value.replace(/[^0-9,]/g, '')
-                      const fc = raw.indexOf(',')
-                      if (fc !== -1) raw = raw.slice(0, fc + 1) + raw.slice(fc + 1).replace(/,/g, '')
+                      const raw = toRawAmountInput(e.target.value)
                       // Düzenlenen taksit ve üstündekiler aynen kalır;
                       // toplamdan kalan alttaki taksitlere eşit bölünür.
                       const balanced = rebalanceInstallmentsBelow(

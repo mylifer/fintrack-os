@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Transaction } from '@/types'
 import { rescaleSplits, splitsForInstallments } from '@/lib/utils/categorySplits'
 import { splitInstallments, splitMoney } from '@/lib/utils/money'
+import { scanInstallmentRounding } from '@/lib/utils/installments'
 
 /* ────────────────────────────────────────────────────────────────────────
    Değişmez: taksitli + bölünmüş bir alışverişte her kategorinin taksitler
@@ -79,16 +80,18 @@ describe('taksitli bölünmüş alışveriş — kategori toplamı değişmezi',
     expectInvariant(groupRows(gid), next)
   })
 
-  it('fixInstallmentRounding kategori toplamlarını korur', async () => {
+  it('fixInstallmentRounding çoklu paylı gruba dokunmaz (elle kontrol listesine düşer)', async () => {
     // Eski taksit bölüşümü (splitMoney) + kategori payları zaten tam dağıtılmış.
     const amounts = splitMoney(TOTAL, N)
     const dist = splitsForInstallments(SPLITS, amounts)
     useTransactionStore.setState({ transactions: amounts.map((amount, i) => row({
       amount, categoryId: 'pets', categorySplits: dist[i], installGroupId: 'g', installIndex: i + 1, installTotal: N,
     })) })
-    expect(await useTransactionStore.getState().fixInstallmentRounding()).toBe(1)
+    expect(scanInstallmentRounding(useTransactionStore.getState().transactions).unresolved)
+      .toEqual([{ groupId: 'g', description: 'Kedi Tuvaleti + Others', reason: 'çoklu kategori payı var' }])
+    expect(await useTransactionStore.getState().fixInstallmentRounding()).toBe(0)
     const rows = groupRows('g')
-    expect(rows.map(r => r.amount)).toEqual(splitInstallments(TOTAL, N))
+    expect(rows.map(r => r.amount)).toEqual(amounts)
     expectInvariant(rows)
   })
 

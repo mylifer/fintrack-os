@@ -2,19 +2,15 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
-import { db } from '@/lib/db'
 import { getUserId } from '@/lib/auth'
-import {
-  cloudReplaceAll, replaceOutboxTables, stampForRestore, OUTBOX_RESTORED_TABLES, externalIconHosts, stripExternalIcons,
-  type BackupData,
-} from '@/lib/backup-sync'
+import { stampForRestore, externalIconHosts, stripExternalIcons, type BackupData } from '@/lib/backup-sync'
+import { restoreFromBackup } from '@/lib/backup-restore'
 import {
   createCloudBackup, listCloudBackups, fetchCloudBackupPayload,
   readSnapshot, totalRecords, BACKUP_KIND_LABELS, type CloudBackupMeta,
 } from '@/lib/auto-backup'
 import { reloadAllStores } from '@/lib/reload-stores'
 import { sharedOwnedWorkspaceIds } from '@/lib/sharing'
-import { getMemberWorkspaceIds } from '@/lib/workspace-context'
 import { useWorkspaceStore } from '@/store/workspace.store'
 
 /* ── Types ───────────────────────────────────────────────────── */
@@ -359,49 +355,9 @@ export function BackupManager() {
   }
 
   /* ── Import ─────────────────────────────────────────────── */
-  // readSnapshot (tüm Dexie tablolarının kopyası) artık @/lib/auto-backup'tan
-  // geliyor — otomatik bulut yedeğiyle aynı kapsamı kullanır.
-
-  // Atomic clear + bulk insert of all tables (auto-rolls-back on any error).
-  // The _outbox is cleared in the SAME transaction: a restore is an authoritative
-  // replace (cloudReplaceAll already rewrote the cloud), so any pre-restore
-  // pending mutation must be discarded — otherwise flushOutbox would replay stale
-  // pre-restore snapshots on top of the restored cloud data (H2).
-  // EXCEPT the tables outside the RPC (payment tracking, savings goals): they are
-  // not part of this replace (see replaceOutboxTables), so their pending edits
-  // are still the latest truth — dropping them would let the next pull overwrite
-  // them with the older cloud row.
-  // Çalışma alanları yalnız yedek onları taşıyorsa değiştirilir (RPC ile aynı
-  // kural); üyesi olduğum paylaşılan alanlar yedekte yoktur ve yerinde kalır.
-  async function writeDexie(data: BackupData) {
-    await db.transaction('rw',
-      [db.accounts, db.transactions, db.categories, db.budgets, db.debts, db.investmentTransactions, db.people, db.recurringTransactions, db.workspaces, db._outbox],
-      async () => {
-        if (data.workspaces?.length) {
-          const shared = new Set(getMemberWorkspaceIds())
-          const owned = (await db.workspaces.toArray()).filter(w => !shared.has(w.id)).map(w => w.id)
-          await db.workspaces.bulkDelete(owned)
-          await db.workspaces.bulkPut(data.workspaces)
-        }
-        await Promise.all([
-          db.accounts.clear(), db.transactions.clear(), db.categories.clear(),
-          db.budgets.clear(), db.debts.clear(), db.investmentTransactions.clear(),
-          db.people.clear(), db.recurringTransactions.clear(),
-          db._outbox.where('table').noneOf([...OUTBOX_RESTORED_TABLES]).delete(),
-        ])
-        await Promise.all([
-          data.accounts.length               && db.accounts.bulkAdd(data.accounts),
-          data.transactions.length           && db.transactions.bulkAdd(data.transactions),
-          data.categories.length             && db.categories.bulkAdd(data.categories),
-          data.budgets.length                && db.budgets.bulkAdd(data.budgets),
-          data.debts.length                  && db.debts.bulkAdd(data.debts),
-          data.investmentTransactions.length && db.investmentTransactions.bulkAdd(data.investmentTransactions),
-          data.people.length                 && db.people.bulkAdd(data.people),
-          data.recurringTransactions.length  && db.recurringTransactions.bulkAdd(data.recurringTransactions),
-        ])
-      },
-    )
-  }
+  // readSnapshot (tüm Dexie tablolarının kopyası) @/lib/auto-backup'tan gelir —
+  // otomatik bulut yedeğiyle aynı kapsamı kullanır. Geri yüklemenin kendisi
+  // (önce bulut, sonra cihaz; paylaşılan alanlar korunur) @/lib/backup-restore'da.
 
   // Merkezi yeniden yükleme (lib/reload-stores): FK sırası, ödeme takibi ve
   // bakiye yeniden hesabı dahil. Eskiden burada ayrı bir kopya vardı ve
@@ -418,11 +374,18 @@ export function BackupManager() {
     if (!preview) return
     setError('')
 
+    // Geri yükleme bulutla birlikte yapılır: bağlantı yokken hiç başlamaz
+    // (eskiden yarıda kalıp bekleyen değişiklikleri siliyordu — veri denetimi #2).
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setError('İnternet bağlantın yok. Geri yükleme bulutla birlikte yapılır; bağlantı gelince yeniden dene. Verilerine dokunulmadı.')
+      return
+    }
+
     // Cloud-first restore needs a signed-in user; abort before touching anything.
     let userId: string | undefined
     try { userId = await getUserId() } catch { userId = undefined }
     if (!userId) {
-      setError('Oturum bulunamadı. Buluta geri yükleme için lütfen giriş yapın.')
+      setError('Oturum bulunamadı. Buluta geri yükleme için giriş yapman gerekiyor.')
       return
     }
 
@@ -439,67 +402,51 @@ export function BackupManager() {
       return
     }
 
-    // Güvenlik ağı: geri yüklemeden önce mevcut durumun bulut snapshot'ını al.
-    // Best-effort — snapshot alınamasa bile kullanıcının onayladığı geri
-    // yükleme devam eder (yerel rollback yedeği zaten elimizde).
-    await createCloudBackup('pre-restore', snapshot)
-      .then(() => refreshCloud())
-      .catch(e => console.warn('[backup:pre-restore]', e))
-
-    // Once BOTH the Dexie write and the atomic cloud RPC succeed, the restore is
-    // committed and consistent (local == cloud). A failure AFTER this point (only
-    // the in-memory refresh) must NEVER trigger a rollback, or a successful
-    // restore would be silently discarded.
-    let committed = false
+    // Düğme güvenlik yedeği alınırken de kilitli kalsın (çift tıklama)
+    setImportPhase('cloud')
     try {
-      // 1. Write the restored data to Dexie (atomic).
-      setImportPhase('local')
-      await writeDexie(data)
+      // Güvenlik ağı: geri yüklemeden önce mevcut durumun bulut snapshot'ını al.
+      // Best-effort — snapshot alınamasa bile kullanıcının onayladığı geri
+      // yükleme devam eder.
+      await createCloudBackup('pre-restore', snapshot)
+        .then(() => refreshCloud())
+        .catch(e => console.warn('[backup:pre-restore]', e))
 
-      // 2. Push it to Supabase in one atomic RPC. Stores are cloud-authoritative,
-      //    so the cloud MUST hold the restored data before any load() runs.
-      setImportPhase('cloud')
-      await cloudReplaceAll(data, userId)
-      committed = true
-
-      // 2b. Ödeme Takibi ve Birikim Hedefi tabloları RPC'nin kapsamında değil —
-      //     outbox üzerinden değiştirilir (bkz. replaceOutboxTables). Geri
-      //     yükleme zaten commit oldu: burada hata rollback TETİKLEMEZ, ama
-      //     görünür olur.
-      let paymentsFailed = false
-      await replaceOutboxTables(data).catch(e => {
-        console.error('[backup:outbox-tables]', e)
-        paymentsFailed = true
-      })
-
-      // 3. Rehydrate stores from the now-consistent cloud. Non-fatal: if this
-      //    throws, the data is already safely restored in both Dexie and cloud.
-      await reloadStores()
+      const outcome = await restoreFromBackup(data, userId, phase => setImportPhase(phase))
+      switch (outcome.status) {
+        case 'offline':
+          setError('İnternet bağlantın yok. Geri yükleme bulutla birlikte yapılır; bağlantı gelince yeniden dene. Verilerine dokunulmadı.')
+          return
+        case 'cloud-failed':
+          // Cihaza hiç dokunulmadı; bekleyen değişiklikler kuyrukta duruyor.
+          console.error('[backup:restore:cloud]', outcome.error)
+          setError('Yedek buluta geri yüklenemedi. Bu cihazdaki verilerine ve gönderilmeyi bekleyen değişikliklerine dokunulmadı. Bağlantını kontrol edip yeniden dene.')
+          return
+        case 'local-failed':
+          // Bulut geri yüklendi; cihaz tam çekişle buluta eşitlenir.
+          console.error('[backup:restore:local]', outcome.error)
+          await reloadStores().catch(e => console.error('[backup:reload-after-local-fail]', e))
+          setPreview(null)
+          setFileName('')
+          setError('Yedek buluta geri yüklendi ama bu cihaza yazılamadı. Sayfayı yenile; veriler buluttan yeniden gelir.')
+          return
+        case 'done':
+          break
+      }
 
       setPreview(null)
       setFileName('')
-      if (paymentsFailed) setError('Yedek geri yüklendi, ancak ödeme takibi, hedef ve kural kayıtları geri yüklenemedi.')
-      else flash('success', 'Yedek geri yüklendi ve buluta senkronize edildi.')
-    } catch (err) {
-      console.error('[backup:restore]', err)
-      if (committed) {
-        // Restore succeeded; only the in-memory refresh failed. Don't roll back.
-        setPreview(null)
-        setFileName('')
-        flash('success', 'Yedek geri yüklendi. Görünümü güncellemek için sayfayı yenileyin.')
-      } else {
-        // Not committed → roll back local to the snapshot, and best-effort restore
-        // the cloud to it too so a later load() stays consistent.
-        try {
-          const back = stampForRestore(snapshot)
-          await writeDexie(back)
-          await cloudReplaceAll(back, userId).catch(e => console.error('[backup:cloud-rollback]', e))
-          await reloadStores().catch(e => console.error('[backup:reload-after-rollback]', e))
-        } catch (rollbackErr) {
-          console.error('[backup:rollback]', rollbackErr)
-        }
-        setError('Buluta senkronizasyon başarısız oldu. Değişiklikler geri alındı — verileriniz korundu.')
+      // Geri yükleme tamamlandı (bulut + cihaz). Ekranı yenilemenin hatası
+      // geri yüklemeyi geri almaz.
+      try {
+        await reloadStores()
+      } catch (e) {
+        console.error('[backup:reload]', e)
+        flash('success', 'Yedek geri yüklendi. Görünümü güncellemek için sayfayı yenile.')
+        return
       }
+      if (outcome.outboxTablesFailed) setError('Yedek geri yüklendi, ancak ödeme takibi, hedef ve kural kayıtları geri yüklenemedi.')
+      else flash('success', 'Yedek geri yüklendi ve buluta senkronize edildi.')
     } finally {
       setImportPhase('idle')
     }

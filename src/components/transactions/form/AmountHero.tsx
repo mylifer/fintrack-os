@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useLayoutEffect, useRef, type RefObject } from 'react'
-import { getCurrencySymbol } from '@/lib/utils/currency'
+import { getCurrencySymbol, toRawAmountInput } from '@/lib/utils/currency'
 import { cn } from '@/lib/utils'
 import type { CurrencyCode } from '@/types'
 import { formatTurkishDisplay, type Tab } from './form-model'
@@ -19,7 +19,7 @@ export function AmountHero({
   currency: CurrencyCode
   error?: string
   inputRef: RefObject<HTMLInputElement | null>
-  /** Temizlenmiş ham değer (yalnızca rakamlar + tek virgül). */
+  /** Temizlenmiş ham değer (yalnızca rakamlar + tek virgül; bkz. toRawAmountInput). */
   onAmountChange: (raw: string) => void
 }) {
   const [isFocused, setIsFocused] = useState(false)
@@ -115,12 +115,8 @@ export function AmountHero({
           // Capture position BEFORE state update for FLIP animation
           oldContainerLeftRef.current = numberContainerRef.current?.getBoundingClientRect().left ?? 0
 
-          let raw = e.target.value.replace(/[^0-9,]/g, '')
-          const firstComma = raw.indexOf(',')
-          if (firstComma !== -1) {
-            raw = raw.slice(0, firstComma + 1) + raw.slice(firstComma + 1).replace(/,/g, '')
-          }
-          onAmountChange(raw)
+          // Nokta-ondalık ("12.5") virgüle çevrilir; CurrencyInput ile aynı kural.
+          onAmountChange(toRawAmountInput(e.target.value))
           requestAnimationFrame(() => {
             if (mirrorRef.current) setCursorX(mirrorRef.current.offsetWidth)
           })

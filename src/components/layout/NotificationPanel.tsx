@@ -418,7 +418,7 @@ export function NotificationPanel({
         </button>
       </div>
 
-      <div className="overflow-y-auto max-h-[70vh]">
+      <div className="overflow-y-auto overflow-x-hidden max-h-[70vh]">
         {actionError && (
           <div role="alert" className="px-4 py-2 text-xs text-destructive border-b border-border">{actionError}</div>
         )}

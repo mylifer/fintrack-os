@@ -94,7 +94,9 @@ vi.mock('@/lib/db', () => ({
 }))
 
 // ── Sahte Supabase ────────────────────────────────────────────────────────
-let upsertImpl: (table: string, payload: Record<string, unknown>) => Promise<{ error: { message: string } | null }>
+// `data`: sunucunun sakladığı satır (`.upsert().select()`); verilmezse motor
+// eski davranışla girdiyi ACK sayar.
+let upsertImpl: (table: string, payload: Record<string, unknown>) => Promise<{ error: { message: string } | null; data?: Row[] | null }>
 let selectImpl: (table: string) => Promise<{ data: Row[] | null; error: { message: string } | null }>
 const upsertCalls: { table: string; payload: Record<string, unknown> }[] = []
 const selectCalls: { table: string; afterId: string | null; filter?: string; since?: string | null }[] = []
@@ -106,7 +108,8 @@ vi.mock('@/lib/supabase', () => ({
     from: (table: string) => ({
       upsert: (payload: Record<string, unknown>) => {
         upsertCalls.push({ table, payload })
-        return upsertImpl(table, payload)
+        const res = upsertImpl(table, payload)
+        return Object.assign(res, { select: () => res })
       },
       // Anahtar tabanlı sayfalama zinciri: eq → (gt) → order → limit. Sahte,
       // selectImpl'in tüm kümesini id'ye göre sıralar, gt ve limit'i uygular —
@@ -158,7 +161,7 @@ const {
   localUpsert, localPatch, localPatchMany, localBulkUpsert, localBatch,
   softDelete, flushOutbox, reconcilingPull, pendingCount, retryDeadLetters,
   MAX_SYNC_ATTEMPTS, lastPullWasAuthoritative, purgeWorkspacesLocal, stampAfter, dropReadOnlyPending,
-  withLocalOnlyPulls, isLocalOnlyPull, resetPullCursors,
+  withLocalOnlyPulls, isLocalOnlyPull, resetPullCursors, keptCloudVersion, onCloudVersionAdopted,
 } = await import('./engine')
 const { setMemberWorkspaceIds, setReadOnlyWorkspaceIds, setActiveWorkspaceId } = await import('@/lib/workspace-context')
 
@@ -1182,5 +1185,152 @@ describe('işlem kaydı (activity log) — her tabloda merkezde yazılır', () =
     await localPatch('people', 'p1', { name: 'Ali' })
     await localUpsert('workspaces', { id: 'ws-x', name: 'Aile', isDefault: false })
     expect((await rows()).map(x => x.action)).toEqual(['create'])
+  })
+})
+
+/* ── Sessizce reddedilen push (veri denetimi #1) ─────────────────────────
+   Sunucu (keep_newer_row, 0016) eski damgalı yazmayı HATA VERMEDEN reddeder.
+   İstemci bunu başarı sanıp girdiyi siliyordu; çekiş de bekleyen yazma
+   yüzünden satırı atlayıp imleci ileri taşıdığından bulut sürümü bir daha
+   gelmiyordu. Sonraki bir düzenleme satırın tamamını yeni damgayla gönderip
+   öbür cihazın (iOS) değişikliğini siliyordu. Sahte sunucu keep_newer_row ve
+   synced_at tetiklerini taklit eder; push `.select()` ile sakladığı satırı döner. */
+describe('sessizce reddedilen push — bulut sürümü yerele gelir (veri denetimi #1)', () => {
+  const store = new Map<string, string>()
+  const server = new Map<string, Row>()
+  let clock = 0
+  const tick = () => { clock += 1000; return new Date(clock).toISOString() }
+  let online = true
+  const adoptedTables: string[] = []
+
+  beforeEach(() => {
+    store.clear(); server.clear(); online = true; adoptedTables.length = 0
+    clock = Date.parse('2026-12-10T08:00:00.000Z')
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v) },
+      removeItem: (k: string) => { store.delete(k) },
+    })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T09:00:00.000Z'))
+    onCloudVersionAdopted(t => { adoptedTables.push(t) })
+    upsertImpl = async (table, payload) => {
+      if (table !== 'transactions') return { error: null }
+      if (!online) return { error: { message: 'TypeError: Failed to fetch' } }
+      const old = server.get(payload.id as string)
+      if (old && typeof payload.updatedAt === 'string' && typeof old.updatedAt === 'string'
+        && payload.updatedAt < old.updatedAt) {
+        return { error: null, data: [{ ...old }] }      // OLD döner, hata yok, synced_at değişmez
+      }
+      const row = { ...payload, synced_at: tick() } as unknown as Row
+      server.set(row.id, row)
+      return { error: null, data: [{ ...row }] }
+    }
+    selectImpl = async (table) => {
+      if (!online) return { data: null, error: { message: 'Failed to fetch' } }
+      return { data: table === 'transactions' ? [...server.values()].map(r => ({ ...r })) : [], error: null }
+    }
+  })
+  afterEach(() => {
+    onCloudVersionAdopted(null)
+    resetPullCursors()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /** Rapordaki senaryo: web çevrimdışı düzenler, iOS sonra düzenler, web açılır. */
+  async function offlineEditThenNewerCloudEdit() {
+    server.set('R', { ...tx('R', { amount: 100, updatedAt: '2026-12-01T00:00:00.000Z' }), synced_at: tick() } as Row)
+    await reconcilingPull('transactions')                       // web: tam çekiş
+    online = false
+    await localPatch('transactions', 'R', { amount: 999 })      // web: çevrimdışı düzenleme (09:00)
+    const webStamp = (await txTable.get('R'))!.updatedAt as string
+    const iosStamp = new Date(Date.parse(webStamp) + 1).toISOString()
+    server.set('R', { ...tx('R', { amount: 500, notes: 'iOS notu', updatedAt: iosStamp }), synced_at: tick() } as Row)
+    clock += 30 * 60_000
+    server.set('X', { ...tx('X'), synced_at: tick() } as Row)  // imleci R'nin ötesine taşıyan başka değişiklik
+    online = true
+    await reconcilingPull('transactions')   // R bekleyen yazma yüzünden atlanır, imleç X'e ilerler
+    await flushOutbox()                     // sunucu web'in yazmasını eski damga yüzünden reddeder
+  }
+
+  it('reddedilen yazmadan sonra bulut sürümü yerele yazılır, kuyruk boşalır, ekran yenilenir', async () => {
+    await offlineEditThenNewerCloudEdit()
+
+    const local = (await txTable.get('R'))!
+    expect(local.amount).toBe(500)
+    expect(local.notes).toBe('iOS notu')
+    expect(await pendingOf('transactions')).toBe(0)
+    expect(adoptedTables).toEqual(['transactions'])
+    expect(notifications.some(n => n.includes('daha yeni düzenlenmişti'))).toBe(true)
+
+    // Sonraki artımlı çekiş de yereli bozmaz
+    await reconcilingPull('transactions')
+    expect((await txTable.get('R'))!.amount).toBe(500)
+  })
+
+  it('sonraki yerel düzenleme iOS değişikliğini EZMEZ', async () => {
+    await offlineEditThenNewerCloudEdit()
+    vi.setSystemTime(new Date('2026-12-10T09:05:00.000Z'))
+    await localPatch('transactions', 'R', { description: 'Web yeni açıklama' })
+    await flushOutbox()
+
+    const cloud = server.get('R')!
+    expect(cloud.amount).toBe(500)
+    expect(cloud.notes).toBe('iOS notu')
+    expect(cloud.description).toBe('Web yeni açıklama')
+  })
+
+  it('kabul edilen yazmada bulut sürümü alınmaz, uyarı çıkmaz', async () => {
+    server.set('R', { ...tx('R', { amount: 100, updatedAt: '2026-12-01T00:00:00.000Z' }), synced_at: tick() } as Row)
+    await reconcilingPull('transactions')
+    await localPatch('transactions', 'R', { amount: 250 })
+    await flushOutbox()
+    expect(server.get('R')!.amount).toBe(250)
+    expect((await txTable.get('R'))!.amount).toBe(250)
+    expect(await pendingOf('transactions')).toBe(0)
+    expect(adoptedTables).toEqual([])
+    expect(notifications).toEqual([])
+  })
+
+  it('push sürerken gelen taze düzenleme bulut sürümüyle ezilmez', async () => {
+    server.set('R', { ...tx('R', { amount: 100, updatedAt: '2026-12-01T00:00:00.000Z' }), synced_at: tick() } as Row)
+    await reconcilingPull('transactions')
+    await localPatch('transactions', 'R', { amount: 999 })
+    const webStamp = (await txTable.get('R'))!.updatedAt as string
+    server.set('R', { ...tx('R', { amount: 500, updatedAt: new Date(Date.parse(webStamp) + 1).toISOString() }), synced_at: tick() } as Row)
+
+    // İlk push askıda kalırken kullanıcı kaydı yeniden düzenler (daha sonra)
+    const serverUpsert = upsertImpl
+    let release!: () => void
+    const gate = new Promise<void>(r => { release = r })
+    let first = true
+    upsertImpl = async (table, payload) => {
+      if (table === 'transactions' && first) { first = false; await gate }
+      return serverUpsert(table, payload)
+    }
+    const flushing = flushOutbox()
+    await Promise.resolve()
+    vi.setSystemTime(new Date('2026-12-10T09:10:00.000Z'))
+    await localPatch('transactions', 'R', { description: 'Taze' })
+    release()
+    await flushing
+    await flushOutbox()
+
+    // Taze düzenleme kaybolmadı ve buluta ulaştı (yeni damgalı yazma kazanır)
+    expect((await txTable.get('R'))!.description).toBe('Taze')
+    expect(server.get('R')!.description).toBe('Taze')
+    expect(await pendingOf('transactions')).toBe(0)
+  })
+
+  it('keptCloudVersion: damga biçimi farkı (Z / +00:00) aynı sürüm sayılır; yalnız damga düzeltmesi bildirilmez', () => {
+    const p = { id: 'a', updatedAt: '2026-12-10T09:00:00.000Z' }
+    expect(keptCloudVersion(p, [{ id: 'a', updatedAt: '2026-12-10T09:00:00+00:00' }])).toBeNull()
+    expect(keptCloudVersion(p, null)).toBeNull()
+    expect(keptCloudVersion(p, [])).toBeNull()
+    expect(keptCloudVersion({ id: 'a' }, [{ id: 'a', updatedAt: '2026-12-10T09:00:01.000Z' }])).toBeNull()
+    expect(keptCloudVersion(p, [{ id: 'a', updatedAt: '2026-12-10T09:00:01.000Z' }])!.newer).toBe(true)
+    // 0039: ileri tarihli damga sunucu saatine çekildi — satır yine eşitlenir, uyarı yok
+    expect(keptCloudVersion({ id: 'a', updatedAt: '2027-01-01T00:00:00.000Z' }, [{ id: 'a', updatedAt: '2026-12-10T09:00:00.000Z' }])!.newer).toBe(false)
   })
 })

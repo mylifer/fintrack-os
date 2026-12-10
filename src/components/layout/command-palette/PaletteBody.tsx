@@ -111,7 +111,7 @@ export default function PaletteBody({ onClose }: { onClose: () => void }) {
         </DialogPrimitive.Close>
       </div>
 
-      <div ref={listRef} id={listId} role="listbox" aria-label="Arama sonuçları" className="flex-1 min-h-0 overflow-y-auto py-1.5">
+      <div ref={listRef} id={listId} role="listbox" aria-label="Arama sonuçları" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-1.5">
         {flat.length === 0 ? (
           <div className="px-4 py-10 text-center text-sm text-muted-foreground" role="status">
             “{deferred.trim()}” için sonuç yok.

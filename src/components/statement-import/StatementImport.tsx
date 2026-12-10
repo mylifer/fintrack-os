@@ -15,8 +15,9 @@ import { rowInWorkspace } from '@/lib/workspace-context'
 import { localBatch, lastPullWasAuthoritative } from '@/lib/sync/engine'
 import { foldText, recipientCategory } from '@/lib/auto-category'
 import { cn } from '@/lib/utils'
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import { formatCurrency } from '@/lib/utils/currency'
-import { formatDate, today } from '@/lib/utils/date'
+import { formatDate, localDay, today } from '@/lib/utils/date'
 import { readPdfPages } from '@/lib/statement-import/pdf-text'
 import { readImagesText } from '@/lib/statement-import/ocr'
 import { parseScreenshots, parseStatement, UnrecognizedStatementError, type ParsedStatement } from '@/lib/statement-import/statement'
@@ -89,7 +90,7 @@ function baselineOf(d: Pick<StatementDraft, 'committedAt' | 'createdTxIds' | 'ch
 
 /** Yüklenmiş ekstre açılınca gösterilen bilgi */
 function committedNotice(d: Pick<StatementDraft, 'committedAt'>, st: ParsedStatement): string {
-  const at = d.committedAt ? formatDate(d.committedAt.slice(0, 10), 'd MMM yyyy') : ''
+  const at = d.committedAt ? formatDate(localDay(d.committedAt), 'd MMM yyyy') : ''
   return `${statementKind(st) === 'period' ? 'Bu dönem içi liste' : 'Bu ekstre'} ${at} tarihinde onaylandı. Liste ilk yüklediğin haliyle, verdiğin kararlarla gösteriliyor (“Girme” dediklerin dahil). Bir kararı değiştirip kaydedersen yalnız o satır güncellenir.`
 }
 
@@ -140,6 +141,9 @@ export function StatementImport() {
   const [closedSections, setClosedSections] = useState<Record<string, boolean>>({ exists: true, info: true })
   const [highlightKey, setHighlightKey] = useState<string | null>(null)
   const [showTodo, setShowTodo]     = useState(false)
+  // "Kalanlar" açılır listesi Radix dışı bir katman → Esc ile kapanır.
+  const todoRef = useRef<HTMLDivElement>(null)
+  useEscapeKey(showTodo, () => setShowTodo(false), todoRef)
   /** Toplu düzenleme: seçim modu, seçili satırlar ve son işlemin sonucu */
   const [selecting, setSelecting]   = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(new Set())
@@ -518,6 +522,9 @@ export function StatementImport() {
       const cal = applyCalendar ? calendarFor(statement, accountId) : null
       // Borç ödemeleri (bu alandaki ya da başka alandaki borç): yamalar kayıtlarla
       // aynı işlemde yazılır; geri alma borcun ÖNCEKİ değerlerini geri koyar.
+      // Yüklenmiş ekstrede (buildHistoryCommit) liste YÖN İŞARETLİ farktır:
+      // eski kararın ödemesi eksiyle geri alınır, yenisi artıyla uygulanır;
+      // değişmeyen ödeme listede yoktur (borç ikinci kez ödenmez).
       const debtOps: BatchOp[] = []
       const debtUndo: BatchOp[] = []
       const debtPatches = await debtPaymentPatches(res.debtPayments, 1)
@@ -685,7 +692,11 @@ export function StatementImport() {
           <div className="text-base font-semibold">{done.undone ? 'Yükleme geri alındı' : 'Ekstre işlendi'}</div>
           <div className="text-sm text-muted-foreground mt-1 tabular-nums">
             {done.undone
-              ? 'Bütün değişiklikler geri alındı.'
+              ? (archive?.state === 'saved'
+                  // Belge arşivi geri alınmaz: belge buluttadır ve aynı ekstrenin daha önce
+                  // arşivlenmiş belgesi olabilir; kendiliğinden silmek güvenli değil
+                  ? 'Kayıtlar, borçlar ve kartın ekstre tarihleri geri alındı. Ekstrenin aslı hesabın belge arşivinde kaldı; istemiyorsan hesabın Belgeler bölümünden silebilirsin.'
+                  : 'Bütün değişiklikler geri alındı.')
               : <>{done.created} kayıt eklendi{done.people ? `, ${done.people} yeni alıcı` : ''}{done.deleted ? `, ${done.deleted} kayıt silindi` : ''}{done.patched ? `, ${done.patched} kayıt güncellendi (onay / karşı taraf adı)` : ''}{done.calendar ? '; kartın ekstre tarihleri güncellendi' : ''}.</>}
           </div>
         </div>
@@ -1046,7 +1057,7 @@ export function StatementImport() {
                 <Button size="sm" variant="outline" className="rounded-lg" onClick={jumpNext}>Sıradaki →</Button>
               )}
               {showTodo && remaining.length > 0 && (
-                <div className="absolute bottom-full left-0 mb-2 w-[min(22rem,calc(100vw-2rem))] max-h-72 overflow-y-auto rounded-xl border border-border bg-popover shadow-lg p-1.5">
+                <div ref={todoRef} className="absolute bottom-full left-0 mb-2 w-[min(22rem,calc(100vw-2rem))] max-h-72 overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-popover shadow-lg p-1.5">
                   <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">Kalanlar</div>
                   {remaining.map(t => (
                     <button

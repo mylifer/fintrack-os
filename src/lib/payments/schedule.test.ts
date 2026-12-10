@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Account, Debt, PaymentOccurrence, PaymentPlan, Transaction } from '@/types'
 import {
-  buildSchedule, buildTargets, defaultDueDate, dueDateFor, estimateStatement, monthKeys, occurrenceIdFor, planIdFor,
+  buildSchedule, buildTargets, countPaymentAlerts, defaultDueDate, dueDateFor, estimateStatement, monthKeys, occurrenceIdFor, planIdFor,
   shiftMonth, statementWindow, summarizeRows,
 } from './schedule'
 
@@ -121,6 +121,49 @@ describe('buildTargets', () => {
     expect(t.dayOfMonth).toBe(15)
     expect(t.needsSetup).toBe(false)
     expect(t.endMonth).toBe('2027-02')
+  })
+
+  /* Ödeme denetimi #7: kart 10 Aralık'ta eklenince 4 Aralık son ödemesi anında
+     "Gecikti" oluyordu; ayrıca ay UTC damgasından okunuyordu. */
+  it('kart takibi eklenme gününden sonraki ilk son ödemenin ayından başlar', () => {
+    const late = card({ createdAt: '2026-12-10T07:00:00.000Z', statementDay: 24 })
+    const [t] = buildTargets({ accounts: [late], debts: [], plans: [cardPlan({ dayOfMonth: 4 })] })
+    expect(t.startMonth).toBe('2027-01')
+    const rows = buildSchedule({ targets: [t], occurrences: [], transactions: [], from: '2026-12', to: '2027-01', todayStr: '2026-12-10' })
+    expect(rows.map(r => [r.month, r.timing])).toEqual([['2027-01', 'later']])
+  })
+
+  it('eklendiği ayın son ödemesi henüz gelmediyse o aydan başlar', () => {
+    const late = card({ createdAt: '2026-12-02T07:00:00.000Z', statementDay: 24 })
+    const [t] = buildTargets({ accounts: [late], debts: [], plans: [cardPlan({ dayOfMonth: 4 })] })
+    expect(t.startMonth).toBe('2026-12')
+  })
+
+  it('son ödemesi önceki takvim ayına düşen döngüde ayı doğru seçer (kesim 21 + 10)', () => {
+    // "2027-01" döngüsünün son ödemesi 31 Aralık; 20 Aralık'ta eklenen kart onu takip eder
+    const late = card({ createdAt: '2026-12-20T07:00:00.000Z', statementDay: 21, dueGapDays: 10 })
+    const [t] = buildTargets({ accounts: [late], debts: [], plans: [cardPlan({ dayOfMonth: 31 })] })
+    expect(t.startMonth).toBe('2027-01')
+  })
+
+  it('ödeme günü girilmemiş kartta eklendiği ay; eski kartta TRACKING_EPOCH', () => {
+    const late = card({ createdAt: '2026-12-10T07:00:00.000Z' })
+    expect(buildTargets({ accounts: [late], debts: [], plans: [] })[0].startMonth).toBe('2026-12')
+    expect(buildTargets({ accounts: [card()], debts: [], plans: [cardPlan()] })[0].startMonth).toBe('2026-09')
+  })
+
+  it('eklenme ayı yerel güne göre okunur (UTC gece yarısı kayması yok)', () => {
+    const prevTz = process.env.TZ
+    process.env.TZ = 'Europe/Istanbul'
+    try {
+      // Yerel 1 Aralık 01:30 = UTC 30 Kasım 22:30
+      const late = card({ createdAt: '2026-11-30T22:30:00.000Z' })
+      expect(buildTargets({ accounts: [late], debts: [], plans: [] })[0].startMonth).toBe('2026-12')
+      const [t] = buildTargets({ accounts: [late], debts: [], plans: [cardPlan({ dayOfMonth: 4 })] })
+      expect(t.startMonth).toBe('2026-12')
+    } finally {
+      process.env.TZ = prevTz
+    }
   })
 
   it('plan varsayılanları uygular', () => {
@@ -336,9 +379,10 @@ describe('buildSchedule — kart', () => {
 
 describe('buildSchedule — borç', () => {
   it('kalan tutar tükenince aylar biter, son ay küçülür', () => {
+    // 28.000 TL, 6 × 5.000 → son taksit 3.000
     const rows = schedule({
-      debts: [debt({ paidAmount: 8_000 })],
-      transactions: [tx({ id: 'p', date: '2026-09-14', amount: 8_000, type: 'transfer', debtId: 'debt1' })],
+      debts: [debt({ totalAmount: 28_000, paidAmount: 5_000 })],
+      transactions: [tx({ id: 'p', date: '2026-09-14', amount: 5_000, type: 'transfer', debtId: 'debt1' })],
       from: '2026-09', to: '2027-04',
     })
     expect(rows.map(r => [r.month, r.amount])).toEqual([
@@ -347,8 +391,26 @@ describe('buildSchedule — borç', () => {
       ['2026-11', 5_000],
       ['2026-12', 5_000],
       ['2027-01', 5_000],
-      ['2027-02', 2_000],
+      ['2027-02', 3_000],
     ])
+  })
+
+  it('fazla ödeme sonraki aya sayılır (son ay küçülmez, kısmi kalan doğru)', () => {
+    // Eskiden 8.000'in 3.000'i hiçbir aya geçmiyor, son taksit 2.000 görünüyordu
+    const rows = schedule({
+      debts: [debt({ paidAmount: 8_000 })],
+      transactions: [tx({ id: 'p', date: '2026-09-14', amount: 8_000, type: 'transfer', debtId: 'debt1' })],
+      from: '2026-09', to: '2027-04',
+    })
+    expect(rows.map(r => [r.month, r.state, r.paidAmount, r.remaining])).toEqual([
+      ['2026-09', 'paid', 5_000, 0],
+      ['2026-10', 'partial', 3_000, 2_000],
+      ['2026-11', 'open', 0, 5_000],
+      ['2026-12', 'open', 0, 5_000],
+      ['2027-01', 'open', 0, 5_000],
+      ['2027-02', 'open', 0, 5_000],
+    ])
+    expect(rows[1].transactionIds).toEqual(['p'])
   })
 
   it('borç eklenirken girilen ödenmiş tutar en eski ayları kapatır (gecikti görünmez)', () => {
@@ -397,11 +459,162 @@ describe('buildSchedule — borç', () => {
   })
 })
 
+/* ── Borç ödemeleri en eskiden başlayarak dağıtılır — ödeme denetimi #3 ─────
+   Eskiden her ay yalnız kendi penceresindeki ödemeyi görüyordu: geç, erken ya
+   da fazla ödeme komşu aya geçmiyor, kalıcı yanlış "Gecikti" kalıyordu.
+──────────────────────────────────────────────────────────────────────── */
+describe('buildSchedule — borç ödemesi dağıtımı (#3)', () => {
+  const pay = (id: string, date: string, amount: number) => tx({ id, date, amount, type: 'transfer', debtId: 'debt1' })
+
+  it('geciken Eylül taksiti Ekim\'de Ekim\'le birlikte ödenince iki ay da ödendi', () => {
+    const rows = schedule({ debts: [debt({ paidAmount: 10_000 })], transactions: [pay('p1', '2026-10-05', 10_000)], from: '2026-09', to: '2026-11' })
+    expect(rows.map(r => [r.month, r.state, r.timing])).toEqual([
+      ['2026-09', 'paid', 'done'],
+      ['2026-10', 'paid', 'done'],
+      ['2026-11', 'open', 'later'],
+    ])
+    expect(rows[0]).toMatchObject({ paidVia: 'detected', transactionIds: ['p1'], paidDate: '2026-10-05' })
+  })
+
+  it('Ekim\'de erken ödenen Kasım taksiti Kasım\'ı ödendi yapar', () => {
+    const rows = schedule({
+      debts: [debt({ paidAmount: 15_000 })],
+      transactions: [pay('p0', '2026-09-15', 5_000), pay('p1', '2026-10-03', 10_000)],
+      from: '2026-09', to: '2026-12',
+    })
+    expect(rows.map(r => [r.month, r.state])).toEqual([
+      ['2026-09', 'paid'], ['2026-10', 'paid'], ['2026-11', 'paid'], ['2026-12', 'open'],
+    ])
+  })
+
+  it('sonuç görünen aralıktan bağımsızdır', () => {
+    const opts = { debts: [debt({ paidAmount: 12_000 })], transactions: [pay('p1', '2026-10-01', 12_000)] }
+    const narrow = schedule({ ...opts, from: '2026-11', to: '2026-11' })
+    const wide = schedule({ ...opts, from: '2026-09', to: '2027-02' }).filter(r => r.month === '2026-11')
+    expect(narrow.map(r => [r.state, r.paidAmount])).toEqual([['partial', 2_000]])
+    expect(wide.map(r => [r.state, r.paidAmount])).toEqual([['partial', 2_000]])
+  })
+
+  it('"Öde" ile kalanı ödenen kısmi ayın içine sayılan tutar başka aya ikinci kez sayılmaz', () => {
+    // 5 Ekim'de 7.000 ödendi (Eylül 5.000 + Ekim 2.000); Ekim'in kalan 3.000'i "Öde" ile ödendi
+    const octPaid = occ({
+      targetKind: 'debt', targetId: 'debt1', month: '2026-10', status: 'paid',
+      amount: 5_000, paidAmount: 5_000, paidDate: '2026-10-05', transactionId: 'p2',
+    })
+    const rows = schedule({
+      debts: [debt({ paidAmount: 10_000 })],
+      transactions: [pay('p1', '2026-10-05', 7_000), pay('p2', '2026-10-05', 3_000)],
+      occurrences: [octPaid],
+      from: '2026-09', to: '2026-11',
+    })
+    expect(rows.map(r => [r.month, r.state, r.paidAmount])).toEqual([
+      ['2026-09', 'paid', 5_000],
+      ['2026-10', 'paid', 5_000],
+      ['2026-11', 'open', 0],
+    ])
+  })
+
+  it('işlemsiz "ödendi" işareti sonraki ayın ödemesini yutmaz', () => {
+    const sepMarked = occ({ targetKind: 'debt', targetId: 'debt1', month: '2026-09', status: 'paid', paidAmount: 5_000 })
+    const rows = schedule({
+      debts: [debt({ paidAmount: 5_000 })],
+      transactions: [pay('p1', '2026-10-04', 5_000)],
+      occurrences: [sepMarked],
+      from: '2026-09', to: '2026-11',
+    })
+    expect(rows.map(r => [r.month, r.state, r.paidVia])).toEqual([
+      ['2026-09', 'paid', 'manual'],
+      ['2026-10', 'paid', 'detected'],
+      ['2026-11', 'open', null],
+    ])
+  })
+
+  it('takip başlangıcından önceki pencerelere düşen ödemeler yeni aylara sayılmaz', () => {
+    // İlk taksit Haziran, takip Eylül'de başlar; Haziran–Eylül hepsi zamanında ödendi
+    const rows = schedule({
+      debts: [debt({ startDate: '2026-06-15', paidAmount: 20_000 })],
+      transactions: [
+        pay('jun', '2026-06-15', 5_000), pay('jul', '2026-07-15', 5_000),
+        pay('aug', '2026-08-15', 5_000), pay('sep', '2026-09-15', 5_000),
+      ],
+      from: '2026-09', to: '2026-11',
+    })
+    expect(rows.map(r => [r.month, r.state, r.transactionIds])).toEqual([
+      ['2026-09', 'paid', ['sep']],
+      ['2026-10', 'open', []],
+      ['2026-11', 'open', []],
+    ])
+  })
+})
+
+/* ── Bağlı ödeme işlemi silinince — ödeme denetimi #2 ──────────────────────
+   "Öde" ile ödenen ayın işlemi İşlemler'den silinince borcun ödenen tutarı
+   geri alınıyor ama ay "Ödendi" kalıyordu: gecikme uyarısı çıkmıyor, bir
+   taksit hiçbir aya düşmüyordu.
+──────────────────────────────────────────────────────────────────────── */
+describe('buildSchedule — bağlı işlem silinmiş (#2)', () => {
+  const paidSep = occ({
+    targetKind: 'debt', targetId: 'debt1', month: '2026-09', status: 'paid',
+    amount: 5_000, paidAmount: 5_000, paidDate: '2026-09-15', transactionId: 'p-sep',
+  })
+
+  it('işlem silinmişse ay ödenmemiş sayılır ve gecikir; plan toplamı kalan borca eşit', () => {
+    const rows = schedule({ debts: [debt({ paidAmount: 0 })], occurrences: [paidSep], from: '2026-09', to: '2027-03' })
+    expect(rows[0]).toMatchObject({ month: '2026-09', state: 'open', timing: 'overdue', remaining: 5_000, paidVia: null })
+    expect(rows.reduce((s, r) => s + r.remaining, 0)).toBe(30_000)
+  })
+
+  it('işlem duruyorsa ay ödendi kalır', () => {
+    const rows = schedule({
+      debts: [debt({ paidAmount: 5_000 })],
+      occurrences: [paidSep],
+      transactions: [tx({ id: 'p-sep', date: '2026-09-15', amount: 5_000, type: 'transfer', debtId: 'debt1' })],
+      from: '2026-09',
+    })
+    expect(rows[0]).toMatchObject({ state: 'paid', paidVia: 'manual', transactionIds: ['p-sep'] })
+  })
+
+  it('işlemsiz "ödendi" işareti olduğu gibi kalır', () => {
+    const marked = occ({ targetKind: 'debt', targetId: 'debt1', month: '2026-09', status: 'paid', paidAmount: 5_000 })
+    const [row] = schedule({ debts: [debt()], occurrences: [marked], from: '2026-09' })
+    expect(row).toMatchObject({ state: 'paid', paidVia: 'manual' })
+  })
+
+  it('kartta da silinmiş ödeme işlemi ayı açık bırakır', () => {
+    const paid = occ({ targetKind: 'card', targetId: 'card1', month: '2026-09', status: 'paid', amount: 4_000, paidAmount: 4_000, transactionId: 'gone' })
+    const [row] = schedule({ accounts: [card()], plans: [cardPlan({ amount: 4_000 })], occurrences: [paid], from: '2026-09' })
+    expect(row).toMatchObject({ state: 'open', timing: 'overdue', remaining: 4_000 })
+  })
+})
+
+/* ── Rozet — ödeme denetimi #8 ───────────────────────────────────────────
+   Kesim 21 + fark 10: "Ocak" döngüsünün son ödemesi 31 Aralık. Rozet yalnız
+   bugünün ayına kadar baktığı için 31 Aralık'ta bu ödemeyi saymıyordu.
+──────────────────────────────────────────────────────────────────────── */
+describe('countPaymentAlerts (#8)', () => {
+  const c = card({ statementDay: 21, dueGapDays: 10, createdAt: '2026-11-25T09:00:00.000Z' })
+  const targets = buildTargets({ accounts: [c], debts: [], plans: [cardPlan({ dayOfMonth: 31, amount: 5_000 })] })
+
+  it('son ödemesi bugün olan gelecek ay döngüsünü sayar', () => {
+    // Aralık döngüsü (1 Aralık) gecikmiş + Ocak döngüsü (31 Aralık) bugün
+    expect(countPaymentAlerts({ targets, occurrences: [], transactions: [], todayStr: '2026-12-31' })).toBe(2)
+  })
+
+  it('gelecek ayın henüz vadesi gelmemiş satırı sayılmaz', () => {
+    expect(countPaymentAlerts({ targets, occurrences: [], transactions: [], todayStr: '2026-12-30' })).toBe(1)
+  })
+
+  it('hedef yoksa 0', () => {
+    expect(countPaymentAlerts({ targets: [], occurrences: [], transactions: [], todayStr: '2026-12-31' })).toBe(0)
+  })
+})
+
 describe('summarizeRows', () => {
   it('ödenen, kalan, gecikmiş ve sıradakini toplar; tutarı girilmemişi ayrı sayar', () => {
     const rows = schedule({
       accounts: [card(), card({ id: 'card2', name: 'Axess' }), card({ id: 'card3', name: 'World' })],
-      debts: [debt()],
+      // Borç Ekim'de başlar: tek ödeme (2 Ekim) Ekim taksitine sayılır
+      debts: [debt({ startDate: '2026-10-15' })],
       plans: [
         plan({ targetKind: 'card', targetId: 'card1', amount: 2_000, dayOfMonth: 1 }),
         plan({ targetKind: 'card', targetId: 'card2', amount: 1_000, dayOfMonth: 20 }),

@@ -7,6 +7,8 @@ import { useAccountStore, useTransactionStore, useInvestmentStore, useDebtStore 
 import { useShallow }    from 'zustand/react/shallow'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { calcNetWorth, calcDebtBurden } from '@/lib/utils/calculations'
+import { unvaluedCurrencies, valuationGapLabel } from '@/lib/utils/valuation'
+import { computeHoldings, valuePortfolio, assetLabel } from '@/store/investment.store'
 import { getPeriodRange } from '@/lib/utils/date'
 import { AccountFormModal } from '@/components/accounts/AccountFormModal'
 import { EmptyState }    from '@/components/ui/EmptyState'
@@ -32,8 +34,15 @@ export default function AccountsPage() {
   const { order: accOrder } = useAccountOrder()
   const accounts = useMemo(() => applyOrder(storeAccounts, accOrder), [storeAccounts, accOrder])
   const transactions  = useTransactionStore(s => s.transactions)
-  const investValue   = useInvestmentStore(s => s.getPortfolioValue())
   const prices        = useInvestmentStore(s => s.prices)
+  const fundPrices    = useInvestmentStore(s => s.fundPrices)
+  const investTxs     = useInvestmentStore(s => s.transactions)
+  // Fiyatı hiç bilinmeyen varlık / kuru bilinmeyen hesap toplama katılmaz ve belirtilir
+  const portfolio     = useMemo(
+    () => valuePortfolio(computeHoldings(investTxs, prices, fundPrices)),
+    [investTxs, prices, fundPrices],
+  )
+  const investValue   = portfolio.value
   const debts         = useDebtStore(useShallow(s => s.debts))
 
   /* Dönem bu sayfaya ÖZEL ve her açılışta "Tüm Zamanlar": listedeki gelir/gider
@@ -48,6 +57,7 @@ export default function AccountsPage() {
   const debtBurden = calcDebtBurden(debts)
   const netWorth   = calcNetWorth(accounts, prices)
   const netTotal   = netWorth + investValue - debtBurden
+  const valuationNote = valuationGapLabel(portfolio.unpriced.map(assetLabel), unvaluedCurrencies(accounts, prices))
 
   const animTotal = useCountUp(netTotal)
   const animInvest = useCountUp(investValue)
@@ -71,7 +81,7 @@ export default function AccountsPage() {
       <PeriodTabs value={periodType} onChange={setPeriodType} />
 
       {/* Net worth summary */}
-      <div className="px-6 lg:px-8 py-5 border-b border-border bg-card flex items-baseline gap-3 flex-shrink-0">
+      <div className="px-6 lg:px-8 py-5 border-b border-border bg-card flex flex-wrap items-baseline gap-x-3 gap-y-1 flex-shrink-0">
         <span className={`text-3xl tabular-nums text-foreground ${netTotal >= 0 ? 'font-normal' : 'font-bold'}`}>
           {formatCurrency(animTotal)}
         </span>
@@ -88,6 +98,12 @@ export default function AccountsPage() {
             </span>
           )}
         </span>
+        {/* Fiyatı/kuru hiç bilinmeyen kalem toplama katılmadı — ayrı satırda */}
+        {valuationNote && (
+          <span className="basis-full text-xs text-muted-foreground">
+            {valuationNote}; bunlar toplama katılmadı.
+          </span>
+        )}
       </div>
 
       <div className="p-6 overflow-auto flex-1">
