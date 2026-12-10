@@ -12,7 +12,8 @@ import {
 import { format, parseISO, startOfMonth, subDays, differenceInDays } from 'date-fns'
 import { calcNetWorth, calcTotalAssets, calcPeriodFlow, calcDebtBurden, calcDebtBurdenAsOf, computeTransactionEffect, isPosted, isRealizedInvestmentPnlTx, resolveBudgetCategories } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
-import { computeHoldings, getAssetPrice, GOLD_GRAMS } from '@/store/investment.store'
+import { computeHoldings, getAssetPrice, GOLD_GRAMS, valuePortfolio, assetLabel } from '@/store/investment.store'
+import { unvaluedCurrencies, valuationGapLabel } from '@/lib/utils/valuation'
 import { fxPricesAt, historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
 import { useFxHistories } from '@/lib/hooks/useFxHistories'
 import { tefasCodesIn } from '@/lib/tefas'
@@ -142,10 +143,14 @@ function MobileHome() {
     fetchPrices()
     return everyMinute(fetchPrices)
   }, [fetchPrices])
-  const investValue = useMemo(
-    () => (prices ? computeHoldings(investTxs, prices, fundPrices).reduce((s, h) => s + h.currentValue, 0) : 0),
+  // Fiyatı hiç bilinmeyen varlık / kuru bilinmeyen hesap toplama katılmaz ve
+  // kartta belirtilir (masaüstü Net Varlık kartıyla aynı kural)
+  const portfolio = useMemo(
+    () => valuePortfolio(computeHoldings(investTxs, prices, fundPrices)),
     [investTxs, prices, fundPrices],
   )
+  const investValue = portfolio.value
+  const valuationNote = valuationGapLabel(portfolio.unpriced.map(assetLabel), unvaluedCurrencies(accounts, prices))
   const reportTxs = useMemo(() => collapseInstallments(transactions), [transactions])
   const flowTxs = useMemo(
     () => includeFundGain ? reportTxs : reportTxs.filter(t => !isRealizedInvestmentPnlTx(t)),
@@ -155,7 +160,7 @@ function MobileHome() {
   return (
     <>
       <MonthRecap />
-      <MobileDashboard netWorth={netWorth} flowTxs={flowTxs} reportTxs={reportTxs} />
+      <MobileDashboard netWorth={netWorth} valuationNote={valuationNote} flowTxs={flowTxs} reportTxs={reportTxs} />
     </>
   )
 }
@@ -184,11 +189,14 @@ function DesktopDashboard() {
     // Dakika başında: iOS ile aynı anda yenilensin (ortak fiyat kaydı)
     return everyMinute(fetchPrices)
   }, [fetchPrices])
-  const holdings     = useMemo(
-    () => prices ? computeHoldings(investTxs, prices, fundPrices) : [],
+  // Fiyatı HİÇ bilinmeyen varlık 0 sayılmaz: toplamdan ve önceki dönem
+  // kıyasından çıkar, kartta belirtilir (bkz. valuePortfolio)
+  const portfolio    = useMemo(
+    () => valuePortfolio(computeHoldings(investTxs, prices, fundPrices)),
     [investTxs, prices, fundPrices],
   )
-  const investValue  = useMemo(() => holdings.reduce((s, h) => s + h.currentValue, 0), [holdings])
+  const investValue  = portfolio.value
+  const valuationNote = valuationGapLabel(portfolio.unpriced.map(assetLabel), unvaluedCurrencies(accounts, prices))
   const getBudgets   = useBudgetStore(s => s.getMonthBudgets)
   const getActive    = useDebtStore(s => s.getActive)
   // Ham dizi: geçmiş yükümlülük yürüyüşü kapanmış borçları da görmek zorunda
@@ -352,12 +360,14 @@ function DesktopDashboard() {
     // hareketini kıyastan tamamen düşürüyordu.
     const priceAt = makePriceAt({
       goldGrams: GOLD_GRAMS,
-      liveOf: asset => (prices ? getAssetPrice(asset, prices, fundPrices) : 0),
+      liveOf: asset => getAssetPrice(asset, prices, fundPrices),
       histories: { ...fxHistories, ...historiesFromCache() },
     })
-    const prevInvestValue = prices
-      ? computeHoldings(prevInvestTxs, prices, fundPrices).reduce((s, h) => s + h.quantity * priceAt(h.asset, prevRange.to), 0)
-      : 0
+    // Bugün fiyatı bilinmeyen varlık önceki tarafta da sayılmaz (sahte düşüş olmasın)
+    const unpriced = new Set(portfolio.unpriced)
+    const prevInvestValue = computeHoldings(prevInvestTxs, prices, fundPrices)
+      .filter(h => !unpriced.has(h.asset))
+      .reduce((s, h) => s + h.quantity * priceAt(h.asset, prevRange.to), 0)
     const prevPrices = prices && fxPricesAt(prices, priceAt, prevRange.to)
     // Önceki dönemin yükümlülüğü de O TARİHE göre: bugünden geriye yürünür,
     // yoksa trend oku borcu iki kez saymış olur.
@@ -366,7 +376,7 @@ function DesktopDashboard() {
       netWorth: calcNetWorth(prevAccounts, prevPrices) + prevInvestValue - prevBurden,
       totalAssets: calcTotalAssets(prevAccounts, prevPrices) + prevInvestValue,
     }
-  }, [accounts, transactions, investTxs, prices, fundPrices, prevRange, allDebts, fxHistories])
+  }, [accounts, transactions, investTxs, prices, fundPrices, prevRange, allDebts, fxHistories, portfolio])
 
   // Son eklenenler: işlem tarihinden bağımsız, ekleme zamanına (createdAt) göre
   // Gelecek tarihli (planlı) işlemler kutu işaretlenmedikçe gizli (Telefonla aynı ayar)
@@ -468,9 +478,11 @@ function DesktopDashboard() {
               label: 'Net Varlık',
               value: (netWorth < 0 ? '−' : '') + formatCompact(animNetWorth),
               // Borç düşüldüğü GÖRÜNSÜN — sessizce küçülen bir sayı bırakmayız.
-              sub: debtBurden > 0
-                ? `${accounts.length} hesap · −${formatCompact(debtBurden)} borç`
-                : `${accounts.length} hesap`,
+              sub: valuationNote
+                ? `${valuationNote} · hariç`
+                : debtBurden > 0
+                  ? `${accounts.length} hesap · −${formatCompact(debtBurden)} borç`
+                  : `${accounts.length} hesap`,
               ok: netWorth >= 0,
               trendDiff: prevWorth ? netWorth - prevWorth.netWorth : null,
               betterWhenHigher: true,
@@ -478,7 +490,9 @@ function DesktopDashboard() {
             {
               label: 'Toplam Varlık',
               value: formatCompact(animTotalAssets),
-              sub: investValue > 0 ? `${formatCompact(investValue)} yatırım` : 'hesaplar + yatırımlar',
+              sub: valuationNote
+                ? `${valuationNote} · hariç`
+                : investValue > 0 ? `${formatCompact(investValue)} yatırım` : 'hesaplar + yatırımlar',
               ok: true,
               trendDiff: prevWorth ? totalAssets - prevWorth.totalAssets : null,
               betterWhenHigher: true,

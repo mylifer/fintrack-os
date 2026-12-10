@@ -6,7 +6,9 @@ import { isLive } from '@/lib/sync/tombstone'
 import { localUpsert, localPatch, softDelete } from '@/lib/sync/engine'
 import { rowInActiveWorkspace } from '@/lib/workspace-context'
 import { loadEntities } from './entity-helpers'
-import { fromBaseTry, rateFor, setBaseRates } from '@/lib/utils/fx'
+import { fromBaseTry, rateFor, setBaseRates, setCachedBaseRates, missingRateMessage } from '@/lib/utils/fx'
+import { readLastPrices, writeLastPrices } from '@/lib/last-prices'
+import { toMinor, toMajor } from '@/lib/utils/money'
 import { sellCleanupTxIds } from '@/lib/utils/investment-links'
 import { useTransactionStore } from './transactions.store'
 import { useAccountStore } from './accounts.store'
@@ -120,7 +122,7 @@ function assertLedgerRate(accountId: string | undefined): void {
   if (!accountId) return
   const currency = accountCurrency(accountId)
   if (rateFor(currency) === null) {
-    throw new Error(`${currency} kuru henüz yüklenmedi — hesaba yazılacak tutar çevrilemiyor. Biraz sonra tekrar deneyin.`)
+    throw new Error(missingRateMessage(currency))
   }
 }
 
@@ -338,6 +340,27 @@ export function computeHoldings(
   return holdings
 }
 
+export interface PortfolioValuation {
+  /** Fiyatı bilinen varlıkların toplam değeri (kuruş üzerinden). */
+  value: number
+  /** Elde olup fiyatı HİÇ bilinmeyen varlıklar (ne canlı ne cihazda saklı). */
+  unpriced: InvestmentAsset[]
+}
+
+/** Net varlığa girecek portföy değeri. Fiyatı bilinmeyen varlık 0 TL SAYILMAZ:
+ *  toplamdan çıkar ve `unpriced`'da listelenir. "Geçen aya göre" kıyası aynı
+ *  varlıkları geçmiş tarafta da dışarıda bırakmalı — yoksa geçen ay geçmiş
+ *  seriden dolu, bugün 0 gelen fon sahte bir düşüş yazar (denetim #1). */
+export function valuePortfolio(holdings: readonly InvestmentHolding[]): PortfolioValuation {
+  let minor = 0
+  const unpriced: InvestmentAsset[] = []
+  for (const h of holdings) {
+    if (h.currentPrice > 0) minor += toMinor(h.currentValue)
+    else unpriced.push(h.asset)
+  }
+  return { value: toMajor(minor), unpriced }
+}
+
 /* ── TEFAS fon fiyatı isteği (modül seviyesi kuyruk) ─────────────────
    Eşzamanlı çağrılar SESSİZCE DÜŞÜRÜLMEMELİ: eskiden `fundPricesLoading`
    açıkken gelen çağrı atılıyordu ve çalışma alanı değişiminin hemen
@@ -402,6 +425,8 @@ interface InvestmentState {
   fetchMarketPrices:       () => Promise<void>
   getHoldings:             () => InvestmentHolding[]
   getPortfolioValue:       () => number
+  /** Cihazda saklı son fiyatları yalnız BOŞ alanlara yükler (canlı gelene kadar). */
+  hydrateLastPrices:       () => void
 }
 
 export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
@@ -418,6 +443,7 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
   pricesSettled:     false,
 
   load: async () => {
+    get().hydrateLastPrices()
     set({ loading: true })
     // NOTE: the two branches order differently on ties (cloud path: JS sort by
     // date desc; Dexie fallback: orderBy('date').reverse()), so the fallback
@@ -527,6 +553,8 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
   },
 
   fetchPrices: async () => {
+    // Açılışta canlı fiyat gelene kadar son bilinen fiyat/kur (bkz. lib/last-prices)
+    get().hydrateLastPrices()
     if (get().pricesLoading) return
     set({ pricesLoading: true })
     try {
@@ -547,8 +575,11 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
         // Aynı dakikada öteki cihaz önce yazdıysa onun fiyatı döner
         data = await writeSharedPrices(applyTurkishGold(server, trGold))
       }
-      set({ prices: data, pricesError: null })
+      // Kurlar store'dan ÖNCE yayınlanır: prices değişimi bakiyeleri yeniden
+      // hesaplatır (DataProvider) ve o hesap canlı kuru görmeli
       setBaseRates(data) // publish live FX rates for base-currency normalization (S2/S3)
+      set({ prices: data, pricesError: null })
+      writeLastPrices({ prices: data })
     } catch (err) {
       set({ pricesError: err instanceof Error ? err.message : 'Bağlantı hatası' })
     } finally {
@@ -595,6 +626,7 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
         }
       }
 
+      writeLastPrices({ fundPrices: merged })
       set({
         fundPrices: merged,
         fundPricesError:
@@ -633,6 +665,7 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
           else if (!merged[asset]) missing.push(asset.split(':')[1] ?? asset)
         }
       }
+      writeLastPrices({ fundPrices: merged })
       set({
         fundPrices: merged,
         // TEFAS hatasını ezme; yalnız hisse/kripto fiyatı hiç yoksa bildir
@@ -647,6 +680,20 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
   },
   getHoldings:       () => computeHoldings(get().transactions, get().prices, get().fundPrices),
   getPortfolioValue: () =>
-    computeHoldings(get().transactions, get().prices, get().fundPrices)
-      .reduce((s, h) => s + h.currentValue, 0),
+    valuePortfolio(computeHoldings(get().transactions, get().prices, get().fundPrices)).value,
+
+  hydrateLastPrices: () => {
+    const last = readLastPrices()
+    if (!last) return
+    const s = get()
+    const patch: Partial<Pick<InvestmentState, 'prices' | 'fundPrices'>> = {}
+    if (!s.prices && last.prices) {
+      // Kurlar store'dan önce: prices değişimi bakiyeleri yeniden hesaplatır
+      setCachedBaseRates(last.prices)
+      patch.prices = last.prices
+    }
+    const missing = Object.entries(last.fundPrices).filter(([k]) => !s.fundPrices[k])
+    if (missing.length) patch.fundPrices = { ...Object.fromEntries(missing), ...s.fundPrices }
+    if (patch.prices || patch.fundPrices) set(patch)
+  },
 }))

@@ -5,7 +5,7 @@ import { useAccountStore } from '@/store/accounts.store'
 import { useDebtStore } from '@/store/debts.store'
 import { useTransactionStore } from '@/store/transactions.store'
 import { usePaymentsStore, type OccurrencePatch, type OccurrenceWrite } from '@/store/payments.store'
-import { fromBaseTry, toBaseTry } from '@/lib/utils/fx'
+import { assertRates, fromBaseTry, rateFor, toBaseTry, missingRateMessage } from '@/lib/utils/fx'
 import { roundMoney } from '@/lib/utils/money'
 import { today } from '@/lib/utils/date'
 import { paymentTxIdFor } from './ids'
@@ -50,6 +50,9 @@ export async function payRow(row: PaymentRow, input: PayInput): Promise<void> {
     // Deterministik kimlik zaten kayıtlıysa (çift tık, ikinci sekme) ikinci
     // transfer ve ikinci borç mutabakatı YAPILMAZ; yalnız ay işaretlenir.
     if (!txStore.transactions.some(t => t.id === id)) {
+      // Kur yokken çeviri ham tutara düşerdi: TL kart borcu kadar $ transfer,
+      // borçtan 500 $ yerine 500 ₺ düşülürdü. HİÇBİR şey yazılmadan uyarılır.
+      assertRates(...ratesNeeded(target, from.currency))
       const amountFrom = from.currency === target.currency
         ? input.amount
         : roundMoney(fromBaseTry(toBaseTry(input.amount, target.currency), from.currency))
@@ -91,12 +94,23 @@ export async function payRow(row: PaymentRow, input: PayInput): Promise<void> {
   })
 }
 
+/** Ödeme yazılırken çevirisi gereken para birimleri: hesap ile hedef farklıysa
+ *  ikisi, borçta ayrıca hesabın birimi (borçlar TL bazlı). */
+function ratesNeeded(target: PaymentTarget, fromCurrency: PaymentTarget['currency']): PaymentTarget['currency'][] {
+  const out = new Set<PaymentTarget['currency']>()
+  if (fromCurrency !== target.currency) { out.add(fromCurrency); out.add(target.currency) }
+  if (target.kind === 'debt') out.add(fromCurrency)
+  return [...out]
+}
+
 /** Bildirim merkezinde tek dokunuşla onaylanabilir mi? Değilse nedeni. */
 export function quickApproveBlocker(row: PaymentRow): string | null {
   if (row.amount === null) return 'Tutar girilmedi'
   if (row.remaining <= 0) return 'Ödenecek tutar yok'
   const from = useAccountStore.getState().accounts.find(a => a.id === row.fromAccountId && !a.isArchived)
   if (!from) return 'Ödeme hesabı seçilmedi'
+  const noRate = ratesNeeded(row.target, from.currency).find(c => rateFor(c) === null)
+  if (noRate) return missingRateMessage(noRate)
   return null
 }
 

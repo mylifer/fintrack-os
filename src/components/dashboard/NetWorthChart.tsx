@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTransactionStore, useAccountStore, useInvestmentStore, useDebtStore } from '@/store'
 import { useShallow } from 'zustand/react/shallow'
 import { calcNetWorth, calcNetRaw, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
-import { getAssetPrice, computeHoldings, GOLD_GRAMS, assetLabel } from '@/store/investment.store'
+import { getAssetPrice, computeHoldings, GOLD_GRAMS, assetLabel, valuePortfolio } from '@/store/investment.store'
 import { summarizeMarketMoves, type AssetMove } from '@/lib/utils/market-moves'
 import { baseAmount } from '@/lib/utils/fx'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
@@ -92,10 +92,13 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
   const prices       = useInvestmentStore(s => s.prices)
   const fundPrices   = useInvestmentStore(s => s.fundPrices)
   const investTxs    = useInvestmentStore(s => s.transactions)
-  const investValue  = useMemo(
-    () => prices ? computeHoldings(investTxs, prices, fundPrices).reduce((s, h) => s + h.currentValue, 0) : 0,
+  // Fiyatı HİÇ bilinmeyen varlık başlıktan da seriden de çıkar (dashboard kartı
+  // ile aynı kural; geçmiş seriden fiyatlanırsa grafik sahte düşüş çizerdi)
+  const portfolio    = useMemo(
+    () => valuePortfolio(computeHoldings(investTxs, prices, fundPrices)),
     [investTxs, prices, fundPrices],
   )
+  const investValue  = portfolio.value
 
   // Net Varlık borçtan arındırılmıştır (dashboard kartıyla aynı değer) —
   // seri de gün gün o günün yükümlülüğünü düşer, yoksa son nokta başlıkla
@@ -237,10 +240,11 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     // Varlık başına fiyat çözümü (ileri/geri doldurma, gram çarpanı, canlı
     // fiyata oran ankrajı) ortak modülde: kenar çubuğundaki "geçen aya göre"
     // karşılaştırması da aynı kuralı kullanıyor (bkz. lib/utils/price-history).
-    const assets = [...new Set(investTxs.map(tx => tx.asset))]
+    const unpriced = new Set(portfolio.unpriced)
+    const assets = [...new Set(investTxs.map(tx => tx.asset))].filter(a => !unpriced.has(a))
     const priceAt = makePriceAt({
       goldGrams: GOLD_GRAMS,
-      liveOf: asset => (prices ? getAssetPrice(asset, prices, fundPrices) : 0),
+      liveOf: asset => getAssetPrice(asset, prices, fundPrices),
       histories: histories ?? {},
     })
     const priceOf = (asset: InvestmentAsset, i: number): number => priceAt(asset, days[i])
@@ -252,7 +256,7 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     // değişiminin geri kalanı tam olarak budur (bkz. market-moves.ts).
     const investVal = new Array<number>(days.length).fill(0)
     const priceMoves: AssetMove[][] = Array.from({ length: days.length }, () => [])
-    if (prices) {
+    if (assets.length) {
       const qty = new Map<InvestmentAsset, number>()
       for (let i = 0; i < days.length; i++) {
         if (i > 0) {
@@ -297,8 +301,9 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
         const amount = t.type === 'income' ? baseAmount(t) : -baseAmount(t)
         if (amount !== 0) items.push({ label: t.description || (t.type === 'income' ? 'Gelir' : 'Gider'), amount, group: 'tx' })
       }
-      if (prices) {
+      if (assets.length) {
         for (const itx of investTxByDay.get(key) ?? []) {
+          if (unpriced.has(itx.asset)) continue
           const value = itx.quantity * priceOf(itx.asset, i)
           // Tutar işlemin kendi bedeli DEĞİL, grafiğin o günkü fiyat serisinden
           // değeri. Fiyat serisi gerçeği yansıtmadığında (ör. batan fon, TEFAS
@@ -353,7 +358,7 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     let start = 0
     while (start < points.length - 1 && points[start + 1].delta === 0) start++
     return start > 0 && points.length - start >= 2 ? points.slice(start) : points
-  }, [transactions, accounts, investTxs, prices, fundPrices, histories, debts])
+  }, [transactions, accounts, investTxs, prices, fundPrices, histories, debts, portfolio])
 
   const { data, trendLabel } = useMemo(() => {
     if (customRange) {
