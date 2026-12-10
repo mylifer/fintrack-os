@@ -197,6 +197,22 @@ function subsetSum<T>(items: readonly T[], value: (t: T) => number, target: numb
   return null
 }
 
+/** Döküm satırlarının kimlik tohumları (satır indeksi → tohum). Satırdan girilen
+ *  kaydın kimliği bundan türer (txIdFromSeed). Aynı imza tekrarlanırsa (aynı
+ *  dakikada iki eş çekim) sıra numarası eklenir; ilk tekrar eski tohumu korur,
+ *  önceki yüklemeler eşleşmeye devam eder. */
+export function accountLineSeeds(lines: readonly StatementLine[], accountId: string): Map<number, string> {
+  const out = new Map<number, string>()
+  const seen = new Map<string, number>()
+  for (const l of lines) {
+    const base = `acct:${accountId}:${l.date}:${l.time ?? ''}:${minor(l.amount!)}:${merchantKey(l.description)}`
+    const n = seen.get(base) ?? 0
+    seen.set(base, n + 1)
+    out.set(l.index, n === 0 ? base : `${base}:${n}`)
+  }
+  return out
+}
+
 // ── Plan ────────────────────────────────────────────────────────────────────
 
 export function buildAccountPlan(input: PlanInput): ImportPlan {
@@ -217,18 +233,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
 
   const infoOf = new Map<number, LineInfo>(lines.map(l => [l.index, analyzeLine(l.description, info.owner)]))
   const signed = (l: StatementLine) => -minor(l.amount!)   // + giriş
-  // Satır kimliği; aynı imza tekrarlanırsa (aynı dakikada iki eş çekim) sıra numarası
-  // eklenir. İlk tekrar eski tohumu korur, önceki yüklemeler eşleşmeye devam eder.
-  const seedByIdx = new Map<number, string>()
-  {
-    const seen = new Map<string, number>()
-    for (const l of lines) {
-      const base = `acct:${A}:${l.date}:${l.time ?? ''}:${minor(l.amount!)}:${merchantKey(l.description)}`
-      const n = seen.get(base) ?? 0
-      seen.set(base, n + 1)
-      seedByIdx.set(l.index, n === 0 ? base : `${base}:${n}`)
-    }
-  }
+  const seedByIdx = accountLineSeeds(lines, A)
   const seedOf = (l: StatementLine) => seedByIdx.get(l.index)!
   const tolFor = (l: StatementLine) => (infoOf.get(l.index)!.type === 'broker' ? Math.max(5, Math.round(Math.abs(signed(l)) * 0.001)) : 2)
 
