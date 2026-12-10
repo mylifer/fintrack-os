@@ -19,6 +19,7 @@ import { InstallmentSplitRepair } from '@/components/settings/InstallmentSplitRe
 import { RefundSignRepair } from '@/components/settings/RefundSignRepair'
 import { DebtPaidRepair } from '@/components/settings/DebtPaidRepair'
 import { InvestmentLedgerRepair } from '@/components/settings/InvestmentLedgerRepair'
+import { InvestmentSellLedgerRepair } from '@/components/settings/InvestmentSellLedgerRepair'
 import { SettingsBackBar, SettingsMobileIndex, useHashSection, type SettingsSectionId } from '@/components/settings/SettingsSectionNav'
 import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { loadDemoData, clearAllData } from '@/lib/seed'
@@ -373,6 +374,9 @@ export default function SettingsPage() {
 
                 {/* Döviz hesabına TL tutarıyla yazılmış eski yatırım kayıtları */}
                 <InvestmentLedgerRepair />
+
+                {/* Alım değişince eski maliyetle kalmış satış kâr/zarar satırları */}
+                <InvestmentSellLedgerRepair />
 
                 {/* Import */}
                 <div className="flex items-start justify-between gap-4 pt-4 border-t border-border">
