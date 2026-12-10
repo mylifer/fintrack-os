@@ -9,6 +9,7 @@ import { SelectField as Select } from '@/components/ui/Select'
 import { CurrencyInput } from '@/components/ui/CurrencyInput'
 import { useAccountStore, useTransactionStore, usePaymentsStore } from '@/store'
 import { planIdFor } from '@/lib/payments/ids'
+import { freezeCardHistory } from '@/lib/payments/actions'
 import { bankRuleFor, nominalDueDay } from '@/lib/payments/bank-rules'
 import { parseCurrencyInput, formatCurrency, formatNumberForInput } from '@/lib/utils/currency'
 import { computeTransactionEffect, excludeFuture } from '@/lib/utils/calculations'
@@ -216,6 +217,14 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
 
     // Düzenlemede tam satır yazılmaz: açılış değerleriyle kıyaslanıp yalnız
     // kullanıcının değiştirdiği alanlar güncel hesabın üzerine yamalanır.
+    // Kesim/son ödeme günü değişiyorsa kapanmış ekstrelerin tarihleri önce
+    // ayın kaydına yazılır: geçmiş ekstreler yeni günle yeniden kurulmaz.
+    if (account && isCreditCard) {
+      const day = Math.round(Number(dueDayStr))
+      await freezeCardHistory(account, {
+        name: data.name, statementDay: data.statementDay, dueGapDays: data.dueGapDays ?? null, holidayRule: account.holidayRule ?? null,
+      }, day >= 1 && day <= 31 ? day : null)
+    }
     if (account) { await update(account.id, accountFormPatch(buildData(opening), data)) }
     else         { await add(data) }
 

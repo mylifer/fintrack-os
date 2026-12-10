@@ -9,7 +9,7 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput'
 import { SelectField as Select } from '@/components/ui/Select'
 import { formatCurrency, formatNumberForInput, parseCurrencyInput } from '@/lib/utils/currency'
 import { roundMoney } from '@/lib/utils/money'
-import { savePlanSettings } from '@/lib/payments/actions'
+import { freezeCardHistory, savePlanSettings } from '@/lib/payments/actions'
 import { MAX_GAP, MIN_GAP, nominalDueDay, resolveCardDays } from '@/lib/payments/bank-rules'
 import { useAccountStore } from '@/store'
 import type { PaymentTarget } from '@/lib/payments/schedule'
@@ -100,6 +100,16 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
     setBusy(true)
     setError('')
     try {
+      // Kesim günü / fark / tatil kuralı değişiyorsa kapanmış ekstrelerin
+      // tarihleri önce ayın kaydına yazılır (geçmiş yeni günle kurulmasın).
+      if (isCard && account) {
+        await freezeCardHistory(account, {
+          name: account.name,
+          statementDay: stmt ?? account.statementDay,
+          dueGapDays: autoDue ? gap : null,
+          holidayRule: holiday,
+        }, day)
+      }
       await savePlanSettings(target, {
         amount: amount === null ? null : roundMoney(amount),
         fromAccountId: fromAccountId || null,

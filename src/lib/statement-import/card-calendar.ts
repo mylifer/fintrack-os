@@ -1,4 +1,4 @@
-import { cardCycle, shiftMonthKey, type CardDays, type CycleOverride, type MonthKey } from '@/lib/payments/card-cycles'
+import { cardCycle, freezeClosedCycles, shiftMonthKey, type CardDays, type CycleOverride, type MonthKey } from '@/lib/payments/card-cycles'
 import { MAX_GAP, MIN_GAP, nominalDueDay, resolveCardDays } from '@/lib/payments/bank-rules'
 import { occurrenceIdFor, planIdFor } from '@/lib/payments/ids'
 import type { BatchOp } from '@/lib/sync/engine'
@@ -113,6 +113,19 @@ export function cardCalendarUpdate(input: {
     }
     overrides.set(m, { ...overrides.get(m), ...patch })
   }
+
+  // Kesim/fark değişiyorsa ekstrenin söylediği döngülerden ÖNCEKİ kapanmış
+  // ekstreler eski tarihleriyle sabitlenir (ödeme denetimi #4): yoksa yeni
+  // günle yeniden kurulur, ödenmiş ekstreler "Gecikti" görünürdü.
+  const firstMonth = cycles[0].month
+  const frozen = freezeClosedCycles(cur, days, overrides, shiftMonthKey(firstMonth, -12), cycles[0].closing)
+  let frozenCount = 0
+  for (const [m, patch] of frozen) {
+    if (m >= firstMonth) continue
+    setOcc(m, patch)
+    frozenCount++
+  }
+  if (frozenCount > 0) changes.push({ label: 'Önceki ekstrelerin tarihleri korunur', from: null, to: `${frozenCount} ay` })
 
   for (const c of cycles) {
     const now = overrides.get(c.month) ?? null
