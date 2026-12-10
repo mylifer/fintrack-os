@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import type { Budget, PriceData, Transaction } from '@/types'
+import type { Budget, Category, PriceData, Transaction } from '@/types'
 import {
   calcMonthlyFlow, enrichTotalBudget, isCategoryBudget, isMonthlyCategoryBudget, isTotalBudget, isTotalBudgetId, resolveBudgetCategories,
-  summarizeTotalBudget, totalBudgetId, TOTAL_BUDGET_CATEGORY,
+  summarizeTotalBudget, topLevelBudgets, totalBudgetId, TOTAL_BUDGET_CATEGORY,
 } from './calculations'
 import { collapseInstallments } from './installments'
 import { setBaseRates } from './fx'
@@ -115,5 +115,37 @@ describe('summarizeTotalBudget', () => {
     expect(s.categoryBudgetsTotal).toBe(1100)
     expect(s.categoryBudgetsExceedLimit).toBe(true)
     expect(summarizeTotalBudget(total(1100), ledger, JAN, budgets, '2026-01-10').categoryBudgetsExceedLimit).toBe(false)
+  })
+})
+
+describe('iç içe bütçeler özet toplamlarında bir kez sayılır', () => {
+  const cats = [
+    { id: 'yemek', name: 'Yemek', parentId: undefined },
+    { id: 'restoran', name: 'Restoran', parentId: 'yemek' },
+    { id: 'ulasim', name: 'Ulaşım', parentId: undefined },
+  ] as unknown as Category[]
+  const b = (id: string, categoryId: string, amount: number): Budget =>
+    ({ id, categoryId, amount, period: 'monthly', rollover: false, alertThreshold: 80 })
+
+  it('topLevelBudgets: alt kategori bütçesi üst bütçenin içindeyse elenir', () => {
+    const list = [b('b1', 'yemek', 5000), b('b2', 'restoran', 2000), b('b3', 'ulasim', 1000)]
+    expect(topLevelBudgets(list, cats).map(x => x.id)).toEqual(['b1', 'b3'])
+  })
+
+  it('aynı kategoriye iki bütçe: biri kalır; kategori listesi yoksa eşleşme yalnız aynı id', () => {
+    expect(topLevelBudgets([b('b1', 'yemek', 1), b('b2', 'yemek', 2)], cats).map(x => x.id)).toEqual(['b1'])
+    expect(topLevelBudgets([b('b1', 'yemek', 1), b('b2', 'restoran', 2)], []).map(x => x.id)).toEqual(['b1', 'b2'])
+  })
+
+  it('çok kategorili bütçe kısmen örtüşüyorsa ikisi de kalır', () => {
+    const multi = b('m', JSON.stringify(['restoran', 'ulasim']), 3000)
+    expect(topLevelBudgets([b('b1', 'yemek', 5000), multi], cats).map(x => x.id)).toEqual(['b1', 'm'])
+  })
+
+  it('summarizeTotalBudget: alt bütçenin limiti "toplam limiti aşıyor" uyarısını tetiklemez', () => {
+    const budgets = [b('b1', 'yemek', 5000), b('b2', 'restoran', 2000)]
+    const s = summarizeTotalBudget(total(6000), [], JAN, budgets, '2026-01-10', cats)
+    expect(s.categoryBudgetsTotal).toBe(5000)
+    expect(s.categoryBudgetsExceedLimit).toBe(false)
   })
 })

@@ -24,7 +24,7 @@ import {
 import { RolloverField } from '@/components/budgets/RolloverField'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { baseAmount } from '@/lib/utils/fx'
-import { sumBy, toMajor, toMinor } from '@/lib/utils/money'
+import { addMoney, sumBy, toMajor, toMinor } from '@/lib/utils/money'
 import { OverviewFrame, OverviewBig, OverviewFacts, OverviewChart, Fact } from '@/components/overview/FlowOverview'
 import { expandByCategory, txCategoryIds } from '@/lib/utils/categorySplits'
 import { useShallow } from 'zustand/react/shallow'
@@ -151,7 +151,7 @@ export default function BudgetDetailClient({ id }: { id: string }) {
     return lastNMonths(12).map(my => {
       const spent = calcBudgetSpent(budget, reportTxs, my, categories)
       // Devir açıksa her ayın limiti farklıdır (amount + o aya devreden artan)
-      const limit = budget.amount + calcBudgetCarryover(budget, reportTxs, my, categories)
+      const limit = addMoney(budget.amount, calcBudgetCarryover(budget, reportTxs, my, categories))
       const pct   = limit > 0 ? Math.min(100, (spent / limit) * 100) : 0
       const status =
         pct >= 100                    ? 'exceeded' as const

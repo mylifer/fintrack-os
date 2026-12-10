@@ -1,7 +1,7 @@
 import { format, parseISO, startOfMonth, endOfMonth, differenceInDays, addMonths, addDays } from 'date-fns'
 import { tr } from 'date-fns/locale'
 import { getAssetPrice, computeHoldings } from '@/store/investment.store'
-import { excludeFuture, calcNetWorth, calcNetRaw, buildDebtBurdenSeries } from '@/lib/utils/calculations'
+import { excludeFuture, calcNetWorth, calcNetWorthDelta, buildDebtBurdenSeries } from '@/lib/utils/calculations'
 import { baseAmount, fromBaseTry } from '@/lib/utils/fx'
 import type { TrendPoint } from '@/components/reports/_BalanceTrendChart'
 import type { Account, Transaction, PriceData, InvestmentTransaction, TefasFundPrice, Debt } from '@/types'
@@ -57,9 +57,10 @@ export function buildTrendData(
   if (selectedAccountId === 'all') {
     // Net varlık: dashboard'daki NetWorthChart ile aynı yöntem. Bugünkü TRY
     // değerinden (kur çevirili hesap bakiyeleri + yatırımlar) geriye, her ayın
-    // penceresindeki TRY-normalize ham net akış (mutabakat DAHİL) düşülerek
-    // yürünür. Hesap bakiyeleri kendi para birimlerinde ham toplanamaz; transfer
-    // bacakları da TRY bazında zaten netleştiğinden tek tek geri alınmaz.
+    // penceresindeki TRY-normalize ham net hareket (mutabakat DAHİL) düşülerek
+    // yürünür. Hesap bakiyeleri kendi para birimlerinde ham toplanamaz; hesaplar
+    // arası transfer bacakları TRY bazında netleşir, hedefsiz transfer (borç
+    // ödemesi) ise çıkış sayılır (bkz. netWorthDelta).
     const investValue = prices
       ? computeHoldings(investTxs, prices, fundPrices).reduce((s, h) => s + h.currentValue, 0)
       : 0
@@ -70,7 +71,7 @@ export function buildTrendData(
     let upper: string | null = null  // bir sonraki (daha yeni) snapshot — pencere üst sınırı
     for (let i = snaps.length - 1; i >= 0; i--) {
       const { label, snap } = snaps[i]
-      nw -= calcNetRaw(postedTxs.filter(t => t.date > snap && (upper === null || t.date <= upper)))
+      nw -= calcNetWorthDelta(postedTxs.filter(t => t.date > snap && (upper === null || t.date <= upper)))
       if (prices) {
         nw -= investTxs
           .filter(t => { const d = t.date.slice(0, 10); return d > snap && (upper === null || d <= upper) })

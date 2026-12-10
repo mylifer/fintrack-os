@@ -6,10 +6,9 @@ import { useChartsReady } from '@/lib/hooks/useChartsReady'
 import { useEffect, useMemo, useState } from 'react'
 import { useTransactionStore, useAccountStore, useInvestmentStore, useDebtStore } from '@/store'
 import { useShallow } from 'zustand/react/shallow'
-import { calcNetWorth, calcNetRaw, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
+import { calcNetWorth, calcNetWorthDelta, netWorthDelta, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
 import { getAssetPrice, computeHoldings, GOLD_GRAMS, assetLabel } from '@/store/investment.store'
 import { summarizeMarketMoves, type AssetMove } from '@/lib/utils/market-moves'
-import { baseAmount } from '@/lib/utils/fx'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import type { Transaction, InvestmentAsset, InvestmentTransaction } from '@/types'
@@ -194,7 +193,7 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
   // aralıkta gerçek gün-gün değişimdir.
   //
   // Seri iki bileşenden kurulur:
-  //  1. Nakit: bugünkü hesap bakiyelerinden calcNetRaw ile gün gün geriye
+  //  1. Nakit: bugünkü hesap bakiyelerinden calcNetWorthDelta ile gün gün geriye
   //     (yatırım alım/satımlarının bağlı gider/gelir kayıtları zaten burada).
   //  2. Yatırım: gün sonu kümülatif miktar × o GÜNÜN fiyatı (geçmiş seri).
   //     Geçmiş seri yoksa canlı fiyat sabitine düşülür (eski davranış).
@@ -276,7 +275,8 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     }
 
     // Yükümlülük serisi: bugünkü kalan borçtan gün gün geriye (o günden sonra
-    // yapılan ödemeler geri eklenir; borç startDate'inden önce sayılmaz).
+    // yapılan ödemeler geri eklenir; borç doğmadan — paranın hesaba girdiği
+    // günden (debtBirthDate) — önce sayılmaz).
     // Borç ödemesi hem nakdi hem yükümlülüğü aynı tutarda düşürdüğü için net
     // varlık o gün DEĞİŞMEZ — grafikte sahte düşüş oluşmaz.
     const burden = buildDebtBurdenSeries(debts, transactions, days)
@@ -288,14 +288,25 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     for (let i = days.length - 1; i >= 0; i--) {
       const key = days[i]
 
-      // Günün deltasını açıklayan kalemler: nakit işlemler (calcNetRaw ile aynı
-      // kural — TRY-normalize gelir +, gider −, transfer etkisiz, mutabakat
-      // dahil) + portföy giriş/çıkışları (günün fiyatıyla değerlenmiş)
+      // Günün deltasını açıklayan kalemler: nakit işlemler (calcNetWorthDelta ile
+      // aynı kural — TRY-normalize gelir +, gider −, hesaplar arası transfer
+      // etkisiz, hedefsiz transfer = borç ödemesi −, mutabakat dahil) + portföy
+      // giriş/çıkışları (günün fiyatıyla değerlenmiş) + yükümlülük değişimi.
       const items: NWTxItem[] = []
       for (const t of txByDay.get(key) ?? []) {
-        if (t.type === 'transfer') continue
-        const amount = t.type === 'income' ? baseAmount(t) : -baseAmount(t)
-        if (amount !== 0) items.push({ label: t.description || (t.type === 'income' ? 'Gelir' : 'Gider'), amount, group: 'tx' })
+        const amount = netWorthDelta(t)
+        if (amount !== 0) items.push({
+          label: t.description || (t.type === 'income' ? 'Gelir' : t.type === 'expense' ? 'Gider' : 'Borç ödemesi'),
+          amount,
+          group: 'tx',
+        })
+      }
+      // Borç ödemesi nakdi ve yükümlülüğü aynı tutarda düşürür; borç girişi ikisini
+      // birlikte artırır. Yükümlülük tarafı da kalem olarak yazılmazsa o günün
+      // farkı "piyasa/kur hareketi" diye açıklanırdı.
+      if (i > 0) {
+        const burdenMove = Math.round((burden[i - 1] - burden[i]) * 100) / 100
+        if (burdenMove !== 0) items.push({ label: burdenMove > 0 ? 'Borç kalanı azaldı' : 'Borç kalanı arttı', amount: burdenMove, group: 'tx' })
       }
       if (prices) {
         for (const itx of investTxByDay.get(key) ?? []) {
@@ -317,8 +328,8 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
       // Günün noktası = gün SONU bakiyesi; sonra günün neti çıkarılıp önceki güne geçilir
       points[i] = { date: key, netWorth: Math.round((cash + investVal[i] - burden[i]) * 100) / 100, delta: 0, items }
 
-      // Ham net (mutabakat DAHİL) — mutabakat kayıtları ham bakiyeyi gerçekten oynattı
-      cash -= calcNetRaw(txByDay.get(key) ?? [])
+      // Ham net (mutabakat ve borç ödemesi DAHİL) — ikisi de ham bakiyeyi gerçekten oynattı
+      cash -= calcNetWorthDelta(txByDay.get(key) ?? [])
     }
 
     for (let i = 1; i < points.length; i++) {

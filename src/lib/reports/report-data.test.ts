@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
-  buildCategoryData, buildIncomeCategoryData, buildTagExpenseData, buildPeriodComparison, FUND_GAIN_SLICE_ID,
+  buildCategoryData, buildIncomeCategoryData, buildTagExpenseData, buildPeriodComparison, buildCategoryTrendData, FUND_GAIN_SLICE_ID,
 } from './report-data'
+import { format } from 'date-fns'
 import type { Transaction } from '@/types'
 
 const tx = (over: Partial<Transaction> = {}): Transaction => ({
@@ -50,5 +51,23 @@ describe('buildPeriodComparison', () => {
       tx({ categoryId: 'c2', amount: 80, date: '2026-06-07' }),
     ], cats, { from: '2026-07-01', to: '2026-07-31' }, 'all', { from: '2026-06-01', to: '2026-06-30' })
     expect(rows.map(r => [r.categoryId, r.current, r.prev, r.pct])).toEqual([['c1', 150, 100, 50], ['c2', 0, 80, -100]])
+  })
+})
+
+describe('buildCategoryTrendData', () => {
+  it('hesap filtresine uyar (karşılaştırma tablosuyla aynı kapsam)', () => {
+    const d = format(new Date(), 'yyyy-MM-dd')
+    const txs = [
+      tx({ categoryId: 'c1', amount: 100, date: d, accountId: 'kart' }),
+      tx({ categoryId: 'c1', amount: 40,  date: d, accountId: 'vadesiz' }),
+    ]
+    expect(buildCategoryTrendData(txs, 'c1').at(-1)!.amount).toBe(140)
+    expect(buildCategoryTrendData(txs, 'c1', 'kart').at(-1)!.amount).toBe(100)
+  })
+
+  it('kuruş-exact toplar', () => {
+    const d = format(new Date(), 'yyyy-MM-dd')
+    const txs = [0.1, 0.2].map(amount => tx({ categoryId: 'c1', amount, date: d }))
+    expect(buildCategoryTrendData(txs, 'c1').at(-1)!.amount).toBe(0.3)
   })
 })

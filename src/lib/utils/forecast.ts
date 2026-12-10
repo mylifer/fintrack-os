@@ -1,6 +1,7 @@
 import { addMonths, format, parseISO } from 'date-fns'
 import type { Account, AccountType, Debt, PriceData, RecurringFrequency, RecurringTransaction, Transaction, TransactionType } from '@/types'
-import { calcNetWorth } from './calculations'
+import { calcNetWorth, isPosted, scopeDelta } from './calculations'
+import { deterministicUuid } from './id'
 import { isReconciliation } from './reconciliation'
 import { recurringOccurrences } from './recurrence'
 import { amountAt } from './recurring-amount'
@@ -16,8 +17,9 @@ import { addMoney, mulMoney, roundMoney, subMoney, sumBy } from './money'
    projected flat, we don't forecast asset prices). From there we walk every
    future occurrence of the
    user's active recurring income/expense templates, applying each as a signed
-   TRY delta on its date. Transfers are skipped: they move money BETWEEN the
-   user's own accounts, so at the aggregate (net-worth) level they net to zero.
+   TRY delta on its date. Transfers between the user's own accounts are
+   skipped (they net to zero at the aggregate level); a debt payment (transfer
+   without a target account) is money leaving, see makeEventDelta.
 
    All money math runs through the integer-minor-unit helpers (S8) — never a
    bare `+` — and foreign amounts are normalized to base TRY via toBaseTry at
@@ -109,6 +111,19 @@ export interface DebtPayment {
    contributes only its remaining balance, and fully-paid ones drop out).
    Debt amounts are TRY (Debt carries no currency), so no FX conversion. */
 export function futureDebtPayments(debt: Debt, after: string, horizonEnd: string): DebtPayment[] {
+  return unpaidDebtSlices(debt, horizonEnd).filter(p => p.date > after)
+}
+
+/* Installments whose date has come (≤ asOf) but that paidAmount doesn't cover
+   yet — a late (gecikmiş) installment. It is not in today's balance and
+   futureDebtPayments skips it (date ≤ today), so without this the forecast
+   silently assumed it would never be paid. */
+export function overdueDebtPayments(debt: Debt, asOf: string): DebtPayment[] {
+  return unpaidDebtSlices(debt, asOf)
+}
+
+// Every still-unpaid slice of the schedule dated ≤ horizonEnd, date asc.
+function unpaidDebtSlices(debt: Debt, horizonEnd: string): DebtPayment[] {
   const monthly = debt.monthlyPayment
   if (debt.isSettled || !monthly || monthly <= 0) return []
   const count = debt.totalInstallments && debt.totalInstallments > 0
@@ -127,7 +142,7 @@ export function futureDebtPayments(debt: Debt, after: string, horizonEnd: string
     // Takvim daima başlangıçtan (= ilk taksit) ileri doğru kurulur; vade planı
     // kaydırmaz (debts sayfasındaki takvimle birebir).
     const date = addMonthsIso(debt.startDate, i)
-    if (date <= after || date > horizonEnd) continue
+    if (date > horizonEnd) break
     // Bu taksitin ödenmemiş kısmı (kısmi ödemeyi de ele alır).
     const covered = Math.max(prevCumulative, debt.paidAmount)
     const unpaid = Math.min(amount, Math.max(0, subMoney(cumulative, covered)))
@@ -139,29 +154,24 @@ export function futureDebtPayments(debt: Debt, after: string, horizonEnd: string
 /* Signed TRY impact of one ledger movement on the given mode's balance, or
    null if it doesn't move that balance at all. Shared by the forward forecast
    and the backward balance-history walk (Tüm Zamanlar) so both views apply
-   identical mode semantics. Unknown accountId (e.g. archived, so not in the
-   array) falls back to liquid so cash mode degrades to total-mode behavior
-   instead of silently dropping the event. */
+   identical mode semantics — and the rule itself is the net-worth walk's
+   (scopeDelta, calculations.ts), so every chart agrees on what moved money.
+   'total': all accounts are in scope — own-account transfers net to zero, a
+   transfer WITHOUT a target (debt payment: debtId, no toAccountId) is money
+   leaving (the liability side falls by the same amount). 'cash': only the
+   liquid pool is in scope — a transfer crossing its boundary (kredi kartı
+   ödemesi, borç ödemesi) is a real cash event. Unknown accountId (e.g.
+   archived, so not in the array) falls back to liquid so cash mode degrades
+   to total-mode behavior instead of silently dropping the event. */
 export function makeEventDelta(accounts: Pick<Account, 'id' | 'type'>[], mode: ForecastMode) {
-  const cash = mode === 'cash'
+  if (mode !== 'cash') {
+    return (type: TransactionType, amountTry: number, accountId: string, toAccountId?: string): number | null =>
+      scopeDelta(type, amountTry, accountId, toAccountId)
+  }
   const liquidById = new Map(accounts.map(a => [a.id, LIQUID_TYPES.has(a.type)]))
   const isLiquid = (id: string) => liquidById.get(id) ?? true
-
-  return (type: TransactionType, amountTry: number, accountId: string, toAccountId?: string): number | null => {
-    if (!cash) {
-      if (type === 'income') return amountTry
-      if (type === 'expense') return -amountTry
-      return null  // transfers net to zero at aggregate level
-    }
-    const fromLiquid = isLiquid(accountId)
-    if (type === 'income') return fromLiquid ? amountTry : null
-    if (type === 'expense') return fromLiquid ? -amountTry : null
-    if (!toAccountId) return null
-    const toLiquid = isLiquid(toAccountId)
-    if (fromLiquid && !toLiquid) return -amountTry  // e.g. kredi kartı ödemesi
-    if (!fromLiquid && toLiquid) return amountTry
-    return null  // within the liquid pool (or entirely outside it)
-  }
+  return (type: TransactionType, amountTry: number, accountId: string, toAccountId?: string): number | null =>
+    scopeDelta(type, amountTry, accountId, toAccountId, isLiquid)
 }
 
 // Average periods per month, used to express each frequency as a monthly figure
@@ -193,33 +203,53 @@ export function buildForecast({
   const start = addMoney(calcNetWorth(startAccounts, prices), cash ? fundsTry : investmentsTry)
   const horizonEnd = format(addMonths(parseISO(todayStr), horizonMonths), 'yyyy-MM-dd')
 
-  // 1. Materialize every future occurrence of an active template that moves
-  //    this mode's balance as a signed TRY delta on its date.
+  // VADESİ GELMİŞ ama bakiyeye henüz girmemiş kalemler (onaylanmamış tekrarlayan
+  // dönem, onay bekleyen geçmiş tarihli işlem, gecikmiş borç taksiti) ne
+  // başlangıç bakiyesinde ne de ileri tarihli olaylardadır. Atlanırsa tahmin
+  // onları hiç ödenmeyecekmiş gibi iyimser çıkar; BUGÜN tarihli olay olarak
+  // girerler (ödenmeleri bekleniyor, tarihi zaten geçti).
+  const due = (date: string) => (date < todayStr ? todayStr : date)
+
+  // 1. Materialize every occurrence of an active template that moves this
+  //    mode's balance as a signed TRY delta on its date. recurringOccurrences
+  //    starts at nextDueDate, so an occurrence ≤ today is one not yet approved
+  //    (generation advances nextDueDate) — it lands on today.
+  const ledgerIds = new Set(transactions.map(t => t.id))
   const events: { date: string; delta: number; name: string; type: 'income' | 'expense' }[] = []
   for (const r of recurring) {
     if (!r.isActive) continue
     // Tutar ay ay değişebilir (tutar takvimi): her dönem kendi tutarıyla
     for (const occ of recurringOccurrences(r, horizonEnd)) {
-      if (occ <= todayStr) continue
+      const overdue = occ <= todayStr
+      // Onaylanıp şablonu henüz ileri sarılmamış dönem (aynı deterministik
+      // kimlik, bkz. approveRecurring) zaten defterde — iki kez sayılmasın.
+      if (overdue && ledgerIds.has(deterministicUuid(`recur:${r.id}:${occ}`))) continue
       const delta = eventDelta(r.type, toBaseTry(amountAt(r, occ), r.currency), r.accountId, r.toAccountId)
       if (delta === null) continue
-      events.push({ date: occ, delta, name: r.name, type: delta >= 0 ? 'income' : 'expense' })
+      events.push({
+        date: due(occ),
+        delta,
+        name: overdue ? `${r.name} (onay bekliyor)` : r.name,
+        type: delta >= 0 ? 'income' : 'expense',
+      })
     }
   }
 
-  // 1b. Future-dated one-off ledger transactions: excluded from the current
-  //     balance (they're pending), so they land in the projection on their own
-  //     date. Reconciliation ghosts never carry forward.
+  // 1b. Ledger transactions not yet in the current balance: future-dated ones
+  //     land on their own date; past/today rows waiting for approval land on
+  //     today. Reconciliation ghosts never carry forward. A debt payment
+  //     (transfer without a target) is an outflow here too (makeEventDelta).
   for (const t of transactions) {
     if (isReconciliation(t)) continue
     const d = t.date.slice(0, 10)
-    if (d <= todayStr || d > horizonEnd) continue
+    if (d > horizonEnd || isPosted(t, todayStr)) continue
     const delta = eventDelta(t.type, baseAmount(t), t.accountId, t.toAccountId)
     if (delta === null) continue
+    const name = t.description || t.merchant || 'İşlem'
     events.push({
-      date: d,
+      date: due(d),
       delta,
-      name: t.description || t.merchant || 'İşlem',
+      name: d <= todayStr ? `${name} (onay bekliyor)` : name,
       type: delta >= 0 ? 'income' : 'expense',
     })
   }
@@ -230,9 +260,17 @@ export function buildForecast({
   //     'owe' drains the balance (expense-like); 'owed' is money coming back to
   //     us (income-like). accountId (payments are drawn from) drives cash-mode
   //     liquidity; unknown/undefined falls back to liquid, like makeEventDelta.
+  //     Installments already due but still unpaid (gecikmiş) land on today.
   const debtPaid = new Set<string>()  // debts that produced at least one future event (for drivers)
   for (const debt of debts) {
     const type: TransactionType = debt.direction === 'owed' ? 'income' : 'expense'
+    const overdue = sumBy(overdueDebtPayments(debt, todayStr), p => p.amount)
+    if (overdue > 0) {
+      const delta = eventDelta(type, overdue, debt.accountId ?? '', undefined)
+      if (delta !== null) {
+        events.push({ date: todayStr, delta, name: `${debt.name} (gecikmiş taksit)`, type: delta >= 0 ? 'income' : 'expense' })
+      }
+    }
     for (const p of futureDebtPayments(debt, todayStr, horizonEnd)) {
       const delta = eventDelta(type, p.amount, debt.accountId ?? '', undefined)
       if (delta === null) continue

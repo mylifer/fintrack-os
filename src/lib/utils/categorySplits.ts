@@ -297,7 +297,9 @@ export function txCategorySlices(tx: Transaction): Transaction[] {
   if (!splits || splits.length < 2) return [tx]
 
   const totalMinor = toMinor(tx.amount)
-  const tryMinor = tx.amountTry === undefined ? null : toMinor(tx.amountTry)
+  // null da "damga yok" demek: Dexie/Supabase eksik damgayı null saklar, iOS kur
+  // yokken nil yazar. `=== undefined` null'u 0 ₺'ye çeviriyordu.
+  const tryMinor = tx.amountTry == null ? null : toMinor(tx.amountTry)
   let acc = 0
 
   return splits.map((s, i) => {

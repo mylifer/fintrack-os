@@ -7,11 +7,11 @@ import {
   useAccountStore, useBudgetStore, useCategoryStore, useDebtStore, usePaymentsStore,
   useRecurringStore, useTransactionStore,
 } from '@/store'
-import { calcPeriodFlow, resolveBudgetCategories } from '@/lib/utils/calculations'
+import { calcPeriodFlow, resolveBudgetCategories, topLevelBudgets } from '@/lib/utils/calculations'
 import { assignCardPayments, buildSchedule, buildTargets, isActionable, monthOf, shiftMonth } from '@/lib/payments/schedule'
 import { formatCurrency } from '@/lib/utils/currency'
 import { currentMonthYear, formatDateShort, getPeriodRangeAt, today } from '@/lib/utils/date'
-import { toMajor, toMinor } from '@/lib/utils/money'
+import { subMoney, toMajor, toMinor } from '@/lib/utils/money'
 import { useAccountOrder, applyOrder } from '@/components/layout/sidebar/useSidebarPrefs'
 import { Icon, IC } from '@/components/layout/sidebar/icons'
 import { TransactionList } from '@/components/transactions/TransactionList'
@@ -20,6 +20,7 @@ import { recentTransactions } from '@/lib/utils/recent'
 import { RecentFutureToggle } from './RecentFutureToggle'
 import { useBankDiffs } from '@/components/statement-import/useBankDiffs'
 import type { Account, Transaction } from '@/types'
+import { useToday } from '@/lib/hooks/useToday'
 
 /* ── Telefon ana sayfası (Ara 2026 mobil yeniden tasarım, yön B) ─────────────
    Kullanıcı telefonda üç şey yapıyor: durumu kontrol etmek, işlemlere bakmak,
@@ -56,17 +57,22 @@ export function MobileDashboard({ netWorth, flowTxs, reportTxs }: Props) {
   const { order } = useAccountOrder()
   const accounts = useMemo(() => applyOrder(storeAccounts, order), [storeAccounts, order])
 
-  const month = useMemo(() => getPeriodRangeAt('monthly', 0), [])
+  // Gün/ay dönümünde açık kalan PWA eski ayda takılı kalmasın: dönem bugüne bağlı.
+  const todayStr = useToday()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const month = useMemo(() => getPeriodRangeAt('monthly', 0), [todayStr])
   const { income, expense } = useMemo(() => calcPeriodFlow(flowTxs, month.from, month.to), [flowTxs, month])
 
   const getBudgets = useBudgetStore(s => s.getMonthBudgets)
   // Bütçe listesi store'daki bütçelere de bağlı: seçici değişince yeniden hesaplanır
   const budgetRows = useBudgetStore(s => s.budgets)
   const budgets = useMemo(
-    () => { void budgetRows; return getBudgets(currentMonthYear(), reportTxs) },
-    [getBudgets, reportTxs, budgetRows],
+    () => { void budgetRows; void todayStr; return getBudgets(currentMonthYear(), reportTxs) },
+    [getBudgets, reportTxs, budgetRows, todayStr],
   )
-  const budgetLeft = toMajor(budgets.reduce((s, b) => s + Math.max(0, toMinor(b.remaining)), 0))
+  // İç içe bütçeler (Yemek ⊃ Restoran) bir kez sayılır: üst bütçe altı kapsar.
+  const allCategories = useCategoryStore(s => s.categories)
+  const budgetLeft = toMajor(topLevelBudgets(budgets, allCategories).reduce((s, b) => s + Math.max(0, toMinor(b.remaining)), 0))
 
   return (
     <div className="pb-6">
@@ -81,7 +87,7 @@ export function MobileDashboard({ netWorth, flowTxs, reportTxs }: Props) {
         <Stat label="Gider" value={formatCurrency(expense, 'TRY')} />
         {budgets.length > 0
           ? <Stat label="Kalan bütçe" value={formatCurrency(budgetLeft, 'TRY')} href="/budgets" />
-          : <Stat label="Net" value={formatCurrency(income - expense, 'TRY')} tone={income - expense < 0 ? 'neg' : undefined} />}
+          : <Stat label="Net" value={formatCurrency(subMoney(income, expense), 'TRY')} tone={subMoney(income, expense) < 0 ? 'neg' : undefined} />}
       </div>
 
       {/* Önce son işlemler, sonra Dikkat (kullanıcı talebi, 8 Ara 2026) */}

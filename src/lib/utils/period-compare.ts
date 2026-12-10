@@ -12,10 +12,16 @@ import { differenceInCalendarDays, differenceInCalendarMonths, endOfMonth, forma
 
 export type CompareMode = 'previous' | 'year'
 
-export function comparisonRange(
-  range: { from: string; to: string },
-  mode: CompareMode,
-): { from: string; to: string } {
+type DateRange = { from: string; to: string }
+
+/** `asOf` verilirse ve aralık henüz bitmediyse kıyas aralığı da aynı geçen
+ *  süreye kırpılır (bkz. clipToElapsed) — akış (gelir/gider) kıyasları için. */
+export function comparisonRange(range: DateRange, mode: CompareMode, asOf?: string): DateRange {
+  const prev = fullComparisonRange(range, mode)
+  return asOf ? clipToElapsed(range, prev, asOf) : prev
+}
+
+function fullComparisonRange(range: DateRange, mode: CompareMode): DateRange {
   const from = parseISO(range.from)
   const to = parseISO(range.to)
   if (mode === 'year') {
@@ -30,6 +36,31 @@ export function comparisonRange(
   }
   const days = differenceInCalendarDays(to, from) + 1
   return { from: format(subDays(from, days), 'yyyy-MM-dd'), to: format(subDays(from, 1), 'yyyy-MM-dd') }
+}
+
+/* SÜREN DÖNEM: aralık bugün henüz bitmediyse (from ≤ asOf < to) içinde yalnız
+   bugüne kadarki günler vardır; bunu önceki TAM dönemle kıyaslamak her dönem
+   başında "harcama düştü ▼ %67" gösterir. Kıyas aralığı da aynı geçen süreye
+   kırpılır — Aylık Özet'in (monthly-summary.ts monthSlice) kuralı:
+     - takvim ayına hizalı kıyas (Bu Ay ↔ Kasım, Bu Yıl ↔ geçen yıl, geçen
+       yılın aynı ayı): aynı ay gününe kadar — 1–10 Ara ↔ 1–10 Kas; kısa ayda
+       ay sonuna (30 Mar ↔ 1–28 Şub);
+     - diğerleri (hafta, özel aralık): geçen gün sayısı kadar — Pzt–Per ↔ Pzt–Per.
+   Biten ya da başlamamış aralıkta kıyas aralığı olduğu gibi döner. Net varlık
+   gibi STOK değerlerde kullanılmaz: onlar dönem sonuyla kıyaslanır. */
+export function clipToElapsed(range: DateRange, prev: DateRange, asOf: string): DateRange {
+  if (!(range.from <= asOf && asOf < range.to)) return prev
+  const from = parseISO(range.from)
+  const prevFrom = parseISO(prev.from)
+  const now = parseISO(asOf)
+  const monthsBack = differenceInCalendarMonths(from, prevFrom)
+  const monthAligned = from.getDate() === 1 && prevFrom.getDate() === 1 && monthsBack > 0
+  const end = monthAligned
+    ? subMonths(now, monthsBack)
+    : subDays(now, differenceInCalendarDays(from, prevFrom))
+  const endStr = format(end, 'yyyy-MM-dd')
+  const to = endStr < prev.to ? endStr : prev.to
+  return { from: prev.from, to: to < prev.from ? prev.from : to }
 }
 
 /** Yüzde değişim; önceki 0 ise ve şimdiki > 0 ise null ("yeni"). */

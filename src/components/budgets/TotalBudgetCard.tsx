@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/Input'
 import { CurrencyInput } from '@/components/ui/CurrencyInput'
 import { Badge } from '@/components/ui/Badge'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
-import { useBudgetStore, selectTotalBudget } from '@/store'
+import { useBudgetStore, useCategoryStore, selectTotalBudget } from '@/store'
 import { formatCurrency, parseCurrencyInput } from '@/lib/utils/currency'
 import { summarizeTotalBudget } from '@/lib/utils/calculations'
 import type { Budget, MonthYear, Transaction } from '@/types'
@@ -29,9 +29,10 @@ export function TotalBudgetCard({
   const total = useBudgetStore(selectTotalBudget)
   const setTotalLimit = useBudgetStore(s => s.setTotalLimit)
 
+  const categories = useCategoryStore(s => s.categories)
   const summary = useMemo(
-    () => (total ? summarizeTotalBudget(total, ledger, period, budgets) : null),
-    [total, ledger, period, budgets],
+    () => (total ? summarizeTotalBudget(total, ledger, period, budgets, undefined, categories) : null),
+    [total, ledger, period, budgets, categories],
   )
 
   const [open, setOpen]         = useState(false)
