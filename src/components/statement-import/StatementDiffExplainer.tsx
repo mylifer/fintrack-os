@@ -45,6 +45,8 @@ export interface DiffPreview {
   ops: readonly BatchOp[]
   /** Nedenin düzeltileceği önizleme satırı (yoksa null: doğrudan düzeltilir) */
   rowFor: (cause: DiffCause, newTx: ReadonlySet<string>) => string | null
+  /** Satır onayda yazılamıyorsa nedeni ("Kategori seçilmedi"), yazılacaksa null */
+  blockedBy: (rowKey: string) => string | null
   onOpenRow: (rowKey: string) => void
 }
 
@@ -84,6 +86,12 @@ export function StatementDiffExplainer({ statement, account, defaultOpen = false
   const card = ex.kind === 'card'
   const after = !!preview
   const rowOf = (c: DiffCause) => (preview ? preview.rowFor(c, newTx) : null)
+  // Ekstre satırı "eksik" görünüyor ama aslında karar verilmiş, yalnız bir
+  // alanı eksik olduğu için onaya yazılamıyor: nedeni açıkça söylenir
+  const blockedOf = (c: DiffCause) => {
+    const row = c.kind === 'missing' ? rowOf(c) : null
+    return row ? preview!.blockedBy(row) : null
+  }
   const sureFixes = live.filter(c => c.sure && autoFixable(c) && !rowOf(c))
   const closes = ex.unexplained === 0 && live.every(c => c.fix && c.fix.type !== 'open')
 
@@ -175,19 +183,25 @@ export function StatementDiffExplainer({ statement, account, defaultOpen = false
           <ul className="mt-2 flex flex-col">
             {rows.map(({ c, fixed }) => {
               const I = ICON[c.kind]
+              const blocked = fixed ? null : blockedOf(c)
               return (
                 <li key={c.id} data-testid="card-diff-cause" data-kind={c.kind}
                   className={cn('grid grid-cols-[32px_minmax(0,1fr)] sm:grid-cols-[32px_minmax(0,1fr)_auto_9.5rem] gap-x-3 gap-y-2 items-center border-t border-border py-3', fixed && 'opacity-50')}>
                   <span className={cn('grid size-8 place-items-center rounded-lg', I.cls)}><I.icon className="size-4" /></span>
                   <div className="min-w-0">
                     <div className="text-sm font-semibold">
-                      <span className={cn(fixed && 'line-through')}>{c.title}</span>{' '}
+                      <span className={cn(fixed && 'line-through')}>{blocked ? 'Eksik bilgi' : c.title}</span>{' '}
                       <span className={cn('ml-1 rounded-full px-2 py-px text-xs font-medium inline-block',
-                        c.sure ? 'bg-green-500/10 text-green-700 dark:text-green-400' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400')}>
-                        {c.sure ? 'Kesin' : 'Olası'}
+                        c.sure || blocked ? 'bg-green-500/10 text-green-700 dark:text-green-400' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400')}>
+                        {c.sure || blocked ? 'Kesin' : 'Olası'}
                       </span>
                     </div>
                     <div className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{c.text}</div>
+                    {blocked && (
+                      <div className="mt-1 text-sm font-medium text-amber-700 dark:text-amber-400" data-testid="card-diff-blocked">
+                        Bu satır şu an girilmeyecek: {blocked.toLocaleLowerCase('tr-TR')}. Satırı açıp tamamlarsan fark kapanır.
+                      </div>
+                    )}
                   </div>
                   <div className="col-start-2 flex items-center justify-between gap-3 sm:contents">
                   <div className={cn('text-sm font-semibold tabular-nums whitespace-nowrap',
