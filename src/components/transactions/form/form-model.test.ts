@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   toAmountStr, formatTurkishDisplay, newForm, formForNextEntry, buildInitialForm,
   buildSuggestions, validateTransactionForm, newRecurringForm, installGroupSeed, signedInstallmentAmounts,
-  accountChangePatch, SAME_ACCOUNT_ERROR, type ValidateInput,
+  accountChangePatch, SAME_ACCOUNT_ERROR, isTabLocked, type ValidateInput,
 } from './form-model'
 import type { Account, Transaction } from '@/types'
 
@@ -163,5 +163,12 @@ describe('taksitli iade grubu — işaret ilk taksitten, tutarlar büyüklük', 
     // Borç grubu artı kalır.
     expect(signedInstallmentAmounts('1500', 3, null, 1)).toEqual([500, 500, 500])
     expect(signedInstallmentAmounts('1500', 3, ['-500', '500', '500'], 1)).toEqual([500, 500, 500])
+  })
+})
+
+describe('isTabLocked — taksitli grupta tür sekmesi', () => {
+  it('grup düzenlenirken kilitli, tekil işlemde serbest', () => {
+    expect(isTabLocked([{ amount: 100 }, { amount: 100 }])).toBe(true)
+    expect(isTabLocked([])).toBe(false)
   })
 })

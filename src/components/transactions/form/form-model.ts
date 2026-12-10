@@ -227,6 +227,14 @@ export function installGroupSeed(group: readonly Pick<Transaction, 'amount'>[]):
   }
 }
 
+/** Taksitli grup düzenlenirken tür sekmesi (Gider/Gelir/Transfer) kilitlidir.
+ *  Grup kaydı her satıra yalnız `type` yazar; hedef hesap ve borç bağı yazmaz.
+ *  Transfer seçilince para hesaptan çıkıp hiçbir yere girmiyor, Gelir seçilince
+ *  taksitler gelir oluyordu. */
+export function isTabLocked(installGroup: readonly unknown[]): boolean {
+  return installGroup.length > 0
+}
+
 /** Kaydedilecek taksit tutarları: elle girilenler ya da otomatik bölüşüm,
  *  büyüklük olarak okunup gruba işaretle yazılır. */
 export function signedInstallmentAmounts(
