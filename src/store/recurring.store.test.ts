@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import type { RecurringTransaction } from '@/types'
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -47,5 +47,35 @@ describe('getDue — bitiş tarihi', () => {
   it('pasif şablon bekleyen değildir', () => {
     useRecurringStore.setState({ recurring: [rec({ isActive: false })] })
     expect(useRecurringStore.getState().getDue('2026-10-05')).toEqual([])
+  })
+})
+
+/* ── Duraklatılıp yeniden açılan şablon — ödeme denetimi #9 ─────────────────
+   Yeniden açarken yalnız isActive değişiyordu: Haziran'da duraklatılıp
+   Aralık'ta açılan şablonda 7 dönem "bekleyen" çıkıyor, onay duraklatılan
+   aylar için de işlem yazıyordu.
+──────────────────────────────────────────────────────────────────────── */
+describe('toggleActive — yeniden açma (#9)', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('açarken geçmişte kalan sıradaki tarih bugün ya da sonrasındaki ilk döneme alınır', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 10, 12))
+    useRecurringStore.setState({ recurring: [rec({ isActive: false, startDate: '2026-01-15', nextDueDate: '2026-06-15' })] })
+    await useRecurringStore.getState().toggleActive('r1')
+    const r = useRecurringStore.getState().recurring[0]
+    expect(r.isActive).toBe(true)
+    expect(r.nextDueDate).toBe('2026-12-15')
+    expect(useRecurringStore.getState().getDue('2026-12-10')).toEqual([])
+  })
+
+  it('duraklatırken sıradaki tarihe dokunulmaz', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 10, 12))
+    useRecurringStore.setState({ recurring: [rec({ isActive: true, nextDueDate: '2026-06-15' })] })
+    await useRecurringStore.getState().toggleActive('r1')
+    const r = useRecurringStore.getState().recurring[0]
+    expect(r.isActive).toBe(false)
+    expect(r.nextDueDate).toBe('2026-06-15')
   })
 })

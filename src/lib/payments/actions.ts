@@ -1,6 +1,6 @@
 'use client'
 
-import type { Transaction } from '@/types'
+import type { Account, Transaction } from '@/types'
 import { useAccountStore } from '@/store/accounts.store'
 import { useDebtStore } from '@/store/debts.store'
 import { useTransactionStore } from '@/store/transactions.store'
@@ -9,7 +9,8 @@ import { fromBaseTry, toBaseTry } from '@/lib/utils/fx'
 import { roundMoney } from '@/lib/utils/money'
 import { today } from '@/lib/utils/date'
 import { paymentTxIdFor } from './ids'
-import { nominalDueDay } from './bank-rules'
+import { nominalDueDay, resolveCardDays } from './bank-rules'
+import { freezeClosedCycles, type CycleOverride } from './card-cycles'
 import {
   assignCardPayments, buildSchedule, defaultDueDate, monthOf, paymentDescription, shiftMonth,
   type PaymentRow, type PaymentTarget,
@@ -292,4 +293,32 @@ export async function savePlanSettings(target: PaymentTarget, values: PlanSettin
 
 export async function setTracking(target: PaymentTarget, isActive: boolean): Promise<void> {
   await usePaymentsStore.getState().savePlan(target.kind, target.id, { isActive })
+}
+
+/** Kartın kesim günü / farkı / tatil kuralı / son ödeme günü değişmeden ÖNCE
+ *  çağrılır: kapanmış ekstrelerin (kesimi bugünden önce) tarihleri ayın kaydına
+ *  yazılır ki geçmiş ekstreler yeni günle yeniden kurulmasın (ödeme denetimi #4).
+ *  Yalnız yeni kuralla değişecek tarihler yazılır; son 12 aya bakılır. */
+export async function freezeCardHistory(
+  account: Account,
+  next: Pick<Account, 'name' | 'statementDay' | 'dueGapDays' | 'holidayRule'>,
+  nextPlanDay: number | null | undefined,
+): Promise<void> {
+  if (account.type !== 'credit_card') return
+  const store = usePaymentsStore.getState()
+  const plan = store.plans.find(p => p.targetKind === 'card' && p.targetId === account.id) ?? null
+  const oldDays = resolveCardDays(account, plan).days
+  const newDays = resolveCardDays(
+    { ...account, ...next },
+    { dayOfMonth: nextPlanDay === undefined ? plan?.dayOfMonth ?? null : nextPlanDay },
+  ).days
+  const overrides = new Map<string, CycleOverride>()
+  for (const o of store.occurrences) {
+    if (o.targetKind !== 'card' || o.targetId !== account.id) continue
+    overrides.set(o.month, { statementDate: o.statementDate ?? null, dueDate: o.dueDate ?? null })
+  }
+  const todayStr = today()
+  const frozen = freezeClosedCycles(oldDays, newDays, overrides, shiftMonth(monthOf(todayStr), -12), todayStr)
+  const writes: OccurrenceWrite[] = [...frozen].map(([month, patch]) => ({ kind: 'card', targetId: account.id, month, patch }))
+  if (writes.length) await store.saveOccurrences(writes)
 }

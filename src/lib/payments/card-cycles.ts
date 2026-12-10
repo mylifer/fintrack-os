@@ -157,3 +157,35 @@ export function cardCycles(
   }
   return out
 }
+
+/** Kesim/son ödeme kuralı değişmeden ÖNCE çağrılır: kesimi `beforeClosing`tan
+ *  önce kalan (kapanmış) döngülerin eski tarihlerini aya özel kayda yazılacak
+ *  biçimde döndürür. Eskiden kesim günü değişince geçmiş ekstreler yeni günle
+ *  yeniden kuruluyor, ödenmiş ekstreler "Gecikti" görünüyor ve dondurulmuş son
+ *  ödeme ile yeni kesim çakışıyordu (ödeme denetimi #4). Yalnız yeni kuralla
+ *  DEĞİŞECEK tarihler döner; aya özel kayıtlı tarihler zaten korunur.
+ *  Yeni alan yok: PaymentOccurrence.statementDate / dueDate kullanılır. */
+export function freezeClosedCycles(
+  oldDays: CardDays,
+  newDays: CardDays,
+  overrides: ReadonlyMap<MonthKey, CycleOverride>,
+  fromMonth: MonthKey,
+  beforeClosing: string,
+): Map<MonthKey, { statementDate?: string; dueDate?: string }> {
+  const out = new Map<MonthKey, { statementDate?: string; dueDate?: string }>()
+  const merged = new Map(overrides)
+  let m = fromMonth
+  for (let i = 0; i < 60; i++, m = shiftMonthKey(m, 1)) {
+    const old = cardCycle(oldDays, m, overrides.get(m), overrides.get(shiftMonthKey(m, -1)))
+    if (old.closing >= beforeClosing) break
+    const nw = cardCycle(newDays, m, merged.get(m), merged.get(shiftMonthKey(m, -1)))
+    const patch: { statementDate?: string; dueDate?: string } = {}
+    if (nw.closing !== old.closing) patch.statementDate = old.closing
+    if (old.dueDate && nw.dueDate !== old.dueDate) patch.dueDate = old.dueDate
+    if (patch.statementDate || patch.dueDate) {
+      out.set(m, patch)
+      merged.set(m, { ...merged.get(m), ...patch })
+    }
+  }
+  return out
+}

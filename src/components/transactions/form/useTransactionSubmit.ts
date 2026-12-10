@@ -8,6 +8,7 @@ import { foldText } from '@/lib/auto-category'
 import { dedupeTags } from '@/lib/utils/tags'
 import { primarySplitCategoryId, type DraftSplit } from '@/lib/utils/categorySplits'
 import { withCurrentAmount } from '@/lib/utils/recurring-amount'
+import { rescheduledNextDue } from '@/lib/utils/recurrence'
 import { today } from '@/lib/utils/date'
 import type { Transaction, TransactionType, CurrencyCode, RecurringTransaction, Category, CategorySplit, Account, Debt } from '@/types'
 import {
@@ -117,8 +118,11 @@ export function useTransactionSubmit({
           // Tutar takvimi: formdaki tutar bugünkü dönemin tutarıdır — şu an bir
           // değişiklik adımı geçerliyse o adım, değilse başlangıç tutarı güncellenir
           ...withCurrentAmount(editingRec, amount, today()),
-          // Başlangıç tarihi değiştiyse bir sonraki üretim o tarihten başlasın
-          ...(rec.startDate !== editingRec.startDate ? { nextDueDate: rec.startDate } : {}),
+          // Başlangıç tarihi değiştiyse sıradaki tarih yeni takvime taşınır;
+          // işlenmiş dönemler yeniden üretilmez (ödeme denetimi #1)
+          ...(rec.startDate !== editingRec.startDate
+            ? { nextDueDate: rescheduledNextDue(editingRec, rec.startDate, rec.frequency) }
+            : {}),
         })
       } else {
         await addRec({

@@ -44,6 +44,16 @@ describe('cardCalendarUpdate', () => {
     expect(r.undo).toContainEqual({ kind: 'patch', table: 'payment_occurrences', id: 'o-2026-09', patch: { statementDate: '2026-09-28', dueDate: '2026-10-08' } })
   })
 
+  it('kesim günü değişince ekstreden önceki kapanmış ekstreler eski tarihleriyle sabitlenir (#4)', () => {
+    const r = run([])
+    // Eski kural (kesim 11, son ödeme 8): Eylül döngüsü kesim 11 Ağu, son ödeme 8 Eyl
+    const sep = upserted(r.ops, '2026-09')
+    expect([sep?.statementDate, sep?.dueDate]).toEqual(['2026-08-11', '2026-09-08'])
+    expect(r.changes.map(c => c.label)).toContain('Önceki ekstrelerin tarihleri korunur')
+    // Ekstrenin kendi döngüleri (Ekim–Aralık) ekstredeki tarihleri alır
+    expect(upserted(r.ops, '2026-10')?.statementDate).toBe('2026-09-28')
+  })
+
   it('takvim zaten ekstreyle aynıysa hiçbir şey yazmaz', () => {
     const first = run([])
     const account = { id: ACC, name: 'Garanti Platinum', statementDay: 30, dueGapDays: 10, holidayRule: null }
