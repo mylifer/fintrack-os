@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { addMonths, format } from 'date-fns'
 import type { Account, Budget, Category, Debt, PriceData, Transaction } from '@/types'
-import { awaitsApproval, buildDebtBurdenSeries, calcAvailableCredit, calcBudgetSpent, calcPendingInstallments, calcDebtBurden, calcDebtBurdenAsOf, calcPeriodFlow, computeTransactionEffect, enrichBudget, enrichDebt, excludeFuture, expandCategoryIds, isDebtCollectionTx, isDebtPrincipalTx, isFlowTx, isInvestmentPrincipalTx, isPrincipalMoveTx, isRealizedInvestmentPnlTx, isPosted, sumByType, sumExpenseByKey, sumIncomeByKey, txTouchesAccount } from './calculations'
+import { awaitsApproval, buildDebtBurdenSeries, calcAvailableCredit, calcNetWorthDelta, netWorthDelta, calcBudgetSpent, calcPendingInstallments, calcDebtBurden, calcDebtBurdenAsOf, calcPeriodFlow, computeTransactionEffect, enrichBudget, enrichDebt, excludeFuture, expandCategoryIds, isDebtCollectionTx, isDebtPrincipalTx, isFlowTx, isInvestmentPrincipalTx, isPrincipalMoveTx, isRealizedInvestmentPnlTx, isPosted, sumByType, sumExpenseByKey, sumIncomeByKey, txTouchesAccount } from './calculations'
 import { setBaseRates } from './fx'
 
 const tx = (o: Partial<Transaction>): Transaction => ({
@@ -541,6 +541,51 @@ describe('borç yükümlülüğü (net değer)', () => {
     const cashBefore = account.initialBalance
     const cashAfter  = account.initialBalance + computeTransactionEffect(account, [pay])
     expect(cashBefore - series[0]).toBe(cashAfter - series[1])
+  })
+})
+
+/* Net varlık geri yürüyüşünün ortak kuralı (ana sayfa grafiği, Raporlar trendi,
+   İstatistikler, Tahmin geçmişi). Borç ödemesi hedefsiz bir transferdir; hesap
+   bakiyesini düşürdüğü için yürüyüş onu geri eklemek zorunda — eskiden transferler
+   toptan atlanıyor, ödeme gününde sahte bir sıçrama oluşuyordu. */
+describe('netWorthDelta / calcNetWorthDelta — net varlık yürüyüşü', () => {
+  it('borç ödemesi (debtId, toAccountId yok) para çıkışıdır', () => {
+    const pay = tx({ type: 'transfer', amount: 1000, amountTry: 1000, debtId: 'd1', accountId: 'a' })
+    expect(netWorthDelta(pay)).toBe(-1000)
+  })
+
+  it('kendi hesapları arası transfer net sıfır; gelir +, gider −', () => {
+    expect(netWorthDelta(tx({ type: 'transfer', amount: 500, toAccountId: 'b' }))).toBe(0)
+    expect(netWorthDelta(tx({ type: 'income', amount: 200 }))).toBe(200)
+    expect(netWorthDelta(tx({ type: 'expense', amount: 80 }))).toBe(-80)
+  })
+
+  it('tek hesap kapsamı: yalnız o hesabın bacağı sayılır', () => {
+    const only = (id: string) => id === 'a'
+    expect(netWorthDelta(tx({ type: 'transfer', amount: 500, accountId: 'a', toAccountId: 'b' }), only)).toBe(-500)
+    expect(netWorthDelta(tx({ type: 'transfer', amount: 500, accountId: 'b', toAccountId: 'a' }), only)).toBe(500)
+    expect(netWorthDelta(tx({ type: 'expense', amount: 80, accountId: 'b' }), only)).toBe(0)
+  })
+
+  it('denetim senaryosu: ödeme gününde net varlık sıçramaz', () => {
+    // Vadesiz 10.000 → 5 Ara'da 1.000 kredi ödemesi → bugün 9.000; kalan kredi 5.000.
+    const debts: Debt[] = [{
+      id: 'd1', name: 'Kredi', type: 'bank_loan', direction: 'owe', totalAmount: 6000,
+      paidAmount: 1000, startDate: '2026-11-01', isSettled: false, createdAt: '2026-11-01',
+    }]
+    const pay = tx({ type: 'transfer', amount: 1000, amountTry: 1000, date: '2026-12-05', debtId: 'd1', accountId: 'a' })
+    const days = ['2026-12-04', '2026-12-05']
+    const burden = buildDebtBurdenSeries(debts, [pay], days)
+    const cashToday = 9000
+    const cashOn4th = cashToday - calcNetWorthDelta([pay])     // 5 Ara'nın hareketi geri alınır
+    expect(cashOn4th).toBe(10000)
+    expect(cashOn4th - burden[0]).toBe(cashToday - burden[1])  // ikisi de 4.000 değil, 4.000 = 4.000
+    expect(cashToday - burden[1]).toBe(4000)
+  })
+
+  it('kuruş-exact toplar', () => {
+    const txs = [tx({ type: 'income', amount: 0.1 }), tx({ type: 'income', amount: 0.2 }), tx({ type: 'expense', amount: 0.3 })]
+    expect(calcNetWorthDelta(txs)).toBe(0)
   })
 })
 

@@ -18,7 +18,7 @@ import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { isReconciliation } from '@/lib/utils/reconciliation'
-import { isPrincipalMoveTx, isRealizedInvestmentPnlTx, calcNetWorth, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
+import { isPrincipalMoveTx, isRealizedInvestmentPnlTx, calcNetWorth, netWorthDelta, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
 import { computeHoldings, getAssetPrice } from '@/store/investment.store'
 import { usePeopleStore } from '@/store'
 import { today, elapsedPeriodDays } from '@/lib/utils/date'
@@ -60,22 +60,6 @@ function resolveCategoryPath(
     depth++
   }
   return names.join(' > ')
-}
-
-/* Net effect of a single transaction on the net worth of the selected
-   account set. Transfers between two selected accounts net to zero. */
-function netDelta(tx: Transaction, selectedIds: Set<string>): number {
-  const amt = baseAmount(tx)
-  if (tx.type === 'transfer') {
-    let d = 0
-    if (selectedIds.has(tx.accountId)) d -= amt
-    if (tx.toAccountId && selectedIds.has(tx.toAccountId)) d += amt
-    return d
-  }
-  if (selectedIds.has(tx.accountId)) {
-    return tx.type === 'income' ? amt : -amt
-  }
-  return 0
 }
 
 type RankItem = { key: string; name: string; color: string; amount: number; pct: number }
@@ -298,11 +282,14 @@ export function DetailedStats({
     const anchorMinor = toMinor(calcNetWorth(inScope, prices)) + toMinor(investNow) - toMinor(burdenNow)
 
     // Nakit + yatırım hareketlerinin günlük net deltaları (minor birim). Nakit:
-    // yalnız posted, seçili hesap kümesine netDelta. Yatırım: işaretli miktar ×
+    // yalnız posted, seçili hesap kümesine netWorthDelta. Yatırım: işaretli miktar ×
     // GÜNCEL fiyat (Raporlar trendiyle aynı — geçmiş fiyat tutmuyoruz).
     const deltaByDate = new Map<string, number>()
     const add = (d: string, minor: number) => deltaByDate.set(d, (deltaByDate.get(d) ?? 0) + minor)
-    for (const t of excludeFuture(transactions)) add(t.date, toMinor(netDelta(t, selectedIds)))
+    // Ortak kural (netWorthDelta): "Tüm Hesaplar" ana sayfa grafiğiyle aynı
+    // kapsamı kullanır; tek hesapta yalnız o hesabın bacakları sayılır.
+    const scope = accountId === 'all' ? undefined : (id: string) => selectedIds.has(id)
+    for (const t of excludeFuture(transactions)) add(t.date.slice(0, 10), toMinor(netWorthDelta(t, scope)))
     if (includeInvest) {
       for (const t of investTxs) {
         const v = (t.type === 'buy' ? 1 : -1) * t.quantity * getAssetPrice(t.asset, prices!, fundPrices)

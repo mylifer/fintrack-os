@@ -1,6 +1,6 @@
 import { addMonths, format, parseISO } from 'date-fns'
 import type { Account, AccountType, Debt, PriceData, RecurringFrequency, RecurringTransaction, Transaction, TransactionType } from '@/types'
-import { calcNetWorth } from './calculations'
+import { calcNetWorth, scopeDelta } from './calculations'
 import { isReconciliation } from './reconciliation'
 import { recurringOccurrences } from './recurrence'
 import { amountAt } from './recurring-amount'
@@ -16,8 +16,9 @@ import { addMoney, mulMoney, roundMoney, subMoney, sumBy } from './money'
    projected flat, we don't forecast asset prices). From there we walk every
    future occurrence of the
    user's active recurring income/expense templates, applying each as a signed
-   TRY delta on its date. Transfers are skipped: they move money BETWEEN the
-   user's own accounts, so at the aggregate (net-worth) level they net to zero.
+   TRY delta on its date. Transfers between the user's own accounts are
+   skipped (they net to zero at the aggregate level); a debt payment (transfer
+   without a target account) is money leaving, see makeEventDelta.
 
    All money math runs through the integer-minor-unit helpers (S8) — never a
    bare `+` — and foreign amounts are normalized to base TRY via toBaseTry at
@@ -139,29 +140,24 @@ export function futureDebtPayments(debt: Debt, after: string, horizonEnd: string
 /* Signed TRY impact of one ledger movement on the given mode's balance, or
    null if it doesn't move that balance at all. Shared by the forward forecast
    and the backward balance-history walk (Tüm Zamanlar) so both views apply
-   identical mode semantics. Unknown accountId (e.g. archived, so not in the
-   array) falls back to liquid so cash mode degrades to total-mode behavior
-   instead of silently dropping the event. */
+   identical mode semantics — and the rule itself is the net-worth walk's
+   (scopeDelta, calculations.ts), so every chart agrees on what moved money.
+   'total': all accounts are in scope — own-account transfers net to zero, a
+   transfer WITHOUT a target (debt payment: debtId, no toAccountId) is money
+   leaving (the liability side falls by the same amount). 'cash': only the
+   liquid pool is in scope — a transfer crossing its boundary (kredi kartı
+   ödemesi, borç ödemesi) is a real cash event. Unknown accountId (e.g.
+   archived, so not in the array) falls back to liquid so cash mode degrades
+   to total-mode behavior instead of silently dropping the event. */
 export function makeEventDelta(accounts: Pick<Account, 'id' | 'type'>[], mode: ForecastMode) {
-  const cash = mode === 'cash'
+  if (mode !== 'cash') {
+    return (type: TransactionType, amountTry: number, accountId: string, toAccountId?: string): number | null =>
+      scopeDelta(type, amountTry, accountId, toAccountId)
+  }
   const liquidById = new Map(accounts.map(a => [a.id, LIQUID_TYPES.has(a.type)]))
   const isLiquid = (id: string) => liquidById.get(id) ?? true
-
-  return (type: TransactionType, amountTry: number, accountId: string, toAccountId?: string): number | null => {
-    if (!cash) {
-      if (type === 'income') return amountTry
-      if (type === 'expense') return -amountTry
-      return null  // transfers net to zero at aggregate level
-    }
-    const fromLiquid = isLiquid(accountId)
-    if (type === 'income') return fromLiquid ? amountTry : null
-    if (type === 'expense') return fromLiquid ? -amountTry : null
-    if (!toAccountId) return null
-    const toLiquid = isLiquid(toAccountId)
-    if (fromLiquid && !toLiquid) return -amountTry  // e.g. kredi kartı ödemesi
-    if (!fromLiquid && toLiquid) return amountTry
-    return null  // within the liquid pool (or entirely outside it)
-  }
+  return (type: TransactionType, amountTry: number, accountId: string, toAccountId?: string): number | null =>
+    scopeDelta(type, amountTry, accountId, toAccountId, isLiquid)
 }
 
 // Average periods per month, used to express each frequency as a monthly figure

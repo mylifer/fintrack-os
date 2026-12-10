@@ -425,12 +425,12 @@ export function summarizeTotalBudget(
 // "… Satış Zararı") gelir/gider sayılır — kullanıcının satıştan gerçek kazancı/
 // kaybı budur.
 //
-// DİKKAT: net-varlık HAM yürüyüşü (calcNetRaw / buildTrendData / NetWorthChart)
+// DİKKAT: net-varlık HAM yürüyüşü (calcNetWorthDelta / buildTrendData / NetWorthChart)
 // bu satırları YİNE toplamak ZORUNDA — hesap bakiyelerini gerçekten oynatırlar
 // (alış nakiti düşürür, satış nakiti artırır) ve portföy değeriyle çift-taraflı
 // olarak netleşip net değeri sabit tutarlar. Bu yüzden dışlama yalnızca akış
-// fonksiyonlarında (calcPeriodFlow/calcMonthlyFlow) yapılır, sumFlow'un kendisinde
-// değil — calcNetRaw da sumFlow'u paylaşır.
+// fonksiyonlarında (calcPeriodFlow/calcMonthlyFlow) yapılır; yürüyüşün kuralı
+// (netWorthDelta) satır tipine bakar, akış yüklemine değil.
 export function isInvestmentPrincipalTx(t: Pick<Transaction, 'icon' | 'description'>): boolean {
   // Satış satırı sonunda açıklayıcı parantez taşıyabilir: "… Satışı (maliyet; satış bedeli ₺…)"
   return !!t.icon && (t.description.endsWith('Alımı') || /Satışı( \([^()]*\))?$/.test(t.description))
@@ -534,7 +534,7 @@ export function isFlowTx(t: Transaction, asOf: string = today()): boolean {
 
 // Flow metrics (income/expense/net) exclude balance-reconciliation ("ghost")
 // entries everywhere — they correct raw balances only and must never inflate
-// any income/expense total or average. Net-worth math uses calcMonthlyNetRaw.
+// any income/expense total or average. Net-worth math uses calcNetWorthDelta.
 export function calcPeriodFlow(
   transactions: Transaction[],
   from: string,
@@ -560,11 +560,52 @@ export function calcMonthlyFlow(
   return sumFlow(inRange)
 }
 
-// Ham net (mutabakat DAHİL) — tarih kapsamı çağıran tarafından belirlenmiş bir
-// dilim için. Net varlık geri yürüyüşü gün gün yapılırken kullanılır; mutabakat
-// kayıtları ham bakiyeyi gerçekten oynattığı için burada sayılmak zorundadır.
-export function calcNetRaw(transactions: Transaction[]): number {
-  return sumFlow(transactions).net
+/* ── Net varlık yürüyüşü: bir satırın hesap bakiyelerine etkisi ──────────────
+   Net varlık grafikleri (ana sayfa, Raporlar trendi, İstatistikler, Tahmin
+   "Tüm Zamanlar" geçmişi) bugünkü bakiyeden GERİYE yürür ve her günün bu
+   deltasını geri alır. Kural hesap bakiyesinin kendisiyle aynıdır
+   (computeTransactionEffect): gelir +, gider −; transferde kaynak −, hedef +.
+   İki bacağı da kapsamda olan transfer netleşir (0).
+
+   Hedefi OLMAYAN transfer — borç ödemesi (debtId'li, toAccountId'siz) — paranın
+   kapsamdan ÇIKIŞIDIR: kaynak hesabın bakiyesi gerçekten düşer, karşılığı
+   yükümlülüğün azalmasıdır (buildDebtBurdenSeries ödemeyi geri ekler). Eskiden
+   yürüyüş transferleri toptan atlıyordu: ödeme gününde sahte bir sıçrama
+   oluşuyor, geçmiş noktalar ödenen taksitler kadar düşük çıkıyordu.
+
+   Mutabakat ve anapara satırları DAHİLDİR — ham bakiyeyi gerçekten oynatırlar.
+   Tutar TRY-normalize (baseAmount). `inScope` verilmezse tüm hesaplar kapsamdadır
+   (toplam görünüm); tek hesap / likit havuz gibi alt kümelerde çağıran verir. */
+export type AccountScope = (accountId: string) => boolean
+const ALL_ACCOUNTS: AccountScope = () => true
+
+/** Tek hareketin kapsamdaki hesapların TOPLAM bakiyesine işaretli etkisi; kapsamı
+ *  hiç oynatmıyorsa (dışarıda kalan hesap ya da kapsam içi transfer) null. */
+export function scopeDelta(
+  type: Transaction['type'],
+  amountTry: number,
+  accountId: string,
+  toAccountId: string | undefined,
+  inScope: AccountScope = ALL_ACCOUNTS,
+): number | null {
+  const fromIn = inScope(accountId)
+  if (type === 'income')  return fromIn ? amountTry : null
+  if (type === 'expense') return fromIn ? -amountTry : null
+  const toIn = !!toAccountId && inScope(toAccountId)
+  if (fromIn === toIn) return null
+  return fromIn ? -amountTry : amountTry
+}
+
+/** Bir defter satırının net varlığa (kapsamdaki bakiyelere) etkisi, TRY. */
+export function netWorthDelta(t: Transaction, inScope: AccountScope = ALL_ACCOUNTS): number {
+  return scopeDelta(t.type, baseAmount(t), t.accountId, t.toAccountId, inScope) ?? 0
+}
+
+/** Çağıranın zaten kapsamladığı (tarih) dilimin net varlık deltası — kuruş-exact. */
+export function calcNetWorthDelta(transactions: Transaction[], inScope: AccountScope = ALL_ACCOUNTS): number {
+  let minor = 0
+  for (const t of transactions) minor += toMinor(netWorthDelta(t, inScope))
+  return toMajor(minor)
 }
 
 // Bir (çağıran tarafından zaten kapsamlanmış: tarih/hesap/etiket/kişi) dilimi
