@@ -16,6 +16,7 @@ import { useFundTaxConfig } from '@/store/settings.store'
 import { fundTaxRate, taxOnGain, fmtRate } from '@/lib/utils/fund-tax'
 import { avgCostAt } from '@/lib/utils/investment-returns'
 import { exceedsQty, sellLimitAt } from '@/lib/utils/sell-limit'
+import { rateOn } from '@/lib/utils/investment-ledger-fix'
 import type { InvestmentAsset, InvestmentTransaction, TefasFundPrice } from '@/types'
 
 // Varlık seçiminde '*_NEW' sentinel'leri: kod girilerek yeni fon / hisse /
@@ -288,11 +289,12 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
     fetch(`/api/prices/history?${params}`, { signal: ctrl.signal })
       .then(r => r.ok ? r.json() : Promise.reject())
       .then((pts: { date: string; price: number }[]) => {
-        // TEFAS/borsada seçilen gün tatilse ilk sonraki işlem günü; kurlarda seri
-        // bugüne kadar uzandığından son nokta en yakın değerdir
-        const pt = pts.find(p => p.date === date) ?? (group === 'TEFAS' || group === 'MARKET' ? pts[0] : pts[pts.length - 1])
-        if (pt) {
-          const unitPrice = group === 'GOLD' ? pt.price * gramMult : pt.price
+        // O gün ya da öncesindeki son kapanış; seri o günden sonra başlıyorsa
+        // (tatil/hafta sonu) en çok 7 gün sonraki ilk nokta. Eskiden kurlarda
+        // serinin son noktası — yani BUGÜNÜN fiyatı — yazılıyordu (denetim #10).
+        const found = Array.isArray(pts) ? rateOn(pts, date) : null
+        if (found) {
+          const unitPrice = group === 'GOLD' ? found * gramMult : found
           setPrice(unitPrice.toFixed(priceDecimals))
         } else {
           setPriceFetchFailed(true)
@@ -652,7 +654,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
             </div>
             {priceFetchFailed && !fetchingPrice && (
               <div className="mt-1 text-xs text-destructive font-medium">
-                Seçilen tarihin fiyatı alınamadı — fiyatı elle girebilirsiniz.
+                Seçilen tarihin fiyatı bulunamadı — fiyatı elle girebilirsin.
               </div>
             )}
           </div>

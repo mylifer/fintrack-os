@@ -133,7 +133,8 @@ function assertLedgerRate(accountId: string | undefined): void {
 /** TL tutarın hesabın para birimindeki karşılığı. */
 function ledgerMoney(accountId: string, amountTry: number): Pick<Transaction, 'amount' | 'currency'> {
   const currency = accountCurrency(accountId)
-  return { currency, amount: currency === 'TRY' ? amountTry : fromBaseTry(amountTry, currency) }
+  // Defter tutarı kuruşa yuvarlanır (denetim #11): adet × birim fiyat 1524.155677489 gibi çıkabiliyor
+  return { currency, amount: roundMoney(currency === 'TRY' ? amountTry : fromBaseTry(amountTry, currency)) }
 }
 
 const ASSET_ICONS: Record<StaticInvestmentAsset, string> = {

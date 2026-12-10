@@ -6,6 +6,7 @@ import type { InvestmentTransaction, Transaction } from '@/types'
 
 const batches: { kind: string; table: string; id?: string; patch?: Record<string, unknown> }[][] = []
 let ledger: Transaction[] = []
+const added: Transaction[] = []
 vi.mock('@/lib/db', () => ({ db: {} }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/sync/engine', () => ({
@@ -18,7 +19,7 @@ vi.mock('@/lib/sync/engine', () => ({
 vi.mock('./transactions.store', () => ({
   txSortComparator: () => 0,
   useTransactionStore: {
-    getState: () => ({ transactions: ledger, add: async () => {}, remove: async () => {} }),
+    getState: () => ({ transactions: ledger, add: async (t: Transaction) => { added.push(t) }, remove: async () => {} }),
     setState: (s: { transactions: Transaction[] }) => { ledger = s.transactions },
   },
 }))
@@ -46,6 +47,7 @@ const sale: InvestmentTransaction = {
 
 beforeEach(() => {
   batches.length = 0
+  added.length = 0
   undo.mockClear()
   ledger = [row({ id: 'sr', amount: 1000 }), row({ id: 'pr', amount: 1000 })]
   useInvestmentStore.setState({ transactions: [buy, sale] })
@@ -76,5 +78,16 @@ describe('sonraki satışların yeniden hesabı (#2)', () => {
   it('satırlar doğruysa hiçbir şey yazılmaz', async () => {
     await useInvestmentStore.getState().updateTransaction('b', { note: 'not' })
     expect(batches).toHaveLength(0)
+  })
+})
+
+describe('defter tutarı kuruşa yuvarlanır (#11)', () => {
+  it('alım satırı ham ondalık değil kuruş tutarı', async () => {
+    useInvestmentStore.setState({ transactions: [] })
+    await useInvestmentStore.getState().addTransaction({
+      id: 'b2', type: 'buy', asset: 'GOLD_GRAM', quantity: 0.333, pricePerUnit: 4577.0741, sourceAccountId: 'acc',
+      date: '2026-03-01', createdAt: '2026-03-01T10:00:00.000Z',
+    } as InvestmentTransaction)
+    expect(added[0].amount).toBe(1524.17)
   })
 })
