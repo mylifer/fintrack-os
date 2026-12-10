@@ -243,6 +243,7 @@ export function StatementImport() {
         return null
       },
       onOpenRow: key => setOpenKey(key),
+      blockedBy: key => preview.problems.find(p => p.rowKey === key && p.message !== 'Karar verilmedi')?.message ?? null,
     }
   }, [plan, preview, decisions])
 
