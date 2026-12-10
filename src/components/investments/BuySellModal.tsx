@@ -15,6 +15,7 @@ import {
 import { useFundTaxConfig } from '@/store/settings.store'
 import { fundTaxRate, taxOnGain, fmtRate } from '@/lib/utils/fund-tax'
 import { avgCostAt } from '@/lib/utils/investment-returns'
+import { exceedsQty } from '@/lib/utils/sell-limit'
 import type { InvestmentAsset, InvestmentTransaction, TefasFundPrice } from '@/types'
 
 // Varlık seçiminde '*_NEW' sentinel'leri: kod girilerek yeni fon / hisse /
@@ -398,7 +399,9 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
   const maxSell         = txType === 'sell'
     ? heldQty + (isEdit && txType === editingTx?.type ? editOffset : 0)
     : Infinity
-  const sellExceeded = txType === 'sell' && qtyNum > maxSell
+  // Toleranslı: 0,7 + 0,1 alımda elde 0,7999999999999999 kalır, "Tümünü sat"
+  // 0,8 yazar — düz `>` kaydı kapatıyordu (denetim #7)
+  const sellExceeded = txType === 'sell' && exceedsQty(qtyNum, maxSell)
 
   /* Satış önizlemesi — kaydedilecek defter satırlarının aynısı hesaplanır
      (investment.store/createSellLinkedTxs ile AYNI formül): ortalama maliyet
