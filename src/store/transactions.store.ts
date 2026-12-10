@@ -819,8 +819,10 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
   },
 
   // Tutar alanını doğrudan yamalar: toplam korunur, yalnızca kuruşlar taksitler
-  // arasında yer değiştirir. Kategori payları yeni tutara ölçeklenir; TRY
-  // karşılığı (amountTry) aynı oranla güncellenir (kur yeniden okunmaz).
+  // arasında yer değiştirir. TRY karşılığı (amountTry) aynı oranla güncellenir
+  // (kur yeniden okunmaz: kuruş kaydırması satırı bugünkü kura taşımasın).
+  // Borca bağlı ve çoklu paylı gruplar buraya hiç gelmez (findInstallmentRoundingFixes
+  // onları "elle kontrol et" listesine ayırır); aşağıdaki pay dağıtımı savunmadır.
   fixInstallmentRounding: async () => {
     const fixes = findInstallmentRoundingFixes(get().transactions)
     if (fixes.length === 0) return 0
