@@ -108,3 +108,12 @@ export function findRefundSignFixes(transactions: readonly Transaction[]): Refun
   fixes.sort((a, b) => b.debtDelta - a.debtDelta)
   return { fixes, unresolved }
 }
+
+/** Önizlemedeki "kart borcu X azalır" toplamı: para birimine göre ayrı ve
+ *  kuruş üzerinden. Eskiden dolar ve TL kartların düzeltmesi ondalıkla tek
+ *  sayıya toplanıp ilk grubun para biriminde yazılıyordu. */
+export function debtDeltaByCurrency(fixes: readonly RefundSignFix[]): { currency: CurrencyCode; amount: number }[] {
+  const byCur = new Map<CurrencyCode, number>()
+  for (const f of fixes) byCur.set(f.currency, (byCur.get(f.currency) ?? 0) + toMinor(f.debtDelta))
+  return [...byCur.entries()].map(([currency, minor]) => ({ currency, amount: toMajor(minor) }))
+}
