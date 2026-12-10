@@ -18,6 +18,7 @@ import { formatDate } from '@/lib/utils/date'
 import { cn } from '@/lib/utils'
 import { StatementDocumentsButton } from '@/components/accounts/AccountDocuments'
 import { statementDocMeta } from '@/lib/account-documents'
+import { touchingChoiceCount } from '@/lib/statement-import/history'
 import { StatementBankIcon, StatementCardHeader, statementRange, statementTitle } from './StatementCardHeader'
 
 export { statementRange }
@@ -182,6 +183,7 @@ function StatementIndex({ list: all, kind, missing }: { list: StatementDraft[]; 
         const account = accounts.find(a => a.id === d.accountId)
         const created = d.createdTxIds?.length ?? 0
         const stillLive = (d.createdTxIds ?? []).filter(id => liveIds.has(id)).length
+        const touched = touchingChoiceCount(d.choices)
         return (
           <div key={d.id} className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3">
             <Link href={`/ekstre-yukle/yuklenenler?ekstre=${d.id}`} className="block group">
@@ -204,6 +206,7 @@ function StatementIndex({ list: all, kind, missing }: { list: StatementDraft[]; 
                     {stillLive
                       ? <>Bu ekstreden girilen <span className="font-semibold text-foreground tabular-nums">{stillLive}</span> kayıt silinecek; ekstre kararlarıyla yarım kalan taslağa döner, hesabı değiştirip yeniden onaylayabilirsin. Mevcut kayıtlarda yaptığı güncellemeler (onay, karşı taraf adı) ve kartın ekstre tarihlerinde yaptığı değişiklikler geri alınmaz.</>
                       : 'Bu ekstreden girilen kayıtların hepsi zaten silinmiş. Ekstre yarım kalan taslağa döner.'}
+                    {touched > 0 && <> <span className="font-semibold text-foreground">Dikkat:</span> bu ekstre <span className="font-semibold text-foreground tabular-nums">{touched}</span> satırda sistemdeki kayıtları sildi ya da değiştirdi (taksitli alımı iptal, tek iade, sistemden sil, tutar ya da tarih düzeltme). Geri alınca o kayıtlar geri gelmez; gerekirse İşlemler’den elle yeniden gir.</>}
                   </span>
                   <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => setConfirm(null)} disabled={undoing === d.id}>Vazgeç</Button>
                   <Button size="sm" variant="danger" className="rounded-lg" onClick={() => void undoStatement(d)} loading={undoing === d.id}>Geri al</Button>

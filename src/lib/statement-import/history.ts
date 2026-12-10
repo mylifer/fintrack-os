@@ -221,3 +221,15 @@ export function buildHistoryCommit(input: HistoryCommitInput): HistoryCommitResu
     rewrittenTxIds: [...rewritten],
   }
 }
+
+/** Var olan kayıtları silen ya da değiştiren karar anahtarları: "Taksitli alımı
+ *  iptal et", "Sistemden sil", "Tek iade olarak gir" (sistemdeki taksitli iadeyi
+ *  silebilir), "Ekstredeki tutarla düzelt", "Aynı kayıt (tarihi … olsun)" */
+const TOUCHING_KEYS = new Set(['cancel-group', 'delete', 'refund-whole', 'fix', 'same'])
+
+/** Yüklenen ekstrenin "Geri al"ı yalnız ekstrenin GİRDİĞİ kayıtları siler; bu
+ *  kararlarla silinen/değiştirilen kayıtlar geri gelmez. Onay metni bunu söylesin
+ *  diye taslağın kayıtlı kararlarından sayılır (taslak biçimine alan eklenmez). */
+export function touchingChoiceCount(choices: Readonly<RowChoices>): number {
+  return Object.values(choices).filter(k => TOUCHING_KEYS.has(k)).length
+}

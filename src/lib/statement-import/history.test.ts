@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { txIdFromSeed, type DraftTx, type PlanRow, type RowOption } from './classify'
-import { buildHistoryCommit, changedRows, skippedAsOf, transactionsAsOf, type CommittedBaseline } from './history'
+import { buildHistoryCommit, changedRows, skippedAsOf, touchingChoiceCount, transactionsAsOf, type CommittedBaseline } from './history'
 import type { RowEdit } from './commit'
 import type { Transaction } from '@/types'
 
@@ -186,5 +186,12 @@ describe('yüklenmiş ekstrede borç ödemesi satırı', () => {
     })
     expect(res.createdTxIds).toEqual([idA])
     expect(res.debtPayments).toEqual([{ debtId: 'debt-1', amount: 1000 }])
+  })
+})
+
+describe('geri almada geri gelmeyen kararlar', () => {
+  it('var olan kaydı silen ya da değiştiren kararlar sayılır', () => {
+    expect(touchingChoiceCount({ L0: 'create', L1: 'skip', L2: 'cancel-group', L3: 'delete', L4: 'refund-whole', L5: 'fix', L6: 'same' })).toBe(5)
+    expect(touchingChoiceCount({})).toBe(0)
   })
 })
