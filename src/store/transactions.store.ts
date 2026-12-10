@@ -36,6 +36,19 @@ function withBase(tx: Transaction): Transaction {
   return snap === null ? tx : { ...tx, amountTry: snap }
 }
 
+// Var olan bir satırın yeni TL damgası — update() ile AYNI kural: yalnız tutar
+// ya da para birimi GERÇEKTEN değiştiyse yeniden damgalanır; kur yoksa damga
+// temizlenir (null: eski damga yeni tutara ait değil). Değişmediyse
+// `undefined` döner → damgaya dokunulmaz (Ocak'taki $100'ın açıklamasını
+// düzeltmek onu bugünkü kurla yeniden damgalamasın). Taksitli grubu topluca
+// düzenleyen yollar eskiden withBase kullanıyordu: tutar değişmese de döviz
+// grubu bugünkü kurla damgalanıyor, kur yokken değişen tutarda eski damga
+// kalıyordu.
+function restampedAmountTry(cur: Transaction, next: Pick<Transaction, 'amount' | 'currency'>): number | null | undefined {
+  const changed = toMinor(next.amount) !== toMinor(cur.amount) || next.currency !== cur.currency
+  return changed ? baseSnapshot(next.amount, next.currency) : undefined
+}
+
 // Çoklu kategori değişmezini tek noktadan uygular: paylar geçerliyse (2+ pay,
 // hepsinin kategorisi dolu, toplam tutara tam eşit) `categoryId` EN BÜYÜK payla
 // damgalanır; geçersiz/tek paysa alan tamamen düşer ve işlem sıradan tek
@@ -653,10 +666,13 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
       }
       if (i < existing.length) {
         const cur = existing[i]
-        const merged = withSplits(withBase({ ...cur, ...rowFields } as Transaction))
+        const draft = { ...cur, ...rowFields } as Transaction
+        const stamp = restampedAmountTry(cur, draft)
+        if (stamp !== undefined) draft.amountTry = stamp ?? undefined
+        const merged = withSplits(draft)
         const patch: Record<string, unknown> = {
           ...rowFields,
-          amountTry:  merged.amountTry ?? null,
+          ...(stamp !== undefined ? { amountTry: stamp } : {}),
           categoryId: merged.categoryId ?? null,   // paylar değiştiyse baskın kategori de taşınır
         }
         forward.push({ kind: 'patch', table: 'transactions', id: cur.id, patch })
@@ -751,10 +767,13 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
         rowFields.categorySplits = src?.length ? splitsForInstallments(src, amounts)[i] : undefined
       }
       if (i === 0) {
-        const merged = withSplits(withBase({ ...cur, ...rowFields } as Transaction))
+        const draft = { ...cur, ...rowFields } as Transaction
+        const stamp = restampedAmountTry(cur, draft)
+        if (stamp !== undefined) draft.amountTry = stamp ?? undefined
+        const merged = withSplits(draft)
         const patch: Record<string, unknown> = {
           ...rowFields,
-          amountTry:      merged.amountTry ?? null,
+          ...(stamp !== undefined ? { amountTry: stamp } : {}),
           categoryId:     merged.categoryId ?? null,
           categorySplits: merged.categorySplits ?? null,
         }
