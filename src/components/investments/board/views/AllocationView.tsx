@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react'
 import { formatCurrency } from '@/lib/utils/currency'
 import { Highlight, SortTh } from '@/components/ui/BoardBits'
 import { PortfolioValueChart } from '@/components/investments/LazyCharts'
-import { AllocBar, AllocLegend, ClassDot, DayCell, WeightBar, assetSegments, type AllocSegment } from '../bits'
+import { AssetLogo } from '../AssetLogo'
+import { AllocBar, AllocLegend, DayCell, WeightBar, assetSegments, type AllocSegment } from '../bits'
 import {
   CLASS_META, CLASS_ORDER, fmtQty, fmtPct, pctLabel, pnlColor, sortRows,
   type AssetClass, type AssetRow, type SortId,
@@ -150,7 +151,7 @@ export function AllocationView({
                 <tr key={r.asset} className="border-b border-border/40 h-10 hover:bg-accent transition-colors">
                   <td className="pl-4 pr-3 whitespace-nowrap">
                     <span className="inline-flex items-center gap-2">
-                      <ClassDot cls={r.cls} />
+                      <AssetLogo asset={r.asset} name={r.meta.subLabel} size={20} />
                       <span className="font-medium text-foreground">
                         <Highlight text={r.meta.label} query={query} />
                       </span>

@@ -10,6 +10,7 @@ import { GOLD_GRAMS } from '@/store/investment.store'
 import { tefasAsset, tefasCodesIn } from '@/lib/tefas'
 import { marketAssetsIn, marketSymbol } from '@/lib/market'
 import { assetMeta, fmtQty, pnlColor, sortRows, type AssetRow, type SortId } from '../shared'
+import { AssetLogo } from '../AssetLogo'
 import type { QtyPoint } from '../timeline'
 import { cashFlowsOf, type CashFlow } from '@/lib/utils/period-pnl'
 import type { AssetGroup } from '@/app/api/prices/history/route'
@@ -308,9 +309,7 @@ function HoldingRow({ r }: { r: AssetRow }) {
     <tr className="border-b border-border/50 hover:bg-accent transition-colors">
       <td className="px-4 py-4 font-medium text-foreground whitespace-nowrap">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-semibold bg-muted/50 text-foreground/60">
-            {r.meta.icon}
-          </span>
+          <AssetLogo asset={r.asset} name={r.meta.subLabel} size={24} />
           <span>
             {r.meta.label}
             {r.meta.subLabel && (

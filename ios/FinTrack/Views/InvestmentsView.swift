@@ -530,6 +530,9 @@ struct AssetBadge: View {
 
 /// TEFAS adları tamamı büyük harf gelir; okunur olsun diye baş harfler büyük
 /// yazılır. Kısaltmalar (TL, BIST, ABD, BES, QNB…) büyük kalır, "ve/ile" küçük.
+private let fundAcronyms: Set<String> = ["TL", "BIST", "ABD", "BES", "QNB", "TEB", "ING", "HSBC", "ETF", "USD", "EUR",
+                                         "KKM", "OKS", "ICBC", "GSYF", "GYF", "BYF"]
+
 func fundTitleCase(_ s: String) -> String {
     let tr = Locale(identifier: "tr_TR")
     guard s == s.uppercased(with: tr) else { return s }
@@ -537,7 +540,7 @@ func fundTitleCase(_ s: String) -> String {
         let word = String(w)
         let letters = word.filter(\.isLetter)
         if ["VE", "İLE"].contains(letters) { return word.lowercased(with: tr) }
-        if letters.count <= 3 || word.contains(where: \.isNumber) { return word }
+        if fundAcronyms.contains(letters) || word.contains(where: \.isNumber) { return word }
         let low = word.lowercased(with: tr)
         guard let i = low.firstIndex(where: \.isLetter) else { return low }
         return String(low[..<i]) + String(low[i]).uppercased(with: tr) + String(low[low.index(after: i)...])

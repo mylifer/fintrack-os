@@ -6,7 +6,8 @@ import { Highlight } from '@/components/ui/BoardBits'
 import { PriceHistoryChart } from '@/components/investments/LazyCharts'
 import type { BuyPoint, ChartRange } from '@/components/investments/PriceHistoryChart'
 import { TransactionTable } from '../TransactionTable'
-import { ClassDot, DayCell, Sparkline } from '../bits'
+import { DayCell, Sparkline } from '../bits'
+import { AssetLogo } from '../AssetLogo'
 import { qtyTimelineFor } from '../timeline'
 import { cashFlowsOf } from '@/lib/utils/period-pnl'
 import { useHistories, daysAgo, histKey } from '../useAssetHistory'
@@ -99,7 +100,7 @@ export function FocusView({
                   on ? 'bg-accent' : 'hover:bg-accent/60'
                 }`}
               >
-                <ClassDot cls={r.cls} />
+                <AssetLogo asset={r.asset} name={r.meta.subLabel} size={20} />
                 <span className={`text-xs truncate ${on ? 'font-semibold text-foreground' : 'text-foreground/90'}`}>
                   <Highlight text={r.meta.label} query={query} />
                 </span>
@@ -125,6 +126,7 @@ export function FocusView({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
+                <AssetLogo asset={active.asset} name={active.meta.subLabel} size={28} />
                 <span
                   className="text-xs font-semibold px-1.5 py-0.5 rounded-md"
                   style={{ background: CLASS_META[active.cls].color + '22', color: 'inherit' }}

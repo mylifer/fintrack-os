@@ -26,3 +26,12 @@ describe('assetLogos', () => {
     expect(assetLogoDomain('GOLD_GRAM')).toBeNull()
   })
 })
+
+describe('fundTitleCase', () => {
+  it('büyük harfli TEFAS adını okunur yapar', async () => {
+    const { fundTitleCase } = await import('./assetLogos')
+    expect(fundTitleCase('TACİRLER PORTFÖY PARA PİYASASI (TL) FONU')).toBe('Tacirler Portföy Para Piyasası (TL) Fonu')
+    expect(fundTitleCase('İŞ PORTFÖY BIST TEKNOLOJİ VE YAZILIM FONU')).toBe('İş Portföy BIST Teknoloji ve Yazılım Fonu')
+    expect(fundTitleCase('Ak Portföy Amerikan')).toBe('Ak Portföy Amerikan')
+  })
+})

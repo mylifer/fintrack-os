@@ -3,16 +3,17 @@
 import { Fragment, useMemo, useState } from 'react'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
-import { closedPositions } from '@/lib/utils/closed-positions'
+import { closedPositions, type ClosedPosition } from '@/lib/utils/closed-positions'
 import { cashFlowsOf } from '@/lib/utils/period-pnl'
 import { matchesTokens, tokenize } from '@/lib/utils/boardText'
 import { getAssetPrice } from '@/store/investment.store'
 import { PriceHistoryChart } from '@/components/investments/LazyCharts'
 import type { BuyPoint } from '@/components/investments/PriceHistoryChart'
 import { TransactionTable } from './TransactionTable'
-import { ClassDot } from './bits'
+import { AssetLogo } from './AssetLogo'
+import { fundTitleCase } from '@/lib/assetLogos'
 import { qtyTimelineFor } from './timeline'
-import { assetClass, assetMeta, chartGroupOf, fmtPct, pnlColor } from './shared'
+import { assetMeta, chartGroupOf, fmtPct, pnlColor } from './shared'
 import type { Account, InvestmentTransaction, PriceData, TefasFundPrice } from '@/types'
 
 /* ── Kapanan pozisyonlar ─────────────────────────────────────────────────────
@@ -63,20 +64,55 @@ export function ClosedPositions({
 
   return (
     <div className="rounded-xl border border-border/60 bg-card overflow-hidden">
-      <div className="px-5 h-11 flex items-center gap-3 border-b border-border/60">
+      <div className="px-4 sm:px-5 min-h-11 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/60">
         <span className="text-sm font-semibold text-foreground/90">Kapanan Pozisyonlar</span>
         <span className={`text-xs tabular-nums font-medium ${pnlColor(realizedTotal)}`}>
           {fmtSigned(realizedTotal)}
         </span>
         <span className="ml-auto text-xs text-muted-foreground hidden sm:block">
-          Tamamı satılan varlıklar · geçmiş grafiği için satıra tıklayın
+          Tamamı satılan varlıklar · geçmiş grafiği için satıra tıkla
         </span>
       </div>
 
       {list.length === 0 ? (
         <div className="px-5 py-6 text-center text-sm text-muted-foreground">Aramaya uyan kapanmış pozisyon yok.</div>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+        {/* Telefon: her pozisyon bir kart (geniş tablo yana kaymasın) */}
+        <div className="sm:hidden divide-y divide-border/40">
+          {list.map(c => {
+            const meta = assetMeta(c.asset, fundPrices)
+            const isOpen = open === c.asset
+            return (
+              <div key={c.asset} className={isOpen ? 'bg-accent/40' : undefined}>
+                <ClosedCard
+                  c={c}
+                  label={meta.label}
+                  subLabel={meta.subLabel}
+                  fundPrices={fundPrices}
+                  open={isOpen}
+                  onToggle={() => setOpen(isOpen ? null : c.asset)}
+                />
+                {isOpen && (
+                  <div className="px-3 pb-4">
+                    <ClosedDetail
+                      asset={c.asset}
+                      label={meta.label}
+                      transactions={transactions}
+                      prices={prices}
+                      fundPrices={fundPrices}
+                      accounts={accounts}
+                      onEditTx={onEditTx}
+                      onDeleteTx={onDeleteTx}
+                    />
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-sm min-w-[720px]">
             <thead>
               <tr className="text-xs font-medium text-muted-foreground">
@@ -109,11 +145,11 @@ export function ClosedPositions({
                           onClick={e => { e.stopPropagation(); setOpen(isOpen ? null : c.asset) }}
                         >
                           <span className="text-xs text-muted-foreground w-3">{isOpen ? '▾' : '▸'}</span>
-                          <ClassDot cls={assetClass(c.asset)} />
+                          <AssetLogo asset={c.asset} name={meta.subLabel} size={20} />
                           <span className="font-medium text-foreground">{meta.label}</span>
                           {meta.subLabel && (
                             <span className="text-xs text-muted-foreground truncate max-w-[220px]" title={meta.subLabel}>
-                              {meta.subLabel}
+                              {fundTitleCase(meta.subLabel)}
                             </span>
                           )}
                         </button>
@@ -157,7 +193,75 @@ export function ClosedPositions({
             </tbody>
           </table>
         </div>
+        </>
       )}
+    </div>
+  )
+}
+
+/** Telefonda tek kapanan pozisyon: başlık, büyük K/Z, alış · satış · süre. */
+function ClosedCard({
+  c, label, subLabel, fundPrices, open, onToggle,
+}: {
+  c:          ClosedPosition
+  label:      string
+  subLabel?:  string
+  fundPrices: Record<string, TefasFundPrice>
+  open:       boolean
+  onToggle:   () => void
+}) {
+  const pctLine = [
+    c.realizedPct !== null ? fmtPct(c.realizedPct, 1) : null,
+    c.xirr !== null ? `yıllık ${fmtPct(c.xirr * 100, 1)}` : null,
+  ].filter(Boolean).join(' · ')
+
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="w-full text-left px-4 py-4 flex flex-col gap-3"
+    >
+      <div className="flex items-start gap-3 w-full">
+        <AssetLogo asset={c.asset} fundPrices={fundPrices} name={subLabel} size={40} />
+        <div className="min-w-0 flex-1">
+          <div className="text-base font-semibold text-foreground leading-tight">{label}</div>
+          {subLabel && (
+            <div className="text-xs text-muted-foreground mt-0.5">{fundTitleCase(subLabel)}</div>
+          )}
+        </div>
+        <span className="flex-shrink-0 text-xs font-medium text-muted-foreground bg-secondary rounded-full px-2 py-0.5">
+          satıldı
+        </span>
+      </div>
+
+      <div>
+        <div className={`text-2xl font-bold tabular-nums leading-tight ${pnlColor(c.realized)}`}>
+          {fmtSigned(c.realized)}
+        </div>
+        {pctLine && <div className="text-sm text-muted-foreground tabular-nums mt-0.5">{pctLine}</div>}
+      </div>
+
+      <div className="w-full border-t border-border/50 pt-3">
+        <dl className="grid grid-cols-3 gap-2">
+          <CardCell label="Alış" value={formatCurrency(c.bought)} />
+          <CardCell label="Satış" value={formatCurrency(c.sold)} />
+          <CardCell label="Süre" value={fmtDuration(c.daysHeld)} />
+        </dl>
+        <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+          <span>{formatDate(c.firstBuy)} – {formatDate(c.lastSell)}</span>
+          <span className="ml-auto">{open ? 'Detayı gizle ▴' : 'Detay ▾'}</span>
+        </div>
+      </div>
+    </button>
+  )
+}
+
+function CardCell({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-sm font-semibold text-foreground tabular-nums mt-0.5 whitespace-nowrap">{value}</dd>
     </div>
   )
 }

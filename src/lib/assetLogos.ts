@@ -112,3 +112,20 @@ export function assetLogoDomain(asset: string, name?: string | null): string | n
   }
   return null
 }
+
+const FUND_ACRONYMS = new Set(['TL', 'BIST', 'ABD', 'BES', 'QNB', 'TEB', 'ING', 'HSBC', 'ETF', 'USD', 'EUR', 'KKM', 'OKS', 'ICBC', 'GSYF', 'GYF', 'BYF', 'S&P'])
+
+/** TEFAS adları tamamı büyük harf gelir; baş harfler büyük yazılır. Kısaltmalar
+ *  (TL, BIST, ABD, BES, QNB…) ve rakamlı sözcükler korunur, "ve/ile" küçük.
+ *  Büyük-küçük karışık ad olduğu gibi kalır. (iOS: fundTitleCase) */
+export function fundTitleCase(s: string): string {
+  if (s !== s.toLocaleUpperCase('tr-TR')) return s
+  return s.split(' ').map(word => {
+    const letters = word.replace(/[^\p{L}]/gu, '')
+    if (letters === 'VE' || letters === 'İLE') return word.toLocaleLowerCase('tr-TR')
+    if (FUND_ACRONYMS.has(letters) || /\d/.test(word)) return word
+    const low = word.toLocaleLowerCase('tr-TR')
+    const i = low.search(/\p{L}/u)
+    return i < 0 ? low : low.slice(0, i) + low[i].toLocaleUpperCase('tr-TR') + low.slice(i + 1)
+  }).join(' ')
+}
