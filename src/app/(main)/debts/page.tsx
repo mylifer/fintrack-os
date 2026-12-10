@@ -19,6 +19,7 @@ import { parseCurrencyInput } from '@/lib/utils/currency'
 import { toBaseTry, fromBaseTry } from '@/lib/utils/fx'
 import type { Account, Debt, DebtType, DebtDirection, DebtWithRemaining, Transaction } from '@/types'
 import { enrichDebt, DEBT_COLLECTION_ICON } from '@/lib/utils/calculations'
+import { buildPaymentPlan, type PlanRow } from '@/lib/utils/debt-plan'
 import { debtPrincipalDescription, findDebtPrincipalTx } from '@/lib/utils/debt-links'
 import { debtDeletionPlan, deleteDebtWithTransactions, type DebtDeletionPlan } from '@/lib/debt-actions'
 import { useShallow } from 'zustand/react/shallow'
@@ -136,54 +137,6 @@ const TYPE_OPTIONS = [
   { value: 'credit_card_debt',  label: 'Kredi Kartı Borcu' },
   { value: 'installment',       label: 'Taksitli Satın Alma' },
 ]
-
-type PlanRow = {
-  no: number
-  date: string
-  amount: number
-  status: 'paid' | 'partial' | 'overdue' | 'pending'
-}
-
-function addMonthsClamped(iso: string, months: number): string {
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
-  const total = m - 1 + months
-  const ny = y + Math.floor(total / 12)
-  const nm = ((total % 12) + 12) % 12
-  const lastDay = new Date(ny, nm + 1, 0).getDate()
-  return `${ny}-${String(nm + 1).padStart(2, '0')}-${String(Math.min(d, lastDay)).padStart(2, '0')}`
-}
-
-// Aylık taksit tutarından ödeme takvimi türetir; ödenen tutar taksitlere
-// kümülatif dağıtılır (kısmi ödeme bir sonraki taksitte "Kısmi" görünür).
-function buildPaymentPlan(debt: DebtWithRemaining): PlanRow[] {
-  const monthly = debt.monthlyPayment
-  if (!monthly || monthly <= 0) return []
-  const count = debt.totalInstallments && debt.totalInstallments > 0
-    ? debt.totalInstallments
-    : Math.ceil(debt.totalAmount / monthly)
-  if (count <= 0 || count > 600) return []
-
-  const rows: PlanRow[] = []
-  let cumulative = 0
-  for (let i = 0; i < count; i++) {
-    const remainder = Math.round((debt.totalAmount - monthly * (count - 1)) * 100) / 100
-    const amount = i === count - 1 && remainder > 0 ? remainder : monthly
-    const prevCumulative = cumulative
-    cumulative += amount
-    // Takvim daima başlangıçtan (= ilk taksit) ileri doğru kurulur. Vade,
-    // planın çapası DEĞİLDİR: karttaki "Gecikmiş"/"Ng" hatırlatmasında
-    // kullanılan ayrı bir alandır ve girilmesi planı kaydırmaz.
-    const date = addMonthsClamped(debt.startDate, i)
-
-    let status: PlanRow['status']
-    if (debt.paidAmount + 0.005 >= cumulative) status = 'paid'
-    else if (debt.paidAmount > prevCumulative + 0.005) status = 'partial'
-    else status = isOverdue(date) ? 'overdue' : 'pending'
-
-    rows.push({ no: i + 1, date, amount, status })
-  }
-  return rows
-}
 
 const PLAN_STATUS: Record<PlanRow['status'], { label: string; variant: 'ok' | 'warning' | 'danger' | 'outline' }> = {
   paid:    { label: 'Ödendi',   variant: 'ok' },
