@@ -181,7 +181,7 @@ export function TransactionFormModal() {
   const {
     canSubscription, convertibleTx, installmentLocked, payType, payTypeOptions, selectPayType, subBrand,
   } = usePaymentType({
-    form, patch, tab, isEdit, isRecurring, editingTx, isPlannedEdit, sessionEditId, installGroup,
+    form, patch, tab, amountSign, isEdit, isRecurring, editingTx, isPlannedEdit, sessionEditId, installGroup,
     setInstallments, setManualAmounts,
   })
 
