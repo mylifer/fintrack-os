@@ -228,7 +228,7 @@ enum DemoData {
         b.goldGramTry = 4_520; b.prevGoldGramTry = 4_480
         b.goldQuarterTry = 7_380; b.prevGoldQuarterTry = 7_310
         b.quotes = [
-            "TP2": .init(name: "TACİRLER PORTFÖY PARA PİYASASI (TL) FONU", price: 1.2210, prevPrice: 1.2205, date: "2026-09-25"),
+            "TP2": .init(name: "TERA PORTFÖY PARA PİYASASI (TL) FONU", price: 1.2210, prevPrice: 1.2205, date: "2026-09-25"),
             "AFA": .init(name: "Ak Portföy Amerikan Yabancı Hisse Fonu", price: 1.31, prevPrice: 1.30, date: "2026-09-25"),
             "BIST:THYAO": .init(name: "Türk Hava Yolları", price: 312.5, prevPrice: 318, date: "2026-09-26"),
             "CRYPTO:BTC": .init(name: "Bitcoin", price: 4_150_000, prevPrice: 4_090_000, date: "2026-09-26"),

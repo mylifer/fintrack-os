@@ -547,7 +547,7 @@ func fundTitleCase(_ s: String) -> String {
     }.joined(separator: " ")
 }
 
-/// TEFAS / piyasa adı (ör. "TACİRLER PORTFÖY PARA PİYASASI FONU")
+/// TEFAS / piyasa adı (ör. "TERA PORTFÖY PARA PİYASASI FONU")
 @MainActor func assetQuoteName(_ model: AppModel, _ asset: String) -> String? {
     switch Asset.kind(asset) {
     case .fund: model.prices.quotes[Asset.code(asset)]?.name

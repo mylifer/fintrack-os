@@ -3,8 +3,8 @@
  * bkz. lib/favicon.ts). Altın ve döviz için ağ isteği yoktur: döviz bayrakla,
  * altın uygulamanın kendi çizimiyle gösterilir.
  *
- * Fonlarda logo, fonun TEFAS adındaki portföy şirketinden gelir (ör. "TACİRLER
- * PORTFÖY PARA PİYASASI FONU" → tacirler.com.tr). Liste elle doğrulandı: her
+ * Fonlarda logo, fonun TEFAS adındaki portföy şirketinden gelir (ör. TP2: "TERA
+ * PORTFÖY PARA PİYASASI FONU" → teraportfoy.com). Liste elle doğrulandı: her
  * alan adı Google favicon servisinde gerçek bir logo döndürüyor (Ara 2026).
  * Portföy şirketinin kendi logosu yoksa bağlı olduğu bankanınki kullanılır.
  *

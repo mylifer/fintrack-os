@@ -17,7 +17,7 @@ describe('assetLogos', () => {
     expect(fundManagerDomain('RAK PORTFÖY FONU')).toBeNull()
   })
   it('varlık anahtarına göre alan adı', () => {
-    expect(assetLogoDomain('TEFAS:TP2', 'TACİRLER PORTFÖY PARA PİYASASI FONU')).toBe('tacirler.com.tr')
+    expect(assetLogoDomain('TEFAS:TP2', 'TERA PORTFÖY PARA PİYASASI FONU')).toBe('teraportfoy.com')
     expect(assetLogoDomain('BIST:THYAO')).toBe('turkishairlines.com')
     expect(assetLogoDomain('BIST:XXXXX')).toBeNull()
     expect(assetLogoDomain('CRYPTO:BTC')).toBe('bitcoin.org')
@@ -30,7 +30,7 @@ describe('assetLogos', () => {
 describe('fundTitleCase', () => {
   it('büyük harfli TEFAS adını okunur yapar', async () => {
     const { fundTitleCase } = await import('./assetLogos')
-    expect(fundTitleCase('TACİRLER PORTFÖY PARA PİYASASI (TL) FONU')).toBe('Tacirler Portföy Para Piyasası (TL) Fonu')
+    expect(fundTitleCase('TERA PORTFÖY PARA PİYASASI (TL) FONU')).toBe('Tera Portföy Para Piyasası (TL) Fonu')
     expect(fundTitleCase('İŞ PORTFÖY BIST TEKNOLOJİ VE YAZILIM FONU')).toBe('İş Portföy BIST Teknoloji ve Yazılım Fonu')
     expect(fundTitleCase('Ak Portföy Amerikan')).toBe('Ak Portföy Amerikan')
   })
