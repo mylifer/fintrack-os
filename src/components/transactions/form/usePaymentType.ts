@@ -7,12 +7,14 @@ import type { TransactionFormState } from './useTransactionFormState'
 export type PayType = 'one' | 'installment' | 'subscription'
 
 export function usePaymentType({
-  form, patch, tab, isEdit, isRecurring, editingTx, isPlannedEdit, sessionEditId, installGroup,
+  form, patch, tab, amountSign, isEdit, isRecurring, editingTx, isPlannedEdit, sessionEditId, installGroup,
   setInstallments, setManualAmounts,
 }: {
   form: TxForm
   patch: (p: Partial<TxForm>) => void
   tab: Tab
+  /** -1: eksi tutarlı kayıt (iade) */
+  amountSign: number
   isEdit: boolean
   isRecurring: boolean
   editingTx: Transaction | undefined
@@ -47,8 +49,9 @@ export function usePaymentType({
   const convertibleTx = !!editingTx && !isPlannedEdit && !editingTx.isInstallment
     && !editingTx.installGroupId && !editingTx.debtId && !editingTx.workspaceTransferId
     && !editingTx.systemKind && !editingTx.refundOfId && editingTx.amount > 0
-  const canInstallment  = canSubscription && !sessionEditId
-    && (!isEdit || installGroup.length > 0 || convertibleTx)
+  const canInstallment = installmentAllowed({
+    canSubscription, sessionEditId, isEdit, amountSign, hasGroup: installGroup.length > 0, convertibleTx,
+  })
   // Taksitli grup düzenlenirken taksit KAPATILAMAZ: grubu tekil işleme
   // dönüştürme mutabakatı bu modalda yürütülmüyor (eskiden de checkbox
   // yerine sabit başlık gösteriliyordu). Segment kilitli görünür.
@@ -87,3 +90,22 @@ export function usePaymentType({
 }
 
 export type PaymentType = ReturnType<typeof usePaymentType>
+
+/** "Taksitli" seçeneği sunulur mu. Yeni kayıtta eksi tutar (iade) taksitlenemez:
+ *  taksitli iade bölünmez, banka iadeyi limite tek seferde yükler. Eskiden
+ *  seçilebiliyordu; eksi grup doğuyor, elle girilen taksitler artı yazılıp iade
+ *  borca dönüyordu. Düzenlemede seçenek grubun kendisine (ya da sonradan
+ *  taksitlendirilebilir artı satıra) bağlıdır. */
+export function installmentAllowed({
+  canSubscription, sessionEditId, isEdit, amountSign, hasGroup, convertibleTx,
+}: {
+  canSubscription: boolean
+  sessionEditId: string | null
+  isEdit: boolean
+  amountSign: number
+  hasGroup: boolean
+  convertibleTx: boolean
+}): boolean {
+  if (!canSubscription || sessionEditId) return false
+  return isEdit ? hasGroup || convertibleTx : amountSign > 0
+}

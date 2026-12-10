@@ -27,7 +27,7 @@ import { SelectField } from '@/components/ui/Select'
 import { transactionsToCsvString, downloadCsv, csvFilenameSlug } from '@/lib/utils/csv'
 import { txTouchesAccount } from '@/lib/utils/calculations'
 import { useTransactionStore, useCategoryStore, useAccountStore } from '@/store'
-import { findInstallmentRoundingFixes, type InstallmentRoundingFix } from '@/lib/utils/installments'
+import { scanInstallmentRounding, type InstallmentRoundingScan } from '@/lib/utils/installments'
 import { formatCurrency } from '@/lib/utils/currency'
 
 const ALL_ACCOUNTS = ''
@@ -120,13 +120,13 @@ export default function SettingsPage() {
   // Taksit kuruş düzeltmesi: eski yuvarlamayla (kalan ilk taksitlere dağıtılmış)
   // bölünmüş grupları bankanın kuralına (kalan tamamen 1. taksite) çevirir.
   const fixInstallmentRounding = useTransactionStore(s => s.fixInstallmentRounding)
-  const [roundingFixes, setRoundingFixes] = useState<InstallmentRoundingFix[] | null>(null)
+  const [roundingScan, setRoundingScan] = useState<InstallmentRoundingScan | null>(null)
   const [roundingFixing, setRoundingFixing] = useState(false)
   const [roundingDone, setRoundingDone]   = useState<number | null>(null)
 
   function handleRoundingScan() {
     setRoundingDone(null)
-    setRoundingFixes(findInstallmentRoundingFixes(transactions))
+    setRoundingScan(scanInstallmentRounding(transactions))
   }
 
   async function handleRoundingFix() {
@@ -134,7 +134,7 @@ export default function SettingsPage() {
     try {
       const n = await fixInstallmentRounding()
       setRoundingDone(n)
-      setRoundingFixes(null)
+      setRoundingScan(null)
     } catch (err) {
       console.error('[settings:installment-rounding]', err)
     } finally {
@@ -322,43 +322,57 @@ export default function SettingsPage() {
                       {roundingDone} taksitli işlem düzeltildi. Hemen ardından çıkan bildirimdeki “Geri al” ile birkaç saniye içinde geri alabilirsin.
                     </div>
                   )}
-                  {roundingFixes && (
-                    roundingFixes.length === 0 ? (
-                      <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
-                        Düzeltilecek taksitli işlem yok — hepsi banka kuralıyla bölünmüş.
-                      </div>
-                    ) : (
-                      <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="text-xs text-muted-foreground">
-                            <span className="font-semibold text-foreground">{roundingFixes.length} taksitli işlem</span>
-                            {' '}({roundingFixes.reduce((s, f) => s + f.changes.length, 0)} taksit satırı) düzeltilecek.
-                          </div>
-                          <Button
-                            size="sm"
-                            onClick={handleRoundingFix}
-                            loading={roundingFixing}
-                            className="flex-shrink-0 rounded-xl"
-                          >
-                            Düzelt
-                          </Button>
+                  {roundingScan && (
+                    <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
+                      {roundingScan.fixes.length === 0 ? (
+                        <div className="text-xs text-muted-foreground">
+                          {roundingScan.unresolved.length > 0
+                            ? 'Otomatik düzeltilecek taksitli işlem yok.'
+                            : 'Düzeltilecek taksitli işlem yok — hepsi banka kuralıyla bölünmüş.'}
                         </div>
-                        <ul className="max-h-40 overflow-y-auto flex flex-col gap-1 text-xs">
-                          {roundingFixes.map(f => {
-                            const first = f.changes.find(c => c.tx.installIndex === 1)
-                            return (
-                              <li key={f.groupId} className="flex items-center justify-between gap-3">
-                                <span className="truncate">{f.description || 'Taksitli işlem'}</span>
-                                <span className="flex-shrink-0 tabular-nums text-muted-foreground">
-                                  {formatCurrency(f.total, f.changes[0].tx.currency)} / {f.changes[0].tx.installTotal}
-                                  {first && <> · 1. taksit {formatCurrency(first.tx.amount, first.tx.currency)} → {formatCurrency(first.amount, first.tx.currency)}</>}
-                                </span>
-                              </li>
-                            )
-                          })}
-                        </ul>
-                      </div>
-                    )
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="text-xs text-muted-foreground">
+                              <span className="font-semibold text-foreground">{roundingScan.fixes.length} taksitli işlem</span>
+                              {' '}({roundingScan.fixes.reduce((s, f) => s + f.changes.length, 0)} taksit satırı) düzeltilecek.
+                            </div>
+                            <Button
+                              size="sm"
+                              onClick={handleRoundingFix}
+                              loading={roundingFixing}
+                              className="flex-shrink-0 rounded-xl"
+                            >
+                              Düzelt
+                            </Button>
+                          </div>
+                          <ul className="max-h-40 overflow-y-auto overflow-x-hidden flex flex-col gap-1 text-xs">
+                            {roundingScan.fixes.map(f => {
+                              const first = f.changes.find(c => c.tx.installIndex === 1)
+                              return (
+                                <li key={f.groupId} className="flex items-center justify-between gap-3">
+                                  <span className="truncate">{f.description || 'Taksitli işlem'}</span>
+                                  <span className="flex-shrink-0 tabular-nums text-muted-foreground">
+                                    {formatCurrency(f.total, f.changes[0].tx.currency)} / {f.changes[0].tx.installTotal}
+                                    {first && <> · 1. taksit {formatCurrency(first.tx.amount, first.tx.currency)} → {formatCurrency(first.amount, first.tx.currency)}</>}
+                                  </span>
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        </>
+                      )}
+                      {/* Borca bağlı ve çoklu paylı gruplar otomatik düzeltilmez */}
+                      {roundingScan.unresolved.length > 0 && (
+                        <div className="text-xs text-muted-foreground border-t border-border pt-2">
+                          <span className="font-semibold text-foreground">{roundingScan.unresolved.length} taksitli işlem</span> otomatik
+                          düzeltilmez; bunları açıp taksit tutarlarını elle kontrol et:
+                          <ul className="mt-1 flex flex-col gap-0.5">
+                            {roundingScan.unresolved.map(u => <li key={u.groupId} className="truncate">· {u.description} ({u.reason})</li>)}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
 

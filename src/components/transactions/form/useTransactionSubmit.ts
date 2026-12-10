@@ -11,7 +11,7 @@ import { withCurrentAmount } from '@/lib/utils/recurring-amount'
 import { today } from '@/lib/utils/date'
 import type { Transaction, TransactionType, CurrencyCode, RecurringTransaction, Category, CategorySplit, Account, Debt } from '@/types'
 import {
-  rememberAddedDate, rememberLastAccount, toAmountStr, validateTransactionForm,
+  rememberAddedDate, rememberLastAccount, signedInstallmentAmounts, toAmountStr, validateTransactionForm,
   type Tab, type TxForm, type RecForm,
 } from './form-model'
 import type { TransactionFormState } from './useTransactionFormState'
@@ -261,10 +261,9 @@ export function useTransactionSubmit({
 
     if (editingTx && editingTx.isInstallment && editingTx.installGroupId && installments > 1) {
       // Taksitli grup düzenleme: 'ilk giriş' gibi toplam/sayı/taksitler tüm gruba
-      // uygulanır. Taksit tutarları pozitif harcamadır → büyüklük kullanılır.
-      const total   = parseCurrencyInput(amountStr)
-      const rows    = manualAmounts ?? splitInstallments(total, installments).map(toAmountStr)
-      const amounts = rows.map(s => parseCurrencyInput(s))
+      // uygulanır. Tutarlar büyüklük olarak okunur, işaret grubun ilk taksitinden
+      // gelir (amountSign): eski taksitli iade grubu eksi kalır, borca dönmez.
+      const amounts = signedInstallmentAmounts(amountStr, installments, manualAmounts, amountSign)
       await updateGroup(editingTx.installGroupId, {
         type:           tab as TransactionType,
         currency,

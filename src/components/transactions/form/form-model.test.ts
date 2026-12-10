@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   toAmountStr, formatTurkishDisplay, newForm, formForNextEntry, buildInitialForm,
-  buildSuggestions, validateTransactionForm, newRecurringForm, type ValidateInput,
+  buildSuggestions, validateTransactionForm, newRecurringForm, installGroupSeed, signedInstallmentAmounts,
+  accountChangePatch, SAME_ACCOUNT_ERROR, isTabLocked, type ValidateInput,
 } from './form-model'
 import type { Account, Transaction } from '@/types'
 
@@ -97,6 +98,19 @@ describe('validateTransactionForm', () => {
     expect(validateTransactionForm(base({ splits: [{ categoryId: 'a', amount: 100 }, { categoryId: 'b', amount: 0 }] })).categorySplits)
       .toBe('Her payın tutarı 0’dan büyük olmalı')
   })
+  it('transferde kaynak ile hedef aynı hesap olamaz', () => {
+    const f = { ...base().form, toAccountId: 'a1' }
+    expect(validateTransactionForm(base({ tab: 'transfer', form: f })).toAccountId).toBe(SAME_ACCOUNT_ERROR)
+    expect(validateTransactionForm(base({ tab: 'transfer', form: { ...f, toAccountId: 'a2' } }))).toEqual({})
+    const rec = { ...newRecurringForm(), name: 'Birikim' }
+    expect(validateTransactionForm(base({ tab: 'transfer', form: f, isRecurring: true, rec })).toAccountId)
+      .toBe(SAME_ACCOUNT_ERROR)
+  })
+  it('kaynak hedefle aynı yapılınca hedef temizlenir, farklıysa kalır', () => {
+    expect(accountChangePatch({ toAccountId: 'b' }, 'b')).toEqual({ accountId: 'b', toAccountId: undefined })
+    expect(accountChangePatch({ toAccountId: 'b' }, 'c')).toEqual({ accountId: 'c' })
+    expect(accountChangePatch({ toAccountId: undefined }, 'c')).toEqual({ accountId: 'c' })
+  })
   it('tekrarlayan şablon ad ister, açıklama istemez', () => {
     const e = validateTransactionForm(base({ isRecurring: true, form: { ...base().form, description: '' } }))
     expect(e).toEqual({ name: 'Ad girin' })
@@ -104,5 +118,57 @@ describe('validateTransactionForm', () => {
   it('taksit tutarlarından biri 0 ise hata verir', () => {
     const e = validateTransactionForm(base({ form: { ...base().form, isInstallment: true }, manualAmounts: ['100', '0'] }))
     expect(e.installments).toBe('Tüm taksit tutarları 0’dan büyük olmalı')
+  })
+})
+
+// Tamamen eksi taksit grubu (RefundSignRepair'den kalan eski taksitli iade):
+// düzenlemede kaydedilebilmeli ve eksi kalmalı, borca dönmemeli.
+describe('taksitli iade grubu — işaret ilk taksitten, tutarlar büyüklük', () => {
+  const refundGroup = [{ amount: -495 }, { amount: -495 }, { amount: -495 }]
+
+  it('tohumlar büyüklük, işaret eksi', () => {
+    expect(installGroupSeed(refundGroup)).toEqual({
+      amountStr: '1485', sign: -1, manualAmounts: ['495', '495', '495'],
+    })
+    expect(installGroupSeed([{ amount: 333.34 }, { amount: 333.33 }]).sign).toBe(1)
+  })
+
+  it('yalnız açıklama değişince doğrulama geçer', () => {
+    const seed = installGroupSeed(refundGroup)
+    const e = validateTransactionForm({
+      amountStr: seed.amountStr,
+      form: { ...newForm(), accountId: 'a1', categoryId: 'c1', description: 'IADE', date: '2026-10-01', isInstallment: true },
+      tab: 'expense', isCollection: false, splits: null, isInterest: false, taxRate: 0,
+      selectedReceivable: undefined, receivableRemaining: 0, accounts: [{ id: 'a1', currency: 'TRY' } as Account],
+      isRecurring: false, rec: newRecurringForm(), manualAmounts: seed.manualAmounts,
+    })
+    expect(e).toEqual({})
+    // Eski biçimde ("-495") kalmış elle tutarlar da büyüklükle doğrulanır.
+    const legacy = validateTransactionForm({
+      amountStr: '1485',
+      form: { ...newForm(), accountId: 'a1', categoryId: 'c1', description: 'IADE', date: '2026-10-01', isInstallment: true },
+      tab: 'expense', isCollection: false, splits: null, isInterest: false, taxRate: 0,
+      selectedReceivable: undefined, receivableRemaining: 0, accounts: [{ id: 'a1', currency: 'TRY' } as Account],
+      isRecurring: false, rec: newRecurringForm(), manualAmounts: ['-495', '-495', '-495'],
+    })
+    expect(legacy).toEqual({})
+  })
+
+  it('kaydedilen tutarlar eksi kalır (elle ya da otomatik bölüşüm)', () => {
+    const seed = installGroupSeed(refundGroup)
+    expect(signedInstallmentAmounts(seed.amountStr, 3, seed.manualAmounts, seed.sign)).toEqual([-495, -495, -495])
+    // Tutar yeniden yazıldı → elle tutarlar sıfırlanır, otomatik bölüşüm de eksi.
+    expect(signedInstallmentAmounts('1500', 3, null, -1)).toEqual([-500, -500, -500])
+    expect(signedInstallmentAmounts('100', 3, null, -1)).toEqual([-33.34, -33.33, -33.33])
+    // Borç grubu artı kalır.
+    expect(signedInstallmentAmounts('1500', 3, null, 1)).toEqual([500, 500, 500])
+    expect(signedInstallmentAmounts('1500', 3, ['-500', '500', '500'], 1)).toEqual([500, 500, 500])
+  })
+})
+
+describe('isTabLocked — taksitli grupta tür sekmesi', () => {
+  it('grup düzenlenirken kilitli, tekil işlemde serbest', () => {
+    expect(isTabLocked([{ amount: 100 }, { amount: 100 }])).toBe(true)
+    expect(isTabLocked([])).toBe(false)
   })
 })

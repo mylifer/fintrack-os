@@ -4,6 +4,7 @@ import { useState, useRef, useMemo, useId } from 'react'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { tagColor, tagKey } from '@/lib/utils/tags'
 import { cn } from '@/lib/utils'
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import type { Person } from '@/types'
 import type { Suggestion } from './form-model'
 
@@ -25,6 +26,7 @@ export function DescriptionAutocomplete({
   const [open, setOpen] = useState(false)
   const [highlighted, setHighlighted] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const wrapperRef = useRef<HTMLDivElement>(null)
   const justMountedRef = useRef(true)
   const id = useId()
 
@@ -39,13 +41,17 @@ export function DescriptionAutocomplete({
     if (e.key === 'ArrowDown')  { e.preventDefault(); setHighlighted(h => Math.min(h + 1, filtered.length - 1)) }
     else if (e.key === 'ArrowUp')   { e.preventDefault(); setHighlighted(h => Math.max(h - 1, 0)) }
     else if (e.key === 'Enter' && filtered[highlighted]) { e.preventDefault(); onSelect(filtered[highlighted]); setOpen(false) }
-    else if (e.key === 'Escape') setOpen(false)
   }
 
   const showDropdown = open && filtered.length > 0
+  // Esc yalnız öneri listesini kapatır. Girişin onKeyDown'ı yetmiyordu: Radix
+  // penceresinin Esc dinleyicisi önce çalışıp tüm İşlem Ekle penceresini
+  // kapatıyordu (girilen her şey kayboluyordu). useEscapeKey window'da,
+  // yakalama evresinde, Radix'ten önce çalışır.
+  useEscapeKey(showDropdown, () => setOpen(false), wrapperRef)
 
   return (
-    <div className="relative">
+    <div ref={wrapperRef} className="relative">
       <input
         id={id}
         ref={inputRef}

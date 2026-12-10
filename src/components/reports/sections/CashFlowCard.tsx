@@ -106,7 +106,7 @@ function LegendDot({ color, label }: { color: string; label: string }) {
   return (
     <div className="flex items-center gap-1.5">
       <span className="w-2 h-2 inline-block" style={{ background: color }} />
-      <span className="text-xs font-medium text-muted-foreground tracking-wide">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
     </div>
   )
 }

@@ -15,6 +15,7 @@ import { rowInWorkspace } from '@/lib/workspace-context'
 import { localBatch, lastPullWasAuthoritative } from '@/lib/sync/engine'
 import { foldText, recipientCategory } from '@/lib/auto-category'
 import { cn } from '@/lib/utils'
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
 import { readPdfPages } from '@/lib/statement-import/pdf-text'
@@ -140,6 +141,9 @@ export function StatementImport() {
   const [closedSections, setClosedSections] = useState<Record<string, boolean>>({ exists: true, info: true })
   const [highlightKey, setHighlightKey] = useState<string | null>(null)
   const [showTodo, setShowTodo]     = useState(false)
+  // "Kalanlar" açılır listesi Radix dışı bir katman → Esc ile kapanır.
+  const todoRef = useRef<HTMLDivElement>(null)
+  useEscapeKey(showTodo, () => setShowTodo(false), todoRef)
   /** Toplu düzenleme: seçim modu, seçili satırlar ve son işlemin sonucu */
   const [selecting, setSelecting]   = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(new Set())
@@ -1046,7 +1050,7 @@ export function StatementImport() {
                 <Button size="sm" variant="outline" className="rounded-lg" onClick={jumpNext}>Sıradaki →</Button>
               )}
               {showTodo && remaining.length > 0 && (
-                <div className="absolute bottom-full left-0 mb-2 w-[min(22rem,calc(100vw-2rem))] max-h-72 overflow-y-auto rounded-xl border border-border bg-popover shadow-lg p-1.5">
+                <div ref={todoRef} className="absolute bottom-full left-0 mb-2 w-[min(22rem,calc(100vw-2rem))] max-h-72 overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-popover shadow-lg p-1.5">
                   <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">Kalanlar</div>
                   {remaining.map(t => (
                     <button
