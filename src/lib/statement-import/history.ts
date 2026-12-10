@@ -1,5 +1,6 @@
 import type { BatchOp } from '@/lib/sync/engine'
 import type { Transaction } from '@/types'
+import { isSplitTx } from '@/lib/utils/categorySplits'
 import type { PlanRow } from './classify'
 import { buildCommit, selectedOption, type CommitInput, type CommitResult, type RowChoices, type RowEdit } from './commit'
 
@@ -16,7 +17,12 @@ import { buildCommit, selectedOption, type CommitInput, type CommitResult, type 
    Üstüne taslağın kararları ve düzenlemeleri konunca liste ilk yüklemedeki gibi,
    verilen kararlarla görünür. Kullanıcı bir kararı değiştirip kaydederse yalnız
    DEĞİŞEN satırlar yazılır (buildHistoryCommit): değişmeyen satırlar ve onların
-   sonradan düzenlenmiş/silinmiş işlemleri olduğu gibi kalır. */
+   sonradan düzenlenmiş/silinmiş işlemleri olduğu gibi kalır.
+
+   Değişen satırın kaydı da baştan yazılmaz: eski kararın yazdığı kayıtla yenisi
+   karşılaştırılır, yalnız FARKLI alanlar yamalanır. Kayıtta sonradan yapılan
+   düzenlemeler (kategori payları, borç bağı, fiş, elle değişen tutar/tarih)
+   korunur (denetim, 10 Ara 2026). */
 
 export interface CommittedBaseline {
   /** Bu ekstrenin onaylarında girilen işlemler */
@@ -51,6 +57,24 @@ export function changedRows(rows: readonly PlanRow[], choices: Readonly<RowChoic
   return rows.filter(r => optionKeyOf(r, choices) !== optionKeyOf(r, base.choices) || !sameEdit(edits[r.key], base.edits[r.key]))
 }
 
+/** Zaman damgaları alan farkına girmez (eski ve yeni yazım aynı anda kurulur) */
+const STAMPS = new Set(['createdAt', 'updatedAt'])
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
+/** Eski kararın yazdığı kayıt ile yeni kararın yazacağı arasındaki fark: yalnız
+ *  değişen alanlar (kalkan alan null). Kayıtta sonradan değişen diğer alanlar
+ *  bu yamada olmadığı için korunur. */
+function fieldPatch(was: Transaction, now: Transaction): Record<string, unknown> {
+  const a = was as unknown as Record<string, unknown>
+  const b = now as unknown as Record<string, unknown>
+  const out: Record<string, unknown> = {}
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (STAMPS.has(k) || sameValue(a[k], b[k])) continue
+    out[k] = b[k] ?? null
+  }
+  return out
+}
+
 export interface HistoryCommitResult extends CommitResult {
   /** Değişen satır sayısı */
   changed: number
@@ -68,7 +92,8 @@ export interface HistoryCommitInput extends CommitInput {
 }
 
 /** Yalnız değişen satırları yazar. Değişen satırın bu ekstreyle girilmiş eski
- *  kaydı yeni kararla yeniden yazılır (aynı kimlik), yeni karar onu girmiyorsa silinir. */
+ *  kaydı yeni kararla yeniden yazılır (aynı kimlik; yalnız değişen alanlar),
+ *  yeni karar onu girmiyorsa silinir. */
 export function buildHistoryCommit(input: HistoryCommitInput): HistoryCommitResult {
   const { base } = input
   const rows = changedRows(input.rows, input.choices, input.edits, base)
@@ -78,6 +103,14 @@ export function buildHistoryCommit(input: HistoryCommitInput): HistoryCommitResu
   const prevIds = before.createdTxIds.filter(id => base.ownTxIds.has(id) && input.existing.has(id))
   const existing = new Map(input.existing)
   for (const id of prevIds) existing.delete(id)
+  /** Eski kararın yazdığı haliyle kayıtlar ve hangi satırdan geldikleri */
+  const wrote = new Map<string, Transaction>()
+  for (const op of before.ops) if (op.kind === 'upsert' && op.table === 'transactions') wrote.set(op.entity.id, op.entity as Transaction)
+  const rowOf = new Map<string, string>()
+  for (const r of rows) {
+    const one = buildCommit({ ...input, rows: [r], choices: base.choices, edits: base.edits, existing: new Map(), newId: () => 'prev' })
+    for (const id of one.createdTxIds) if (!rowOf.has(id)) rowOf.set(id, r.key)
+  }
 
   const res = buildCommit({ ...input, rows, existing })
 
@@ -89,20 +122,35 @@ export function buildHistoryCommit(input: HistoryCommitInput): HistoryCommitResu
     if (creates && live.length) res.problems.push({ rowKey: r.key, message: 'Bu satır sonradan başka bir kayıtla sisteme girilmiş; mükerrer olmasın diye önce o kaydı silin' })
   }
 
-  const rewritten = new Set(res.createdTxIds.filter(id => prevIds.includes(id)))
-  const fresh = res.createdTxIds.filter(id => !rewritten.has(id))
-  const drop = prevIds.filter(id => !rewritten.has(id))
+  const again = new Set(res.createdTxIds.filter(id => prevIds.includes(id)))
+  const fresh = res.createdTxIds.filter(id => !again.has(id))
+  const drop = prevIds.filter(id => !again.has(id))
 
-  // Yeniden yazılan kaydın ilk giriş zamanı korunur
-  const ops: BatchOp[] = res.ops.map(op => {
-    if (op.kind !== 'upsert' || op.table !== 'transactions' || !rewritten.has((op.entity as Transaction).id)) return op
-    const prev = input.existing.get((op.entity as Transaction).id)!
-    return { ...op, entity: { ...(op.entity as Transaction), createdAt: prev.createdAt } }
-  })
-  // Geri alma: yeni girilenler silinir, yeniden yazılanlar eski haline döner
+  // Yeniden yazılan kayıt: yalnız eski yazımla yeni yazım arasındaki farklı
+  // alanlar yamalanır (ilk giriş zamanı ve sonradan yapılan düzenlemeler kalır)
+  const rewritten = new Set<string>()
   const undo: BatchOp[] = res.undo.filter(op => !(op.kind === 'patchMany' && op.table === 'transactions' && op.patch.deleted_at && op.ids.some(id => res.createdTxIds.includes(id))))
+  const ops: BatchOp[] = []
+  for (const op of res.ops) {
+    if (op.kind !== 'upsert' || op.table !== 'transactions' || !again.has(op.entity.id)) { ops.push(op); continue }
+    const id = op.entity.id
+    const prev = input.existing.get(id)!
+    const patch = fieldPatch(wrote.get(id) ?? prev, op.entity as Transaction)
+    if (!Object.keys(patch).length) continue
+    // Kategori payları tutara ve türe bağlı: sonradan bölünmüş kaydın türü,
+    // tutarı ya da kategorisi buradan değişirse paylar bozulur
+    if (isSplitTx(prev) && ['type', 'amount', 'categoryId'].some(k => k in patch)) {
+      res.problems.push({ rowKey: rowOf.get(id) ?? '', message: 'Bu satırın kaydı sonradan kategorilere bölünmüş; türünü, tutarını ya da kategorisini İşlemler sayfasından değiştir' })
+      continue
+    }
+    rewritten.add(id)
+    ops.push({ kind: 'patch', table: 'transactions', id, patch })
+    const back: Record<string, unknown> = {}
+    for (const k of Object.keys(patch)) back[k] = (prev as unknown as Record<string, unknown>)[k] ?? null
+    undo.push({ kind: 'patch', table: 'transactions', id, patch: back })
+  }
+  // Geri alma: yeni girilenler silinir, yeniden yazılanlar eski haline döner
   if (fresh.length) undo.push({ kind: 'patchMany', table: 'transactions', ids: fresh, patch: { deleted_at: input.nowIso } })
-  for (const id of rewritten) undo.push({ kind: 'upsert', table: 'transactions', entity: input.existing.get(id)! })
   if (drop.length) {
     ops.push({ kind: 'patchMany', table: 'transactions', ids: drop, patch: { deleted_at: input.nowIso } })
     undo.push({ kind: 'patchMany', table: 'transactions', ids: drop, patch: { deleted_at: null } })
