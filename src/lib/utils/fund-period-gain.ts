@@ -10,6 +10,40 @@ import { today } from './date'
 
 export interface FundPricePoint { date: string; price: number }
 
+// Aynı gün alım/satım sırası: eklenme zamanı (computeHoldings ile aynı, #8)
+const byTime = (a: InvestmentTransaction, b: InvestmentTransaction) =>
+  a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
+
+/** Dönemde hesaba yatan TEFAS satışlarının gerçekleşen kârı (defterdeki
+ *  "… Satış Kârı/Zararı" satırlarının karşılığı, işaretli). */
+export function calcFundRealizedGain(investTxs: InvestmentTransaction[], from: string, to: string): number {
+  let realized = 0
+  for (const code of tefasCodesIn(investTxs.map(t => t.asset))) {
+    const asset = tefasAsset(code)
+    let qty = 0, totalCost = 0
+    for (const tx of investTxs.filter(t => t.asset === asset && t.date <= to).sort(byTime)) {
+      if (tx.type === 'buy') { totalCost += tx.quantity * tx.pricePerUnit; qty += tx.quantity; continue }
+      const avg = qty > 0 ? totalCost / qty : 0
+      if (tx.date >= from && tx.targetAccountId) realized += tx.quantity * (tx.pricePerUnit - avg)
+      qty = Math.max(0, qty - tx.quantity)
+      totalCost = qty * avg
+    }
+  }
+  return realized
+}
+
+/**
+ * Gelire eklenecek fon getirisi (#5). Kırpma tek başına dönem getirisine değil,
+ * "dönem getirisi + dönemin satış kârı" toplamına uygulanır: önceki ay gelire
+ * eklenen kâğıt kazanç bu ay satışla gerçekleşince, satış kârı satırı onu ikinci
+ * kez getirmesin diye negatif dönem getirisi en çok satış kârı kadar düşülür.
+ * Örnek: Kasım +500 eklendi; Aralık satış kârı 1.000, dönem getirisi −500 →
+ * Aralık'a −500 eklenir, iki ayın toplamı gerçek kazanç (1.000) olur.
+ */
+export function fundIncomeGain(periodNet: number, realized: number): number {
+  return Math.max(periodNet, realized > 0 ? -realized : 0)
+}
+
 export function calcFundPeriodGain(
   investTxs: InvestmentTransaction[],
   fundPrices: Record<string, TefasFundPrice>,
@@ -24,7 +58,7 @@ export function calcFundPeriodGain(
     const asset = tefasAsset(code)
     const txs = investTxs
       .filter(t => t.asset === asset && t.date <= to)
-      .sort((a, b) => a.date.localeCompare(b.date))
+      .sort(byTime)
     if (!txs.length) continue
 
     // Ortalama maliyet replay'i (computeHoldings ile aynı yöntem): dönem başı
@@ -36,7 +70,8 @@ export function calcFundPeriodGain(
         qty       += tx.quantity
       } else {
         const avg = qty > 0 ? totalCost / qty : 0
-        if (tx.date >= from) realized += tx.quantity * (tx.pricePerUnit - avg)
+        // Kâr yalnız defter satırı yazılan (hesaba yatan) satışta düşülür (#9)
+        if (tx.date >= from && tx.targetAccountId) realized += tx.quantity * (tx.pricePerUnit - avg)
         qty       = Math.max(0, qty - tx.quantity)
         totalCost = qty * avg
       }

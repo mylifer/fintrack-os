@@ -17,7 +17,7 @@ import { unvaluedCurrencies, valuationGapLabel } from '@/lib/utils/valuation'
 import { fxPricesAt, historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
 import { useFxHistories } from '@/lib/hooks/useFxHistories'
 import { tefasCodesIn } from '@/lib/tefas'
-import { calcFundPeriodGain, type FundPricePoint } from '@/lib/utils/fund-period-gain'
+import { calcFundPeriodGain, calcFundRealizedGain, fundIncomeGain, type FundPricePoint } from '@/lib/utils/fund-period-gain'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { getPeriodRangeAt, formatPeriodLabel, formatDateShort, formatDate, daysUntil, isOverdue, today } from '@/lib/utils/date'
 import { approveRecurring } from '@/lib/utils/recurring-actions'
@@ -282,7 +282,10 @@ function DesktopDashboard() {
   // fonlu/fonsuz geliri görebilsin. Negatif dönem getirisi gelire yansıtılmaz (gelir
   // nakdin altına inmesin); yalnız bilgi satırında gösterilir.
   const includeFundGain = useSettingsStore(s => s.includeFundGain)
-  const fundGain = includeFundGain && fundPeriodNet > 0 ? fundPeriodNet : 0
+  // Kırpma "dönem getirisi + dönemin satış kârı" toplamına uygulanır (denetim #5):
+  // önceki ay eklenen kâğıt kazanç satışla gerçekleşince iki kez sayılmasın.
+  const fundRealized = useMemo(() => calcFundRealizedGain(investTxs, from, to), [investTxs, from, to])
+  const fundGain = includeFundGain ? fundIncomeGain(fundPeriodNet, fundRealized) : 0
   // Anahtar KAPALIYKEN gelir/net "fon-sız" olmalı: gerçekleşmemiş fon getirisi
   // (fundGain=0) YANINDA gerçekleşen "… Satış Kârı/Zararı" satırları da akıştan
   // düşülür. Açıkken mevcut davranış (hepsi dahil) korunur.
@@ -463,8 +466,10 @@ function DesktopDashboard() {
               // hesaba katılmadığından ham gelir/gider bilgisi gösterilir.
               sub: !includeFundGain
                 ? (income === 0 ? 'işlem yok' : `${formatCompact(expense)} gider`)
-                : fundPeriodNet > 0.005 // yarım kuruş eşiği: float tozu "±₺0" satırı üretmesin
-                  ? `${formatCompact(fundPeriodNet)} ${fundGainLabel} fon getirisi dahil`
+                : fundGain > 0.005 // yarım kuruş eşiği: float tozu "±₺0" satırı üretmesin
+                  ? `${formatCompact(fundGain)} ${fundGainLabel} fon getirisi dahil`
+                  : fundGain < -0.005
+                  ? `−${formatCompact(Math.abs(fundGain))} ${fundGainLabel} fon değişimi dahil (satış kârına karşılık)`
                   : fundPeriodNet < -0.005
                     ? `−${formatCompact(Math.abs(fundPeriodNet))} ${fundGainLabel} fon değişimi (gelire eklenmedi)`
                     : income === 0 ? 'işlem yok' : `${formatCompact(expense)} gider`,

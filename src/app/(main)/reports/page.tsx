@@ -22,6 +22,7 @@ import {
 } from '@/lib/reports/report-data'
 import { buildTrendData } from '@/lib/reports/balance-trend'
 import { buildCategoryStories, storyLabels } from '@/lib/reports/category-stories'
+import { calcFundRealizedGain, fundIncomeGain } from '@/lib/utils/fund-period-gain'
 import { useFundPeriodGain } from '@/components/reports/sections/useFundPeriodGain'
 import { ReportFilterBar } from '@/components/reports/sections/ReportFilterBar'
 import { KpiCards } from '@/components/reports/sections/KpiCards'
@@ -135,7 +136,13 @@ export default function ReportsPage() {
   // Negatif dönem getirisi eklenmez (fundGain=0); alt-etikette bilgi olarak görünür.
   // Ledger'daki gerçekleşen "Satış Kârı" satırları ayrı yol izler: anahtar açıkken
   // filteredTxs'te kalıp flow.income'a girerler (bkz. buildIncomeCategoryData).
-  const fundGain = includeInvestmentIncome && fundPeriodNet > 0 ? fundPeriodNet : 0
+  // Kırpma "dönem getirisi + dönemin satış kârı" toplamına uygulanır (denetim #5);
+  // tek hesap seçiliyken fon getirisi 0 olduğundan satış kârı da sayılmaz.
+  const fundRealized = useMemo(
+    () => (accountId === 'all' ? calcFundRealizedGain(investTxs, dateRange.from, dateRange.to) : 0),
+    [accountId, investTxs, dateRange],
+  )
+  const fundGain = includeInvestmentIncome ? fundIncomeGain(fundPeriodNet, fundRealized) : 0
 
   // Taksitli alışverişler raporda BÖLÜNMEZ: tüm taksitler satın alma ayına tek
   // bir toplam gider olarak yazılır (bkz. collapseInstallments). İndirgeme
@@ -340,6 +347,7 @@ export default function ReportsPage() {
           rateTotal={rateTotal}
           includeInvestmentIncome={includeInvestmentIncome}
           fundPeriodNet={fundPeriodNet}
+          fundGain={fundGain}
           compare={kpiCompare}
         />
 
