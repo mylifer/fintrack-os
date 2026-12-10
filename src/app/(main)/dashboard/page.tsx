@@ -15,6 +15,8 @@ import { collapseInstallments } from '@/lib/utils/installments'
 import { computeHoldings, getAssetPrice, GOLD_GRAMS } from '@/store/investment.store'
 import { fxPricesAt, historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
 import { useFxHistories } from '@/lib/hooks/useFxHistories'
+import { useToday } from '@/lib/hooks/useToday'
+import { clipToElapsed } from '@/lib/utils/period-compare'
 import { tefasCodesIn } from '@/lib/tefas'
 import { calcFundPeriodGain, type FundPricePoint } from '@/lib/utils/fund-period-gain'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
@@ -212,15 +214,18 @@ function DesktopDashboard() {
   const periodOffset = navState.type === periodType ? navState.offset : 0
   const setPeriodOffset = (offset: number) => setNavState({ type: periodType, offset })
 
+  // Gün değişince (açık kalan PWA'da gece yarısı / ay dönümü) dönem yenilensin.
+  const todayStr = useToday()
   const { from, to } = useMemo(() => {
     if (customActive) {
       return {
         from: customFrom || format(startOfMonth(new Date()), 'yyyy-MM-dd'),
-        to:   customTo   || today(),
+        to:   customTo   || todayStr,
       }
     }
     return getPeriodRangeAt(periodType, periodOffset)
-  }, [customActive, customFrom, customTo, periodType, periodOffset])
+    // todayStr: getPeriodRangeAt "şimdi"den hesaplar; gün değişince yeniden hesaplansın
+  }, [customActive, customFrom, customTo, periodType, periodOffset, todayStr])
 
   // Net varlık grafiği özel aralıkta yalnız o aralığı gösterir; nesne her
   // render'da yeniden kurulmasın (grafiğin useMemo'su boşa çalışmasın).
@@ -330,13 +335,19 @@ function DesktopDashboard() {
     // Gezinti sırasında karşılaştırma da kayar: Temmuz'a bakarken trend Haziran'a göre
     if (periodType === 'all') return null
     return getPeriodRangeAt(periodType, periodOffset - 1)
-  }, [customActive, from, to, periodType, periodOffset])
+    // todayStr: "şimdi"ye göre hesaplanır, gün değişince yenilensin
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customActive, from, to, periodType, periodOffset, todayStr])
   const prevFlow = useMemo(() => {
     if (!prevRange) return null
     // flowTxs: anahtar kapalıyken önceki dönem de fon-sız tabana oturur → trend
     // ('önceki dönemden') farkı aynı temele göre hesaplanır.
-    return calcPeriodFlow(flowTxs, prevRange.from, prevRange.to)
-  }, [flowTxs, prevRange])
+    // Süren dönem (1–10 Ara) önceki dönemin AYNI kesitiyle kıyaslanır (1–10 Kas);
+    // tam Kasım'la kıyas her ay başında sahte "▼" gösteriyordu. Net varlık (stok)
+    // kıyası aşağıda kırpılmamış prevRange'in sonuyla yapılır.
+    const r = clipToElapsed({ from, to }, prevRange, todayStr)
+    return calcPeriodFlow(flowTxs, r.from, r.to)
+  }, [flowTxs, prevRange, from, to, todayStr])
   const fxHistories = useFxHistories(accounts.map(a => a.currency), prevRange?.from ?? null)
   const prevWorth = useMemo(() => {
     if (!prevRange) return null

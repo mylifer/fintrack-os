@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { format, parseISO } from 'date-fns'
 import { tr } from 'date-fns/locale'
 import { comparisonRange, type CompareMode } from '@/lib/utils/period-compare'
+import { useToday } from '@/lib/hooks/useToday'
 import { periodChange } from '@/lib/inflation'
 import type { Transaction } from '@/types'
 import { Header }           from '@/components/layout/Header'
@@ -204,7 +205,11 @@ export default function ReportsPage() {
   )
   // Karşılaştırma: aynı uzunlukta önceki dönem ya da geçen yılın aynı dönemi
   const [compareMode, setCompareMode] = useState<CompareMode>('previous')
-  const prevRange       = useMemo(() => comparisonRange(dateRange, compareMode), [dateRange, compareMode])
+  // Süren dönem (ör. 1–10 Ara) önceki dönemin AYNI kesitiyle kıyaslanır (1–10 Kas);
+  // etiketler için kırpılmamış önceki dönem de tutulur (ay adı gösterilsin).
+  const prevFullRange   = useMemo(() => comparisonRange(dateRange, compareMode), [dateRange, compareMode])
+  const todayStr        = useToday()
+  const prevRange       = useMemo(() => comparisonRange(dateRange, compareMode, todayStr), [dateRange, compareMode, todayStr])
   const comparisonData  = useMemo(
     () => buildPeriodComparison(postedTxs, categories, dateRange, accountId, prevRange),
     [postedTxs, categories, dateRange, accountId, prevRange],
@@ -238,7 +243,7 @@ export default function ReportsPage() {
     () => prevFlow ? buildCategoryStories(filteredTxs, prevScopeTxs, categories) : [],
     [prevFlow, filteredTxs, prevScopeTxs, categories],
   )
-  const storyLabel = useMemo(() => storyLabels(dateRange, prevRange), [dateRange, prevRange])
+  const storyLabel = useMemo(() => storyLabels(dateRange, prevFullRange), [dateRange, prevFullRange])
 
   const activeTrendCat  = useMemo(() => {
     if (!trendCatKey) return comparisonData[0] ?? null
