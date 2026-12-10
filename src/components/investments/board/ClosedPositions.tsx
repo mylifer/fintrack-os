@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useMemo, useState, useSyncExternalStore } from 'react'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { closedPositions, type ClosedPosition } from '@/lib/utils/closed-positions'
@@ -23,6 +23,18 @@ import type { Account, InvestmentTransaction, PriceData, TefasFundPrice } from '
  * ve yalnız o varlığın işlemleriyle açılır. Görünümden bağımsızdır; arama
  * kutusu bu listeyi de süzer.
  * ------------------------------------------------------------------------- */
+
+/* Telefon kartları sm altında, tablo sm ve üstünde CSS ile gösterilir. Açılan
+   detay (grafik) yalnız görünen dalda çizilsin: ikisi birden DOM'da olmasın. */
+const NARROW = '(max-width: 639px)'
+const subscribeNarrow = (cb: () => void) => {
+  const m = window.matchMedia(NARROW)
+  m.addEventListener('change', cb)
+  return () => m.removeEventListener('change', cb)
+}
+function useNarrow(): boolean {
+  return useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false)
+}
 
 const fmtSigned = (v: number) => (v >= 0 ? '+' : '−') + formatCurrency(Math.abs(v))
 
@@ -49,6 +61,7 @@ export function ClosedPositions({
   const closedAll = useMemo(() => closedPositions(transactions), [transactions])
   const all = range ? closedAll.filter(c => c.lastSell >= range.from && c.lastSell <= range.to) : closedAll
   const [open, setOpen] = useState<string | null>(null)
+  const narrow = useNarrow()
 
   const tokens = tokenize(query)
   const list = tokens.length
@@ -93,7 +106,7 @@ export function ClosedPositions({
                   open={isOpen}
                   onToggle={() => setOpen(isOpen ? null : c.asset)}
                 />
-                {isOpen && (
+                {isOpen && narrow && (
                   <div className="px-3 pb-4">
                     <ClosedDetail
                       asset={c.asset}
@@ -171,7 +184,7 @@ export function ClosedPositions({
                         {since === null ? '—' : fmtPct(since)}
                       </td>
                     </tr>
-                    {isOpen && (
+                    {isOpen && !narrow && (
                       <tr className="border-t border-border/40">
                         <td colSpan={7} className="px-5 py-4 bg-background/40">
                           <ClosedDetail
