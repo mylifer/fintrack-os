@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/dialog'
 import { formatCurrency, parseCurrencyInput } from '@/lib/utils/currency'
 import { today } from '@/lib/utils/date'
+import { subMoney, sumBy } from '@/lib/utils/money'
 import { cn } from '@/lib/utils'
 import { dedupeTags } from '@/lib/utils/tags'
 import { rescaleSplits } from '@/lib/utils/categorySplits'
@@ -55,10 +56,8 @@ export function RefundModal() {
   // Cumulative-refund guard (S4): sum prior refunds against THIS original so
   // the total can never exceed the original spend (which would net to phantom
   // income). "Full" refunds only what's still refundable.
-  const alreadyRefunded = transactions
-    .filter(t => t.refundOfId === original.id)
-    .reduce((s, t) => s + Math.abs(t.amount), 0)
-  const remaining = Math.max(0, Math.round((originalAmount - alreadyRefunded) * 100) / 100)
+  const alreadyRefunded = sumBy(transactions.filter(t => t.refundOfId === original.id), t => Math.abs(t.amount))
+  const remaining = Math.max(0, subMoney(originalAmount, alreadyRefunded))
   const refundAmount = mode === 'full' ? remaining : parseCurrencyInput(amountStr)
 
   function validate(): boolean {

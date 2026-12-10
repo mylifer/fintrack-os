@@ -6,6 +6,7 @@ import { format, parseISO } from 'date-fns'
 import { tr } from 'date-fns/locale'
 import { comparisonRange, type CompareMode } from '@/lib/utils/period-compare'
 import { useToday } from '@/lib/hooks/useToday'
+import { addMoney } from '@/lib/utils/money'
 import { periodChange } from '@/lib/inflation'
 import type { Transaction } from '@/types'
 import { Header }           from '@/components/layout/Header'
@@ -186,7 +187,7 @@ export default function ReportsPage() {
     const flow    = calcPeriodFlow(filteredTxs, dateRange.from, dateRange.to)
     const income  = flow.income
     const expense = flow.expense
-    const net     = income - expense
+    const net     = flow.net   // kuruş-exact (calcPeriodFlow)
     const rate    = income > 0 ? (net / income) * 100 : 0
     return { income, expense, net, rate }
   }, [filteredTxs, dateRange])
@@ -294,8 +295,8 @@ export default function ReportsPage() {
   // varken gösterilir (aksi halde gereksiz gürültü).
   const hasInstallment = useMemo(() => filteredTxs.some(t => t.isInstallment), [filteredTxs])
 
-  const incomeTotal  = kpi.income + fundGain
-  const netTotal     = kpi.net + fundGain
+  const incomeTotal  = addMoney(kpi.income, fundGain)
+  const netTotal     = addMoney(kpi.net, fundGain)
   const rateTotal    = incomeTotal > 0 ? (netTotal / incomeTotal) * 100 : 0
   // Sayaç animasyonu <AnimatedNumber> YAPRAK bileşeninde tutulur; useCountUp bu
   // sayfada DOĞRUDAN çağrılamaz. Hook her karede setState eder: sayfa gövdesinde

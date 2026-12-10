@@ -11,7 +11,7 @@ import { calcPeriodFlow, resolveBudgetCategories, topLevelBudgets } from '@/lib/
 import { assignCardPayments, buildSchedule, buildTargets, isActionable, monthOf, shiftMonth } from '@/lib/payments/schedule'
 import { formatCurrency } from '@/lib/utils/currency'
 import { currentMonthYear, formatDateShort, getPeriodRangeAt, today } from '@/lib/utils/date'
-import { toMajor, toMinor } from '@/lib/utils/money'
+import { subMoney, toMajor, toMinor } from '@/lib/utils/money'
 import { useAccountOrder, applyOrder } from '@/components/layout/sidebar/useSidebarPrefs'
 import { Icon, IC } from '@/components/layout/sidebar/icons'
 import { TransactionList } from '@/components/transactions/TransactionList'
@@ -87,7 +87,7 @@ export function MobileDashboard({ netWorth, flowTxs, reportTxs }: Props) {
         <Stat label="Gider" value={formatCurrency(expense, 'TRY')} />
         {budgets.length > 0
           ? <Stat label="Kalan bütçe" value={formatCurrency(budgetLeft, 'TRY')} href="/budgets" />
-          : <Stat label="Net" value={formatCurrency(income - expense, 'TRY')} tone={income - expense < 0 ? 'neg' : undefined} />}
+          : <Stat label="Net" value={formatCurrency(subMoney(income, expense), 'TRY')} tone={subMoney(income, expense) < 0 ? 'neg' : undefined} />}
       </div>
 
       {/* Önce son işlemler, sonra Dikkat (kullanıcı talebi, 8 Ara 2026) */}

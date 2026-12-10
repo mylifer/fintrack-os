@@ -16,6 +16,7 @@ import { computeHoldings, getAssetPrice, GOLD_GRAMS } from '@/store/investment.s
 import { fxPricesAt, historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
 import { useFxHistories } from '@/lib/hooks/useFxHistories'
 import { useToday } from '@/lib/hooks/useToday'
+import { addMoney, sumBy } from '@/lib/utils/money'
 import { clipToElapsed } from '@/lib/utils/period-compare'
 import { tefasCodesIn } from '@/lib/tefas'
 import { calcFundPeriodGain, type FundPricePoint } from '@/lib/utils/fund-period-gain'
@@ -305,12 +306,12 @@ function DesktopDashboard() {
   const prefix      = customActive ? 'Seçili Dönem' : isCurrentPeriod ? PERIOD_LABEL[periodType] : periodLabel
   const fundGainLabel = customActive ? 'seçili dönem' : isCurrentPeriod ? FUND_GAIN_LABEL[periodType] : periodLabel
 
-  const totalOwed = getActive().filter(d => d.direction === 'owe').reduce((s, d) => s + d.remainingAmount, 0)
+  const totalOwed = sumBy(getActive().filter(d => d.direction === 'owe'), d => d.remainingAmount)
 
-  const incomeTotal = income + fundGain
+  const incomeTotal = addMoney(income, fundGain)
   // Net kartı Gelir kartıyla aynı tabanı kullanır: Gelir fon getirisini içerdiğinde
   // Net de içermeli, aksi halde ekranda Gelir − Gider ≠ Net görünür.
-  const netTotal = net + fundGain
+  const netTotal = addMoney(net, fundGain)
 
   // Veri hazır değilken hedef 0: sayaçlar iskeletin altında ara değerlere
   // (ör. bakiyeler hesaplanmadan açılış bakiyesine) doğru saymasın; hazır
