@@ -360,8 +360,11 @@ function DesktopDashboard() {
       : 0
     const prevPrices = prices && fxPricesAt(prices, priceAt, prevRange.to)
     // Önceki dönemin yükümlülüğü de O TARİHE göre: bugünden geriye yürünür,
-    // yoksa trend oku borcu iki kez saymış olur.
-    const prevBurden = calcDebtBurdenAsOf(allDebts, prevTxs, prevRange.to)
+    // yoksa trend oku borcu iki kez saymış olur. Yürüyüş o tarihten SONRAKİ
+    // ödemeleri geri eklediği için bugüne kadarki TÜM işlenmiş satırları ister;
+    // prevTxs verilince bu ayki ödeme görünmüyor, önceki net varlık ödeme kadar
+    // şişiyor ve kart sahte bir "▼" gösteriyordu.
+    const prevBurden = calcDebtBurdenAsOf(allDebts, transactions.filter(t => isPosted(t)), prevRange.to)
     return {
       netWorth: calcNetWorth(prevAccounts, prevPrices) + prevInvestValue - prevBurden,
       totalAssets: calcTotalAssets(prevAccounts, prevPrices) + prevInvestValue,

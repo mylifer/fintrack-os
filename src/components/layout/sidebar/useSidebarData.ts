@@ -86,8 +86,10 @@ export function useSidebarData() {
       ? computeHoldings(prevInvestTxs, prices, fundPrices)
           .reduce((s, h) => s + h.quantity * priceAtCutoff(h.asset, cutoff), 0)
       : 0
-    // Geçen ayın yükümlülüğü de o tarihe göre (bkz. calcDebtBurdenAsOf).
-    const prevBurden = calcDebtBurdenAsOf(debts, prevTxs, cutoff)
+    // Geçen ayın yükümlülüğü de o tarihe göre (bkz. calcDebtBurdenAsOf). Yürüyüş
+    // kesimden SONRAKİ ödemeleri geri ekler; bu yüzden prevTxs değil bugüne
+    // kadarki tüm işlenmiş satırlar verilir (yoksa bu ayki ödeme kadar sahte düşüş).
+    const prevBurden = calcDebtBurdenAsOf(debts, transactions.filter(t => isPosted(t)), cutoff)
     return totalWealth - (prevAccountNetWorth + prevInvestValue - prevBurden)
   }, [accounts, transactions, investTxs, prices, fundPrices, totalWealth, debts, histories])
 

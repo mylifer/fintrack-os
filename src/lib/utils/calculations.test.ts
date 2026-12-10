@@ -531,6 +531,15 @@ describe('borç yükümlülüğü (net değer)', () => {
     expect(calcDebtBurdenAsOf(debts, txs, '2026-01-25')).toBe(700)
   })
 
+  it('calcDebtBurdenAsOf: kesimden SONRAKİ ödemeyi görmesi için bugüne kadarki satırları ister', () => {
+    // Dashboard/kenar çubuğu eskiden yalnız kesime kadarki satırları veriyordu:
+    // bu ayki ödeme görünmüyor, geçen ayın borcu bugünkü kalan sanılıyordu.
+    const debts = [debt({ id: 'd1', totalAmount: 1000, paidAmount: 300 })]
+    const pay = tx({ id: 'p1', type: 'transfer', amount: 300, amountTry: 300, date: '2026-02-05', debtId: 'd1' })
+    expect(calcDebtBurdenAsOf(debts, [pay], '2026-01-31')).toBe(1000)
+    expect(calcDebtBurdenAsOf(debts, [], '2026-01-31')).toBe(700)   // eski (yanlış) çağrı
+  })
+
   it('borç ödemesi net değeri OYNATMAZ: nakit ve yükümlülük aynı tutarda düşer', () => {
     const debts = [debt({ id: 'd1', totalAmount: 1000, paidAmount: 300 })]
     const pay = tx({ id: 'p1', type: 'transfer', amount: 300, amountTry: 300, date: '2026-01-20', debtId: 'd1', accountId: 'a' })
