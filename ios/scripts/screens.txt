@@ -14,6 +14,8 @@
 08-kart-detay|-page accounts -account acc-card
 09-yatirimlar|-tab investments
 09b-yatirimlar-buyuk-yazi-koyu|-tab investments -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
+09c-kapanan-pozisyonlar|-tab investments -investscroll closed
+09d-kapanan-buyuk-yazi-koyu|-tab investments -investscroll closed -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 03f-butce-buyuk-yazi-koyu|-tab budgets -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 03g-raporlar-buyuk-yazi-koyu|-tab reports -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 10-hizli-ekle|-quickadd

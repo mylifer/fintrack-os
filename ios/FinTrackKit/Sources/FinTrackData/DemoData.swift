@@ -152,6 +152,9 @@ enum DemoData {
             inv("i8", "buy", "CRYPTO:BTC", 0.01, 3_600_000, -45),
             inv("i9", "buy", "EUR", 200, 35.2, -300),
             inv("i10", "sell", "EUR", 200, 41.5, -40),
+            // Tamamı satılmış fon: kapanan pozisyon kartı (logo + tam ad) için
+            inv("i11", "buy", "TEFAS:TP2", 600_000, 1.2595, -285),
+            inv("i12", "sell", "TEFAS:TP2", 600_000, 1.2130, -40),
         ]
 
         func debt(_ id: String, _ name: String, _ type: String, _ dir: String, _ total: Double, _ paid: Double,
@@ -225,6 +228,7 @@ enum DemoData {
         b.goldGramTry = 4_520; b.prevGoldGramTry = 4_480
         b.goldQuarterTry = 7_380; b.prevGoldQuarterTry = 7_310
         b.quotes = [
+            "TP2": .init(name: "TACİRLER PORTFÖY PARA PİYASASI (TL) FONU", price: 1.2210, prevPrice: 1.2205, date: "2026-09-25"),
             "AFA": .init(name: "Ak Portföy Amerikan Yabancı Hisse Fonu", price: 1.31, prevPrice: 1.30, date: "2026-09-25"),
             "BIST:THYAO": .init(name: "Türk Hava Yolları", price: 312.5, prevPrice: 318, date: "2026-09-26"),
             "CRYPTO:BTC": .init(name: "Bitcoin", price: 4_150_000, prevPrice: 4_090_000, date: "2026-09-26"),
