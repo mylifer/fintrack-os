@@ -261,8 +261,9 @@ struct TransactionFormView: View {
                     Section {
                         Button { refunding = true } label: { Label("İade işle", systemImage: "arrow.uturn.backward.circle") }
                     } footer: {
-                        let r = model.refundRemaining(editing)
-                        if r < editing.amount { Text("Daha önce \(Fmt.currency(Money.sub(editing.amount, r), editing.currency)) iade edildi.") }
+                        // Taksitli alımda iadeler grup düzeyinde sayılır (web refundTarget)
+                        let target = Refund.target(editing, in: model.transactions)
+                        if target.refunded > 0 { Text("Daha önce \(Fmt.currency(target.refunded, target.anchor.currency)) iade edildi.") }
                     }
                 }
 
@@ -350,6 +351,11 @@ struct TransactionFormView: View {
         .onChange(of: draft.targetWorkspaceId) { _, _ in
             draft.toAccountId = nil
             draft.targetDebtId = nil
+        }
+        .onChange(of: draft.accountId) { _, _ in
+            // Kaynak hedefle aynı olursa hedef temizlenir: hedef listesi kaynağı
+            // gizlediği için alan boş görünüp değer kalıyordu (web accountChangePatch)
+            draft.clearTargetIfSameAsSource()
         }
     }
 

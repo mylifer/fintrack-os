@@ -125,6 +125,14 @@ public struct TransactionDraft: Equatable, Sendable {
 
     public var amount: Double { Fmt.parseAmount(amountText) }
 
+    /// Transferde kaynak ile hedef aynı hesap olamaz (web form-model SAME_ACCOUNT_ERROR)
+    public static let sameAccountError = "Kaynak ile hedef aynı hesap olamaz."
+
+    /// "Hesap" değişince: yeni kaynak hedefle aynıysa hedef temizlenir (web accountChangePatch).
+    public mutating func clearTargetIfSameAsSource() {
+        if let to = toAccountId, to == accountId { toAccountId = nil }
+    }
+
     /// Kaydedilebilir mi? Nedenini döner (nil = geçerli).
     public func validationError() -> String? {
         if amount == 0 { return "Tutar girin." }
@@ -140,7 +148,7 @@ public struct TransactionDraft: Equatable, Sendable {
             if description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Açıklama girin." }
         } else if type == .transfer {
             guard let to = toAccountId else { return "Hedef hesabı seçin." }
-            if to == accountId { return "Kaynak ve hedef hesap aynı olamaz." }
+            if to == accountId { return Self.sameAccountError }
         }
         if isDebtCollection {
             if debtId == nil { return "Alacak seçin." }
