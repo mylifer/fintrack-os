@@ -78,11 +78,11 @@ struct RecurringDraftTests {
 
     @Test func dogrulama() {
         var d = draft(); d.name = "  "
-        #expect(d.validationError() == "Ad girin.")
+        #expect(d.validationError() == "Ad gir.")
         d = draft(); d.type = .transfer
-        #expect(d.validationError() == "Hedef hesabı seçin.")
+        #expect(d.validationError() == "Hedef hesabı seç.")
         d.toAccountId = "b"
-        #expect(d.validationError() == "Kaynak ve hedef hesap aynı olamaz.")
+        #expect(d.validationError() == TransactionDraft.sameAccountError)
         d = draft(); d.hasEndDate = true; d.endDate = DateUtil.parseDay("2026-10-01")!
         #expect(d.validationError() != nil)
         #expect(draft().validationError() == nil)

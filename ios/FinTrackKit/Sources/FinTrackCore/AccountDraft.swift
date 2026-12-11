@@ -75,8 +75,8 @@ public struct AccountDraft: Equatable, Sendable {
     }
 
     public func validationError() -> String? {
-        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Ad girin." }
-        if isCreditCard && Fmt.parseAmount(limitText) == 0 { return "Limit girin." }
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Ad gir." }
+        if isCreditCard && Fmt.parseAmount(limitText) == 0 { return "Limit gir." }
         if depositUsed && !depositOk { return "Faiz oranı, vade başlangıcı ve (başlangıçtan sonraki) vade sonu gerekli." }
         if isCreditCard, let d = Int(dueDayText.trimmingCharacters(in: .whitespaces)), !(1...31).contains(d) {
             return "Son ödeme günü 1–31 arasında olmalı."

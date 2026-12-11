@@ -44,7 +44,7 @@ struct PaymentsView: View {
                 Section {
                     ForEach(setup, id: \.key) { t in
                         Button { settingsTarget = TargetBox(target: t) } label: {
-                            Label("\(t.name): son ödeme günü girilmedi — girmek için dokunun",
+                            Label("\(t.name): son ödeme günü girilmedi — girmek için dokun",
                                   systemImage: "exclamationmark.circle")
                                 .font(.footnote)
                         }
@@ -364,7 +364,7 @@ struct PaymentRowView: View {
         default:
             if row.amountSource == .custom { return "bu aya özel" }
             if row.amountSource == .derived { return "aylık taksit" }
-            if row.target.kind == .card && row.amount == nil && row.isActionable { return "ekstre tutarını web'de girin" }
+            if row.target.kind == .card && row.amount == nil && row.isActionable { return "ekstre tutarını web'de gir" }
             return nil
         }
     }

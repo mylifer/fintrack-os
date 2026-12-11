@@ -46,7 +46,7 @@ struct PayRowSheet: View {
                 Section {
                     Toggle("Hesaptan işlem olarak kaydet", isOn: $createTransaction)
                     Picker("Ödeme hesabı", selection: $fromAccountId) {
-                        Text("Seçin").tag(String?.none)
+                        Text("Seç").tag(String?.none)
                         ForEach(payers) { Text("\($0.name) · \($0.currency.rawValue)").tag(Optional($0.id)) }
                     }
                     DatePicker("Tarih", selection: $date, displayedComponents: .date)
@@ -54,7 +54,7 @@ struct PayRowSheet: View {
                 } footer: {
                     Text(createTransaction
                          ? "\"\(PaymentSchedule.paymentDescription(row.target))\" olarak hesaptan düşülür\(row.target.kind == .debt ? " ve borca işlenir" : ""); ay ödendi işaretlenir."
-                         : "Yalnız bu ay ödendi işaretlenir; hiçbir bakiye değişmez (ödemeyi başka yerden girdiyseniz).")
+                         : "Yalnız bu ay ödendi işaretlenir; hiçbir bakiye değişmez (ödemeyi başka yerden girdiysen).")
                 }
                 Section { TextField("Not", text: $note, axis: .vertical).lineLimit(1...3) }
             }

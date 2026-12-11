@@ -240,7 +240,7 @@ struct DebtPaySheet: View {
                 }
                 Section {
                     Picker("Hesap", selection: $accountId) {
-                        Text("Seçin").tag(String?.none)
+                        Text("Seç").tag(String?.none)
                         ForEach(model.activeAccounts) { Text("\($0.name) · \($0.currency.rawValue)").tag(Optional($0.id)) }
                     }
                     DatePicker("Tarih", selection: $date, displayedComponents: .date)

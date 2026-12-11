@@ -295,9 +295,57 @@ struct PaymentScheduleCardTests {
 @Suite("ödeme takibi — buildSchedule borç")
 struct PaymentScheduleDebtTests {
     @Test func kalanTukeninceAylarBiter_sonAyKuculur() {
-        let rows = schedule(debts: [debt(["paidAmount": 18_000])], from: "2026-09", to: "2027-02")
-        #expect(rows.map(\.month) == ["2026-09", "2026-10", "2026-11"])
-        #expect(rows.map(\.amount) == [5_000, 5_000, 2_000])
+        // 28.000 TL, 6 × 5.000 → son taksit 3.000
+        let rows = schedule(
+            debts: [debt(["totalAmount": 28_000, "paidAmount": 5_000])],
+            transactions: [ptx("p", "2026-09-14", 5_000, ["type": "transfer", "debtId": "debt1"])],
+            from: "2026-09", to: "2027-04"
+        )
+        #expect(rows.map(\.month) == ["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"])
+        #expect(rows.map(\.amount) == [5_000, 5_000, 5_000, 5_000, 5_000, 3_000])
+    }
+
+    private struct Alloc: Equatable {
+        let month: String; let state: PaymentState; let paid: Double; let remaining: Double
+    }
+    private func alloc(_ rows: [PaymentRow]) -> [Alloc] {
+        rows.map { Alloc(month: $0.month, state: $0.state, paid: $0.paidAmount, remaining: $0.remaining) }
+    }
+
+    @Test func fazlaOdemeSonrakiAyaSayilir() {
+        // Eskiden 8.000'in 3.000'i hiçbir aya geçmiyor, son taksit 2.000 görünüyordu
+        let rows = schedule(
+            debts: [debt(["paidAmount": 8_000])],
+            transactions: [ptx("p", "2026-09-14", 8_000, ["type": "transfer", "debtId": "debt1"])],
+            from: "2026-09", to: "2027-04"
+        )
+        #expect(alloc(rows) == [
+            Alloc(month: "2026-09", state: .paid, paid: 5_000, remaining: 0),
+            Alloc(month: "2026-10", state: .partial, paid: 3_000, remaining: 2_000),
+            Alloc(month: "2026-11", state: .open, paid: 0, remaining: 5_000),
+            Alloc(month: "2026-12", state: .open, paid: 0, remaining: 5_000),
+            Alloc(month: "2027-01", state: .open, paid: 0, remaining: 5_000),
+            Alloc(month: "2027-02", state: .open, paid: 0, remaining: 5_000),
+        ])
+        #expect(rows[1].transactionIds == ["p"])
+    }
+
+    @Test func eklenirkenGirilenOdenmisTutarEnEskiAylariKapatir() {
+        let rows = schedule(debts: [debt(["paidAmount": 18_000, "paidInstallments": 0])], from: "2026-09", to: "2027-02")
+        #expect(alloc(rows) == [
+            Alloc(month: "2026-12", state: .partial, paid: 3_000, remaining: 2_000),
+            Alloc(month: "2027-01", state: .open, paid: 0, remaining: 5_000),
+            Alloc(month: "2027-02", state: .open, paid: 0, remaining: 5_000),
+        ])
+        #expect(rows.map(\.paidVia) == [.prior, nil, nil])
+        #expect(rows.filter { $0.timing == .overdue }.isEmpty)
+    }
+
+    @Test func takipBaslangicindanOncekiTaksitlerOnceDusulur() {
+        // İlk taksit 2026-06, takip 2026-09'da başlar: 06-08 (3 × 5.000) zaten ödenmiş sayılır
+        let rows = schedule(debts: [debt(["startDate": "2026-06-15", "totalInstallments": 6, "paidAmount": 20_000])],
+                            from: "2026-09", to: "2026-11")
+        #expect(ms(rows) == [MonthState(month: "2026-10", state: .open), MonthState(month: "2026-11", state: .open)])
     }
 
     @Test func debtIdliIslemOAyinOdemesi() {
@@ -326,12 +374,132 @@ struct PaymentScheduleDebtTests {
     }
 }
 
+/* Borç ödemeleri en eskiden başlayarak dağıtılır — ödeme denetimi #3 (web
+   schedule.test.ts "borç ödemesi dağıtımı" ile aynı girdiler). */
+@Suite("ödeme takibi — borç ödemesi dağıtımı")
+struct PaymentScheduleDebtAllocationTests {
+    private func pay(_ id: String, _ date: String, _ amount: Double) -> Transaction {
+        ptx(id, date, amount, ["type": "transfer", "debtId": "debt1"])
+    }
+
+    @Test func gecikenEylulEkimdeEkimleBirlikteOdenince() {
+        let rows = schedule(debts: [debt(["paidAmount": 10_000])], transactions: [pay("p1", "2026-10-05", 10_000)],
+                            from: "2026-09", to: "2026-11")
+        #expect(ms(rows) == [MonthState(month: "2026-09", state: .paid), MonthState(month: "2026-10", state: .paid),
+                             MonthState(month: "2026-11", state: .open)])
+        #expect(rows.map(\.timing) == [.done, .done, .later])
+        #expect(rows[0].paidVia == .detected)
+        #expect(rows[0].transactionIds == ["p1"])
+        #expect(rows[0].paidDate == "2026-10-05")
+    }
+
+    @Test func erkenOdenenKasimTaksitiKasimiOdendiYapar() {
+        let rows = schedule(debts: [debt(["paidAmount": 15_000])],
+                            transactions: [pay("p0", "2026-09-15", 5_000), pay("p1", "2026-10-03", 10_000)],
+                            from: "2026-09", to: "2026-12")
+        #expect(ms(rows) == [MonthState(month: "2026-09", state: .paid), MonthState(month: "2026-10", state: .paid),
+                             MonthState(month: "2026-11", state: .paid), MonthState(month: "2026-12", state: .open)])
+    }
+
+    @Test func sonucGorunenAraliktanBagimsiz() {
+        let d = [debt(["paidAmount": 12_000])], t = [pay("p1", "2026-10-01", 12_000)]
+        let narrow = schedule(debts: d, transactions: t, from: "2026-11", to: "2026-11")
+        let wide = schedule(debts: d, transactions: t, from: "2026-09", to: "2027-02").filter { $0.month == "2026-11" }
+        #expect(narrow.map(\.state) == [.partial])
+        #expect(narrow.map(\.paidAmount) == [2_000])
+        #expect(wide.map(\.state) == [.partial])
+        #expect(wide.map(\.paidAmount) == [2_000])
+    }
+
+    @Test func odeIleKalaniOdenenKismiAyinTutariIkinciKezSayilmaz() {
+        // 5 Ekim'de 7.000 ödendi (Eylül 5.000 + Ekim 2.000); Ekim'in kalan 3.000'i "Öde" ile ödendi
+        let octPaid = occ(.debt, "debt1", "2026-10", ["status": "paid", "amount": 5_000, "paidAmount": 5_000,
+                                                      "paidDate": "2026-10-05", "transactionId": "p2"])
+        let rows = schedule(debts: [debt(["paidAmount": 10_000])],
+                            transactions: [pay("p1", "2026-10-05", 7_000), pay("p2", "2026-10-05", 3_000)],
+                            occurrences: [octPaid], from: "2026-09", to: "2026-11")
+        #expect(ms(rows) == [MonthState(month: "2026-09", state: .paid), MonthState(month: "2026-10", state: .paid),
+                             MonthState(month: "2026-11", state: .open)])
+        #expect(rows.map(\.paidAmount) == [5_000, 5_000, 0])
+    }
+
+    @Test func islemsizOdendiIsaretiSonrakiAyinOdemesiniYutmaz() {
+        let sepMarked = occ(.debt, "debt1", "2026-09", ["status": "paid", "paidAmount": 5_000])
+        let rows = schedule(debts: [debt(["paidAmount": 5_000])], transactions: [pay("p1", "2026-10-04", 5_000)],
+                            occurrences: [sepMarked], from: "2026-09", to: "2026-11")
+        #expect(ms(rows) == [MonthState(month: "2026-09", state: .paid), MonthState(month: "2026-10", state: .paid),
+                             MonthState(month: "2026-11", state: .open)])
+        #expect(rows.map(\.paidVia) == [.manual, .detected, nil])
+    }
+
+    @Test func takipOncesiPencerelereDusenOdemelerYeniAylaraSayilmaz() {
+        let rows = schedule(
+            debts: [debt(["startDate": "2026-06-15", "paidAmount": 20_000])],
+            transactions: [pay("jun", "2026-06-15", 5_000), pay("jul", "2026-07-15", 5_000),
+                           pay("aug", "2026-08-15", 5_000), pay("sep", "2026-09-15", 5_000)],
+            from: "2026-09", to: "2026-11"
+        )
+        #expect(ms(rows) == [MonthState(month: "2026-09", state: .paid), MonthState(month: "2026-10", state: .open),
+                             MonthState(month: "2026-11", state: .open)])
+        #expect(rows.map(\.transactionIds) == [["sep"], [], []])
+    }
+}
+
+/* Bağlı ödeme işlemi silinince ay ödenmemiş sayılır — ödeme denetimi #2. */
+@Suite("ödeme takibi — bağlı işlem silinmiş")
+struct PaymentScheduleDeletedTxTests {
+    let paidSep = occ(.debt, "debt1", "2026-09", ["status": "paid", "amount": 5_000, "paidAmount": 5_000,
+                                                  "paidDate": "2026-09-15", "transactionId": "p-sep"])
+
+    @Test func islemSilinmisseAyAcikVeGecikmis_planToplamiKalanBorcaEsit() {
+        let rows = schedule(debts: [debt(["paidAmount": 0])], occurrences: [paidSep], from: "2026-09", to: "2027-03")
+        #expect(rows[0].month == "2026-09")
+        #expect(rows[0].state == .open)
+        #expect(rows[0].timing == .overdue)
+        #expect(rows[0].remaining == 5_000)
+        #expect(rows[0].paidVia == nil)
+        #expect(Money.sum(rows) { $0.remaining } == 30_000)
+    }
+
+    @Test func islemDuruyorsaAyOdendiKalir() {
+        let rows = schedule(debts: [debt(["paidAmount": 5_000])],
+                            transactions: [ptx("p-sep", "2026-09-15", 5_000, ["type": "transfer", "debtId": "debt1"])],
+                            occurrences: [paidSep], from: "2026-09")
+        #expect(rows[0].state == .paid)
+        #expect(rows[0].paidVia == .manual)
+        #expect(rows[0].transactionIds == ["p-sep"])
+    }
+
+    @Test func silinmisIslemSilinmemisSayilmaz() {
+        let gone = ptx("p-sep", "2026-09-15", 5_000, ["type": "transfer", "debtId": "debt1",
+                                                       "deleted_at": "2026-10-01T00:00:00Z"])
+        let rows = schedule(debts: [debt()], transactions: [gone], occurrences: [paidSep], from: "2026-09")
+        #expect(rows[0].state == .open)
+    }
+
+    @Test func islemsizOdendiIsaretiOlduguGibiKalir() {
+        let marked = occ(.debt, "debt1", "2026-09", ["status": "paid", "paidAmount": 5_000])
+        let rows = schedule(debts: [debt()], occurrences: [marked], from: "2026-09")
+        #expect(rows[0].state == .paid)
+        #expect(rows[0].paidVia == .manual)
+    }
+
+    @Test func karttaDaSilinmisOdemeIslemiAyiAcikBirakir() {
+        let paid = occ(.card, "card1", "2026-09", ["status": "paid", "amount": 4_000, "paidAmount": 4_000, "transactionId": "gone"])
+        let rows = schedule(accounts: [card()], plans: [cardPlan(["amount": 4_000])], occurrences: [paid], from: "2026-09")
+        #expect(rows[0].state == .open)
+        #expect(rows[0].timing == .overdue)
+        #expect(rows[0].remaining == 4_000)
+    }
+}
+
 @Suite("ödeme takibi — summarizeRows")
 struct PaymentSummaryTests {
     @Test func odenenKalanGecikmisVeSiradaki_tutarsizAyriSayilir() {
         let rows = schedule(
             accounts: [card(), card(["id": "card2", "name": "Axess"]), card(["id": "card3", "name": "World"])],
-            debts: [debt()],
+            // Borç Ekim'de başlar: tek ödeme (2 Ekim) Ekim taksitine sayılır
+            debts: [debt(["startDate": "2026-10-15"])],
             plans: [
                 plan(.card, "card1", ["amount": 2_000, "dayOfMonth": 1]),
                 plan(.card, "card2", ["amount": 1_000, "dayOfMonth": 20]),

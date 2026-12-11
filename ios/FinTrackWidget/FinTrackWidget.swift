@@ -92,7 +92,7 @@ private extension WidgetSnapshot {
 // MARK: - Görünümler
 
 struct EmptyState: View {
-    var text = "Uygulamayı açıp giriş yapın."
+    var text = "Uygulamayı açıp giriş yap."
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(accent)
@@ -120,7 +120,7 @@ struct StaleNote: View {
     let s: WidgetSnapshot
     var body: some View {
         if !s.isCurrentMonth {
-            Text("Yeni ay — uygulamayı açın").font(.caption2).foregroundStyle(warn)
+            Text("Yeni ay — uygulamayı aç").font(.caption2).foregroundStyle(warn)
         } else {
             (Text("Güncelleme ") + Text(s.updatedAt, style: .time))
                 .font(.caption2).foregroundStyle(.tertiary)

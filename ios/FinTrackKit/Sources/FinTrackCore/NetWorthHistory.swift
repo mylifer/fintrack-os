@@ -51,10 +51,13 @@ public enum NetWorthHistory {
 
     /// Ay sonu noktaları + bugün — web NetWorthChart dailyData ile BİREBİR aynı kural:
     ///  1. Nakit: bugünkü hesap bakiyelerinden (arşiv hariç, canlı kur) geriye;
-    ///     o tarihten sonra (bugüne kadar) olan her işlemin TRY gelir +, gider −
-    ///     etkisi geri alınır (transfer etkisiz, mutabakat dahil — calcNetRaw).
+    ///     o tarihten sonra (bugüne kadar) olan her işlemin TRY etkisi geri alınır
+    ///     (Calc.scopeDelta — web netWorthDelta: gelir +, gider −, hesaplar arası
+    ///     transfer etkisiz, hedefsiz transfer = borç ödemesi −, mutabakat dahil).
+    ///     Kuru bilinmeyen döviz hesabı net varlıkta yok; onun hareketleri de kapsam dışı.
     ///  2. Yatırım: o günün sonundaki miktar × o GÜNÜN fiyatı (`histories`;
-    ///     seri yoksa canlı fiyat).
+    ///     seri yoksa canlı fiyat). Canlı fiyatı HİÇ bilinmeyen varlık başlıkta
+    ///     olduğu gibi seriden de çıkar (geçmişten fiyatlanırsa sahte düşüş çizerdi).
     ///  3. Borç yükü o günkü kalan.
     public static func monthly(accounts: [Account], balances: [String: Double], transactions: [Transaction],
                                investments: [InvestmentTransaction], prices: PriceBook, debts: [Debt], fx: FX,
@@ -128,15 +131,15 @@ public enum NetWorthHistory {
         // 1. Nakit
         let cashNow = Money.toMinor(Calc.netWorth(accounts, balances: balances, fx: fx))
         var netByDay: [String: Int] = [:]
+        // Kapsam: Calc.netWorth'ün saydığı hesaplar (kuru bilinmeyen döviz hesabı hariç)
+        let unvalued = Set(accounts.filter { fx.rate($0.currency) == nil }.map(\.id))
+        let inScope: (String) -> Bool = { !unvalued.contains($0) }
         // web excludeFuture: gelecek tarihli ve onay bekleyen işlemler bakiyede yok
         for tx in transactions where tx.isLive && Calc.isPosted(tx, asOf: today) {
-            let day = String(tx.date.prefix(10))
-            let amt = Money.toMinor(fx.baseAmount(tx))
-            switch tx.type {
-            case .income: netByDay[day, default: 0] += amt
-            case .expense: netByDay[day, default: 0] -= amt
-            case .transfer: break
-            }
+            guard let delta = Calc.scopeDelta(tx, amountTry: fx.baseAmount(tx), inScope: inScope) else { continue }
+            // Kuruş, işaretten bağımsız aynı yuvarlama (eski gelir +/gider − ile birebir)
+            let minor = delta < 0 ? -Money.toMinor(-delta) : Money.toMinor(delta)
+            netByDay[String(tx.date.prefix(10)), default: 0] += minor
         }
         let netDays = netByDay.sorted { $0.key < $1.key }
 
@@ -144,7 +147,7 @@ public enum NetWorthHistory {
         var qtyByDay: [String: [String: Double]] = [:]
         for inv in investments where inv.isLive {
             let day = String(inv.date.prefix(10))
-            guard day <= today else { continue }
+            guard day <= today, prices.price(inv.asset) > 0 else { continue }
             qtyByDay[day, default: [:]][inv.asset, default: 0] += inv.type == "buy" ? inv.quantity : -inv.quantity
         }
         let qtyDays = qtyByDay.keys.sorted()

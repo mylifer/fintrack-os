@@ -57,8 +57,8 @@ struct AccountFormView: View {
                     }
                 } footer: {
                     Text(draft.isCreditCard
-                         ? "Kartın ilk kayıttaki borcunu pozitif girin; borç olarak tutulur."
-                         : "Hesabı eklediğiniz andaki bakiye. Güncel bakiye işlemlerle hesaplanır.")
+                         ? "Kartın ilk kayıttaki borcunu pozitif gir; borç olarak tutulur."
+                         : "Hesabı eklediğin andaki bakiye. Güncel bakiye işlemlerle hesaplanır.")
                 }
 
                 if draft.isCreditCard {
@@ -115,7 +115,7 @@ struct AccountFormView: View {
                 Button("Sil", role: .destructive, action: delete).disabled(confirmText != Self.confirmWord)
                 Button("Vazgeç", role: .cancel) {}
             } message: {
-                Text("Hesap ve bağlı tüm işlemleri silinir; borç ödemeleri geri alınır. Onaylamak için \"\(Self.confirmWord)\" yazın.")
+                Text("Hesap ve bağlı tüm işlemleri silinir; borç ödemeleri geri alınır. Onaylamak için \"\(Self.confirmWord)\" yaz.")
             }
         }
         .onAppear {
@@ -202,7 +202,7 @@ struct AccountFormView: View {
                 }
             }
         } footer: {
-            if depositOn { Text("Vade dolunca hesap ekranından net faizi işleyip vadeyi yenileyebilirsiniz.") }
+            if depositOn { Text("Vade dolunca hesap ekranından net faizi işleyip vadeyi yenileyebilirsin.") }
         }
         .environment(\.locale, Locale(identifier: "tr_TR"))
     }

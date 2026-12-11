@@ -75,6 +75,11 @@ public enum AssetLogos {
         "AVAX": "avax.network",
     ]
 
+    /// Favicon'u markanın asıl logosu olmayan alan adları için uygulamayla gelen
+    /// görsel (web src/lib/favicon.ts LOCAL_LOGOS). teraportfoy.com'un favicon'u
+    /// düz bir "T"; Tera Portföy fonlarının (TP2, THF…) logosu asset katalogunda.
+    public static let localAssets: [String: String] = ["teraportfoy.com": "fund-teraportfoy"]
+
     public static let currencyFlags: [String: String] = ["USD": "🇺🇸", "EUR": "🇪🇺", "GBP": "🇬🇧"]
 
     public static func fundManagerDomain(_ name: String?) -> String? {

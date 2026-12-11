@@ -87,7 +87,7 @@ struct PaymentEditSheet: View {
     private func save() {
         let t = amountText.trimmingCharacters(in: .whitespaces)
         let amount: Double? = t.isEmpty ? nil : Money.round(Fmt.parseAmount(t))
-        if let amount, amount < 0 { errorMessage = "Geçerli bir tutar girin."; return }
+        if let amount, amount < 0 { errorMessage = "Geçerli bir tutar gir."; return }
         busy = true
         Task {
             do {
@@ -126,7 +126,7 @@ struct PlanSettingsSheet: View {
                     Toggle("Takipte", isOn: $isActive)
                 } footer: {
                     if target.needsSetup {
-                        Text("Ödeme günü girilmedi. Ekstrendeki son ödeme gününü girin; gün girilene kadar bu kart listeye ve uyarılara katılmaz.")
+                        Text("Ödeme günü girilmedi. Ekstrendeki son ödeme gününü gir; gün girilene kadar bu kart listeye ve uyarılara katılmaz.")
                             .foregroundStyle(Theme.warning)
                     } else if !isActive {
                         Text("Takipten çıkarılınca bu \(isCard ? "kart" : "borç") hiçbir görünümde çıkmaz. Aylık kayıtlar silinmez.")
@@ -186,12 +186,12 @@ struct PlanSettingsSheet: View {
 
     private func save() {
         guard let day = Int(dayText.trimmingCharacters(in: .whitespaces)), (1...31).contains(day) else {
-            errorMessage = isCard ? "Kartın son ödeme gününü 1 ile 31 arasında girin." : "Ödeme günü 1 ile 31 arasında olmalı."
+            errorMessage = isCard ? "Kartın son ödeme gününü 1 ile 31 arasında gir." : "Ödeme günü 1 ile 31 arasında olmalı."
             return
         }
         let t = amountText.trimmingCharacters(in: .whitespaces)
         let amount: Double? = t.isEmpty ? nil : Money.round(Fmt.parseAmount(t))
-        if let amount, amount < 0 { errorMessage = "Geçerli bir tutar girin."; return }
+        if let amount, amount < 0 { errorMessage = "Geçerli bir tutar gir."; return }
         busy = true
         Task {
             do {

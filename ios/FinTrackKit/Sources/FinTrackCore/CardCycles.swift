@@ -253,6 +253,45 @@ public enum CardCycles {
         )
     }
 
+    /// Kesim/son ödeme kuralı değişmeden ÖNCE çağrılır (web freezeClosedCycles,
+    /// ödeme denetimi #4): kesimi `beforeClosing`ten önce kalan (kapanmış)
+    /// döngülerin eski tarihlerini aya özel kayda yazılacak biçimde döndürür.
+    /// Eskiden kesim günü değişince geçmiş ekstreler yeni günle yeniden kuruluyor,
+    /// ödenmiş ekstreler "Gecikti" görünüyordu. Yalnız yeni kuralla DEĞİŞECEK
+    /// tarihler döner (dönüşteki CycleOverride'da yalnız yazılacak alanlar dolu);
+    /// aya özel kayıtlı tarihler zaten korunur. Sıra: aya göre artan.
+    /// - sinceDate: kart uygulamaya bu (yerel) günde eklendi; öncesinde kapanan
+    ///   "ekstreler" takip edilmiyordu, dondurulmaz.
+    public static func freezeClosedCycles(_ oldDays: CardDays, _ newDays: CardDays,
+                                          overrides: [String: CycleOverride], fromMonth: String,
+                                          beforeClosing: String, sinceDate: String? = nil)
+        -> [(month: String, patch: CycleOverride)] {
+        var out: [(month: String, patch: CycleOverride)] = []
+        // Kesim günü hiç girilmemiş kartın "eski döngüsü" varsayılandır, gerçek bir
+        // ekstre değil: dondurulursa ilk kez girilen kesim günü bu ay yok sayılırdı.
+        if oldDays.statementDay == nil { return out }
+        var merged = overrides
+        var m = fromMonth
+        for _ in 0..<60 {
+            let month = m
+            m = shiftMonthKey(m, 1)
+            let prevMonth = shiftMonthKey(month, -1)
+            let old = cardCycle(oldDays, month, override: overrides[month], prevOverride: overrides[prevMonth])
+            if old.closing >= beforeClosing { break }
+            if let since = sinceDate, !since.isEmpty, old.closing < since { continue }
+            let nw = cardCycle(newDays, month, override: merged[month], prevOverride: merged[prevMonth])
+            let statementDate: String? = nw.closing != old.closing ? old.closing : nil
+            let dueDate: String? = (old.dueDate != nil && nw.dueDate != old.dueDate) ? old.dueDate : nil
+            if statementDate != nil || dueDate != nil {
+                out.append((month: month, patch: CycleOverride(statementDate: statementDate, dueDate: dueDate)))
+                let prev = merged[month]
+                merged[month] = CycleOverride(statementDate: statementDate ?? prev?.statementDate,
+                                              dueDate: dueDate ?? prev?.dueDate)
+            }
+        }
+        return out
+    }
+
     /// `from`–`to` arası (dahil) ardışık döngüler. `overrides`: ödeme ayı → özel tarih.
     public static func cardCycles(_ days: CardDays, overrides: [String: CycleOverride] = [:],
                                   from: String, to: String) -> [CardCycle] {

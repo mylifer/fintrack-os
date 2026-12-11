@@ -171,7 +171,7 @@ struct TagsView: View {
                             }
                     }
                 } footer: {
-                    Text("Etiket eklemek için işlemi açın. Sola kaydırın: yeniden adlandırın (aynı ada sahip etiketle birleşir).")
+                    Text("Etiket eklemek için işlemi aç. Sola kaydır: yeniden adlandır (aynı ada sahip etiketle birleşir).")
                 }
             }
         }

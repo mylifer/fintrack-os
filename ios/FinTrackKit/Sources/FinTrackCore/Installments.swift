@@ -89,10 +89,10 @@ extension Installments {
         public var errorDescription: String? {
             switch self {
             case .count: "Taksit sayısı 2–60 arası olmalı."
-            case .amount: "Tutar girin."
-            case .account: "Hesap seçin."
-            case .category: "Taksitli işlem için kategori seçin."
-            case .description: "Taksitli işlem için açıklama girin."
+            case .amount: "Tutar gir."
+            case .account: "Hesap seç."
+            case .category: "Taksitli işlem için kategori seç."
+            case .description: "Taksitli işlem için açıklama gir."
             }
         }
     }

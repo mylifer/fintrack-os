@@ -4,7 +4,8 @@ import Foundation
 ///   • açıklama boşsa ad; para birimi hesaptan
 ///   • dayOfMonth yalnız bilgi: aylık/yıllıkta başlangıcın günü
 ///   • yeni: nextDueDate = startDate, isActive = true
-///   • düzenleme: başlangıç değiştiyse nextDueDate = yeni başlangıç
+///   • düzenleme: başlangıç değiştiyse nextDueDate yeni takvimde eski imleçten
+///     önce gelmeyen ilk tarih (Recurrence.rescheduledNextDue)
 public struct RecurringDraft: Equatable, Sendable {
     public var name = ""
     public var type: TransactionType = .expense
@@ -43,12 +44,12 @@ public struct RecurringDraft: Equatable, Sendable {
     public var amount: Double { Fmt.parseAmount(amountText) }
 
     public func validationError() -> String? {
-        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Ad girin." }
-        if amount <= 0 { return "Tutar girin." }
-        guard let accountId else { return "Hesap seçin." }
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Ad gir." }
+        if amount <= 0 { return "Tutar gir." }
+        guard let accountId else { return "Hesap seç." }
         if type == .transfer {
-            guard let to = toAccountId else { return "Hedef hesabı seçin." }
-            if to == accountId { return "Kaynak ve hedef hesap aynı olamaz." }
+            guard let to = toAccountId else { return "Hedef hesabı seç." }
+            if to == accountId { return TransactionDraft.sameAccountError }
         }
         if hasEndDate && DateUtil.day(endDate) < DateUtil.day(startDate) { return "Bitiş başlangıçtan önce olamaz." }
         return nil
@@ -79,8 +80,10 @@ public struct RecurringDraft: Equatable, Sendable {
         r.endDate = hasEndDate ? DateUtil.day(endDate) : nil
         if editing == nil {
             r.nextDueDate = start
-        } else if editing!.startDate != start {
-            r.nextDueDate = start
+        } else if let old = editing, old.startDate != start {
+            // İmleç yeni takvime taşınır; işlenmiş dönemler yeniden üretilmez
+            // (web rescheduledNextDue, ödeme denetimi #1)
+            r.nextDueDate = Recurrence.rescheduledNextDue(old, newStartDate: start, frequency: frequency)
         }
         r.startDate = start
         // Kişiler: transferde boş; değişmediyse ham satıra dokunulmaz

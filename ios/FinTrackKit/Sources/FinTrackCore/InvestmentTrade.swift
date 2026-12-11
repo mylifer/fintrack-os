@@ -74,10 +74,10 @@ public enum InvestmentTrade {
         case quantity, price, sellExceeds(Double), noRate(String)
         public var errorDescription: String? {
             switch self {
-            case .quantity: "Miktar girin."
-            case .price: "Birim fiyat girin."
-            case .sellExceeds(let max): "Elde \(Fmt.quantity(max)) var; daha fazlası satılamaz."
-            case .noRate(let c): "\(c) kuru henüz yüklenmedi — hesaba yazılacak tutar çevrilemiyor. Biraz sonra tekrar deneyin."
+            case .quantity: "Miktar gir."
+            case .price: "Birim fiyat gir."
+            case .sellExceeds(let max): "Bu tarihte en çok \(Fmt.quantity(max)) satabilirsin."
+            case .noRate(let c): "\(c) kuru henüz yüklenmedi — hesaba yazılacak tutar çevrilemiyor. Biraz sonra tekrar dene."
             }
         }
     }
@@ -126,6 +126,97 @@ public enum InvestmentTrade {
         return h.first { $0.asset == asset }?.quantity ?? 0
     }
 
+    /* ── Satılabilir miktar — web sell-limit.ts ─────────────────────────────
+       Adetler ondalık toplamayla birikir: 0,7 + 0,1 alım elde 0,7999999999999999
+       bırakır; "Tümünü sat" 0,8 yazar ve düz `>` kaydı kapatırdı. Karşılaştırma
+       adedin büyüklüğüne göre küçük bir payla yapılır.
+       Sınır BUGÜNKÜ eldeki miktar değil, satış TARİHİNDEKİ miktardır; yeni satış
+       sonraki satışları da eksiye düşürmemelidir (Ocak 10 gr + Mart 10 gr alımda
+       1 Şubat'a 15 gr satış kabul edilmemeli). */
+
+    /// Adet karşılaştırma payı: 1'e kadar mutlak, üstünde göreli.
+    public static func qtyTolerance(_ limit: Double) -> Double {
+        1e-9 * Swift.max(1, abs(limit))
+    }
+
+    /// `qty` satılabilir `limit`'i GERÇEKTEN aşıyor mu (ondalık gürültü sayılmaz).
+    public static func exceedsQty(_ qty: Double, _ limit: Double) -> Bool {
+        qty > limit + qtyTolerance(limit)
+    }
+
+    public struct SellLimit: Equatable, Sendable {
+        /// Satış anında elde olan miktar
+        public var held: Double
+        /// Sonraki hiçbir satışı aşıma düşürmeden satılabilecek en çok miktar
+        public var max: Double
+    }
+
+    /// (`date`, `createdAt`) anına eklenecek satışın sınırı (web sellLimitAt).
+    /// Sıralama (tarih, createdAt); satış eldekinden fazlaysa 0'a kırpılır.
+    /// Düzenlenen satış (`excluding`) hesaba katılmaz — yerine yenisi yazılır.
+    public static func sellLimitAt(_ txs: [InvestmentTransaction], asset: String, date: String, createdAt: String,
+                                   excluding: String? = nil) -> SellLimit {
+        let sorted = txs.filter { $0.isLive && $0.asset == asset && $0.id != excluding }
+            .sorted { $0.date != $1.date ? $0.date < $1.date : $0.createdAt < $1.createdAt }
+        var q = 0.0
+        var held: Double?
+        var lowest = Double.infinity
+        for t in sorted {
+            if held == nil && (t.date > date || (t.date == date && t.createdAt >= createdAt)) {
+                held = q
+                lowest = q
+            }
+            if t.type == "buy" { q += t.quantity } else { q = Swift.max(0, q - t.quantity) }
+            if held != nil && t.type != "buy" { lowest = Swift.min(lowest, q) }
+        }
+        let h = held ?? q
+        if held == nil { lowest = q }
+        return SellLimit(held: h, max: Swift.max(0, Swift.min(h, lowest)))
+    }
+
+    /* ── Satışın defter tutarları — web sell-ledger.ts planSellLedger ────────
+       Bedel ve maliyet ÖNCE hesabın para biriminde kuruşa çevrilir; kâr/zarar
+       ikisinin FARKIDIR. Eskiden iki satır ayrı ayrı yuvarlanıyor, anapara + kâr
+       satırlarının toplamı satış bedelini 1 kuruş tutmayabiliyordu. */
+
+    public struct SellLedgerPlan: Equatable, Sendable {
+        public var hasCost: Bool
+        /// Hesabın para biriminde, kuruşa yuvarlı
+        public var sale: Double
+        /// İşaretli (kâr +, zarar −); |pnl| < 0,01 → satır yok
+        public var pnl: Double
+        /// ≥ 0; 0 → satır yok
+        public var tax: Double
+        /// Aynı tutarların TL karşılıkları (amountTry damgası)
+        public var saleTry: Double
+        public var pnlTry: Double
+        public var taxTry: Double
+    }
+
+    /// - Parameters:
+    ///   - rate: hesabın 1 biriminin TL karşılığı (TL hesapta 1)
+    ///   - taxRate: stopaj oranı (%), yoksa 0
+    public static func planSellLedger(proceedsTry: Double, costTry: Double, taxRate: Double,
+                                      rate: Double) -> SellLedgerPlan {
+        func toAcc(_ minorTry: Int) -> Int {
+            rate == 1 ? minorTry : Money.safeInt(Money.jsRound(Double(minorTry) / rate))
+        }
+        let proceedsMinorTry = Money.toMinor(proceedsTry)
+        guard costTry > 0.001 else {
+            return SellLedgerPlan(hasCost: false, sale: Money.toMajor(toAcc(proceedsMinorTry)), pnl: 0, tax: 0,
+                                  saleTry: Money.toMajor(proceedsMinorTry), pnlTry: 0, taxTry: 0)
+        }
+        let costMinorTry = Money.toMinor(costTry)
+        let gainMinorTry = proceedsMinorTry - costMinorTry
+        let saleAcc = toAcc(costMinorTry)
+        let pnlAcc = toAcc(proceedsMinorTry) - saleAcc
+        let taxTry = FundTaxConfig.taxOnGain(Money.toMajor(gainMinorTry), rate: taxRate)
+        return SellLedgerPlan(hasCost: true, sale: Money.toMajor(saleAcc), pnl: Money.toMajor(pnlAcc),
+                              tax: Money.toMajor(toAcc(Money.toMinor(taxTry))),
+                              saleTry: Money.toMajor(costMinorTry), pnlTry: Money.toMajor(gainMinorTry),
+                              taxTry: taxTry)
+    }
+
     /// Düzenleme/silmede kaldırılacak eski bağlı defter satırları (web cleanLinkedTxs +
     /// sellCleanupTxIds): önce kimlik bağları, yoksa açıklama + tarih eşleşmesi.
     public static func linkedLedgerIds(_ t: InvestmentTransaction, in txs: [Transaction]) -> [String] {
@@ -169,34 +260,42 @@ public enum InvestmentTrade {
                             ids: [String], today: String = DateUtil.today()) throws -> Output {
         guard input.quantity > 0 else { throw TradeError.quantity }
         guard input.pricePerUnit > 0 else { throw TradeError.price }
+        let createdAt = editing?.createdAt.isEmpty == false ? editing!.createdAt : now
+        let date = String(input.date.prefix(10))
         if input.type == "sell" {
-            let max = held(investments, asset: input.asset, excluding: editing?.id)
-            if input.quantity > max + 0.0000001 { throw TradeError.sellExceeds(max) }
+            // Sınır satış TARİHİNDEKİ miktar (yeni kayıt "şimdi" oluşturulmuş sayılır)
+            let limit = sellLimitAt(investments, asset: input.asset, date: date, createdAt: createdAt,
+                                    excluding: editing?.id)
+            if exceedsQty(input.quantity, limit.max) { throw TradeError.sellExceeds(limit.max) }
         }
         if let a = account, a.currency != .TRY, fx.rate(a.currency) == nil { throw TradeError.noRate(a.currency.rawValue) }
 
-        let createdAt = editing?.createdAt.isEmpty == false ? editing!.createdAt : now
-        let date = String(input.date.prefix(10))
         let ws = editing?.workspaceId ?? workspaceId
 
         func money(_ amountTry: Double) -> (amount: Double, currency: CurrencyCode) {
             guard let a = account, a.currency != .TRY else { return (amountTry, .TRY) }
             return (fx.fromBaseTry(amountTry, a.currency), a.currency)
         }
-        func row(_ id: String, _ type: TransactionType, _ amountTry: Double, _ desc: String,
-                 icon: String?, category: String? = nil) -> Transaction {
-            let m = money(amountTry)
+        /// Hesap biriminde hazır tutarla satır; `amountTry` damgası verilir (TL hesapta tutarın kendisi).
+        func ledgerRow(_ id: String, _ type: TransactionType, amount: Double, currency: CurrencyCode,
+                       amountTry: Double?, _ desc: String, icon: String?, category: String? = nil) -> Transaction {
             var raw: JSONObject = [
-                "id": .string(id), "type": .string(type.rawValue), "amount": .number(m.amount),
-                "currency": .string(m.currency.rawValue), "date": .string(date),
+                "id": .string(id), "type": .string(type.rawValue), "amount": .number(amount),
+                "currency": .string(currency.rawValue), "date": .string(date),
                 "accountId": .string(account!.id), "icon": JSONValue(icon), "categoryId": JSONValue(category),
                 "description": .string(desc), "isInstallment": .bool(false),
                 "createdAt": .string(createdAt), "updatedAt": .string(now), "deleted_at": .null,
                 "workspaceId": JSONValue(account?.workspaceId ?? ws),
             ]
-            if let snap = fx.baseSnapshot(m.amount, m.currency) { raw["amountTry"] = .number(snap) }
+            if let snap = amountTry { raw["amountTry"] = .number(snap) }
             if date > today { raw["approvalStatus"] = .string(ApprovalStatus.pending.rawValue) }
             return Transaction(raw: raw)
+        }
+        func row(_ id: String, _ type: TransactionType, _ amountTry: Double, _ desc: String,
+                 icon: String?, category: String? = nil) -> Transaction {
+            let m = money(amountTry)
+            return ledgerRow(id, type, amount: m.amount, currency: m.currency,
+                             amountTry: fx.baseSnapshot(m.amount, m.currency), desc, icon: icon, category: category)
         }
 
         var ledger: [Transaction] = []
@@ -210,23 +309,31 @@ public enum InvestmentTrade {
             } else {
                 let cost = input.quantity * avgCostAt(investments, asset: input.asset, date: date,
                                                       createdAt: createdAt, excluding: editing?.id)
-                let hasCost = cost > 0.001
-                let sale = hasCost ? cost : total
-                let pnl = hasCost ? total - cost : 0
-                ledger.append(row(ids[1], .income, sale, sellDescription(input.asset, input.quantity), icon: ic))
+                // Kuruş kuralı: bedel ve maliyet hesabın biriminde kuruşa, K/Z = fark
+                let currency = account?.currency ?? .TRY
+                let rate = currency == .TRY ? 1 : (fx.rate(currency) ?? 1)   // kur yukarıda denetlendi
+                let plan = planSellLedger(proceedsTry: total, costTry: cost,
+                                          taxRate: fundTax.rate(input.asset), rate: rate)
+                func stamp(_ amount: Double, _ amountTry: Double) -> Double { currency == .TRY ? amount : amountTry }
+                ledger.append(ledgerRow(ids[1], .income, amount: plan.sale, currency: currency,
+                                        amountTry: stamp(plan.sale, plan.saleTry),
+                                        sellDescription(input.asset, input.quantity), icon: ic))
                 linked = ids[1]
                 let label = Asset.label(input.asset)
-                if hasCost && money(abs(pnl)).amount >= 0.01 {
-                    ledger.append(row(ids[2], pnl > 0 ? .income : .expense, abs(pnl),
-                                      pnl > 0 ? "\(label) Satış Kârı" : "\(label) Satış Zararı", icon: ic))
+                if plan.hasCost && Money.toMinor(abs(plan.pnl)) >= 1 {
+                    let profit = plan.pnl > 0
+                    ledger.append(ledgerRow(ids[2], profit ? .income : .expense, amount: abs(plan.pnl), currency: currency,
+                                            amountTry: stamp(abs(plan.pnl), abs(plan.pnlTry)),
+                                            profit ? "\(label) Satış Kârı" : "\(label) Satış Zararı", icon: ic))
                     pnlId = ids[2]
                 }
-                let tax = hasCost ? FundTaxConfig.taxOnGain(pnl, rate: fundTax.rate(input.asset)) : 0
-                if money(tax).amount >= 0.01 {
+                if Money.toMinor(plan.tax) >= 1 {
                     let vergi = categories.first {
                         $0.raw.flag("isSystem") == true && $0.scope == .expense && $0.name == "Vergi" && !$0.isArchived
                     }?.id
-                    ledger.append(row(ids[3], .expense, tax, "\(label) Satış Stopajı", icon: ic, category: vergi))
+                    ledger.append(ledgerRow(ids[3], .expense, amount: plan.tax, currency: currency,
+                                            amountTry: stamp(plan.tax, plan.taxTry),
+                                            "\(label) Satış Stopajı", icon: ic, category: vergi))
                     taxId = ids[3]
                 }
             }
