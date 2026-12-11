@@ -603,8 +603,8 @@ struct GroupTotalRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Tüm \(kind.label.lowercased(with: Locale(identifier: "tr_TR")))").font(.body.weight(.semibold))
                 Text(["\(items.count) tür",
-                      grams.map { "\($0.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "tr_TR")))) gr" },
-                      "grafik"].compactMap { $0 }.joined(separator: " · "))
+                      grams.map { "\($0.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "tr_TR")))) gr" }]
+                        .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
