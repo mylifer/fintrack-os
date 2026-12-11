@@ -14,4 +14,7 @@ describe('favicon', () => {
   it('aynı kökten adres', () => {
     expect(faviconUrl('Amazon.com.tr')).toBe('/api/favicon?domain=amazon.com.tr')
   })
+  it('favicon\'u asıl logo olmayan marka uygulamanın kendi dosyasını kullanır', () => {
+    expect(faviconUrl('TeraPortfoy.com')).toBe('/fund-logos/teraportfoy.svg')
+  })
 })
