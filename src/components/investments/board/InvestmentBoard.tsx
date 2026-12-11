@@ -376,7 +376,7 @@ export function InvestmentBoard() {
           <div className="rounded-xl border border-border/60 bg-card px-5 py-12 text-center text-sm text-muted-foreground">
             {query ? 'Aramaya uyan varlık yok.'
               : transactions.length ? 'Elde varlık yok — satılan varlıklar aşağıda, Kapanan Pozisyonlar bölümünde.'
-              : 'Portföyde varlık yok. Yatırım işlemi ekleyin.'}
+              : 'Portföyde varlık yok. Yatırım işlemi ekle.'}
           </div>
         ) : view === 'classic' ? (
           <ClassicView

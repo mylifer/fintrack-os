@@ -51,7 +51,7 @@ export function AppSelect({
           error && "border-destructive aria-invalid:ring-destructive/20",
         )}
       >
-        <SelectValue placeholder={placeholder ?? 'Seçin...'} />
+        <SelectValue placeholder={placeholder ?? 'Seç...'} />
       </SelectTrigger>
       <SelectContent>
         {options.map(o => (

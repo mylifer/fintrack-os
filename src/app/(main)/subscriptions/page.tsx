@@ -90,7 +90,7 @@ export default function SubscriptionsPage() {
           <EmptyState
             icon="↻"
             title="Henüz abonelik yok"
-            description="İşlem eklerken gideri 'Abonelik' olarak işaretleyin; Netflix, Spotify gibi düzenli harcamalarınız logolarıyla burada toplansın."
+            description="İşlem eklerken gideri 'Abonelik' olarak işaretle; Netflix, Spotify gibi düzenli harcamaların logolarıyla burada toplansın."
             action={
               <Link
                 href="/transactions"

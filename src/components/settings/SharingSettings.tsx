@@ -60,10 +60,10 @@ export function SharingSettings() {
       <CardContent>
         <Title />
         <p className="text-xs text-muted-foreground mb-4">
-          Bir çalışma alanını eşinizle paylaşın: davet bağlantısını kendi hesabıyla açtığında ikiniz de o alandaki
-          hesapları, işlemleri, bütçeleri görürsünüz. Davette rol seçin: <strong>düzenleyebilir</strong> ya da
+          Bir çalışma alanını eşinle paylaş: davet bağlantısını kendi hesabıyla açtığında ikiniz de o alandaki
+          hesapları, işlemleri, bütçeleri görürsünüz. Davette rol seç: <strong>düzenleyebilir</strong> ya da
           yalnız görebilen <strong>salt okuma</strong>. Varsayılan &quot;Genel&quot; alan paylaşılamaz —
-          aile için ayrı bir alan kullanın.
+          aile için ayrı bir alan kullan.
         </p>
 
         {own.length === 0 ? (
@@ -81,7 +81,7 @@ export function SharingSettings() {
 
         {member.length > 0 && (
           <div className="mt-5 pt-4 border-t border-border flex flex-col gap-2">
-            <div className="text-xs font-medium text-muted-foreground">Sizinle paylaşılan</div>
+            <div className="text-xs font-medium text-muted-foreground">Seninle paylaşılan</div>
             {member.map(ws => <MemberWorkspace key={ws.id} ws={ws} readOnly={readOnly.includes(ws.id)} />)}
           </div>
         )}
@@ -195,9 +195,9 @@ function OwnedWorkspace({ ws, shared, onChanged }: { ws: Workspace; shared: bool
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Tek kullanımlık, 7 gün geçerli; yeni bağlantı oluşturunca öncekiler geçersiz olur. Bağlantıyı yalnız eşinize gönderin — açan kişi bu alanın tüm verisini görür
+            Tek kullanımlık, 7 gün geçerli; yeni bağlantı oluşturunca öncekiler geçersiz olur. Bağlantıyı yalnız eşine gönder — açan kişi bu alanın tüm verisini görür
             ({inviteRole === 'viewer' ? 'salt okuma: değiştiremez' : 'düzenleyebilir'}).
-            Eşiniz önce kendi FinTrack hesabını açmalı.
+            Eşin önce kendi FinTrack hesabını açmalı.
           </p>
         </div>
       )}

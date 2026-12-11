@@ -29,9 +29,9 @@ const NEW_KIND: Partial<Record<AssetChoice, NewKind>> = {
 }
 
 const LOOKUP_TEXT: Record<NewKind, { label: string; placeholder: string; maxLength: number; notFound: string; error: string }> = {
-  TEFAS:  { label: 'Fon Kodu',     placeholder: 'Örn. AFA, YAC · BES: AZS, GEA', maxLength: 6,  notFound: 'Bu kodla bir fon bulunamadı.',   error: 'TEFAS\'a ulaşılamadı, tekrar deneyin.' },
-  BIST:   { label: 'Hisse Kodu',   placeholder: MARKET_KIND_META.BIST.hint,       maxLength: 6,  notFound: 'Bu kodla bir hisse bulunamadı.', error: 'Fiyat servisine ulaşılamadı, tekrar deneyin.' },
-  CRYPTO: { label: 'Kripto Sembolü', placeholder: MARKET_KIND_META.CRYPTO.hint,   maxLength: 10, notFound: 'Bu sembolle bir kripto bulunamadı.', error: 'Fiyat servisine ulaşılamadı, tekrar deneyin.' },
+  TEFAS:  { label: 'Fon Kodu',     placeholder: 'Örn. AFA, YAC · BES: AZS, GEA', maxLength: 6,  notFound: 'Bu kodla bir fon bulunamadı.',   error: 'TEFAS\'a ulaşılamadı, tekrar dene.' },
+  BIST:   { label: 'Hisse Kodu',   placeholder: MARKET_KIND_META.BIST.hint,       maxLength: 6,  notFound: 'Bu kodla bir hisse bulunamadı.', error: 'Fiyat servisine ulaşılamadı, tekrar dene.' },
+  CRYPTO: { label: 'Kripto Sembolü', placeholder: MARKET_KIND_META.CRYPTO.hint,   maxLength: 10, notFound: 'Bu sembolle bir kripto bulunamadı.', error: 'Fiyat servisine ulaşılamadı, tekrar dene.' },
 }
 
 function isLookupCode(kind: NewKind, code: string): boolean {
@@ -467,7 +467,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
     onClose()
     } catch (err) {
       console.error('[investment:save]', err)
-      setSaveError(err instanceof Error ? err.message : 'Kaydedilemedi, tekrar deneyin.')
+      setSaveError(err instanceof Error ? err.message : 'Kaydedilemedi, tekrar dene.')
     } finally {
       setSaving(false)
     }

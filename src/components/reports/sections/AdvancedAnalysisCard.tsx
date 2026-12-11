@@ -113,7 +113,7 @@ export function AdvancedAnalysisCard({
                 </>
               ) : (
                 <div className="h-[180px] flex items-center justify-center text-sm text-muted-foreground">
-                  Kategori seçin
+                  Kategori seç
                 </div>
               )}
             </div>

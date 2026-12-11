@@ -112,7 +112,7 @@ export function TransferSourceSelect({ draft, edit, accountId, onEdit, onOpenCha
         />
       ) : (
         <div className="flex flex-col gap-2">
-          <AppSelect value={src?.workspaceId ?? ''} placeholder="Çalışma alanı seçin..." error={!src?.workspaceId} onOpenChange={onOpenChange}
+          <AppSelect value={src?.workspaceId ?? ''} placeholder="Çalışma alanı seç..." error={!src?.workspaceId} onOpenChange={onOpenChange}
             onChange={v => onEdit({ fromWs: { workspaceId: v } })}
             options={otherWs.map(w => ({ value: w.id, label: w.name }))} />
           {src?.workspaceId && (wsAccounts.length === 0
@@ -191,12 +191,12 @@ export function TransferTargetFields({ draft, edit, accountId, outgoing, onEdit,
 
       {mode === 'account' && (
         <AppSelect value={toAccount} onChange={v => onEdit({ toAccountId: v || undefined })}
-          options={ownAccounts} placeholder="Seçin..." error={!toAccount} onOpenChange={onOpenChange} />
+          options={ownAccounts} placeholder="Seç..." error={!toAccount} onOpenChange={onOpenChange} />
       )}
 
       {mode === 'debt' && (ownDebts.length === 0
-        ? <Empty>Aktif borcunuz bulunmuyor</Empty>
-        : <AppSelect value={edit?.debtId ?? ''} options={ownDebts} placeholder="Borç seçin..." error={!edit?.debtId} onOpenChange={onOpenChange}
+        ? <Empty>Aktif borcun bulunmuyor</Empty>
+        : <AppSelect value={edit?.debtId ?? ''} options={ownDebts} placeholder="Borç seç..." error={!edit?.debtId} onOpenChange={onOpenChange}
             onChange={v => {
               const name = debts.find(d => d.id === v)?.name
               onEdit({ debtId: v || undefined, ...(name ? describe(name) : {}) })
@@ -205,7 +205,7 @@ export function TransferTargetFields({ draft, edit, accountId, outgoing, onEdit,
 
       {mode === 'workspace' && (
         <div className="flex flex-col gap-2">
-          <AppSelect value={ws?.workspaceId ?? ''} placeholder="Çalışma alanı seçin..." error={!ws?.workspaceId} onOpenChange={onOpenChange}
+          <AppSelect value={ws?.workspaceId ?? ''} placeholder="Çalışma alanı seç..." error={!ws?.workspaceId} onOpenChange={onOpenChange}
             onChange={v => onEdit({ crossWs: { workspaceId: v, payDebt: ws?.payDebt } })}
             options={otherWs.map(w => ({ value: w.id, label: w.name }))} />
           {ws?.workspaceId && (
@@ -217,7 +217,7 @@ export function TransferTargetFields({ draft, edit, accountId, outgoing, onEdit,
           )}
           {ws?.workspaceId && ws.payDebt && (wsDebts.length === 0
             ? <Empty>Bu alanda aktif borç bulunmuyor</Empty>
-            : <AppSelect value={ws.debtId ?? ''} placeholder="Borç seçin..." error={!ws.debtId} onOpenChange={onOpenChange}
+            : <AppSelect value={ws.debtId ?? ''} placeholder="Borç seç..." error={!ws.debtId} onOpenChange={onOpenChange}
                 options={wsDebts.map(d => ({ value: d.id, label: d.name }))}
                 onChange={v => {
                   const debt = wsDebts.find(d => d.id === v)
@@ -230,7 +230,7 @@ export function TransferTargetFields({ draft, edit, accountId, outgoing, onEdit,
           {ws?.workspaceId && (wsAccounts.length === 0
             ? <Empty>Bu alanda TL hesap bulunamadı</Empty>
             : <AppSelect value={ws.accountId ?? ''} error={!ws.accountId} onOpenChange={onOpenChange}
-                placeholder={ws.payDebt ? 'Ödemenin geçeceği hesap...' : 'Hedef hesap seçin...'}
+                placeholder={ws.payDebt ? 'Ödemenin geçeceği hesap...' : 'Hedef hesap seç...'}
                 onChange={v => setWs({ accountId: v || undefined })}
                 options={wsAccounts.map(a => ({ value: a.id, label: a.name }))} />
           )}

@@ -125,7 +125,7 @@ function AppLockRow() {
           </div>
           <div className="text-xs text-muted-foreground mt-0.5">
             Açılışta ve uygulamaya geri dönüldüğünde PIN istenir. Bu cihaza özeldir ve çıkış yapınca silinir;
-            PIN&apos;i unutursanız çıkış yapıp şifrenizle girin.
+            PIN&apos;i unutursan çıkış yapıp şifrenle gir.
           </div>
         </div>
         {mode === 'idle' && (

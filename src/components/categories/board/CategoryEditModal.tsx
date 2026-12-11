@@ -141,7 +141,7 @@ export function CategoryEditModal({ scope, category, parentId, onClose }: Props)
     // kategoriyi daha derine taşımak torunları 3. seviyeye iterdi.
     const newLevel = newParentId ? levelOf(newParentId) + 1 : 0
     if (category && newLevel + subtreeHeight(category.id) > 2) {
-      setError('Bu kategorinin alt kategorileri var; daha derine taşınırsa 3. seviye oluşur. Daha üst bir kategori seçin.')
+      setError('Bu kategorinin alt kategorileri var; daha derine taşınırsa 3. seviye oluşur. Daha üst bir kategori seç.')
       return
     }
     if (!category && newLevel > 2) {
@@ -205,8 +205,8 @@ export function CategoryEditModal({ scope, category, parentId, onClose }: Props)
           />
           <p className="text-xs text-muted-foreground">
             {autoPicked
-              ? 'Simge ve renk kategori adına göre otomatik seçildi; beğenmezseniz soldaki kareye dokunup değiştirebilirsiniz.'
-              : 'Simge ve rengi seçin; kategori her yerde (listeler, grafikler, işlem satırları) bu renkle görünür.'}
+              ? 'Simge ve renk kategori adına göre otomatik seçildi; beğenmezsen soldaki kareye dokunup değiştirebilirsin.'
+              : 'Simge ve rengi seç; kategori her yerde (listeler, grafikler, işlem satırları) bu renkle görünür.'}
           </p>
         </div>
 
@@ -253,7 +253,7 @@ export function CategoryEditModal({ scope, category, parentId, onClose }: Props)
           value={keywords}
           onChange={e => setKeywords(e.target.value)}
           placeholder={activeScope === 'income' ? 'Örn. maaş, prim' : 'Örn. migros, a101, şok'}
-          hint="Virgülle ayırın. İşlem açıklaması bunlardan birini içerirse bu kategori kendiliğinden seçilir (içe aktarmada da)."
+          hint="Virgülle ayır. İşlem açıklaması bunlardan birini içerirse bu kategori kendiliğinden seçilir (içe aktarmada da)."
         />
 
         <div className="flex items-center justify-end gap-2 pt-1">

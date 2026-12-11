@@ -167,10 +167,10 @@ export function withDiffHint(st: ParsedStatement): ParsedStatement {
 export function parseScreenshots(pages: OcrPage[]): ParsedStatement {
   const kuveyt = pages.map(p => parseKuveytScreenshot(p))
   if (pages.length === 1 && kuveyt[0]) return kuveyt[0]
-  if (kuveyt.some(Boolean)) throw new Error('Kuveyt Türk "Dönem İçi Harcamalar" ekranını tek ekran görüntüsü olarak yükleyin.')
+  if (kuveyt.some(Boolean)) throw new Error('Kuveyt Türk "Dönem İçi Harcamalar" ekranını tek ekran görüntüsü olarak yükle.')
   const burgan = parseBurganScreenshots(pages)
   if (burgan) return burgan
-  throw new Error('Bu ekran görüntüsünün biçimi henüz tanınmıyor. Şimdilik Kuveyt Türk "Dönem İçi Harcamalar" ve Burgan (ON) "Kart Hareketleri → Dönem İçi" ekranları destekleniyor; diğer bankalar için PDF ekstre yükleyin.')
+  throw new Error('Bu ekran görüntüsünün biçimi henüz tanınmıyor. Şimdilik Kuveyt Türk "Dönem İçi Harcamalar" ve Burgan (ON) "Kart Hareketleri → Dönem İçi" ekranları destekleniyor; diğer bankalar için PDF ekstre yükle.')
 }
 
 export const parseScreenshot = (page: OcrPage): ParsedStatement => parseScreenshots([page])

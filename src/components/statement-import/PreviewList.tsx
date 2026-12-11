@@ -28,7 +28,7 @@ import { RefundLinkPicker, refundLinkable, refundLinkSelection } from './RefundL
 export const STATUS_META: Record<'error' | RowStatus, { label: string; dot: string; hint: string }> = {
   error:  { label: 'Sorun',          dot: 'bg-destructive',       hint: 'Bunlar çözülmeden kayıt yapılmaz.' },
   review: { label: 'Kontrol et',     dot: 'bg-orange-600',        hint: 'Önerilen kararlar uygulandı; yanlış olanı değiştir' },
-  new:    { label: 'Girilecek',      dot: 'bg-green-600',         hint: 'Geçmiş kayıtlarınızdan öğrenilen alıcı ve kategoriyle' },
+  new:    { label: 'Girilecek',      dot: 'bg-green-600',         hint: 'Geçmiş kayıtlarından öğrenilen alıcı ve kategoriyle' },
   exists: { label: 'Zaten sistemde', dot: 'bg-muted-foreground/60', hint: 'Tekrar girilmeyecek' },
   info:   { label: 'Kayda girmez',   dot: 'bg-sky-500',           hint: 'Bonus, hesap içi aktarım ve takip dışı hareketler' },
 }
@@ -239,7 +239,7 @@ export function PreviewList(props: ListProps) {
       // turuncu "Seçin" eksik iş varmış gibi gösteriyordu.
       const si = selectedOption(r, choices)
       if (si !== null && !r.options[si]?.actions.some(a => a.type === 'create')) return null
-      return r.status === 'review' || r.status === 'new' ? <span className="text-orange-600">Seçin</span> : null
+      return r.status === 'review' || r.status === 'new' ? <span className="text-orange-600">Seç</span> : null
     }
     const guess = r.categoryGuess && !edit?.categoryId
     return (
@@ -355,7 +355,7 @@ export function PreviewList(props: ListProps) {
           {selecting && <SelectBox checked={picked} />}{formatDate(r.date, 'd MMM')}
         </div>
         <div className="min-w-0">
-          <div className={cn('text-sm truncate group-hover:underline underline-offset-2', quiet ? 'text-foreground/80' : 'font-medium')} title={`${r.raw} — ayrıntı için tıklayın`}>
+          <div className={cn('text-sm truncate group-hover:underline underline-offset-2', quiet ? 'text-foreground/80' : 'font-medium')} title={`${r.raw} — ayrıntı için tıkla`}>
             {title}{r.lines.length > 1 && <span className="text-muted-foreground font-normal"> · {r.lines.length} satır</span>}
           </div>
           {source && (
@@ -392,7 +392,7 @@ export function PreviewList(props: ListProps) {
         )}
         {problemByKey.has(r.key) && (
           <div className="col-start-2 col-span-2 md:col-span-6 mt-1 flex items-center gap-1.5 text-xs font-medium text-destructive">
-            <IconAlertTriangle className="size-3.5 flex-shrink-0" />{problemByKey.get(r.key)} — düzeltmek için tıklayın
+            <IconAlertTriangle className="size-3.5 flex-shrink-0" />{problemByKey.get(r.key)} — düzeltmek için tıkla
           </div>
         )}
       </div>

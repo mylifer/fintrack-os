@@ -149,7 +149,7 @@ export function SyncStatusBanner() {
       </div>
       <div className="text-muted-foreground">
         {isError
-          ? 'Bu kayıtlar şimdilik yalnızca bu tarayıcıda duruyor; sorun giderilmeden çıkış yapmayın.'
+          ? 'Bu kayıtlar şimdilik yalnızca bu tarayıcıda duruyor; sorun giderilmeden çıkış yapma.'
           : 'Bağlantı gelince otomatik gönderilecek.'}
       </div>
       {/* Hata metnini BEKLEME (sarı) durumunda da göster: bir kayıt sessizce

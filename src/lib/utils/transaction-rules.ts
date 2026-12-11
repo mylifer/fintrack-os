@@ -195,11 +195,11 @@ export type RuleDraft = Pick<TransactionRule, 'pattern' | 'matchKind'> &
 /** Kaydetmeden önce hatalar (alan → mesaj). Boş nesne = geçerli. */
 export function validateRule(d: RuleDraft): Partial<Record<'pattern' | 'amount' | 'actions', string>> {
   const errors: Partial<Record<'pattern' | 'amount' | 'actions', string>> = {}
-  if (!foldText(d.pattern ?? '')) errors.pattern = 'Aranacak metni yazın'
+  if (!foldText(d.pattern ?? '')) errors.pattern = 'Aranacak metni yaz'
   const bad = (n: number | null | undefined) => n != null && (!Number.isFinite(n) || n < 0)
   if (bad(d.minAmount) || bad(d.maxAmount)) errors.amount = 'Tutar sıfır ya da pozitif olmalı'
   else if (d.minAmount != null && d.maxAmount != null && d.minAmount > d.maxAmount) errors.amount = 'En az tutar en çok tutardan büyük olamaz'
-  if (!d.categoryId && !d.recipientId && !(d.tags ?? []).some(t => t.trim())) errors.actions = 'Kategori, etiket ya da alıcıdan en az birini seçin'
+  if (!d.categoryId && !d.recipientId && !(d.tags ?? []).some(t => t.trim())) errors.actions = 'Kategori, etiket ya da alıcıdan en az birini seç'
   return errors
 }
 
