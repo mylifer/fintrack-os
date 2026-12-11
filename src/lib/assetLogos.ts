@@ -15,6 +15,7 @@
 /** Türkçe harfleri sadeleştirip küçük harfe çevirir (eşleştirme için). */
 export function foldTr(s: string): string {
   return s
+    .normalize('NFC')
     .replace(/İ/g, 'i').replace(/I/g, 'ı')
     .toLowerCase()
     .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
@@ -63,6 +64,14 @@ export const FUND_MANAGERS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\ballianz\b/, 'allianz.com.tr'],
 ]
 
+/** Fon adı gelmediğinde (TEFAS yanıt vermedi ya da ad beklenen biçimde değil)
+ *  koddan bilinen portföy şirketi. Kullanıcının fonları: TP2 ve THF Tera
+ *  Portföy'ün (kullanıcı, 11 Ara 2026). */
+export const FUND_CODE_DOMAINS: Readonly<Record<string, string>> = {
+  TP2: 'teraportfoy.com',
+  THF: 'teraportfoy.com',
+}
+
 /** BIST hisseleri: yalnız logosu doğrulanmış şirketler. */
 export const STOCK_DOMAINS: Readonly<Record<string, string>> = {
   THYAO: 'turkishairlines.com', PGSUS: 'flypgs.com', ASELS: 'aselsan.com',
@@ -104,7 +113,7 @@ export function assetLogoDomain(asset: string, name?: string | null): string | n
   if (i < 0) return null
   const prefix = asset.slice(0, i)
   const code = asset.slice(i + 1).toUpperCase()
-  if (prefix === 'TEFAS') return fundManagerDomain(name)
+  if (prefix === 'TEFAS') return fundManagerDomain(name) ?? FUND_CODE_DOMAINS[code] ?? null
   if (prefix === 'BIST') return STOCK_DOMAINS[code] ?? null
   if (prefix === 'CRYPTO') {
     const base = code.replace(/[-/]?(USDT|USD|TRY)$/, '') || code

@@ -19,6 +19,12 @@ const LOCAL_LOGOS: Readonly<Record<string, string>> = {
   'teraportfoy.com': '/fund-logos/teraportfoy.svg',
 }
 
+/** Alan adının uygulamayla gelen logosu (ağ isteği yok; "çevrimiçi logolar"
+ *  kapalıyken de gösterilebilir). */
+export function localLogoUrl(domain: string): string | null {
+  return LOCAL_LOGOS[domain.toLowerCase()] ?? null
+}
+
 export function faviconUrl(domain: string): string {
   const d = domain.toLowerCase()
   return LOCAL_LOGOS[d] ?? `/api/favicon?domain=${encodeURIComponent(d)}`

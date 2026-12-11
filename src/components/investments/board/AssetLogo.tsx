@@ -3,7 +3,7 @@
 import { useId, useState } from 'react'
 import { LogoTile } from '@/components/ui/LogoTile'
 import { assetLogoDomain, CURRENCY_FLAGS } from '@/lib/assetLogos'
-import { faviconUrl } from '@/lib/favicon'
+import { faviconUrl, localLogoUrl } from '@/lib/favicon'
 import { isTefasAsset, tefasCode } from '@/lib/tefas'
 import { isMarketAsset, marketSymbol } from '@/lib/market'
 import { usePrivacyStore } from '@/store/privacy.store'
@@ -15,7 +15,8 @@ import type { InvestmentAsset, TefasFundPrice } from '@/types'
  * - Fon / hisse / kripto: portföy şirketinin, şirketin ya da coinin logosu
  *   (favicon servisi, bkz. lib/assetLogos.ts). Logo yoksa, yüklenemezse ya da
  *   gizlilik ayarında çevrimiçi logolar kapalıysa sınıf rengiyle boyanmış
- *   kısaltma gösterilir. Kapalıyken hiç istek yapılmaz.
+ *   kısaltma gösterilir. Kapalıyken hiç istek yapılmaz; uygulamayla gelen
+ *   logolar (lib/favicon.ts LOCAL_LOGOS) yine gösterilir.
  * - Döviz: bayrak (yerel emoji).
  * - Altın: uygulamanın kendi çizimi (altın külçe); ağ isteği yok.
  * ------------------------------------------------------------------------- */
@@ -70,7 +71,9 @@ export function AssetLogo({
     ? fundPrices?.[tefasCode(asset)]?.name
     : fundPrices?.[asset]?.name)
   const domain = assetLogoDomain(asset, fundName)
-  const useLogo = onlineLogos && !!domain && !failedDomains.has(domain)
+  // Uygulamayla gelen logo (ör. Tera Portföy) dışarıya istek yapmaz: "çevrimiçi
+  // logolar" kapalıyken de gösterilir
+  const useLogo = !!domain && !failedDomains.has(domain) && (onlineLogos || !!localLogoUrl(domain))
   const letters = monogram(asset)
 
   const fallback = (

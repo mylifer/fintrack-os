@@ -18,7 +18,6 @@ import { TransactionList } from '@/components/transactions/TransactionList'
 import { useSettingsStore } from '@/store/settings.store'
 import { recentTransactions } from '@/lib/utils/recent'
 import { RecentFutureToggle } from './RecentFutureToggle'
-import { useBankDiffs } from '@/components/statement-import/useBankDiffs'
 import type { Account, Transaction } from '@/types'
 import { useToday } from '@/lib/hooks/useToday'
 
@@ -30,8 +29,8 @@ import { useToday } from '@/lib/hooks/useToday'
      1. Kaydırılabilir kart şeridi: önce Toplam (net varlık), sonra her hesap
      2. Bu ayın Gelir / Gider / Kalan bütçe özeti
      3. Son eklenen işlemler
-     4. "Dikkat": aşılan bütçeler, yaklaşan ödemeler, onay bekleyenler,
-        son ekstresiyle tutmayan hesaplar
+     4. "Dikkat": aşılan bütçeler, yaklaşan ödemeler, onay bekleyenler
+        (ekstreyle fark uyarısı kullanıcı isteğiyle kaldırıldı, 11 Ara 2026)
    Sayılar masaüstüyle aynı kaynaktan gelir (net varlık sayfadan verilir). */
 
 const ACCOUNT_TYPE: Record<string, string> = {
@@ -222,7 +221,6 @@ function Alerts({ budgets }: { budgets: ReturnType<ReturnType<typeof useBudgetSt
   const plans        = usePaymentsStore(s => s.plans)
   const occurrences  = usePaymentsStore(s => s.occurrences)
   const dueCount     = useRecurringStore(s => s.getDue(today()).length)
-  const bankDiffs    = useBankDiffs()
 
   const payments = useMemo(() => {
     const todayStr = today()
@@ -279,17 +277,6 @@ function Alerts({ budgets }: { budgets: ReturnType<ReturnType<typeof useBudgetSt
       title: `${dueCount} tekrarlayan işlem onay bekliyor`,
       sub: 'Onaylayınca işlem olarak eklenir',
       href: '/recurring',
-      order: 2,
-    })
-  }
-  for (const d of bankDiffs) {
-    alerts.push({
-      key: `d:${d.account.id}`,
-      pill: 'Fark',
-      tone: 'warn',
-      title: `${d.account.name} bankayla tutmuyor`,
-      sub: `fark ${formatCurrency(d.amount, 'TRY')} · ${formatDateShort(d.date)} ${d.kind === 'card' ? 'ekstresi' : 'dökümü'}`,
-      href: `/accounts/${d.account.id}?fark=1`,
       order: 2,
     })
   }
