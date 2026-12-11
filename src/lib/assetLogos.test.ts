@@ -22,6 +22,8 @@ describe('assetLogos', () => {
     expect(assetLogoDomain('TEFAS:TP2', null)).toBe('teraportfoy.com')
     expect(assetLogoDomain('TEFAS:THF')).toBe('teraportfoy.com')
     expect(assetLogoDomain('TEFAS:ZZZ')).toBeNull()
+    // Kodu bilinen fon eski adla (Tacirler) gelse de Tera logosu
+    expect(assetLogoDomain('TEFAS:TP2', 'TACİRLER PORTFÖY PARA PİYASASI FONU')).toBe('teraportfoy.com')
     expect(assetLogoDomain('TEFAS:XYZ', 'TERA PORTFO\u0308Y HİSSE FONU')).toBe('teraportfoy.com')
     expect(assetLogoDomain('BIST:THYAO')).toBe('turkishairlines.com')
     expect(assetLogoDomain('BIST:XXXXX')).toBeNull()
