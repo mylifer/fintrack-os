@@ -114,34 +114,33 @@ struct InvestmentsView: View {
                 if sort == .value {
                     ForEach(groups, id: \.kind) { g in
                         Section {
+                            // Birden çok türde ilk satır tüm grubun sayfasını açar (kullanıcı seçimi A;
+                            // başlıktaki bağlantı fark edilmiyordu)
+                            if g.items.count > 1 {
+                                NavigationLink(value: InvestmentGroupRoute(kind: g.kind)) { GroupTotalRow(kind: g.kind, items: g.items) }
+                                    .id("group-\(g.kind.rawValue)")
+                            }
                             ForEach(g.items, id: \.asset) { h in
                                 NavigationLink(value: InvestmentAssetRoute(asset: h.asset)) { HoldingRow(h: h, weight: weight(h)) }
                             }
                         } header: {
-                            // Grup başlığı: birden çok türde tüm grubun sayfasını açar (kullanıcı seçimi A)
-                            if g.items.count > 1 {
-                                NavigationLink(value: InvestmentGroupRoute(kind: g.kind)) {
-                                    HStack(spacing: 4) {
-                                        Text(g.kind.label)
-                                        Spacer()
-                                        RollingText(value: g.value, format: { Fmt.currency($0) }).monospacedDigit()
-                                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                                            .foregroundStyle(.tertiary)
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityHint("Tüm \(g.kind.label.lowercased(with: Locale(identifier: "tr_TR"))) grafiğini açar")
-                            } else {
-                                HStack {
-                                    Text(g.kind.label)
-                                    Spacer()
-                                    RollingText(value: g.value, format: { Fmt.currency($0) }).monospacedDigit()
-                                }
+                            HStack {
+                                Text(g.kind.label)
+                                Spacer()
+                                RollingText(value: g.value, format: { Fmt.currency($0) }).monospacedDigit()
                             }
                         }
                     }
                 } else if !model.holdings.isEmpty {
+                    // Değer dışı sıralamada gruplar ayrı bölümde (tüm altın vb. her zaman bulunsun)
+                    let multi = groups.filter { $0.items.count > 1 }
+                    if !multi.isEmpty {
+                        Section("Gruplar") {
+                            ForEach(multi, id: \.kind) { g in
+                                NavigationLink(value: InvestmentGroupRoute(kind: g.kind)) { GroupTotalRow(kind: g.kind, items: g.items) }
+                            }
+                        }
+                    }
                     Section("Varlıklar · \(sort.label)") {
                         ForEach(sorted(model.holdings), id: \.asset) { h in
                             NavigationLink(value: InvestmentAssetRoute(asset: h.asset)) { HoldingRow(h: h, weight: weight(h)) }
@@ -189,6 +188,11 @@ struct InvestmentsView: View {
             if let i = args.firstIndex(of: "-investscroll"), i + 1 < args.count {
                 let target = args[i + 1]
                 Task { try? await Task.sleep(for: .seconds(3)); proxy.scrollTo(target, anchor: .top) }
+            }
+            // `-investasset GOLD_QUARTER`: ekran görüntüsü için varlık detayını aç
+            if let i = args.firstIndex(of: "-investasset"), i + 1 < args.count, router.depth == 0 {
+                let a = args[i + 1]
+                Task { try? await Task.sleep(for: .seconds(2)); router.push(InvestmentAssetRoute(asset: a)) }
             }
             // `-investgroup gold`: ekran görüntüsü için grup sayfasını aç
             if let i = args.firstIndex(of: "-investgroup"), i + 1 < args.count, router.depth == 0,
@@ -578,6 +582,44 @@ func fundTitleCase(_ s: String) -> String {
     }
 }
 
+/// Grubun toplam satırı ("Tüm altın · 2 tür"): grup sayfasını açar
+struct GroupTotalRow: View {
+    let kind: AssetKind
+    let items: [Holding]
+
+    var body: some View {
+        let priced = items.filter(\.hasPrice)
+        let value = Money.sum(priced) { $0.currentValue }
+        let cost = Money.sum(priced) { $0.totalCost }
+        let pnl = Money.sub(value, cost)
+        let grams = InvestmentGroup.goldGrams(items)
+        HStack(spacing: 12) {
+            Image(systemName: "chart.bar.xaxis.ascending")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(kind.color)
+                .frame(width: 36, height: 36)
+                .background(kind.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Tüm \(kind.label.lowercased(with: Locale(identifier: "tr_TR")))").font(.body.weight(.semibold))
+                Text(["\(items.count) tür",
+                      grams.map { "\($0.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "tr_TR")))) gr" }]
+                        .compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(Fmt.currency(value)).font(.body.monospacedDigit().weight(.semibold))
+                if cost > 0 {
+                    Text("\(Fmt.signed(pnl)) \(percent(pnl, of: cost))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(pnl >= 0 ? Theme.income : Theme.expense)
+                }
+            }
+        }
+    }
+}
+
 struct HoldingRow: View {
     @Environment(AppModel.self) private var model
     let h: Holding
@@ -663,6 +705,8 @@ struct InvestmentDetailView: View {
                 }
                 .padding(.vertical, 4)
             }
+            // Geçmiş grafiği (net varlık grafiği gibi); kapanan pozisyonda fiyatla açılır
+            Section { InvestmentHistoryCard(assets: [asset], allowPrice: true, startInPrice: holding == nil) }
             if let h = holding {
                 Section {
                     row("Miktar", "\(formatQuantity(h.quantity)) \(Asset.unit(asset))")
