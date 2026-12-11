@@ -102,7 +102,11 @@ struct LogoTile<Fallback: View>: View {
         }
         .frame(width: size, height: size)
         .animation(.easeOut(duration: 0.2), value: image != nil)
-        .task(id: online ? domain : nil) {
+        .task(id: "\(online)|\(domain ?? "")") {
+            // Uygulamayla gelen logo: ağ isteği yok, gizlilik ayarından bağımsız
+            if let domain, let name = AssetLogos.localAssets[domain], let local = UIImage(named: name) {
+                image = local; return
+            }
             guard online, let domain else { image = nil; return }
             if let c = LogoCache.shared.cached(domain) { image = c; return }
             image = await LogoCache.shared.load(domain)
