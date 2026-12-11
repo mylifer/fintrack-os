@@ -84,7 +84,7 @@ struct InvestmentGroupView: View {
             }
             if let grams = InvestmentGroup.goldGrams(holdings), grams > 0 {
                 HStack(spacing: 16) {
-                    stat("Gram karşılığı", "\(formatQuantity(grams)) gr")
+                    stat("Gram karşılığı", "\(grams.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "tr_TR")))) gr")
                     if cost > 0 { stat("Ort. maliyet", "\(Fmt.currency(cost / grams)) / gr") }
                 }
                 .padding(.top, 4)
