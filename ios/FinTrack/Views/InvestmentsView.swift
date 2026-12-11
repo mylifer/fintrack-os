@@ -189,6 +189,11 @@ struct InvestmentsView: View {
                 let target = args[i + 1]
                 Task { try? await Task.sleep(for: .seconds(3)); proxy.scrollTo(target, anchor: .top) }
             }
+            // `-investasset GOLD_QUARTER`: ekran görüntüsü için varlık detayını aç
+            if let i = args.firstIndex(of: "-investasset"), i + 1 < args.count, router.depth == 0 {
+                let a = args[i + 1]
+                Task { try? await Task.sleep(for: .seconds(2)); router.push(InvestmentAssetRoute(asset: a)) }
+            }
             // `-investgroup gold`: ekran görüntüsü için grup sayfasını aç
             if let i = args.firstIndex(of: "-investgroup"), i + 1 < args.count, router.depth == 0,
                let k = AssetKind(rawValue: args[i + 1]) {
@@ -700,6 +705,8 @@ struct InvestmentDetailView: View {
                 }
                 .padding(.vertical, 4)
             }
+            // Geçmiş grafiği (net varlık grafiği gibi); kapanan pozisyonda fiyatla açılır
+            Section { InvestmentHistoryCard(assets: [asset], allowPrice: true, startInPrice: holding == nil) }
             if let h = holding {
                 Section {
                     row("Miktar", "\(formatQuantity(h.quantity)) \(Asset.unit(asset))")

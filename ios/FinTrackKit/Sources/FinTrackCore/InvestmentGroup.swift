@@ -25,6 +25,11 @@ public enum InvestmentGroup {
         Array(Set(txs.filter { $0.isLive && Asset.kind($0.asset) == kind }.map(\.asset))).sorted()
     }
 
+    /// Varlıkların ilk işleminin günü
+    public static func firstDay(_ txs: [InvestmentTransaction], assets: Set<String>) -> String? {
+        txs.filter { $0.isLive && assets.contains($0.asset) }.map { String($0.date.prefix(10)) }.min()
+    }
+
     /// Gruptaki ilk işlemin günü
     public static func firstDay(_ txs: [InvestmentTransaction], kind: AssetKind) -> String? {
         txs.filter { $0.isLive && Asset.kind($0.asset) == kind }.map { String($0.date.prefix(10)) }.min()
@@ -34,7 +39,13 @@ public enum InvestmentGroup {
     /// - Parameter priceAt: (varlık, gün) → birim fiyat (TL)
     public static func timeline(_ txs: [InvestmentTransaction], kind: AssetKind, dates: [String],
                                 priceAt: (String, String) -> Double) -> [Point] {
-        let sorted = txs.filter { $0.isLive && Asset.kind($0.asset) == kind }
+        timeline(txs, assets: Set(assets(txs, kind: kind)), dates: dates, priceAt: priceAt)
+    }
+
+    /// Verilen varlıkların (tek varlık ya da grup) değer ve maliyet serisi.
+    public static func timeline(_ txs: [InvestmentTransaction], assets: Set<String>, dates: [String],
+                                priceAt: (String, String) -> Double) -> [Point] {
+        let sorted = txs.filter { $0.isLive && assets.contains($0.asset) }
             .sorted { $0.date != $1.date ? $0.date < $1.date : $0.createdAt < $1.createdAt }
         var pos: [String: (qty: Double, cost: Double)] = [:]
         var i = 0
