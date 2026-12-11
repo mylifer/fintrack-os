@@ -7,6 +7,7 @@ import FinTrackData
 /// pozisyonlar ve işlem geçmişi. Alım/satım buradan da yapılır.
 struct InvestmentsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
     @State private var trade: TradeRoute?
     @State private var period = DatePeriod(.all)
     @AppStorage("fintrack.investSort") private var sortRaw = HoldingSort.value.rawValue
@@ -117,10 +118,26 @@ struct InvestmentsView: View {
                                 NavigationLink(value: InvestmentAssetRoute(asset: h.asset)) { HoldingRow(h: h, weight: weight(h)) }
                             }
                         } header: {
-                            HStack {
-                                Text(g.kind.label)
-                                Spacer()
-                                RollingText(value: g.value, format: { Fmt.currency($0) }).monospacedDigit()
+                            // Grup başlığı: birden çok türde tüm grubun sayfasını açar (kullanıcı seçimi A)
+                            if g.items.count > 1 {
+                                NavigationLink(value: InvestmentGroupRoute(kind: g.kind)) {
+                                    HStack(spacing: 4) {
+                                        Text(g.kind.label)
+                                        Spacer()
+                                        RollingText(value: g.value, format: { Fmt.currency($0) }).monospacedDigit()
+                                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityHint("Tüm \(g.kind.label.lowercased(with: Locale(identifier: "tr_TR"))) grafiğini açar")
+                            } else {
+                                HStack {
+                                    Text(g.kind.label)
+                                    Spacer()
+                                    RollingText(value: g.value, format: { Fmt.currency($0) }).monospacedDigit()
+                                }
                             }
                         }
                     }
@@ -172,6 +189,11 @@ struct InvestmentsView: View {
             if let i = args.firstIndex(of: "-investscroll"), i + 1 < args.count {
                 let target = args[i + 1]
                 Task { try? await Task.sleep(for: .seconds(3)); proxy.scrollTo(target, anchor: .top) }
+            }
+            // `-investgroup gold`: ekran görüntüsü için grup sayfasını aç
+            if let i = args.firstIndex(of: "-investgroup"), i + 1 < args.count, router.depth == 0,
+               let k = AssetKind(rawValue: args[i + 1]) {
+                Task { try? await Task.sleep(for: .seconds(2)); router.push(InvestmentGroupRoute(kind: k)) }
             }
             #endif
         }
