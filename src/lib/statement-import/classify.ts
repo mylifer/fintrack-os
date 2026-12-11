@@ -24,8 +24,13 @@ import { brandOf, MAYBE, merchantCore, nameScore, sameCore } from './merchant-ma
         içe aktarıldı" olur. Taksit grubunun kimliği alım ayı + işyeri + taksit
         sayısı + toplamdan türetilir: sonraki ayın ekstresindeki 2. taksit,
         bu ay oluşturulan grubun 2. satırını kimliğiyle bulur.
-     2. Elle girilmiş kayıtlar: aynı hesap, aynı tutar, ±4 gün. Daha uzakta aynı
-        tutarlı kayıt varsa "olası mükerrer" sorulur (tek çekim ±10, iade ±30 gün).
+     2. Tarih: tek çekim ve iade yalnız AYNI GÜNDEKİ aynı tutarlı kayıtla
+        kendiliğinden eşleşir. Tarihi farklı kayıt bu hesabın bir ekstresinden
+        girilmişse (importedTxIds) ayrı harcamadır, sorulmaz bile: bankanın
+        tarihini taşır. Elle girilmişse "olası mükerrer" sorulur (tek çekim ±10,
+        iade ±30 gün); seçilirse kaydın tarihi ekstredeki güne çekilir.
+        (Elle girilen tarih bankanınkinden 1–3 gün kayabiliyor; eskiden ±4 gün
+        kendiliğinden eşleşiyordu ve farklı bir harcama sessizce atlanabiliyordu.)
      3. Ters kontrol: dönem içinde sistemde olup ekstrede olmayan kayıtlar. */
 
 export type RowStatus = 'review' | 'new' | 'exists' | 'info'
@@ -202,6 +207,11 @@ export interface PlanInput {
   skipped?: ReadonlySet<string>
   /** Kullanıcının işlem kuralları (0025): öğrenilmiş öneriden ÖNCE uygulanır — bkz. user-rules.ts */
   rules?: readonly TransactionRule[]
+  /** BU hesabın daha önce yüklenmiş ekstrelerinden girilmiş kayıtlar (taslakların
+   *  createdTxIds'i). Bankanın tarihini taşırlar: yalnız aynı günde eşleşirler,
+   *  tarihi farklıysa ayrı işlemdir. Başka hesabın ekstresinden gelen kayıt
+   *  (karttan girilmiş transfer gibi) burada değildir: o hesabın tarihini taşır. */
+  importedTxIds?: ReadonlySet<string>
 }
 
 // ── Yardımcılar ──────────────────────────────────────────────────────────────
@@ -320,6 +330,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
   const live = input.transactions.filter(t => !t.deleted_at)
   const byId = new Map(live.map(t => [t.id, t]))
   const accTx = live.filter(t => t.accountId === acc || t.toAccountId === acc)
+  const imported = input.importedTxIds ?? new Set<string>()
   const peopleById = new Map(input.people.map(p => [p.id, p]))
   const catById = new Map(input.categories.map(c => [c.id, c]))
   const accName = new Map(input.accounts.map(a => [a.id, a.name]))
@@ -465,18 +476,19 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
         continue
       }
       if (l.kind === 'fee') {
-        if (t.type === 'expense' && minor(t.amount) === amt && dayDiff(t.date, d) <= (l.date ? 4 : 10)) cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) })
+        if (t.type === 'expense' && minor(t.amount) === amt && dayDiff(t.date, d) <= (imported.has(t.id) && l.date ? 0 : l.date ? 4 : 10)) cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) })
         continue
       }
       if (l.kind === 'refund') {
         const ok = (t.type === 'expense' && minor(t.amount) === amt) ||
           (t.type === 'income' && !t.workspaceTransferId && minor(t.amount) === -amt)
-        if (ok && dayDiff(t.date, d) <= 4) cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) })
+        if (ok && dayDiff(t.date, d) === 0) cands.push({ idx: l.index, txId: t.id, score: 0 })
         continue
       }
       // Tek çekim harcama
-      if (t.type === 'expense' && !t.isInstallment && minor(t.amount) === amt && dayDiff(t.date, d) <= 4 && !otherMerchant(t, l)) {
-        cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) })
+      // Yalnız aynı gün: tarihi farklıysa ya ayrı harcamadır ya da (elle girilmişse) sorulur
+      if (t.type === 'expense' && !t.isInstallment && minor(t.amount) === amt && dayDiff(t.date, d) === 0 && !otherMerchant(t, l)) {
+        cands.push({ idx: l.index, txId: t.id, score: 0 })
       } else if (st.provisional && l.kind === 'purchase' && t.type === 'expense' && t.isInstallment &&
         Math.abs(minor(t.amount) - amt) <= 5 && dayDiff(t.date, d) <= 4) {
         // Dönem içi listelerde taksit bilgisi olmayabilir (Odeabank, QNB): satır
@@ -1178,8 +1190,8 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       const amt = minor(l.amount!)
       const ld = dateOf(l)
       const dup = accTx
-        .filter(t => !used.has(t.id) && t.accountId === acc && dayDiff(t.date, ld) <= REFUND_DUP_DAYS &&
-          (t.approvalStatus === 'pending' || !t.merchant) &&
+        .filter(t => !used.has(t.id) && !imported.has(t.id) && t.accountId === acc && dayDiff(t.date, ld) <= REFUND_DUP_DAYS &&
+          (t.approvalStatus === 'pending' || !t.merchant || dayDiff(t.date, ld) <= 4) &&
           ((t.type === 'expense' && minor(t.amount) === amt) || (t.type === 'income' && !t.workspaceTransferId && minor(t.amount) === -amt)))
         .sort((a, b) => (Number(b.approvalStatus === 'pending') - Number(a.approvalStatus === 'pending')) || (dayDiff(a.date, ld) - dayDiff(b.date, ld)))[0]
       if (dup) {
@@ -1267,21 +1279,30 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     // Tek çekim harcama
     // İşyeri adı taşıyan kayıt başka bir ekstre satırına bağlanmıştır: işyeri
     // farklıysa (EMAAR AVM ≠ ERENKÖY EKMEK) aynı tutar tesadüftür, mükerrer sorulmaz
-    const near = accTx.find(t => !used.has(t.id) && t.accountId === acc && t.type === 'expense' && !t.isInstallment &&
-      minor(t.amount) === minor(l.amount!) && dayDiff(t.date, dateOf(l)) <= 10 && !otherMerchant(t, l))
+    // Bu hesabın ekstresinden girilmiş kayıt bankanın tarihini taşır: tarihi
+    // farklıysa ayrı harcamadır, sorulmaz. Yalnız elle girilmiş kayıt sorulur.
+    const ld = dateOf(l)
+    const near = accTx.filter(t => !used.has(t.id) && !imported.has(t.id) && t.accountId === acc && t.type === 'expense' && !t.isInstallment &&
+      minor(t.amount) === minor(l.amount!) && dayDiff(t.date, ld) <= 10 && !otherMerchant(t, l))
+      .sort((a, b) => dayDiff(a.date, ld) - dayDiff(b.date, ld))[0]
     const draft = draftFor(l, rule)
     if (near) {
       used.add(near.id)
+      // Onay/işyeri öğrenimi ve tarih düzeltmesi yalnız "Aynı kayıt" seçilirse
+      const fx = sideEffectsFor([near.id], l)[0]
+      const patch: Partial<Transaction> = { ...(fx?.type === 'patch' ? fx.patch : {}), date: ld }
       rows.push({
         ...base, ...rb, status: 'review', kind: 'possible-dup', title,
         match: { txIds: [near.id], text: describeTx(near) },
         issue: 'Olası mükerrer',
-        reason: `Sistemde ${dayDiff(near.date, dateOf(l))} gün arayla aynı tutarda bir kayıt var. Aynı harcama olabilir.`,
+        reason: `Sistemde ${dayDiff(near.date, ld)} gün farkla aynı tutarda, elle girilmiş bir kayıt var. Aynı harcamaysa kaydın tarihi ekstredeki gibi ${fmtDay(ld)} olarak düzeltilir (yeni kayıt girilmez); ayrı bir harcamaysa gir.`,
         options: [
-          { key: 'keep', label: 'Atla, zaten var', actions: [] },
-          { key: 'create', label: 'Yine de gir', actions: [{ type: 'create', draft }] },
+          { key: 'keep', label: `Aynı kayıt (tarihi ${fmtDay(ld)} olsun)`, actions: [{ type: 'patch', txId: near.id, patch }] },
+          { key: 'create', label: 'Ayrı harcama, gir', actions: [{ type: 'create', draft }] },
         ],
-        recommended: 0, defaultOption: null, sideEffects: sideEffectsFor([near.id], l),
+        // Elle girilen tarih bankanınkinden çoğu zaman 1–3 gün kayar; daha uzaksa
+        // büyük olasılıkla ayrı harcamadır (gerçek veride 8 gün arayla iki sipariş)
+        recommended: dayDiff(near.date, ld) <= 3 ? 0 : 1, defaultOption: null, sideEffects: [],
       })
       continue
     }

@@ -153,6 +153,28 @@ describe('buildAccountPlan', () => {
     expect(r.options[0].actions).toEqual([{ type: 'patch', txId: fee.id, patch: { date: '2026-10-18', merchant: 'Can Demir' } }])
   })
 
+  it('elle girilmiş kayıt 1 gün farklı: kendiliğinden eşleşmez, sorulur; öğrenilmiş biçimle yeni kayıt da girilmez', () => {
+    const old = tx({ type: 'expense', amount: 70000, date: '2026-09-06', description: 'Kira', recipientId: 'p-ali', categoryId: 'c-kira', merchant: 'Mehmet Ali Kaya' })
+    const kira = tx({ type: 'expense', amount: 70000, date: '2026-10-05', description: 'Kira', recipientId: 'p-ali', categoryId: 'c-kira' })
+    const r = row(plan([['2026-10-06', '13:58', 70000, 'Banka: 0010 SN: 63 Mehmet Ali Kaya Açk: Kira bedeli']], [old, kira]), 0)
+    expect(r).toMatchObject({ status: 'review', kind: 'possible-dup', recommended: 0, defaultOption: null })
+    expect(r.match!.txIds).toEqual([kira.id])
+    expect(r.options[0].actions).toEqual([{ type: 'patch', txId: kira.id, patch: { date: '2026-10-06', merchant: 'Mehmet Ali Kaya' } }])
+    // "Ayrı kayıt" seçeneği öğrenilmiş biçimi taşır
+    expect(r.options.slice(1).map(o => o.label)).toEqual(['Ayrı kayıt — Gider: Kira (Ali Kaya)'])
+  })
+
+  it('bu hesabın dökümünden girilmiş kayıt farklı günse ayrı işlemdir, sorulmaz; aynı günse eşleşir', () => {
+    const imp = tx({ type: 'expense', amount: 4500, date: '2026-10-17', description: 'Can Demir', merchant: 'Can Demir' })
+    const line: L = ['2026-10-18', '18:35', 4500, 'Banka: 0064 SN: 62 Can Demir Açk: 4500.00 TRY Gönd.']
+    const p = buildAccountPlan({ statement: statement([line]), account, accounts, transactions: [imp], people, categories, todayStr: '2026-11-03', importedTxIds: new Set([imp.id]) })
+    expect(row(p, 0).kind).not.toBe('possible-dup')
+    expect(row(p, 0).match).toBeUndefined()
+    const same = { ...imp, date: '2026-10-18' }
+    const p2 = buildAccountPlan({ statement: statement([line]), account, accounts, transactions: [same], people, categories, todayStr: '2026-11-03', importedTxIds: new Set([imp.id]) })
+    expect(row(p2, 0)).toMatchObject({ status: 'exists' })
+  })
+
   it('aynı dakikada iki eş satır ayrı kimlik alır; tekrar yüklemede ikisi de ayrı eşleşir', () => {
     const atm: L[] = [
       ['2026-10-21', '10:00', 100, 'ATM PARA ÇEKME-9900'],

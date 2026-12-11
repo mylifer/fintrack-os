@@ -226,6 +226,10 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
   const live = input.transactions.filter(t => !t.deleted_at)
   const byId = new Map(live.map(t => [t.id, t]))
   const inAccount = live.filter(t => t.accountId === A || t.toAccountId === A)
+  /** Bu hesabın dökümlerinden girilmiş kayıt bankanın tarihini taşır: yalnız aynı
+   *  günde eşleşir, tarihi farklıysa ayrı işlemdir (sorulmaz). */
+  const imported = input.importedTxIds ?? new Set<string>()
+  const dayOk = (t: Transaction, day: string) => !imported.has(t.id) || t.date === day
   const peopleById = new Map(input.people.map(p => [p.id, p]))
   const accountById = new Map(input.accounts.map(a => [a.id, a]))
   const firstDate = info.periodStart < (lines[0]?.date ?? info.periodStart) ? info.periodStart : lines[0].date!
@@ -252,14 +256,17 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
     if (byId.has(id) && !usedTx.has(id)) take([l.index], [id], 'imported')
   }
 
-  // 2) Birebir: önce en yakın tarihliler
+  // 2) Birebir: yalnız aynı gün. Tarihi farklı, elle girilmiş kayıt aşağıda
+  // "olası mükerrer" diye sorulur (seçilirse tarihi dökümdeki güne çekilir).
   const window = inAccount.filter(t => dayNum(t.date) >= dayNum(firstDate) - 5 && dayNum(t.date) <= dayNum(lastDate) + 5)
   const pairs: { l: StatementLine; t: Transaction; d: number }[] = []
   for (const l of matchable) {
     if (matchOf.has(l.index)) continue
     const it = infoOf.get(l.index)!
-    const maxD = it.type === 'interest' || it.type === 'tax' ? 1 : 3
+    // Aracı kurum: fiyat farkı ve valör yüzünden ±3 gün kalır (bu hesabın dökümünden girilen hariç)
+    const maxD = it.type === 'broker' ? 3 : 0
     for (const t of window) {
+      if (!dayOk(t, l.date!)) continue
       const d = dayDiff(t.date, l.date!)
       if (d > maxD) continue
       if (Math.abs(effectOn(t, A) - signed(l)) <= (it.type === 'broker' ? tolFor(l) : 0)) pairs.push({ l, t, d })
@@ -275,7 +282,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
   for (const t of window) {
     if (usedTx.has(t.id)) continue
     const e = effectOn(t, A)
-    const cands = matchable.filter(l => !matchOf.has(l.index) && Math.sign(signed(l)) === Math.sign(e) && dayDiff(l.date!, t.date) <= 3)
+    const cands = matchable.filter(l => !matchOf.has(l.index) && Math.sign(signed(l)) === Math.sign(e) && dayDiff(l.date!, t.date) <= 3 && dayOk(t, l.date!))
       .sort((a, b) => dayDiff(a.date!, t.date) - dayDiff(b.date!, t.date))
     const hit = subsetSum(cands, signed, e, 0, 4)
     if (hit) take(hit.map(l => l.index), [t.id], 'many-lines')
@@ -284,7 +291,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
   // 4) Bir satır ← birden çok kayıt (net toplam, ±2 gün)
   for (const l of matchable) {
     if (matchOf.has(l.index)) continue
-    const cands = window.filter(t => !usedTx.has(t.id) && dayDiff(t.date, l.date!) <= 2)
+    const cands = window.filter(t => !usedTx.has(t.id) && dayDiff(t.date, l.date!) <= 2 && dayOk(t, l.date!))
       .sort((a, b) => dayDiff(a.date, l.date!) - dayDiff(b.date, l.date!))
     // Önce kuruşu kuruşuna; aracı kurumda bulunamazsa küçük fiyat farkına izin verilir
     const hit = subsetSum(cands, t => effectOn(t, A), signed(l), 2, 5) ?? subsetSum(cands, t => effectOn(t, A), signed(l), tolFor(l), 5)
@@ -301,9 +308,31 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
   for (const [day, group] of brokerDays) {
     if (group.length < 2) continue
     const target = group.reduce((s, l) => s + signed(l), 0)
-    const cands = window.filter(t => !usedTx.has(t.id) && dayDiff(t.date, day) <= 2).sort((a, b) => dayDiff(a.date, day) - dayDiff(b.date, day))
+    const cands = window.filter(t => !usedTx.has(t.id) && dayDiff(t.date, day) <= 2 && dayOk(t, day)).sort((a, b) => dayDiff(a.date, day) - dayDiff(b.date, day))
     const hit = subsetSum(cands, t => effectOn(t, A), target, 2, 6) ?? subsetSum(cands, t => effectOn(t, A), target, Math.max(5, Math.round(Math.abs(target) * 0.001)), 6)
     if (hit) take(group.map(l => l.index), hit.map(t => t.id), 'many-many')
+  }
+
+  // 5) Tarihi 1–3 gün kaymış, elle girilmiş aynı tutarlı kayıt: kendiliğinden
+  // eşleşmez, sorulur (aşağıda satırın kendi seçeneklerine "Aynı kayıt" eklenir).
+  // Önceden ayrılır ki öğrenilmiş biçimle kendiliğinden yeni kayıt girilmesin.
+  const nearManual = new Map<number, Transaction>()
+  {
+    const pairs: { l: StatementLine; t: Transaction; d: number }[] = []
+    for (const l of matchable) {
+      if (matchOf.has(l.index) || infoOf.get(l.index)!.type === 'broker') continue
+      for (const t of window) {
+        if (usedTx.has(t.id) || imported.has(t.id) || effectOn(t, A) !== signed(l)) continue
+        const d = dayDiff(t.date, l.date!)
+        if (d >= 1 && d <= 3) pairs.push({ l, t, d })
+      }
+    }
+    pairs.sort((a, b) => a.d - b.d || a.l.index - b.l.index)
+    for (const p of pairs) {
+      if (nearManual.has(p.l.index) || usedTx.has(p.t.id)) continue
+      nearManual.set(p.l.index, p.t)
+      usedTx.add(p.t.id)
+    }
   }
 
   // ── Öğrenme: karşı taraf → geçmişteki kayıt biçimleri ──
@@ -571,7 +600,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
     const d = draft(l, {
       type, description: person?.name ?? it.label, recipientId: person?.id ?? null, categoryId: categoryId ?? null,
     }, it.label, person || !it.name ? {} : { newRecipient: it.label })
-    const dup = inAccount.filter(t => !usedTx.has(t.id) && effectOn(t, A) === signed(l) && dayDiff(t.date, l.date!) <= 15)
+    const dup = inAccount.filter(t => !usedTx.has(t.id) && !imported.has(t.id) && effectOn(t, A) === signed(l) && dayDiff(t.date, l.date!) <= 15)
       .sort((a, b) => dayDiff(a.date, l.date!) - dayDiff(b.date, l.date!))[0]
     if (dup) {
       usedTx.add(dup.id)
@@ -613,6 +642,29 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
 
   // Kullanıcı kuralları (öğrenilmiş öneriden önce — bkz. user-rules.ts),
   // sabit anahtar ve önceki "girme / kalsın" kararları
+  // Tarihi kaymış elle girilmiş kayıt: satırın önerisi yerine önce "aynı kayıt mı?" sorulur
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]
+    const t = r.lines.length === 1 ? nearManual.get(r.lines[0]) : undefined
+    if (!t || r.status === 'exists' || r.status === 'info' || r.kind === 'possible-dup') continue
+    const label = infoOf.get(r.lines[0])!.label
+    rows[i] = {
+      ...r, kind: 'possible-dup', status: 'review',
+      issue: `Sistemde ${dayDiff(t.date, r.date)} gün farkla aynı tutar var`,
+      match: { txIds: [t.id], text: describeTx(t) },
+      reason: 'Tarihi farklı ama tutarı aynı, elle girilmiş bir kayıt var. Aynı işlemse kaydın tarihi dökümdeki gibi düzeltilir (yeni kayıt girilmez, sonraki yüklemelerde doğrudan eşleşir); ayrı bir işlemse gir.',
+      options: [
+        { key: 'same', label: `Aynı kayıt (tarihi ${fmtDay(r.date)} olsun)`, actions: [{ type: 'patch', txId: t.id, patch: {
+          date: r.date,
+          ...(t.merchant ? {} : { merchant: label }),
+          ...(t.approvalStatus === 'pending' ? { approvalStatus: 'approved' as const } : {}),
+        } }] },
+        ...r.options.filter(o => o.key !== 'skip').map(o => ({ ...o, label: `Ayrı kayıt — ${o.label}` })),
+      ],
+      recommended: 0, defaultOption: null, sideEffects: [],
+    }
+  }
+
   const ruledRows = input.rules?.length
     ? applyUserRulesToRows(rows, { rules: input.rules, accountId: A, categories: input.categories, people: input.people })
     : rows

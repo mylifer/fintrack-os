@@ -175,10 +175,13 @@ export function StatementImport() {
     const acc = useAccountStore.getState().accounts.find(a => a.id === accId)
     if (!acc) return null
     const all = useTransactionStore.getState().transactions
+    // Bu hesabın ekstrelerinden girilmiş kayıtlar bankanın tarihini taşır: yalnız aynı günde eşleşir
+    const importedTxIds = new Set(useStatementDraftsStore.getState().drafts
+      .filter(d => d.accountId === accId).flatMap(d => d.createdTxIds ?? []))
     const build = (skipped: ReadonlySet<string>) => sortNewestFirst(withManualOptions((st.type === 'checking' ? buildAccountPlan : buildImportPlan)({
       statement: st, account: acc, accounts: useAccountStore.getState().accounts,
       transactions: base ? transactionsAsOf(all, base) : all, people: usePeopleStore.getState().people, categories: useCategoryStore.getState().categories,
-      todayStr: today(), skipped, rules: useRulesStore.getState().rules,
+      todayStr: today(), skipped, rules: useRulesStore.getState().rules, importedTxIds,
     })))
     const skipped = loadSkipped(accId)
     if (!base) return build(skipped)
