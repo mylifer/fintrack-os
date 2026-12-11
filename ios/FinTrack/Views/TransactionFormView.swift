@@ -51,7 +51,7 @@ struct TransactionFormView: View {
                 if readOnly {
                     Section {
                         Label(editing?.isWorkspaceTransferLeg == true
-                              ? "Çalışma alanları arası transfer: düzenlenemez. Silerseniz diğer alandaki bacak (ve varsa borç ödemesi) da silinir."
+                              ? "Çalışma alanları arası transfer: düzenlenemez. Silersen diğer alandaki bacak (ve varsa borç ödemesi) da silinir."
                               : editing?.isPlainRefund == true
                               ? "İade satırı: düzenlenemez; silinebilir (silinince iade geri alınır)."
                               : editing?.isPlainReconciliation == true

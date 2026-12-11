@@ -54,7 +54,7 @@ struct PayRowSheet: View {
                 } footer: {
                     Text(createTransaction
                          ? "\"\(PaymentSchedule.paymentDescription(row.target))\" olarak hesaptan düşülür\(row.target.kind == .debt ? " ve borca işlenir" : ""); ay ödendi işaretlenir."
-                         : "Yalnız bu ay ödendi işaretlenir; hiçbir bakiye değişmez (ödemeyi başka yerden girdiyseniz).")
+                         : "Yalnız bu ay ödendi işaretlenir; hiçbir bakiye değişmez (ödemeyi başka yerden girdiysen).")
                 }
                 Section { TextField("Not", text: $note, axis: .vertical).lineLimit(1...3) }
             }

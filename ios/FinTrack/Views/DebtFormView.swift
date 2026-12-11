@@ -75,7 +75,7 @@ struct DebtFormView: View {
                 } footer: {
                     if editing == nil {
                         Text(draft.depositAccountId == nil
-                             ? "Hesap seçmezseniz yalnız borç kaydı oluşur, bakiye değişmez."
+                             ? "Hesap seçmezsen yalnız borç kaydı oluşur, bakiye değişmez."
                              : "Toplam tutar seçilen hesaba \(draft.direction == "owe" ? "girer" : "düşülür"); gelir/gider sayılmaz.")
                     }
                 }

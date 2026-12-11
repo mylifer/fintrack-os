@@ -196,7 +196,7 @@ struct InvestmentTradeView: View {
                     TextField("Not", text: $note)
                 } footer: {
                     Text(accountId == nil
-                         ? "Hesap seçmezseniz yalnız portföy kaydı oluşur, bakiye değişmez."
+                         ? "Hesap seçmezsen yalnız portföy kaydı oluşur, bakiye değişmez."
                          : type == "buy" ? "Tutar hesaptan düşer; gider sayılmaz." : "Tutar hesaba girer; kâr/zarar ayrı satır olur.")
                 }
 
