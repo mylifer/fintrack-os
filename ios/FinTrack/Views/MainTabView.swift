@@ -233,6 +233,7 @@ extension View {
             .navigationDestination(for: RecurringTransaction.self) { RecurringDetailView(template: $0).pageAppear() }
             .navigationDestination(for: SubscriptionKey.self) { SubscriptionDetailView(key: $0.key).pageAppear() }
             .navigationDestination(for: InvestmentAssetRoute.self) { InvestmentDetailView(asset: $0.asset).pageAppear() }
+            .navigationDestination(for: InvestmentGroupRoute.self) { InvestmentGroupView(kind: $0.kind).pageAppear() }
     }
 }
 
