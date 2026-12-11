@@ -98,7 +98,7 @@ export function RefundLinkPicker({ row, selectedId, onPick, stacked, required = 
         )}
       </div>
       {!selectedId && (required
-        ? <span className="text-xs text-orange-600">Hangi alımın iadesi olduğunu seçin.</span>
+        ? <span className="text-xs text-orange-600">Hangi alımın iadesi olduğunu seç.</span>
         : <span className="text-xs text-muted-foreground">İstersen hangi alımın iadesi olduğunu seç (isteğe bağlı).</span>)}
       {selectedId && !required && (
         <button type="button" onClick={() => onPick({ refundOfId: null })} className="self-start text-xs text-primary hover:underline">Bağlantıyı kaldır</button>

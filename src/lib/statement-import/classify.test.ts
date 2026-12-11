@@ -846,7 +846,7 @@ describe('iade adayları: aynı ekstredeki alımlar', () => {
     const made = created(ok.ops)
     expect(made.find(t => t.amount < 0)!.refundOfId).toBe(made.find(t => t.amount > 0)!.id)
     const bad = commit(p, [], { [buy.key]: pick('skip'), [ref.key]: 0 }, { [ref.key]: patch })
-    expect(bad.problems.map(x => x.message)).toEqual(['Bağlanan alım bu onayda girilmiyor; önce o alımı girin ya da başka bir alım seçin'])
+    expect(bad.problems.map(x => x.message)).toEqual(['Bağlanan alım bu onayda girilmiyor; önce o alımı gir ya da başka bir alım seç'])
   })
 })
 

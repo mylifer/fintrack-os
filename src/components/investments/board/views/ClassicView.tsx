@@ -271,7 +271,7 @@ export function ClassicView({
         <CardContent className="p-0">
           {sorted.length === 0 ? (
             <div className="px-5 py-10 text-center text-sm text-muted-foreground">
-              Portföyde varlık yok. Yatırım işlemi ekleyin.
+              Portföyde varlık yok. Yatırım işlemi ekle.
             </div>
           ) : (
             <div className="overflow-x-auto">

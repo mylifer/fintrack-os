@@ -265,7 +265,7 @@ export function PeopleBoard({ variant }: { variant: BoardVariant }) {
           </p>
           <p className="text-xs text-muted-foreground mt-2">
             Bağlı işlemlere dokunulmaz — adları görünmeye devam eder. Arşivden her
-            zaman geri alabilirsiniz.
+            zaman geri alabilirsin.
           </p>
           <div className="flex items-center justify-end gap-2 mt-5">
             <Button variant="ghost" size="sm" onClick={() => setArchiving(null)}>İptal</Button>

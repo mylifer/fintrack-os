@@ -54,7 +54,7 @@ test('telefonda ekstre yükle: eşleme → önizleme → karar → onay → işl
 
   // Sütun eşleme
   const mapper = page.getByTestId('column-mapper')
-  await expect(mapper.getByRole('heading', { name: 'Sütunları eşleyin' })).toBeVisible()
+  await expect(mapper.getByRole('heading', { name: 'Sütunları eşle' })).toBeVisible()
   await mapper.getByLabel('Ad (isteğe bağlı)').fill('Mobil Bank')
   await expectNoHorizontalOverflow(page, 'sütun eşleme')
   const next = mapper.getByRole('button', { name: 'Devam et · 2 işlem' })
@@ -72,7 +72,7 @@ test('telefonda ekstre yükle: eşleme → önizleme → karar → onay → işl
   await page.getByText('MOBIL MARKET KADIKOY', { exact: true }).first().click()
   const row = page.getByRole('dialog')
   await row.getByRole('radio', { name: 'Gider olarak gir' }).check()
-  await row.getByRole('combobox').filter({ hasText: 'Seçin' }).click()
+  await row.getByRole('combobox').filter({ hasText: /seç(?!\p{L})/iu }).click()
   await page.getByPlaceholder('Kategori ara...').fill('Mobil Market')
   await page.getByRole('button', { name: /“Mobil Market” kategorisini ekle/ }).click()
   await expectNoHorizontalOverflow(page, 'satır penceresi')
@@ -84,9 +84,9 @@ test('telefonda ekstre yükle: eşleme → önizleme → karar → onay → işl
 
   // Diğer satır girilmez
   await pickDecision(page, 'ATM para çekme', 'Girme')
-  // Girilmeyecek satır kategori istemez: turuncu "Seçin" kalmamalı
+  // Girilmeyecek satır kategori istemez: turuncu "Seç" kalmamalı
   await expect(page.getByText('ATM para çekme', { exact: true }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /ATM para çekme/ }).filter({ hasText: 'Seçin' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /ATM para çekme/ }).filter({ hasText: /seç(?!\p{L})/iu })).toHaveCount(0)
 
   const offline = page.getByText(/Buluttaki en güncel kayıtlar alınamadı/)
   if (await offline.isVisible()) await offline.click()

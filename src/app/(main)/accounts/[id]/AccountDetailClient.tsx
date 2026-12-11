@@ -458,7 +458,7 @@ export default function AccountDetailClient({ id }: { id: string }) {
           plannedTxs={projectedTxs}
           sort={sortOption}
           emptyTitle="Bu dönemde işlem yok"
-          emptyDescription="Farklı bir dönem seçin veya İşlem Ekle ile kayıt oluşturun."
+          emptyDescription="Farklı bir dönem seç veya İşlem Ekle ile kayıt oluştur."
           onPersonClick={handlePersonClick}
           selectable
           selectedIds={sel.selectedIds}

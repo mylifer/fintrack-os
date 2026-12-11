@@ -140,22 +140,22 @@ export async function removeMember(workspaceId: string, userId: string): Promise
     .eq('workspace_id', workspaceId)
     .eq('user_id', userId)
   if (error) throw friendly(error)
-  if (count === 0) throw new Error('Üyelik bulunamadı ya da bu işlem için yetkiniz yok.')
+  if (count === 0) throw new Error('Üyelik bulunamadı ya da bu işlem için yetkin yok.')
 }
 
 export function friendly(err: { code?: string; message?: string } | null | undefined): Error {
   const msg = err?.message ?? ''
   if (isMissingTable(err ?? null) || err?.code === 'PGRST202') return new Error('Sunucu tarafı hazır değil (0021 migration uygulanmamış).')
-  if (/geçersiz ya da süresi dolmuş/.test(msg)) return new Error('Davet geçersiz, kullanılmış ya da süresi dolmuş. Yeni bağlantı isteyin.')
-  if (/kendi alanınıza/.test(msg)) return new Error('Bu davet sizin kendi alanınız için — eşinizle paylaşın.')
-  if (/varsayılan alan/.test(msg)) return new Error('Varsayılan "Genel" alan paylaşılamaz. Aile için ayrı bir alan oluşturun.')
+  if (/geçersiz ya da süresi dolmuş/.test(msg)) return new Error('Davet geçersiz, kullanılmış ya da süresi dolmuş. Yeni bağlantı iste.')
+  if (/kendi alanınıza/.test(msg)) return new Error('Bu davet senin kendi alanın için — eşinle paylaş.')
+  if (/varsayılan alan/.test(msg)) return new Error('Varsayılan "Genel" alan paylaşılamaz. Aile için ayrı bir alan oluştur.')
   if (/geçersiz rol/.test(msg)) return new Error('Geçersiz rol.')
-  if (/üye bulunamadı/.test(msg)) return new Error('Üye bulunamadı — listeyi yenileyin.')
+  if (/üye bulunamadı/.test(msg)) return new Error('Üye bulunamadı — listeyi yenile.')
   if (/alan bulunamadı|yetki yok|42501|row-level security/i.test(msg) || err?.code === '42501') {
-    return new Error('Bu işlem için yetkiniz yok. İki adımlı doğrulama açıksa kodla giriş yaptığınızdan emin olun.')
+    return new Error('Bu işlem için yetkin yok. İki adımlı doğrulama açıksa kodla giriş yaptığından emin ol.')
   }
   if (/failed to fetch|network/i.test(msg)) return new Error('Bağlantı yok — paylaşım için internet gerekli.')
-  return new Error('İşlem tamamlanamadı, tekrar deneyin.')
+  return new Error('İşlem tamamlanamadı, tekrar dene.')
 }
 
 /** Giriş sonrası dönülebilecek güvenli adres: yalnız davet sayfası (açık yönlendirme yok). */

@@ -56,7 +56,7 @@ export function ReconcileBalanceModal() {
 
   async function handleConfirm() {
     if (loading || !account) return
-    if (!hasInput) { setError('Gerçek bakiyeyi girin'); return }
+    if (!hasInput) { setError('Gerçek bakiyeyi gir'); return }
     if (delta === 0) { setError('Bakiye zaten güncel — düzeltme gerekmiyor'); return }
 
     setLoading(true)
@@ -81,7 +81,7 @@ export function ReconcileBalanceModal() {
       closeModal()
     } catch (err) {
       console.error('[reconcile:submit]', err)
-      setError('Eşitleme kaydedilemedi, tekrar deneyin')
+      setError('Eşitleme kaydedilemedi, tekrar dene')
     } finally {
       setLoading(false)
     }

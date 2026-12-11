@@ -56,16 +56,16 @@ async function shrinkImage(file: File): Promise<Blob> {
 function friendly(err: unknown): Error {
   const msg = err instanceof Error ? err.message : String((err as { message?: string })?.message ?? err)
   if (/bucket not found/i.test(msg)) return new Error('Sunucu tarafı hazır değil (0019 migration uygulanmamış).')
-  if (/row-level security|unauthori[sz]ed|jwt|not authenticated/i.test(msg)) return new Error('Oturum doğrulanamadı — tekrar giriş yapıp deneyin.')
+  if (/row-level security|unauthori[sz]ed|jwt|not authenticated/i.test(msg)) return new Error('Oturum doğrulanamadı — tekrar giriş yapıp dene.')
   if (/exceeded|too large|payload/i.test(msg)) return new Error('Dosya çok büyük (en çok 5 MB).')
   if (/failed to fetch|network/i.test(msg)) return new Error('Bağlantı yok — fiş eklemek için internet gerekli.')
-  return new Error('Fiş yüklenemedi, tekrar deneyin.')
+  return new Error('Fiş yüklenemedi, tekrar dene.')
 }
 
 async function currentUserId(): Promise<string> {
   const { data } = await supabase.auth.getSession()
   const id = data.session?.user.id
-  if (!id) throw new Error('Oturum doğrulanamadı — tekrar giriş yapıp deneyin.')
+  if (!id) throw new Error('Oturum doğrulanamadı — tekrar giriş yapıp dene.')
   return id
 }
 

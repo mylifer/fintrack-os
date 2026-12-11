@@ -483,8 +483,8 @@ export function BackupManager() {
           <div>
             <div className="text-sm font-semibold">Yedek Al</div>
             <div className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-              Tüm verilerinizi (hesaplar, işlemler, kategoriler, bütçeler, borçlar, yatırımlar)
-              JSON dosyası olarak indirin.
+              Tüm verilerini (hesaplar, işlemler, kategoriler, bütçeler, borçlar, yatırımlar)
+              JSON dosyası olarak indir.
             </div>
           </div>
           <button
@@ -504,7 +504,7 @@ export function BackupManager() {
             <div>
               <div className="text-sm font-semibold">Yedekten Geri Yükle</div>
               <div className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                Daha önce aldığınız JSON yedeğini seçin.{' '}
+                Daha önce aldığın JSON yedeğini seç.{' '}
                 <span className="text-destructive font-medium">Mevcut tüm veriler silinir.</span>
               </div>
             </div>
@@ -580,7 +580,7 @@ export function BackupManager() {
               {/* Warning + confirm */}
               <div className="px-4 py-3 border-t border-border bg-destructive/[0.06] flex flex-col gap-2">
                 <p className="text-xs text-destructive font-medium">
-                  Bu işlem geri alınamaz. Mevcut tüm verileriniz silinecek ve yedeğinizdeki veriler yüklenecek.
+                  Bu işlem geri alınamaz. Mevcut tüm verilerin silinecek ve yedeğindeki veriler yüklenecek.
                 </p>
                 {sharedNames.length > 0 && (
                   <p className="text-xs text-destructive" data-testid="restore-shared-warning">
@@ -620,7 +620,7 @@ export function BackupManager() {
             <div>
               <div className="text-sm font-semibold">Bulut Yedekleri</div>
               <div className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                Verileriniz uygulama açıldığında günde bir kez otomatik olarak buluta
+                Verilerin uygulama açıldığında günde bir kez otomatik olarak buluta
                 yedeklenir; her geri yükleme öncesinde de güvenlik yedeği alınır.
                 Son 14 otomatik yedek saklanır.
               </div>

@@ -278,7 +278,7 @@ export function StatementImport() {
     if (files.length > 1) {
       // Uzun dönem içi listesi: aşağı kaydırarak alınmış ekran görüntüleri birlikte okunur
       if (!files.every(isImageFile)) {
-        setError('Birden çok dosyayı yalnız ekran görüntüleri (PNG/JPG) için seçebilirsiniz; PDF ya da Excel dökümünü tek başına yükleyin.')
+        setError('Birden çok dosyayı yalnız ekran görüntüleri (PNG/JPG) için seçebilirsin; PDF ya da Excel dökümünü tek başına yükle.')
         return
       }
       setStep('reading')
@@ -296,14 +296,14 @@ export function StatementImport() {
     const isImage = isImageFile(file)
     const isSheet = /\.(csv|txt|xlsx?)$/i.test(file.name) || file.type === 'text/csv' || file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     if (!isPdf && !isImage && !isSheet) {
-      setError('PDF ekstre, ekran görüntüsü (PNG/JPG) ya da CSV/Excel (.xlsx) döküm yükleyin.')
+      setError('PDF ekstre, ekran görüntüsü (PNG/JPG) ya da CSV/Excel (.xlsx) döküm yükle.')
       return
     }
     setStep('reading')
     try {
       if (isSheet) {
         const bytes = await file.arrayBuffer()
-        if (isLegacyXls(bytes)) throw new Error('Eski Excel (.xls) biçimi okunamıyor. Dosyayı Excel\'de .xlsx ya da CSV olarak kaydedin.')
+        if (isLegacyXls(bytes)) throw new Error('Eski Excel (.xls) biçimi okunamıyor. Dosyayı Excel\'de .xlsx ya da CSV olarak kaydet.')
         openMapping(gridToTable(isZip(bytes) ? readXlsxRows(bytes) : parseCsvRecords(decodeCsvBytes(bytes))), file.name)
         return
       }
@@ -413,7 +413,7 @@ export function StatementImport() {
     // Başka alanın taslağı bu alanın hesaplarıyla açılamaz
     const active = useWorkspaceStore.getState().activeId
     if (active && !rowInWorkspace(d, active)) {
-      setError(`Bu yarım kalan ekstre “${wsName(d.workspaceId)}” alanına ait. Devam etmek için o alana geçin.`)
+      setError(`Bu yarım kalan ekstre “${wsName(d.workspaceId)}” alanına ait. Devam etmek için o alana geç.`)
       return
     }
     setError('')
@@ -436,8 +436,8 @@ export function StatementImport() {
     setBaseline(baselineOf(d))
     if (d.committedAt) setNotice(committedNotice(d, d.statement))
     if (!accountOk) setNotice(fallback
-      ? `Bu taslağın kayıtlı hesabı bulunamadı; ekstreye en uygun hesap “${fallback.name}” seçildi. Doğru değilse yukarıdan değiştirin; verdiğin kararlar korunuyor.`
-      : 'Bu taslağın hesabı bulunamadı. Listeyi görmek için yukarıdan hesabı seçin; verdiğin kararlar korunuyor.')
+      ? `Bu taslağın kayıtlı hesabı bulunamadı; ekstreye en uygun hesap “${fallback.name}” seçildi. Doğru değilse yukarıdan değiştir; verdiğin kararlar korunuyor.`
+      : 'Bu taslağın hesabı bulunamadı. Listeyi görmek için yukarıdan hesabı seç; verdiğin kararlar korunuyor.')
     setStep('preview')
   }, [makePlan])
 
@@ -498,7 +498,7 @@ export function StatementImport() {
       await useTransactionStore.getState().load()
       const fresh = makePlan(statement, accountId, baseline)
       if (!fresh || planSignature(fresh) !== planSignature(plan)) {
-        setNotice('Bu arada sistemde değişiklik oldu (başka bir cihazdan kayıt gelmiş olabilir). Önizleme güncellendi; kontrol edip yeniden onaylayın.')
+        setNotice('Bu arada sistemde değişiklik oldu (başka bir cihazdan kayıt gelmiş olabilir). Önizleme güncellendi; kontrol edip yeniden onayla.')
         setStep('preview')
         return
       }
@@ -564,7 +564,7 @@ export function StatementImport() {
       void archiveSources(statement, accountId, draftId, draftWs !== undefined ? draftWs : workspaceId)
     } catch (err) {
       console.error('[statement-import:commit]', err)
-      setError('Kayıt yazılamadı; hiçbir değişiklik yapılmadı. Tekrar deneyin.')
+      setError('Kayıt yazılamadı; hiçbir değişiklik yapılmadı. Tekrar dene.')
       setStep('preview')
     }
   }
@@ -614,8 +614,8 @@ export function StatementImport() {
         <input ref={fileRef} type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" multiple
           onChange={e => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; void readFiles(fs) }} />
         <p className="text-sm text-muted-foreground leading-relaxed">
-          Kredi kartı ekstresini ya da vadesiz hesap dökümünü (PDF, CSV ya da Excel) yükleyin. Her satır sistemdeki kayıtlarınızla karşılaştırılır; neyin yeni, neyin zaten
-          girilmiş olduğunu ve karar gereken satırları tek ekranda görürsünüz. Onaylamadan hiçbir şey kaydedilmez.
+          Kredi kartı ekstresini ya da vadesiz hesap dökümünü (PDF, CSV ya da Excel) yükle. Her satır sistemdeki kayıtlarınla karşılaştırılır; neyin yeni, neyin zaten
+          girilmiş olduğunu ve karar gereken satırları tek ekranda görürsün. Onaylamadan hiçbir şey kaydedilmez.
         </p>
         <div
           role="button" tabIndex={0}
@@ -628,20 +628,20 @@ export function StatementImport() {
             dragging ? 'border-primary bg-accent/40' : 'border-border hover:border-primary/50 hover:bg-accent/30'}`}
         >
           {step === 'reading'
-            ? <><IconLoader2 className="size-8 animate-spin text-muted-foreground" /><div className="text-sm font-medium">Ekstre okunuyor ve kayıtlarınızla karşılaştırılıyor…</div></>
+            ? <><IconLoader2 className="size-8 animate-spin text-muted-foreground" /><div className="text-sm font-medium">Ekstre okunuyor ve kayıtlarınla karşılaştırılıyor…</div></>
             : <>
                 <IconFileTypePdf className="size-9 text-muted-foreground" stroke={1.5} />
                 <div className="text-center">
-                  <div className="text-sm font-semibold">Ekstre PDF&apos;ini ya da ekran görüntüsünü seçin</div>
-                  <div className="text-xs text-muted-foreground mt-1">veya buraya sürükleyin</div>
+                  <div className="text-sm font-semibold">Ekstre PDF&apos;ini ya da ekran görüntüsünü seç</div>
+                  <div className="text-xs text-muted-foreground mt-1">veya buraya sürükle</div>
                 </div>
               </>}
         </div>
         <div className="rounded-xl bg-muted/40 px-4 py-3 text-xs text-muted-foreground leading-relaxed">
           <span className="font-semibold text-foreground">Desteklenen:</span> Garanti BBVA, QNB, Burgan (ON), Yapı Kredi, Odeabank ve Kuveyt Türk kredi kartı ekstresi;
           Garanti BBVA, QNB ve Odeabank dönem içi işlemler (PDF); Kuveyt Türk &quot;Dönem İçi Harcamalar&quot; ve Burgan (ON) &quot;Kart Hareketleri → Dönem İçi&quot; ekran görüntüsü
-          (uzun listede aşağı kaydırarak aldığınız ekran görüntülerini birlikte seçin); Odeabank vadesiz hesap dökümü.
-          Tanınmayan PDF ve CSV/Excel dökümlerinde sütunları bir kez eşlersiniz; aynı bankanın sonraki ekstresinde eşleme hatırlanır.
+          (uzun listede aşağı kaydırarak aldığın ekran görüntülerini birlikte seç); Odeabank vadesiz hesap dökümü.
+          Tanınmayan PDF ve CSV/Excel dökümlerinde sütunları bir kez eşlersin; aynı bankanın sonraki ekstresinde eşleme hatırlanır.
           Dosya yalnız bu tarayıcıda okunur, hiçbir sunucuya gönderilmez. Diğer bankalar örnekleri geldikçe eklenecek.
         </div>
         {draftCount > 0 && step === 'upload' && (
@@ -890,7 +890,7 @@ export function StatementImport() {
             if (!repairing) { setChoices({}); setEdits({}); setBaseline(null) }
           }}
           options={candidates.map(a => ({ value: a.id, label: a.name }))}
-          placeholder={statement.type === 'checking' ? 'Hesap seçin' : 'Kart seçin'}
+          placeholder={statement.type === 'checking' ? 'Hesap seç' : 'Kart seç'}
           className="w-56 bg-background"
         />
         {suggested && suggested.id === accountId && (
@@ -961,7 +961,7 @@ export function StatementImport() {
       {!authoritative && (
         <label className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs">
           <input type="checkbox" checked={offlineOk} onChange={e => setOfflineOk(e.target.checked)} className="mt-0.5 accent-amber-600" />
-          <span>Buluttaki en güncel kayıtlar alınamadı (çevrimdışı olabilirsiniz). Başka bir cihazdan girilen kayıtlar mükerrer kontrolünde görünmeyebilir. Yine de devam etmek için işaretleyin.</span>
+          <span>Buluttaki en güncel kayıtlar alınamadı (çevrimdışı olabilirsin). Başka bir cihazdan girilen kayıtlar mükerrer kontrolünde görünmeyebilir. Yine de devam etmek için işaretle.</span>
         </label>
       )}
       {notice && <div className="text-xs font-medium px-4 py-2.5 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400">{notice}</div>}
@@ -969,7 +969,7 @@ export function StatementImport() {
 
       {!plan && step === 'preview' && (
         <div className="rounded-xl border border-dashed border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
-          İşlemleri görmek için yukarıdan ekstrenin <span className="font-medium text-foreground">hesabını seçin</span>.
+          İşlemleri görmek için yukarıdan ekstrenin <span className="font-medium text-foreground">hesabını seç</span>.
         </div>
       )}
 
@@ -1035,7 +1035,7 @@ export function StatementImport() {
           >
             {baseline
               ? changedCount ? `Değişiklikleri kaydet · ${changedCount} satır` : 'Değişiklik yok'
-              : pending > 0 ? 'Önce kararları verin' : `Onayla ve gir · ${preview?.createdTxIds.length ?? 0} kayıt`}
+              : pending > 0 ? 'Önce kararları ver' : `Onayla ve gir · ${preview?.createdTxIds.length ?? 0} kayıt`}
           </Button>
           {todo.length > 0 && (
             <div className="relative flex items-center gap-2.5">
@@ -1081,7 +1081,7 @@ export function StatementImport() {
             </div>
           )}
           {pending === 0 && !problems.length && needsOfflineAck && (
-            <span className="text-xs font-semibold text-amber-600">Çevrimdışı uyarısını onaylayın</span>
+            <span className="text-xs font-semibold text-amber-600">Çevrimdışı uyarısını onayla</span>
           )}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground flex-1 tabular-nums">
             <span><b className="text-foreground">{preview?.createdTxIds.length ?? 0}</b> kayıt girilecek</span>

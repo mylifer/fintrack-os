@@ -360,7 +360,7 @@ export function TransactionFormModal() {
                 value={form.accountId}
                 onChange={v => patch(accountChangePatch(form, v))}
                 options={accountOptions}
-                placeholder="Seçin..."
+                placeholder="Seç..."
                 error={!!errors.accountId}
                 onOpenChange={onSelectOpen}
               />
@@ -374,7 +374,7 @@ export function TransactionFormModal() {
                   value={form.toAccountId ?? ''}
                   onChange={v => patch({ toAccountId: v })}
                   options={accountOptions.filter(a => a.value !== form.accountId)}
-                  placeholder="Seçin..."
+                  placeholder="Seç..."
                   error={!!errors.toAccountId}
                   onOpenChange={onSelectOpen}
                 />

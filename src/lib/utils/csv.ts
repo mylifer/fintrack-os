@@ -258,10 +258,10 @@ export type ColumnMapping = Partial<Record<AppField, string>>
  *  sütunlarından gelir. */
 export function mappingError(mapping: ColumnMapping): string | null {
   for (const field of REQUIRED_FIELDS) {
-    if (!mapping[field]) return `"${APP_FIELD_LABELS[field]}" alanı için bir sütun seçmelisiniz.`
+    if (!mapping[field]) return `"${APP_FIELD_LABELS[field]}" alanı için bir sütun seçmelisin.`
   }
   if (!mapping.amount && !mapping.debit && !mapping.credit) {
-    return 'Tutar için bir sütun ya da Borç/Alacak sütunlarını seçmelisiniz.'
+    return 'Tutar için bir sütun ya da Borç/Alacak sütunlarını seçmelisin.'
   }
   return null
 }

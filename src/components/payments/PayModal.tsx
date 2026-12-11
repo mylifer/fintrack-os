@@ -61,8 +61,8 @@ function PayForm({ row, accounts, onClose }: { row: PaymentRow; accounts: Accoun
     : null
 
   async function submit() {
-    if (!amount || amount <= 0) { setError('Ödeme tutarını girin.'); return }
-    if (createTx && !from) { setError('Ödemenin çıkacağı hesabı seçin.'); return }
+    if (!amount || amount <= 0) { setError('Ödeme tutarını gir.'); return }
+    if (createTx && !from) { setError('Ödemenin çıkacağı hesabı seç.'); return }
     setBusy(true)
     setError('')
     try {
@@ -77,7 +77,7 @@ function PayForm({ row, accounts, onClose }: { row: PaymentRow; accounts: Accoun
     } catch (err) {
       console.error('[payments:pay]', err)
       // Kur yokken payRow hiçbir şey yazmadan durur; nedeni olduğu gibi göster
-      setError(err instanceof MissingRateError ? err.message : 'Ödeme kaydedilemedi. Tekrar deneyin.')
+      setError(err instanceof MissingRateError ? err.message : 'Ödeme kaydedilemedi. Tekrar dene.')
     } finally {
       setBusy(false)
     }

@@ -91,7 +91,7 @@ export function WorkspaceManager() {
                     )}
                     {(sharing.owned.includes(ws.id) || sharing.member.includes(ws.id)) && (
                       <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-accent text-muted-foreground flex-shrink-0">
-                        {sharing.member.includes(ws.id) ? 'Sizinle paylaşılan' : 'Paylaşılıyor'}
+                        {sharing.member.includes(ws.id) ? 'Seninle paylaşılan' : 'Paylaşılıyor'}
                       </span>
                     )}
                   </div>

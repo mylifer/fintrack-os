@@ -33,7 +33,7 @@ export function MfaCodeForm({ onVerified, onCancel, submitLabel = 'Doğrula' }: 
       const { data: factors, error: listError } = await supabase.auth.mfa.listFactors()
       const totp = factors?.totp ?? []
       if (listError || totp.length === 0) {
-        setError('Hesabınızda doğrulama uygulaması bulunamadı.')
+        setError('Hesabında doğrulama uygulaması bulunamadı.')
         setLoading(false)
         return
       }
@@ -46,11 +46,11 @@ export function MfaCodeForm({ onVerified, onCancel, submitLabel = 'Doğrula' }: 
         }
       }
 
-      setError('Kod hatalı ya da süresi geçmiş. Uygulamadaki güncel kodu girin.')
+      setError('Kod hatalı ya da süresi geçmiş. Uygulamadaki güncel kodu gir.')
       setLoading(false)
     } catch (err) {
       console.error('[mfa:verify]', err)
-      setError('Doğrulama tamamlanamadı. Bağlantınızı kontrol edip tekrar deneyin.')
+      setError('Doğrulama tamamlanamadı. Bağlantını kontrol edip tekrar dene.')
       setLoading(false)
     }
   }

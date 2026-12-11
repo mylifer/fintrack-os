@@ -92,11 +92,11 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
       if (pctStr.trim() && parsePct(pctStr) === null) { setError('Asgari ödeme yüzdesi 0 ile 100 arasında olmalı.'); return }
     }
     if (!shownDay.trim() || !Number.isInteger(day) || day < 1 || day > 31) {
-      setError(isCard ? 'Kartın son ödeme gününü 1 ile 31 arasında girin.' : 'Ödeme günü 1 ile 31 arasında olmalı.')
+      setError(isCard ? 'Kartın son ödeme gününü 1 ile 31 arasında gir.' : 'Ödeme günü 1 ile 31 arasında olmalı.')
       return
     }
-    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) { setError('Geçerli bir tutar girin.'); return }
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(startMonth)) { setError('Takip başlangıcını YYYY-AA biçiminde girin.'); return }
+    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) { setError('Geçerli bir tutar gir.'); return }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(startMonth)) { setError('Takip başlangıcını YYYY-AA biçiminde gir.'); return }
     setBusy(true)
     setError('')
     try {
@@ -131,7 +131,7 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
       onClose()
     } catch (err) {
       console.error('[payments:plan]', err)
-      setError('Kaydedilemedi. Tekrar deneyin.')
+      setError('Kaydedilemedi. Tekrar dene.')
     } finally {
       setBusy(false)
     }

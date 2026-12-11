@@ -248,7 +248,7 @@ function RuleEditModal({ rule, initialPattern, onClose, onSaved }: {
       }
     } catch (err) {
       console.error('[rules:save]', err)
-      setErrors({ pattern: 'Kaydedilemedi, tekrar deneyin' })
+      setErrors({ pattern: 'Kaydedilemedi, tekrar dene' })
       setSaving(false)
     }
   }

@@ -88,9 +88,9 @@ describe('validateTransactionForm', () => {
     expect(Object.keys(e).sort()).toEqual(['accountId', 'amount', 'categoryId', 'description'])
   })
   it('transferde hedef hesap, borç modunda borç ister', () => {
-    expect(validateTransactionForm(base({ tab: 'transfer' })).toAccountId).toBe('Hedef hesap seçin')
+    expect(validateTransactionForm(base({ tab: 'transfer' })).toAccountId).toBe('Hedef hesap seç')
     const f = { ...base().form, isDebtPayment: true }
-    expect(validateTransactionForm(base({ tab: 'transfer', form: f })).debtId).toBe('Borç seçin')
+    expect(validateTransactionForm(base({ tab: 'transfer', form: f })).debtId).toBe('Borç seç')
   })
   it('bölmede tekrarlanan kategori ve sıfır pay reddedilir', () => {
     expect(validateTransactionForm(base({ splits: [{ categoryId: 'a', amount: 50 }, { categoryId: 'a', amount: 50 }] })).categorySplits)
@@ -113,7 +113,7 @@ describe('validateTransactionForm', () => {
   })
   it('tekrarlayan şablon ad ister, açıklama istemez', () => {
     const e = validateTransactionForm(base({ isRecurring: true, form: { ...base().form, description: '' } }))
-    expect(e).toEqual({ name: 'Ad girin' })
+    expect(e).toEqual({ name: 'Ad gir' })
   })
   it('taksit tutarlarından biri 0 ise hata verir', () => {
     const e = validateTransactionForm(base({ form: { ...base().form, isInstallment: true }, manualAmounts: ['100', '0'] }))

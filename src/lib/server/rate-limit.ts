@@ -172,7 +172,7 @@ export function rateLimit(request: Request, bucket: RateLimitBucket): NextRespon
   const res = limiterFor(bucket).hit(clientKey(request.headers))
   if (res.ok) return null
   return NextResponse.json(
-    { error: 'Çok fazla istek. Lütfen biraz sonra tekrar deneyin.' },
+    { error: 'Çok fazla istek. Biraz sonra tekrar dene.' },
     {
       status: 429,
       headers: {

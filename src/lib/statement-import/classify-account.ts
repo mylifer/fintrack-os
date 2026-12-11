@@ -505,7 +505,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
         status: 'review',
         issue: incoming ? 'Yatırım satışı sistemde yok' : 'Yatırım alımı sistemde yok',
         reason: `${it.label} ${incoming ? 'hesabından gelen' : 'hesabına giden'} ${fmtTr(Math.abs(toMajor(signed(l))))} ₺ sistemde bulunamadı. ` +
-          `Döküm pay miktarını bilmediği için buradan girilmez: ${incoming ? 'satışı' : 'alımı'} Yatırımlar'dan girin; bir sonraki yüklemede eşleşir.`,
+          `Döküm pay miktarını bilmediği için buradan girilmez: ${incoming ? 'satışı' : 'alımı'} Yatırımlar'dan gir; bir sonraki yüklemede eşleşir.`,
         options: [skip('Şimdilik girme')], recommended: 0, defaultOption: null, sideEffects: [],
       })
       continue
@@ -529,8 +529,8 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
       rows.push({
         ...rowBase([l], 'transfer-out', it.label), status: 'review', issue: 'Kendi hesabına gönderim',
         reason: cards.length
-          ? `${it.label}: ${bankAccounts.length ? 'o bankadaki hesaplarınız' : 'kartlarınız'} önerildi. Seçtiğin hesap bir dahaki dökümde hatırlanır.`
-          : `${it.label}: sistemde o bankada bir hesabınız ya da kartınız yok. Transfer ile hedefini (hesap, borç, diğer alan) seçebilir ya da gider olarak girebilirsin.`,
+          ? `${it.label}: ${bankAccounts.length ? 'o bankadaki hesapların' : 'kartların'} önerildi. Seçtiğin hesap bir dahaki dökümde hatırlanır.`
+          : `${it.label}: sistemde o bankada bir hesabın ya da kartın yok. Transfer ile hedefini (hesap, borç, diğer alan) seçebilir ya da gider olarak girebilirsin.`,
         options: [...opts, skip()], recommended: bankAccounts.length === 1 ? 0 : null, defaultOption: null, sideEffects: [],
       })
       continue
@@ -541,7 +541,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
       const opts = cards.slice(0, 6).map((a, i) => createOpt(`t${i}`, `Kart ödemesi: ${a.name}`, draft(l, { type: 'transfer', otherAccountId: a.id, description: 'Kredi Kartı Ödemesi' }, it.label)))
       rows.push({
         ...rowBase([l], 'transfer-out', it.label), status: 'review', issue: `*${it.card4 ?? '????'} kartına ödeme`,
-        reason: `Kart numarası *${it.card4} hangi hesabınız? Seçtiğin kart bir dahaki dökümde hatırlanır.`,
+        reason: `Kart numarası *${it.card4} hangi hesabın? Seçtiğin kart bir dahaki dökümde hatırlanır.`,
         options: [...opts, skip()], recommended: sameBank.length === 1 ? 0 : null, defaultOption: null, sideEffects: [],
       })
       continue
@@ -556,7 +556,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
       }, it.label)
       rows.push(decorate({
         ...rowBase([l], income ? 'interest' : 'tax', d.description),
-        status: d.categoryId ? 'new' : 'review', issue: d.categoryId ? undefined : 'Kategori seçin',
+        status: d.categoryId ? 'new' : 'review', issue: d.categoryId ? undefined : 'Kategori seç',
         reason: income ? 'Brüt faiz geliri; stopaj ayrı satırda gider olarak girilir.' : 'Faizden kesilen gelir vergisi stopajı.',
         options: [createOpt('c', income ? 'Gelir olarak gir' : 'Gider olarak gir', d), skip()], recommended: 0, defaultOption: d.categoryId ? 0 : null, sideEffects: [],
       }, d))

@@ -236,7 +236,7 @@ describe('buildMappedStatement', () => {
     expect(st.provisional).toBeUndefined()
   })
   it('eksik eşleme ya da hiç okunamayan satır açıklayıcı hata verir', () => {
-    expect(() => buildMappedStatement(t, { ...m, amount: -1 }, '')).toThrow('Tutar sütununu seçin.')
+    expect(() => buildMappedStatement(t, { ...m, amount: -1 }, '')).toThrow('Tutar sütununu seç.')
     expect(() => buildMappedStatement(t, { ...m, description: 0 }, '')).toThrow('Aynı sütun')
     expect(() => buildMappedStatement(t, { ...m, dateFormat: 'text' }, '')).toThrow(/hiçbir satır okunamadı/)
   })

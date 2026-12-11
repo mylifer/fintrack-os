@@ -270,8 +270,8 @@ export default function SettingsPage() {
                 <div>
                   <div className="text-sm font-semibold">İşlemleri Dışa Aktar</div>
                   <div className="text-xs text-muted-foreground mt-0.5">
-                    Tüm işlemlerinizi ya da tek bir hesabın işlemlerini CSV dosyası olarak indirin.
-                    Excel veya başka bir uygulamada açabilirsiniz.
+                    Tüm işlemlerini ya da tek bir hesabın işlemlerini CSV dosyası olarak indir.
+                    Excel veya başka bir uygulamada açabilirsin.
                   </div>
                   <div className="mt-3 flex items-center gap-2">
                     <SelectField
@@ -401,7 +401,7 @@ export default function SettingsPage() {
                   <div>
                     <div className="text-sm font-semibold">İşlemleri İçe Aktar</div>
                     <div className="text-xs text-muted-foreground mt-0.5">
-                      Banka dökümü ya da kart ekstresi yükleyin (CSV veya Excel .xlsx). Sütunları eşleştirip satırları gözden geçirdikten sonra içe aktarılır.
+                      Banka dökümü ya da kart ekstresi yükle (CSV veya Excel .xlsx). Sütunları eşleştirip satırları gözden geçirdikten sonra içe aktarılır.
                     </div>
                   </div>
                   <Button
@@ -549,7 +549,7 @@ export default function SettingsPage() {
                   {confirmClear && (
                     <div className="mt-3 bg-background rounded-lg px-3 py-3">
                       <div className="text-xs text-muted-foreground mb-2">
-                        Onaylamak için <span className="font-mono font-bold text-destructive">SİL</span> yazın:
+                        Onaylamak için <span className="font-mono font-bold text-destructive">SİL</span> yaz:
                       </div>
                       <div className="flex items-center gap-2">
                         <input

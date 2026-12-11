@@ -51,7 +51,7 @@ export default function GlobalError({
             margin: 0,
           }}
         >
-          Beklenmedik bir hata oluştu. Lütfen tekrar deneyin.
+          Beklenmedik bir hata oluştu. Tekrar dene.
         </p>
         <button
           onClick={() => reset()}
