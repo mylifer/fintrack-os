@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 10 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 11 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -18,6 +18,48 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 ## 2. Nerede kaldık
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
+
+**iOS: veri denetimi düzeltmeleri web ile eşitlendi (11 Ara 2026, #230, #231)** —
+`audit/bug-audit-2026-12-10.md`'deki web düzeltmeleri `ios/` uygulamasına
+taşındı: taksitli iadede grup toplamı (`Refund.swift`), "12.50" yazımı
+(`Fmt.normalizeTypedAmount`), transferde aynı hesap engeli
+(`TransactionDraft.sameAccountError`), tekrarlayanda başlangıç değişince ve
+sürdürünce sıradaki tarih (`Recurrence.rescheduledNextDue/resumedNextDue`), borç
+ödemesi en eski aydan dağıtım ve silinen ödeme işlemi (`PaymentSchedule.swift`),
+kesim günü değişince geçmiş ekstre tarihlerinin dondurulması
+(`CardCycles.freezeClosedCycles`, `PaymentEdits.freezeCardHistory`), net
+varlıkta borç ödemesi çıkış ve fiyatsız varlık hariç + not, bayat altın fiyatı
+ortak kayda yazılmaz (`PricesService`), sunucunun reddettiği eski yazmada
+buluttaki sürüm cihaza (`SupabaseService.upsertRow` → `adoptCloudRow`), borç
+ödemesi ve hesap silme tek birim (`AppModel.writeUnit` + `Outbox.enqueueAll`),
+iç içe bütçe bir kez, satış K/Z kuruşla ve satış sınırı satış günündeki miktar,
+arayüz metinleri "sen" dili. #231: alım değişince/silinince sonraki satış
+aşıma düşüyorsa kayıt engellenir (`InvestmentTrade.findNewOversell`), sonraki
+satışların defter satırları yeni maliyetle yeniden yazılır
+(`SellResync.swift`, web `planSellResync`). Madde 13 (şifre değiştirmede
+yeniden doğrulama) ve 14 (ekstre eşleştirme) iOS'ta yok: iPhone'da şifre
+değiştirme ekranı ve ekstre içe aktarma bulunmuyor.
+
+**TP2/THF logosu (11 Ara 2026)** — Kullanıcı: "TP2 Tera Portföy fonu, Tacirler
+logosu olmamalı." iPhone eski adı ("Tacirler…") önbellekten okuyup yanlış logo
+gösteriyordu. Artık bilinen fon kodu addan önce bakılır (web
+`FUND_CODE_DOMAINS`, iOS `AssetLogos.fundCodeDomains`). Tera logosu iOS'ta
+uygulamayla gelir (`fund-teraportfoy` görseli, `AssetLogos.localAssets`).
+
+**iOS yatırım grafikleri (11 Ara 2026, #234, #235; yalnız iOS, web'e taşınmayacak)** —
+Kullanıcı seçimi A (HTML örnekleriyle): yatırımlarda grubun toplam sayfası.
+- Yatırımlar listesinde birden çok türü olan grubun ilk satırı "Tüm altın ·
+  2 tür · 24,82 gr" (`GroupTotalRow`); değer dışı sıralamada "Gruplar" bölümünde.
+  Bölüm başlığındaki bağlantı fark edilmiyordu, kaldırıldı.
+- Grup sayfası (`InvestmentGroupView`): toplam değer, K/Z, altında gram
+  karşılığı ve gram başına ortalama maliyet, türler listesi.
+- Her varlığın detayında (fonlar ve kapanan pozisyonlar dahil) ana sayfadaki
+  net varlık grafiğiyle aynı görünümde tek çizgi (`InvestmentHistoryCard`):
+  Değer (o günkü değer, yanında K/Z) / Fiyat (alım yeşil, satış kırmızı nokta);
+  1A/3A/1Y/Tümü. Kapanan pozisyon Fiyat ile açılır. Hesap:
+  `FinTrackCore/InvestmentGroup.swift`.
+- Kullanıcı üst üste katmanlı (çeyrek/gram ayrı renk) grafiği "anlaşılmıyor"
+  diye reddetti; tek çizgi kullanılır.
 
 **Ana sayfa "Son İşlemler" eski listesine döndü (11 Ara 2026, kullanıcı talebi)** —
 #224 bilgisayardaki kartı ortak `TransactionList` tablosuna çevirmişti (iç
@@ -655,8 +697,11 @@ içgörü sütunu ve widget'lar (#108 – #110).
   fon adı gelmezse koddan bulunur (`FUND_CODE_DOMAINS`: TP2, THF). iOS'a
   kendiliğinden geçmez.
 
-- **TestFlight konusu:** kullanıcı "sonra geleceğiz" dedi. iOS uygulaması bu
-  depoda değil (bkz. `docs/ios-native-plan.md`).
+- **iOS uygulaması bu depoda, `ios/` klasöründe.** Dal gönderiminde "iOS"
+  iş akışı derler, testleri koşar ve `ios/scripts/screens.txt`'teki ekran
+  görüntülerini günlüğe yazar (SHOT-BEGIN/SHOT-END arası base64). `master`'a
+  girince "iOS TestFlight" iş akışı TestFlight'a yükler; Mac makinesi
+  bulunamazsa iptal olur, `rerun-failed-jobs` ile yeniden çalıştırılır.
 - **iOS'a mobil tasarım (yön B): bitti.** Kullanıcı 8 Ara 2026'da iPhone
   uygulamasındaki tasarımın tamamlandığını bildirdi (Mac'teki oturumda
   yapıldı; bu oturumdan görülmedi). Devir notu `docs/ios-mobil-tasarim.md`
@@ -704,8 +749,9 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ## 3. Sıradaki adım
 
-Açık iş yok. TestFlight konusu kullanıcı isteyince açılır; kullanıcının
-belge arşivini gerçek ekstreyle denemesi beklenir.
+Açık iş yok (11 Ara 2026). Kullanıcının belge arşivini gerçek ekstreyle
+denemesi beklenir. Kullanıcı bu çalışmayı başka bir Claude hesabından
+sürdürecek; yeni oturum önce `AGENTS.md`, bu dosya ve `README.md`'yi okur.
 
 ## 4. Kararlar ve nedenleri
 
