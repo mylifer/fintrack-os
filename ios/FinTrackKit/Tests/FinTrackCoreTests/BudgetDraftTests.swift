@@ -38,8 +38,8 @@ struct BudgetDraftTests {
     }
 
     @Test func dogrulama() {
-        #expect(BudgetDraft().validationError() == "En az bir kategori seçin.")
+        #expect(BudgetDraft().validationError() == "En az bir kategori seç.")
         var d = BudgetDraft(); d.categoryIds = ["m"]
-        #expect(d.validationError() == "Tutar girin.")
+        #expect(d.validationError() == "Tutar gir.")
     }
 }

@@ -17,7 +17,7 @@ struct LoginView: View {
                     BrandMark(size: 72)
                         .padding(.bottom, 6)
                     Text("Orbit").font(.largeTitle.bold())
-                    Text("Web'deki hesabınızla giriş yapın.")
+                    Text("Web'deki hesabınla giriş yap.")
                         .foregroundStyle(.secondary)
                 }
                 .padding(.top, 48)
@@ -96,7 +96,7 @@ struct MFAView: View {
                 .foregroundStyle(Theme.accent)
                 .padding(.top, 48)
             Text("İki adımlı doğrulama").font(.title.bold())
-            Text("Doğrulama uygulamanızdaki 6 haneli kodu girin.")
+            Text("Doğrulama uygulamandaki 6 haneli kodu gir.")
                 .foregroundStyle(.secondary)
 
             TextField("000000", text: $code)

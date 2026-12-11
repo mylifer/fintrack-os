@@ -108,7 +108,7 @@ struct TransactionFormView: View {
                             .listRowInsets(EdgeInsets())
                         } footer: {
                             if draft.isCollection {
-                                Text("Verdiğiniz borcun geri ödemesi: para hesaba girer, alacaktan düşer; gelir sayılmaz.")
+                                Text("Verdiğin borcun geri ödemesi: para hesaba girer, alacaktan düşer; gelir sayılmaz.")
                             }
                         }
                     }
@@ -119,7 +119,7 @@ struct TransactionFormView: View {
 
                     Section {
                         Picker(draft.type == .transfer ? "Kaynak hesap" : "Hesap", selection: $draft.accountId) {
-                            Text("Seçin").tag(String?.none)
+                            Text("Seç").tag(String?.none)
                             ForEach(model.activeAccounts) { a in
                                 Text("\(a.name) · \(a.currency.rawValue)").tag(Optional(a.id))
                             }
@@ -229,7 +229,7 @@ struct TransactionFormView: View {
 
                     if DateUtil.day(draft.date) > DateUtil.today() && editing == nil {
                         Section {
-                            Label("Gelecek tarihli işlem onay bekleyerek kaydedilir; tarihi gelince Özet'teki \"Onay bekliyor\" kartından onaylayın.",
+                            Label("Gelecek tarihli işlem onay bekleyerek kaydedilir; tarihi gelince Özet'teki \"Onay bekliyor\" kartından onayla.",
                                   systemImage: "clock")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
@@ -386,7 +386,7 @@ struct TransactionFormView: View {
         switch draft.transferTarget {
         case .account:
             Picker("Hedef hesap", selection: $draft.toAccountId) {
-                Text("Seçin").tag(String?.none)
+                Text("Seç").tag(String?.none)
                 ForEach(model.activeAccounts.filter { $0.id != draft.accountId }) { a in
                     Text("\(a.name) · \(a.currency.rawValue)").tag(Optional(a.id))
                 }
@@ -399,14 +399,14 @@ struct TransactionFormView: View {
                     draft.description = d.name
                 }
             })) {
-                Text("Seçin").tag(String?.none)
+                Text("Seç").tag(String?.none)
                 ForEach(debtChoices(model.payableDebts)) { d in
                     Text("\(d.name) · kalan \(Fmt.currency(d.remaining))").tag(Optional(d.id))
                 }
             }
         case .workspace:
             Picker("Çalışma alanı", selection: $draft.targetWorkspaceId) {
-                Text("Seçin").tag(String?.none)
+                Text("Seç").tag(String?.none)
                 ForEach(model.otherWorkspaces) { Text($0.name).tag(Optional($0.id)) }
             }
             if let ws = draft.targetWorkspaceId {
@@ -431,7 +431,7 @@ struct TransactionFormView: View {
                                 draft.description = "\(d.name) ödemesi"
                             }
                         })) {
-                            Text("Seçin").tag(String?.none)
+                            Text("Seç").tag(String?.none)
                             ForEach(debts) { Text("\($0.name) · kalan \(Fmt.currency($0.remaining))").tag(Optional($0.id)) }
                         }
                     }
@@ -441,7 +441,7 @@ struct TransactionFormView: View {
                     Text("Bu alanda hesap bulunamadı").foregroundStyle(.secondary)
                 } else {
                     Picker(draft.crossPayDebt ? "Ödemenin geçeceği hesap" : "Hedef hesap", selection: $draft.toAccountId) {
-                        Text("Seçin").tag(String?.none)
+                        Text("Seç").tag(String?.none)
                         ForEach(targets) { Text("\($0.name) · \($0.currency.rawValue)").tag(Optional($0.id)) }
                     }
                 }
@@ -488,7 +488,7 @@ struct TransactionFormView: View {
                             Text(c.name).lineLimit(1)
                         }
                     } else {
-                        Text("Kategori seçin").foregroundStyle(Theme.expense)
+                        Text("Kategori seç").foregroundStyle(Theme.expense)
                     }
                 }
                 TextField("0", text: Binding(
@@ -561,7 +561,7 @@ struct TransactionFormView: View {
                 draft.description = "\(d.name) tahsilatı"
             }
         })) {
-            Text("Seçin").tag(String?.none)
+            Text("Seç").tag(String?.none)
             ForEach(debtChoices(model.receivables)) { d in
                 Text("\(d.name) · kalan \(Fmt.currency(d.remaining))").tag(Optional(d.id))
             }
@@ -669,7 +669,7 @@ struct TransactionFormView: View {
     /// "6 × ₺1.666,67" — artan kuruşların tamamı 1. taksitte (web splitInstallments)
     private var installmentSummary: String {
         let cur = account?.currency ?? .TRY
-        guard draft.amount > 0 else { return "Toplam tutarı girin; aylık taksitler eşit bölünür." }
+        guard draft.amount > 0 else { return "Toplam tutarı gir; aylık taksitler eşit bölünür." }
         let parts = Money.splitInstallments(draft.amount, installmentCount)
         let first = parts.first ?? 0, rest = parts.last ?? 0
         let head = first == rest ? "\(installmentCount) × \(Fmt.currency(rest, cur))"

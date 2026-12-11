@@ -19,7 +19,8 @@ struct BudgetsTabView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 if !model.budgets.isEmpty {
-                    BudgetSummaryCard(states: states, month: $month)
+                    // İç içe bütçeler (Yemek ⊃ Restoran) özette bir kez sayılır
+                    BudgetSummaryCard(states: Calc.topLevelBudgetStates(states, categories: model.categories), month: $month)
                         .revealOnScroll(replay: true)
                     HomeSectionHeader(title: "Bütçeler") {
                         Text("\(states.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)

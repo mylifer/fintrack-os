@@ -109,7 +109,7 @@ struct DebtFormView: View {
                     Button("Borcu ve \(n) bağlı işlemi sil", role: .destructive) { delete(withTransactions: true) }
                 }
             } message: {
-                Text("Yalnız borç silinirse ödemeler (gerçekten yapıldıkları için) hesaplarda kalır. Yanlış girilmiş bir borçsa bağlı işlemleri de silin.")
+                Text("Yalnız borç silinirse ödemeler (gerçekten yapıldıkları için) hesaplarda kalır. Yanlış girilmiş bir borçsa bağlı işlemleri de sil.")
             }
         }
         .onAppear {

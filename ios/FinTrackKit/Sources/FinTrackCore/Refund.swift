@@ -86,7 +86,7 @@ public enum Refund {
         public var errorDescription: String? {
             switch self {
             case .alreadyRefunded: "Bu işlem zaten tamamen iade edilmiş."
-            case .amount: "Geçerli bir tutar girin."
+            case .amount: "Geçerli bir tutar gir."
             case .exceeds(let r): "İade tutarı kalan iade edilebilir tutarı (\(Fmt.amountInput(r))) aşamaz."
             }
         }

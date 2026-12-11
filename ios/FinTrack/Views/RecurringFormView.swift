@@ -45,12 +45,12 @@ struct RecurringFormView: View {
                 }
                 Section {
                     Picker(draft.type == .transfer ? "Kaynak hesap" : "Hesap", selection: $draft.accountId) {
-                        Text("Seçin").tag(String?.none)
+                        Text("Seç").tag(String?.none)
                         ForEach(model.activeAccounts) { Text("\($0.name) · \($0.currency.rawValue)").tag(Optional($0.id)) }
                     }
                     if draft.type == .transfer {
                         Picker("Hedef hesap", selection: $draft.toAccountId) {
-                            Text("Seçin").tag(String?.none)
+                            Text("Seç").tag(String?.none)
                             ForEach(model.activeAccounts.filter { $0.id != draft.accountId }) {
                                 Text("\($0.name) · \($0.currency.rawValue)").tag(Optional($0.id))
                             }

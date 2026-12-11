@@ -76,16 +76,72 @@ public enum Calc {
 
     /// Net değer (TRY): arşivlenmemiş hesapların bakiyesi, kurla çevrilmiş.
     /// balances: hesap id → kendi para birimindeki bakiye.
+    /// Kuru HİÇ bilinmeyen döviz hesabı ham sayıyla TOPLANMAZ (10.000 $ net
+    /// varlığa 10.000 ₺ diye giriyordu); dışarıda kalır, ekran bunu
+    /// `unvaluedCurrencies` ile belirtir (web calcNetWorth / accountTryRate).
     public static func netWorth(_ accounts: [Account], balances: [String: Double], fx: FX,
                                 onlyPositive: Bool = false) -> Double {
         var minor = 0
         for a in accounts where !a.isArchived {
+            guard let r = fx.rate(a.currency) else { continue }
             var b = balances[a.id] ?? a.initialBalance
-            if a.currency != .TRY, let r = fx.rate(a.currency), fx.rates != nil { b *= r }
+            if a.currency != .TRY { b *= r }
             if onlyPositive && b <= 0 { continue }
             minor += Money.toMinor(b)
         }
         return Money.toMajor(minor)
+    }
+
+    /// Kuru bilinmediği için net varlığa katılamayan (arşivde olmayan, bakiyesi
+    /// sıfır olmayan) hesapların para birimleri, alfabetik (web unvaluedCurrencies).
+    public static func unvaluedCurrencies(_ accounts: [Account], balances: [String: Double], fx: FX) -> [CurrencyCode] {
+        var out = Set<CurrencyCode>()
+        for a in accounts where !a.isArchived && a.currency != .TRY {
+            let b = balances[a.id] ?? a.initialBalance
+            if abs(b) < 0.005 { continue }
+            if fx.rate(a.currency) == nil { out.insert(a.currency) }
+        }
+        return out.sorted { $0.rawValue < $1.rawValue }
+    }
+
+    /// "AFA fiyatı ve USD kuru bekleniyor" — eksik yoksa nil (web valuationGapLabel).
+    /// `assetLabels` çağıranda etiketlenmiş gelir (Asset.label).
+    public static func valuationGapLabel(assetLabels: [String], currencies: [String]) -> String? {
+        func joinTr(_ items: [String]) -> String {
+            items.count <= 1 ? items.joined() : items.dropLast().joined(separator: ", ") + " ve " + items[items.count - 1]
+        }
+        var assets: [String] = []
+        for l in assetLabels where !assets.contains(l) { assets.append(l) }
+        var parts: [String] = []
+        if !assets.isEmpty { parts.append(assets.count > 3 ? "\(assets.count) varlığın fiyatı" : "\(joinTr(assets)) fiyatı") }
+        if !currencies.isEmpty { parts.append("\(joinTr(currencies)) kuru") }
+        return parts.isEmpty ? nil : parts.joined(separator: " ve ") + " bekleniyor"
+    }
+
+    /// Net varlık yürüyüşünde tek hareketin kapsamdaki hesapların TOPLAM
+    /// bakiyesine işaretli etkisi (TRY) — web scopeDelta / netWorthDelta. Kural
+    /// hesap bakiyesinin kendisiyle aynı: gelir +, gider −; transferde kaynak −,
+    /// hedef +; iki bacağı da kapsamda olan transfer 0.
+    /// Hedefi OLMAYAN transfer — borç ödemesi (debtId'li, toAccountId'siz) —
+    /// paranın kapsamdan ÇIKIŞIDIR: kaynak bakiyesi gerçekten düşer, karşılığı
+    /// yükümlülüğün azalmasıdır. Eskiden transferler toptan atlanıyor, ödeme
+    /// gününde sahte sıçrama oluşuyordu. Kapsamı oynatmıyorsa nil.
+    public static func scopeDelta(_ type: TransactionType, amountTry: Double, accountId: String, toAccountId: String?,
+                                  inScope: (String) -> Bool = { _ in true }) -> Double? {
+        let fromIn = inScope(accountId)
+        switch type {
+        case .income: return fromIn ? amountTry : nil
+        case .expense: return fromIn ? -amountTry : nil
+        case .transfer:
+            let toIn = toAccountId.map(inScope) ?? false
+            if fromIn == toIn { return nil }
+            return fromIn ? -amountTry : amountTry
+        }
+    }
+
+    public static func scopeDelta(_ t: Transaction, amountTry: Double,
+                                  inScope: (String) -> Bool = { _ in true }) -> Double? {
+        scopeDelta(t.type, amountTry: amountTry, accountId: t.accountId, toAccountId: t.toAccountId, inScope: inScope)
     }
 
     // MARK: Akış
@@ -239,6 +295,39 @@ public enum Calc {
             stack.append(contentsOf: byParent[id] ?? [])
         }
         return result
+    }
+
+    /// İç içe bütçelerden yalnız EN ÜSTTEKİLER (web topLevelBudgets). Üst kategori
+    /// bütçesi alt kategorilerin harcamasını zaten kapsar (budgetSpent →
+    /// expandCategoryIds); "Yemek" ve "Restoran" bütçelerini özet toplamında yan
+    /// yana toplamak Restoran'daki 1.000 ₺'yi 2.000 ₺ harcanmış gösteriyordu. Bir
+    /// bütçenin TÜM kategorileri başka bir bütçenin (alt kategorileriyle)
+    /// kapsamındaysa o bütçe özete girmez; aynı kategoriye iki bütçe varsa listede
+    /// önce gelen kalır. Kısmi örtüşme (çok kategorili bütçe) olduğu gibi bırakılır.
+    public static func topLevelBudgets<T>(_ items: [T], categories: [Category], budget: (T) -> Budget) -> [T] {
+        let scopes = items.map { item -> (own: [String], all: Set<String>) in
+            let own = budgetCategoryIds(budget(item))
+            return (own, expandCategoryIds(own, categories))
+        }
+        func within(_ i: Int, _ j: Int) -> Bool {
+            !scopes[i].own.isEmpty && scopes[i].own.allSatisfy { scopes[j].all.contains($0) }
+        }
+        return items.indices.filter { i in
+            !items.indices.contains { j in
+                guard i != j, within(i, j) else { return false }
+                // Karşılıklı kapsama (aynı kategori kümesi): listede önce gelen kalır
+                return !within(j, i) || j < i
+            }
+        }.map { items[$0] }
+    }
+
+    public static func topLevelBudgets(_ budgets: [Budget], categories: [Category]) -> [Budget] {
+        topLevelBudgets(budgets, categories: categories) { $0 }
+    }
+
+    /// Bütçe özeti (kalan/harcanan/limit toplamı) için durumlar: iç içe bütçe bir kez sayılır.
+    public static func topLevelBudgetStates(_ states: [BudgetState], categories: [Category]) -> [BudgetState] {
+        topLevelBudgets(states, categories: categories) { $0.budget }
     }
 
     public static func budgetSpent(_ b: Budget, _ txs: [Transaction], _ my: MonthYear?,

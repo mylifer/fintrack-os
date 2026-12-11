@@ -75,15 +75,31 @@ struct InvestmentTradeView: View {
         }
     }
 
-    private var maxSell: Double {
-        guard type == "sell", let a = asset else { return .infinity }
-        return InvestmentTrade.held(model.investments, asset: a, excluding: editing?.id)
+    /// Satış sınırı SATIŞ TARİHİNDEKİ eldeki miktar ve sonraki satışları eksiye
+    /// düşürmeyen en çok miktar (web sell-limit.ts); bugünkü portföy değil.
+    /// Yeni kayıt "şimdi" oluşturulmuş sayılır — kaydederken de öyle sıralanır.
+    private var sellLimit: InvestmentTrade.SellLimit? {
+        guard type == "sell", let a = asset else { return nil }
+        return InvestmentTrade.sellLimitAt(model.investments, asset: a, date: DateUtil.day(date),
+                                           createdAt: editing?.createdAt ?? AppModelClock.nowISO(),
+                                           excluding: editing?.id)
+    }
+
+    private var maxSell: Double { sellLimit?.max ?? .infinity }
+
+    /// Toleranslı: 0,7 + 0,1 alımda elde 0,7999999999999999 kalır, "Tümünü sat" 0,8 yazar
+    private var sellExceeded: Bool { type == "sell" && InvestmentTrade.exceedsQty(qty, maxSell) }
+
+    /// Sonraki satışlar yüzünden sınır, o tarihte elde olandan küçük mü
+    private var laterSalesCap: Bool {
+        guard let l = sellLimit else { return false }
+        return InvestmentTrade.exceedsQty(l.held, l.max)
     }
 
     private var account: Account? { model.account(accountId) }
 
     private var canSave: Bool {
-        qty > 0 && price > 0 && asset != nil && !busy && !(type == "sell" && qty > maxSell + 0.0000001)
+        qty > 0 && price > 0 && asset != nil && !busy && !sellExceeded
     }
 
     var body: some View {
@@ -126,8 +142,12 @@ struct InvestmentTradeView: View {
                             }
                         }
                     }
-                    if type == "sell", let a = asset {
-                        LabeledContent("Elde", value: "\(Fmt.quantity(maxSell)) \(Asset.unit(a))")
+                    if type == "sell", let a = asset, let l = sellLimit {
+                        LabeledContent("Bu tarihte elde", value: "\(Fmt.quantity(l.held)) \(Asset.unit(a))")
+                        if laterSalesCap {
+                            Text("Sonraki satışların yüzünden en çok \(Fmt.quantity(l.max)) \(Asset.unit(a)) satabilirsin.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
                 }
 
@@ -154,10 +174,12 @@ struct InvestmentTradeView: View {
                     DatePicker("Tarih", selection: $date, displayedComponents: .date)
                         .environment(\.locale, Locale(identifier: "tr_TR"))
                 } footer: {
-                    if type == "sell" && qty > maxSell + 0.0000001 {
-                        Text("Elde \(Fmt.quantity(maxSell)) var; daha fazlası satılamaz.").foregroundStyle(Theme.expense)
+                    if sellExceeded {
+                        Text(laterSalesCap ? "Bu miktar sonraki satışları elde olmayan miktarı satmış gibi gösterir."
+                                           : "Bu tarihte elde olandan fazlasını satamazsın.")
+                            .foregroundStyle(Theme.expense)
                     } else if DateUtil.day(date) < DateUtil.today() {
-                        Text("Geçmiş tarihli işlemde o günkü birim fiyatı girin (ya da toplam tutar ile miktarı).")
+                        Text("Geçmiş tarihli işlemde o günkü birim fiyatı gir (ya da toplam tutar ile miktarı).")
                     }
                 }
 
@@ -178,7 +200,7 @@ struct InvestmentTradeView: View {
                          : type == "buy" ? "Tutar hesaptan düşer; gider sayılmaz." : "Tutar hesaba girer; kâr/zarar ayrı satır olur.")
                 }
 
-                if type == "sell", accountId != nil, let a = asset, qty > 0, price > 0, qty <= maxSell + 0.0000001 {
+                if type == "sell", accountId != nil, let a = asset, qty > 0, price > 0, !sellExceeded {
                     sellPreview(a)
                 }
 
@@ -237,11 +259,13 @@ struct InvestmentTradeView: View {
         let created = editing?.createdAt ?? AppModelClock.nowISO()
         let avg = InvestmentTrade.avgCostAt(model.investments, asset: a, date: DateUtil.day(date),
                                             createdAt: created, excluding: editing?.id)
-        let cost = qty * avg
-        let gain = cost > 0.001 ? total - cost : 0
-        let tax = FundTaxConfig.taxOnGain(gain, rate: model.fundTax.rate(a))
+        // Kaydedilecek defter satırlarıyla AYNI formül (kuruş: K/Z = bedel − maliyet)
+        let plan = InvestmentTrade.planSellLedger(proceedsTry: total, costTry: qty * avg,
+                                                  taxRate: model.fundTax.rate(a), rate: 1)
+        let gain = plan.pnlTry
+        let tax = plan.taxTry
         Section("Önizleme") {
-            LabeledContent("Maliyet (ortalama)", value: Fmt.currency(cost))
+            LabeledContent("Maliyet (ortalama)", value: Fmt.currency(plan.hasCost ? plan.saleTry : 0))
             LabeledContent(gain >= 0 ? "Gerçekleşen kâr" : "Gerçekleşen zarar", value: Fmt.signed(gain))
                 .foregroundStyle(gain >= 0 ? Theme.income : Theme.expense)
             if tax > 0 {

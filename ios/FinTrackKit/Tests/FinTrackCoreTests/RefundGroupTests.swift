@@ -68,7 +68,7 @@ struct TransferSameAccountTests {
         d.accountId = "b"
         d.clearTargetIfSameAsSource()
         #expect(d.toAccountId == nil)
-        #expect(d.validationError() == "Hedef hesabı seçin.")
+        #expect(d.validationError() == "Hedef hesabı seç.")
 
         var other = transfer(from: "a", to: "b")
         other.accountId = "c"

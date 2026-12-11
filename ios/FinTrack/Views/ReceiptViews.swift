@@ -52,7 +52,7 @@ struct ReceiptSection: View {
         } header: {
             Text("Fiş / fatura")
         } footer: {
-            Text("Fotoğraf küçültülerek yüklenir; yalnız siz görebilirsiniz. İnternet gerekir.")
+            Text("Fotoğraf küçültülerek yüklenir; yalnız sen görebilirsin. İnternet gerekir.")
         }
         .disabled(busy)
         .onChange(of: pickerItem) { _, item in

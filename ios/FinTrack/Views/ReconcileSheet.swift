@@ -52,7 +52,7 @@ struct ReconcileSheet: View {
                 } header: {
                     Text(isCard ? "Kartın gerçek borcu" : "Gerçek bakiye")
                 } footer: {
-                    Text(isCard ? "Ekstre/bankadaki güncel borcu artı olarak girin." : "Bankada ya da cüzdanda şu an görünen tutar.")
+                    Text(isCard ? "Ekstre/bankadaki güncel borcu artı olarak gir." : "Bankada ya da cüzdanda şu an görünen tutar.")
                 }
                 if let d = delta {
                     Section {

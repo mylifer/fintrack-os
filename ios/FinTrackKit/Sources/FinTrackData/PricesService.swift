@@ -3,7 +3,8 @@ import FinTrackCore
 
 /// Piyasa fiyatları — web'in sunucu rotalarıyla AYNI ücretsiz, anahtarsız kaynaklar:
 ///   • kurlar: fawazahmed0 currency-api (bugün + önceki gün)       — /api/prices
-///   • altın: truncgil (Kapalıçarşı ALIŞ; alınamazsa ≤24 sa'lik son kotasyon),
+///   • altın: truncgil (Kapalıçarşı ALIŞ; alınamazsa ≤24 sa'lik son kotasyon —
+///     bu eski fiyat ortak fiyat kaydına yazılmaz),
 ///     o da yoksa Yahoo GC=F spot — web lib/turkish-gold.ts + /api/prices
 ///   • TEFAS fonları: tefas.gov.tr fonFiyatBilgiGetir               — /api/prices/tefas
 ///   • BIST / kripto: Yahoo Finance chart (kripto USD × USD/TRY)   — /api/prices/market
@@ -63,8 +64,9 @@ public enum PricesService {
 
     /// Kapalıçarşı kotasyonu; alınamazsa en çok 24 saatlik son başarılı kotasyon
     /// (web lib/turkish-gold.ts ile aynı kural — anlık spot fiyata atlamaktansa
-    /// birkaç saatlik Kapalıçarşı fiyatı tutarlıdır).
-    static func turkishGold() async -> [String: TrQuote] {
+    /// birkaç saatlik Kapalıçarşı fiyatı tutarlıdır). `stale`: kotasyon önbellekten
+    /// geldi — ortak fiyat kaydına yazılmaz (bkz. sharedBase).
+    static func turkishGold() async -> (quotes: [String: TrQuote], stale: Bool) {
         let fresh = await fetchTurkishGold()
         let key = "fintrack.trGold.v1"
         if !fresh.isEmpty {
@@ -72,12 +74,25 @@ public enum PricesService {
             if let d = try? JSONEncoder().encode(TrCache(at: Date(), quotes: stored)) {
                 UserDefaults.standard.set(d, forKey: key)
             }
-            return fresh
         }
-        guard let d = UserDefaults.standard.data(forKey: key),
-              let c = try? JSONDecoder().decode(TrCache.self, from: d),
-              Date().timeIntervalSince(c.at) <= 24 * 3600 else { return [:] }
-        return c.quotes.compactMapValues { $0.count == 2 ? TrQuote(current: $0[0], prev: $0[1]) : nil }
+        let cache = fresh.isEmpty
+            ? UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(TrCache.self, from: $0) }
+            : nil
+        return pickTurkishGold(fresh: fresh, cache: cache, now: Date())
+    }
+
+    /// Hangi kotasyon kullanılır (web pickTurkishGold; iOS'ta ara sunucu yok,
+    /// truncgil'e doğrudan gidilir — alınamadıysa altın zaten spottan türerdi):
+    /// - taze kotasyon → kullanılır, `stale` false
+    /// - alınamadıysa en çok 24 saatlik önbellek → kullanılır ama `stale` true
+    ///   (veri denetimi Yatırımlar #6: eski fiyat ortak kayıt üzerinden o dakika
+    ///   web'e de geçiyordu)
+    /// - o da yoksa boş: altın spottan türetilir, `stale` false
+    static func pickTurkishGold(fresh: [String: TrQuote], cache: TrCache?, now: Date) -> (quotes: [String: TrQuote], stale: Bool) {
+        if !fresh.isEmpty { return (fresh, false) }
+        guard let c = cache, now.timeIntervalSince(c.at) <= 24 * 3600 else { return ([:], false) }
+        let quotes = c.quotes.compactMapValues { $0.count == 2 ? TrQuote(current: $0[0], prev: $0[1]) : nil }
+        return (quotes, !quotes.isEmpty)
     }
 
     struct TrCache: Codable { var at: Date; var quotes: [String: [Double]] }
@@ -104,14 +119,16 @@ public enum PricesService {
 
     // MARK: Temel fiyatlar (web /api/prices GET birebir)
 
-    static func basePrices() async -> PriceBook? {
+    /// `goldStale`: altın fiyatları önbellekteki (eski) Kapalıçarşı kotasyonundan.
+    static func basePrices() async -> (book: PriceBook, goldStale: Bool)? {
         async let curR = firstRates(["latest", isoDate(0), isoDate(1)])
         async let prevR = firstRates([isoDate(1), isoDate(2), isoDate(3)])
         async let goldR = goldUsd()
         async let trR = turkishGold()
         guard let cur = await curR, let tryR = cur["try"], let eur = cur["eur"], let gbp = cur["gbp"],
               [tryR, eur, gbp].allSatisfy({ $0.isFinite && $0 > 0 }) else { return nil }   // bozuk kur: eskiler kalır
-        let prev = await prevR, gold = await goldR, tr = await trR
+        let prev = await prevR, gold = await goldR, trPick = await trR
+        let tr = trPick.quotes
 
         var b = PriceBook()
         b.usdTry = tryR
@@ -141,7 +158,7 @@ public enum PricesService {
         b.prevGoldFullTry = tr["TAMALTIN"]?.prev ?? prevFromGram(6.4267)
         b.bilezikGramTry = tr["YIA"]?.current ?? fromGram(0.916)
         b.prevBilezikGramTry = tr["YIA"]?.prev ?? prevFromGram(0.916)
-        return b
+        return (b, trPick.stale)
     }
 
     // MARK: TEFAS
@@ -243,9 +260,15 @@ public enum PricesService {
     /// yazan cihaz varsa onunki döner. Kayıt yoksa/erişilemezse canlı fiyat.
     static func sharedBase(_ shared: SharedPriceStore?) async -> PriceBook? {
         if let shared, let snap = await shared.read(), snap.isValid { return snap.apply(to: PriceBook()) }
-        guard var fresh = await basePrices() else { return nil }
+        guard let base = await basePrices() else { return nil }
+        var fresh = base.book
         fresh.updatedAt = Date()
-        if let shared, let won = await shared.write(PriceSnapshot(fresh)), won.isValid { return won.apply(to: fresh) }
+        // Eski (önbellekten) altın kotasyonuyla kurulan fiyat ortak kayda YAZILMAZ
+        // (veri denetimi Yatırımlar #6, web fetchPrices): öteki cihazlar o dakika
+        // eski altın fiyatını kullanırdı. Bu cihaz yine de onu gösterir.
+        if !base.goldStale, let shared, let won = await shared.write(PriceSnapshot(fresh)), won.isValid {
+            return won.apply(to: fresh)
+        }
         return fresh
     }
 

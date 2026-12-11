@@ -45,8 +45,8 @@ public enum WorkspaceTransfer {
         case amount, description, sameWorkspace, debt
         public var errorDescription: String? {
             switch self {
-            case .amount: "Geçerli bir tutar girin."
-            case .description: "Açıklama girin."
+            case .amount: "Geçerli bir tutar gir."
+            case .description: "Açıklama gir."
             case .sameWorkspace: "Hedef hesap başka bir çalışma alanında olmalı."
             case .debt: "Ödenecek borç bulunamadı."
             }
