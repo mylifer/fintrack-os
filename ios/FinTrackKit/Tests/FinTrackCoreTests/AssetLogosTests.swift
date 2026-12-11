@@ -16,6 +16,9 @@ final class AssetLogosTests: XCTestCase {
 
     func testDomain() {
         XCTAssertEqual(AssetLogos.domain("TEFAS:TP2", name: "TERA PORTFÖY PARA PİYASASI FONU"), "teraportfoy.com")
+        // Kodu bilinen fon eski adla (Tacirler) gelse de Tera logosu
+        XCTAssertEqual(AssetLogos.domain("TEFAS:TP2", name: "TACİRLER PORTFÖY PARA PİYASASI FONU"), "teraportfoy.com")
+        XCTAssertEqual(AssetLogos.domain("TEFAS:THF", name: nil), "teraportfoy.com")
         XCTAssertEqual(AssetLogos.domain("BIST:THYAO", name: nil), "turkishairlines.com")
         XCTAssertNil(AssetLogos.domain("BIST:XXXXX", name: nil))
         XCTAssertEqual(AssetLogos.domain("CRYPTO:BTC", name: nil), "bitcoin.org")

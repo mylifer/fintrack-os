@@ -129,7 +129,9 @@ struct InvestmentTradeTests {
                                            editing: nil, account: acc, investments: history,
                                            fundTax: .init(enabled: true, defaultRate: 10), categories: [],
                                            fx: fx, workspaceId: "w", now: "2026-02-01T12:00:00.000Z", ids: ids, today: "2026-02-01")
-        #expect(out.ledger.map(\.description) == ["50 AFA Satışı", "AFA Satış Kârı", "AFA Satış Stopajı"])
+        #expect(out.ledger[0].description.hasPrefix("50 AFA Satışı (maliyet; satış bedeli "))
+        #expect(out.ledger[0].description.contains("700,00"))
+        #expect(out.ledger.dropFirst().map(\.description) == ["AFA Satış Kârı", "AFA Satış Stopajı"])
         #expect(out.ledger.map(\.amount) == [500, 200, 20])
         #expect(out.ledger[1].type == .income && out.ledger[2].type == .expense)
         #expect(out.investment.pnlLinkedTransactionId == "pnl" && out.investment.taxLinkedTransactionId == "tax")
@@ -142,7 +144,8 @@ struct InvestmentTradeTests {
                                            editing: nil, account: acc, investments: history,
                                            fundTax: .init(enabled: true, defaultRate: 10), categories: [],
                                            fx: fx, workspaceId: "w", now: "2026-02-01T12:00:00.000Z", ids: ids, today: "2026-02-01")
-        #expect(out.ledger.map(\.description) == ["10 Gr Altın Satışı", "Gr Altın Satış Zararı"])
+        #expect(out.ledger[0].description.hasPrefix("10 Gr Altın Satışı (maliyet; satış bedeli "))
+        #expect(out.ledger[1].description == "Gr Altın Satış Zararı")
         #expect(out.ledger[1].type == .expense && out.ledger[1].amount == 100)
     }
 

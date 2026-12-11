@@ -71,12 +71,13 @@ public enum InvestmentTrade {
     }
 
     public enum TradeError: LocalizedError, Equatable {
-        case quantity, price, sellExceeds(Double), noRate(String)
+        case quantity, price, sellExceeds(Double), noRate(String), oversell(String)
         public var errorDescription: String? {
             switch self {
             case .quantity: "Miktar gir."
             case .price: "Birim fiyat gir."
             case .sellExceeds(let max): "Bu tarihte en çok \(Fmt.quantity(max)) satabilirsin."
+            case .oversell(let m): m
             case .noRate(let c): "\(c) kuru henüz yüklenmedi — hesaba yazılacak tutar çevrilemiyor. Biraz sonra tekrar dene."
             }
         }
@@ -97,7 +98,13 @@ public enum InvestmentTrade {
     public static func qtyText(_ q: Double) -> String { Fmt.quantity(q) }
 
     public static func buyDescription(_ asset: String, _ q: Double) -> String { "\(qtyText(q)) \(Asset.label(asset)) Alımı" }
-    public static func sellDescription(_ asset: String, _ q: Double) -> String { "\(qtyText(q)) \(Asset.label(asset)) Satışı" }
+    /// Satış anapara satırı. Maliyet bazı varsa satırın tutarı MALİYETTİR (fark ayrı
+    /// Kâr/Zarar satırında); gerçek bedel açıklamada yazar (web sellDescription).
+    public static func sellDescription(_ asset: String, _ q: Double, proceeds: Double? = nil) -> String {
+        let base = "\(qtyText(q)) \(Asset.label(asset)) Satışı"
+        guard let p = proceeds else { return base }
+        return "\(base) (maliyet; satış bedeli \(Fmt.currencyStored(p)))"
+    }
 
     /// Satış anındaki ortalama maliyet (web avgCostAt): o andan sonraki işlemler sayılmaz.
     public static func avgCostAt(_ txs: [InvestmentTransaction], asset: String, date: String, createdAt: String,
@@ -317,7 +324,9 @@ public enum InvestmentTrade {
                 func stamp(_ amount: Double, _ amountTry: Double) -> Double { currency == .TRY ? amount : amountTry }
                 ledger.append(ledgerRow(ids[1], .income, amount: plan.sale, currency: currency,
                                         amountTry: stamp(plan.sale, plan.saleTry),
-                                        sellDescription(input.asset, input.quantity), icon: ic))
+                                        sellDescription(input.asset, input.quantity,
+                                                        proceeds: plan.hasCost ? Money.toMajor(Money.toMinor(total)) : nil),
+                                        icon: ic))
                 linked = ids[1]
                 let label = Asset.label(input.asset)
                 if plan.hasCost && Money.toMinor(abs(plan.pnl)) >= 1 {
