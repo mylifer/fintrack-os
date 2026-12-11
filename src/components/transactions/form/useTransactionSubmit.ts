@@ -137,7 +137,7 @@ export function useTransactionSubmit({
       closeModal()
     } catch (err) {
       console.error('[recurring:submit]', err)
-      setErrors({ name: 'Kaydetme başarısız oldu, tekrar deneyin' })
+      setErrors({ name: 'Kaydetme başarısız oldu, tekrar dene' })
     } finally {
       setLoading(false)
     }
@@ -149,14 +149,14 @@ export function useTransactionSubmit({
     if (loading) return
     const amount = parseCurrencyInput(amountStr)
     const e: Record<string, string> = {}
-    if (!amount || amount <= 0)   e.amount            = 'Geçerli bir tutar girin'
-    if (!form.accountId)          e.accountId         = 'Hesap seçin'
-    if (!targetWorkspaceId)       e.targetWorkspaceId = 'Çalışma alanı seçin'
-    if (crossWsDebt && !targetDebtId) e.debtId        = 'Borç seçin'
-    if (!targetAccountId)         e.toAccountId       = crossWsDirection === 'in' ? 'Kaynak hesap seçin'
-      : crossWsDebt ? 'Ödemenin geçeceği hesabı seçin' : 'Hedef hesap seçin'
-    if (!form.date)               e.date              = 'Tarih seçin'
-    if (!form.description.trim()) e.description       = 'Açıklama girin'
+    if (!amount || amount <= 0)   e.amount            = 'Geçerli bir tutar gir'
+    if (!form.accountId)          e.accountId         = 'Hesap seç'
+    if (!targetWorkspaceId)       e.targetWorkspaceId = 'Çalışma alanı seç'
+    if (crossWsDebt && !targetDebtId) e.debtId        = 'Borç seç'
+    if (!targetAccountId)         e.toAccountId       = crossWsDirection === 'in' ? 'Kaynak hesap seç'
+      : crossWsDebt ? 'Ödemenin geçeceği hesabı seç' : 'Hedef hesap seç'
+    if (!form.date)               e.date              = 'Tarih seç'
+    if (!form.description.trim()) e.description       = 'Açıklama gir'
     setErrors(e)
     if (Object.keys(e).length > 0) return
 
@@ -194,7 +194,7 @@ export function useTransactionSubmit({
       closeModal()
     } catch (err) {
       console.error('[transaction:cross-workspace-transfer]', err)
-      setErrors({ description: 'Kaydetme başarısız oldu, tekrar deneyin' })
+      setErrors({ description: 'Kaydetme başarısız oldu, tekrar dene' })
     } finally {
       setLoading(false)
     }
@@ -480,7 +480,7 @@ export function useTransactionSubmit({
     closeModal()
     } catch (err) {
       console.error('[transaction:submit]', err)
-      setErrors({ description: 'Kaydetme başarısız oldu, tekrar deneyin' })
+      setErrors({ description: 'Kaydetme başarısız oldu, tekrar dene' })
     } finally {
       setLoading(false)
     }

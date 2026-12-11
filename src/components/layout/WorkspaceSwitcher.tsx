@@ -53,7 +53,7 @@ export function WorkspaceSwitcher({ brand = false }: { brand?: boolean }) {
     } catch (err) {
       // Hata yutulmasın: menü açık kalır, nedeni gösterilir
       console.error('[workspace:switch]', err)
-      setError('Çalışma alanına geçilemedi. Tekrar deneyin.')
+      setError('Çalışma alanına geçilemedi. Tekrar dene.')
     } finally {
       setSwitching(false)
     }
@@ -74,7 +74,7 @@ export function WorkspaceSwitcher({ brand = false }: { brand?: boolean }) {
     } catch (err) {
       // Yazılan ad kaybolmasın; form açık kalır, yeniden denenebilir
       console.error('[workspace:create]', err)
-      setError('Çalışma alanı oluşturulamadı. Tekrar deneyin.')
+      setError('Çalışma alanı oluşturulamadı. Tekrar dene.')
     } finally {
       setSwitching(false)
     }
@@ -138,7 +138,7 @@ export function WorkspaceSwitcher({ brand = false }: { brand?: boolean }) {
               <span className="flex-1 min-w-0 truncate">{ws.name}</span>
               {sharing.readOnly.includes(ws.id) && <ReadOnlyBadge />}
               {(sharing.owned.includes(ws.id) || sharing.member.includes(ws.id)) && (
-                <span className="flex-shrink-0 text-xs" title={sharing.member.includes(ws.id) ? 'Sizinle paylaşılan alan' : 'Paylaştığınız alan'} aria-label="Paylaşılan alan">👥</span>
+                <span className="flex-shrink-0 text-xs" title={sharing.member.includes(ws.id) ? 'Seninle paylaşılan alan' : 'Paylaştığın alan'} aria-label="Paylaşılan alan">👥</span>
               )}
               {ws.id === activeId && (
                 <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" width={14} height={14} className="flex-shrink-0" aria-hidden>

@@ -111,7 +111,7 @@ export default function AccountsPage() {
           <EmptyState
             icon="▣"
             title="Henüz hesap yok"
-            description="İlk hesabınızı ekleyerek başlayın."
+            description="İlk hesabını ekleyerek başla."
             action={<Button size="sm" onClick={() => setShowForm(true)}>Hesap Ekle</Button>}
           />
         ) : (

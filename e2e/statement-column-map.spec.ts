@@ -22,7 +22,7 @@ test('tanınmayan döküm: sütun eşleme önerilir, önizlemeden kaydedilir, e�
   ])))
 
   const mapper = page.getByTestId('column-mapper')
-  await expect(mapper.getByRole('heading', { name: 'Sütunları eşleyin' })).toBeVisible()
+  await expect(mapper.getByRole('heading', { name: 'Sütunları eşle' })).toBeVisible()
   await expect(mapper.getByText('3 işlem okundu')).toBeVisible()
   await expect(mapper.getByText('MAAS ODEMESI').last()).toBeVisible()
   await mapper.getByLabel('Ad (isteğe bağlı)').fill('Örnek Bank')

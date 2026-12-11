@@ -229,7 +229,7 @@ export default function ForecastPage() {
           <EmptyState
             icon="📈"
             title="Tahmin için yeterli veri yok"
-            description="Nakit akışı tahmini, aktif tekrarlayan gelir ve giderlerinize göre hesaplanır. Önce tekrarlayan işlem ekleyin."
+            description="Nakit akışı tahmini, aktif tekrarlayan gelir ve giderlerine göre hesaplanır. Önce tekrarlayan işlem ekle."
             action={
               <Link
                 href="/recurring"

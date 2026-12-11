@@ -153,7 +153,7 @@ export function TagInput({ value, onChange, tags }: Props) {
           >
             {value.length
               ? <><Plus className="size-3.5" />Ekle</>
-              : <><TagIcon className="size-3.5" />Etiket seçin ya da oluşturun</>}
+              : <><TagIcon className="size-3.5" />Etiket seç ya da oluştur</>}
           </button>
         </div>
       </Popover.Anchor>
@@ -242,14 +242,14 @@ export function TagInput({ value, onChange, tags }: Props) {
             )}
             {rowCount === 0 && (
               <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-                Henüz etiket yok — yazıp Enter&apos;a basın
+                Henüz etiket yok — yazıp Enter&apos;a bas
               </p>
             )}
           </div>
 
           <div className="flex items-center justify-between gap-2 border-t px-3 py-2">
             <span className="text-xs text-muted-foreground">
-              {value.length ? `${value.length} etiket seçili` : 'Birden fazla seçebilirsiniz'}
+              {value.length ? `${value.length} etiket seçili` : 'Birden fazla seçebilirsin'}
             </span>
             <button
               type="button"

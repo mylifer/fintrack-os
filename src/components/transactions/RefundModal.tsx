@@ -68,7 +68,7 @@ export function RefundModal() {
     }
     if (mode === 'partial') {
       if (!refundAmount || refundAmount <= 0) {
-        setError('Geçerli bir tutar girin')
+        setError('Geçerli bir tutar gir')
         return false
       }
       if (toMinor(refundAmount) > toMinor(remaining)) {
@@ -115,7 +115,7 @@ export function RefundModal() {
       closeModal()
     } catch (err) {
       console.error('[refund:submit]', err)
-      setError('İade kaydedilemedi, tekrar deneyin')
+      setError('İade kaydedilemedi, tekrar dene')
     } finally {
       setLoading(false)
     }

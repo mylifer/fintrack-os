@@ -110,7 +110,7 @@ function StatementIndex({ list: all, kind, missing }: { list: StatementDraft[]; 
       setUndoNotice({ id: d.id, reopen: true, text: `“${statementTitle(d)}” geri alındı: ${deletable.length} kayıt silindi, ekstre yarım kalan taslaklara döndü.` })
     } catch (err) {
       console.error('[statement-history:undo]', err)
-      setUndoNotice({ id: d.id, reopen: false, text: 'Geri alınamadı; hiçbir şey değişmemiş olabilir. Tekrar deneyin.' })
+      setUndoNotice({ id: d.id, reopen: false, text: 'Geri alınamadı; hiçbir şey değişmemiş olabilir. Tekrar dene.' })
     } finally {
       setUndoing(null)
       setConfirm(null)

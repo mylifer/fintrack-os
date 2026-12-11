@@ -115,7 +115,7 @@ function DebtDeleteDialog({ debt, onDelete }: {
             <div role="alert" className="mb-5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm text-foreground">
               Bu borca bağlı <span className="font-semibold">{linkedCount} işlem</span> de silinecek (anapara ve ödemeler).
               {plan!.otherWorkspaceCount > 0 && <> Bunlardan {plan!.otherWorkspaceCount} tanesi başka çalışma alanında.</>}
-              {' '}Hesap bakiyeleri buna göre değişecek. Emin misiniz?
+              {' '}Hesap bakiyeleri buna göre değişecek. Emin misin?
             </div>
           )}
           <div className="flex justify-end gap-2">
@@ -588,7 +588,7 @@ export default function DebtsPage() {
     const account = accounts.find(a => a.id === form.depositAccountId)
     if (!account) return 'Seçilmezse yalnızca borç kaydı oluşur, hiçbir hesap bakiyesi değişmez.'
     const total = parseCurrencyInput(form.totalStr)
-    if (!total) return 'Toplam tutarı girin — hesaba işlenecek tutar buradan alınır.'
+    if (!total) return 'Toplam tutarı gir — hesaba işlenecek tutar buradan alınır.'
     const amount = formatCurrency(fromBaseTry(total, account.currency), account.currency)
     const yon = form.direction === 'owe'
       ? `${amount} ${account.name} hesabına giriş`
@@ -624,7 +624,7 @@ export default function DebtsPage() {
           <EmptyState
             icon="◇"
             title="Aktif borç veya alacak yok"
-            description="Kredi, taksit veya kişisel borçlarınızı takip edin."
+            description="Kredi, taksit veya kişisel borçlarını takip et."
             action={<Button size="sm" onClick={startAdd}>Ekle</Button>}
           />
         ) : (
@@ -914,7 +914,7 @@ export default function DebtsPage() {
               value={payForm.accountId}
               onChange={e => setPayForm(f => ({ ...f, accountId: e.target.value }))}
               options={accounts.map(a => ({ value: a.id, label: `${a.name} (${a.currency})` }))}
-              placeholder="Hesap seçin"
+              placeholder="Hesap seç"
             />
             {payRateMissing && payAccount && (
               <p role="alert" className="-mt-1 text-xs text-destructive">{missingRateMessage(payAccount.currency)}</p>

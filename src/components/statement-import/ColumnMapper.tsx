@@ -53,7 +53,7 @@ export function ColumnMapper({ table, mapping: m, onChange, label, onLabel, file
       value={String(m[key])}
       onChange={e => set({ [key]: Number(e.target.value) } as Partial<ColumnMapping>)}
       options={colOptions(optional)}
-      placeholder="Sütun seçin"
+      placeholder="Sütun seç"
     />
   )
   const roleOf = (i: number) => ROLE_BADGE
@@ -68,9 +68,9 @@ export function ColumnMapper({ table, mapping: m, onChange, label, onLabel, file
       <div className="flex items-start gap-3">
         <IconTableColumn className="size-7 text-muted-foreground flex-shrink-0 mt-0.5" stroke={1.5} />
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold tracking-tight">Sütunları eşleyin</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Sütunları eşle</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            <span className="break-all">{fileName}</span> biçimi tanınmadı. Hangi sütunun ne olduğunu seçin; önerilen eşleme işaretlendi.
+            <span className="break-all">{fileName}</span> biçimi tanınmadı. Hangi sütunun ne olduğunu seç; önerilen eşleme işaretlendi.
             Bu biçim bir dahaki sefere hatırlanır.
           </p>
         </div>
@@ -173,7 +173,7 @@ export function ColumnMapper({ table, mapping: m, onChange, label, onLabel, file
           </ul>
         )}
         <p className="text-xs text-muted-foreground">
-          {isCard ? 'Harcamalar “−”, kartınıza ödemeler ve iadeler yeşil “+” görünmeli.' : 'Hesaptan çıkanlar “−”, hesaba girenler yeşil “+” görünmeli.'}{' '}
+          {isCard ? 'Harcamalar “−”, kartına ödemeler ve iadeler yeşil “+” görünmeli.' : 'Hesaptan çıkanlar “−”, hesaba girenler yeşil “+” görünmeli.'}{' '}
           Bankanın toplamı bilinmediği için toplam kontrolü yapılamaz.
         </p>
       </section>

@@ -40,7 +40,7 @@ export default function RegisterPage() {
     if (error) {
       // Ham Supabase mesajını UI'a sızdırma; "user already registered" gibi
       // hesap sayımına imkan veren yanıtları jenerik bir mesaja indirge.
-      setError('Kayıt oluşturulamadı. Bilgilerinizi kontrol edip tekrar deneyin.')
+      setError('Kayıt oluşturulamadı. Bilgilerini kontrol edip tekrar dene.')
       return
     }
 
@@ -67,10 +67,10 @@ export default function RegisterPage() {
       <div className="min-h-screen flex items-center justify-center bg-background px-4">
         <div className="w-full max-w-sm text-center">
           <div className="text-4xl mb-4">✉️</div>
-          <h1 className="text-xl font-semibold text-foreground mb-2">E-postanızı doğrulayın</h1>
+          <h1 className="text-xl font-semibold text-foreground mb-2">E-postanı doğrula</h1>
           <p className="text-sm text-muted-foreground mb-6">
             <span className="font-medium text-foreground">{email}</span> adresine bir doğrulama linki gönderdik.
-            Linke tıkladıktan sonra giriş yapabilirsiniz.
+            Linke tıkladıktan sonra giriş yapabilirsin.
           </p>
           <Link href="/login" className="text-sm text-foreground font-medium hover:underline">
             Giriş Yap →
@@ -85,7 +85,7 @@ export default function RegisterPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8">
           <h1 className="text-2xl font-semibold text-foreground">Kayıt Ol</h1>
-          <p className="text-sm text-muted-foreground mt-1">Yeni bir FinTrack OS hesabı oluşturun</p>
+          <p className="text-sm text-muted-foreground mt-1">Yeni bir FinTrack OS hesabı oluştur</p>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -125,7 +125,7 @@ export default function RegisterPage() {
         </form>
 
         <p className="text-sm text-muted-foreground text-center mt-6">
-          Zaten hesabınız var mı?{' '}
+          Zaten hesabın var mı?{' '}
           <Link href="/login" className="text-foreground font-medium hover:underline">
             Giriş Yap
           </Link>

@@ -12,6 +12,14 @@ export function isFaviconDomain(domain: string): boolean {
   return DOMAIN.test(domain)
 }
 
+/* Favicon'u markanın asıl logosu olmayan alan adları için uygulamanın kendi
+   logo dosyası. teraportfoy.com'un favicon'u düz bir "T"; Tera Portföy fonlarının
+   (TP2, THF…) logosu kullanıcının gönderdiği görselden çizildi (11 Ara 2026). */
+const LOCAL_LOGOS: Readonly<Record<string, string>> = {
+  'teraportfoy.com': '/fund-logos/teraportfoy.svg',
+}
+
 export function faviconUrl(domain: string): string {
-  return `/api/favicon?domain=${encodeURIComponent(domain.toLowerCase())}`
+  const d = domain.toLowerCase()
+  return LOCAL_LOGOS[d] ?? `/api/favicon?domain=${encodeURIComponent(d)}`
 }

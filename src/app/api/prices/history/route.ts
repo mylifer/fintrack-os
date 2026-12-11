@@ -5,6 +5,7 @@ import { fetchMarketHistory } from '@/lib/server/yahoo'
 import { parseMarketAsset } from '@/lib/market'
 import { rateLimit } from '@/lib/server/rate-limit'
 import { clampHistoryFrom } from '@/lib/server/history-range'
+import { ttlMemo } from '@/lib/server/ttl-memo'
 
 export const dynamic = 'force-dynamic'
 
@@ -131,9 +132,17 @@ function computePrice(asset: Exclude<AssetGroup, 'TEFAS' | 'MARKET'>, usd: Recor
 // TEFAS fon serisi: API günlük noktaları topluca döner; `from`'a göre kırpılır
 // ve TAMAMI döner — grafik her dönemde gün gün değişim gösterir (60 aylık MAX
 // dahi ~1250 iş günü noktası; recharts için sorun değil).
+// TEFAS ve Yahoo serileri 10 dakika süreç içinde tutulur (denetim #12): her
+// grafik açılışı dış servise gitmez. Anahtar uzayı kod düzenli ifadesiyle ve
+// periyot/tarih ile sınırlı; tavan yine de büyümeyi keser.
+const SERIES_TTL_MS = 10 * 60_000
+const tefasMemo = ttlMemo<Awaited<ReturnType<typeof fetchTefasSeries>>>(SERIES_TTL_MS, 500)
+const marketMemo = ttlMemo<PricePoint[]>(SERIES_TTL_MS, 500)
+
 async function tefasHistory(code: string, from: string): Promise<PricePoint[] | null> {
   const daysBack = Math.ceil((Date.now() - new Date(from + 'T00:00:00Z').getTime()) / 86_400_000)
-  const series = await fetchTefasSeries(code, snapPeriod(daysBack))
+  const period = snapPeriod(daysBack)
+  const series = await tefasMemo(`${code}|${period}`, () => fetchTefasSeries(code, period))
   if (!series) return null
   return series.points.filter(p => p.date >= from)
 }
@@ -159,7 +168,7 @@ export async function GET(request: Request) {
   if (asset === 'MARKET') {
     const market = code ? parseMarketAsset(code) : null
     if (!market) return NextResponse.json({ error: 'Invalid params' }, { status: 400 })
-    const points = await fetchMarketHistory(market, from)
+    const points = await marketMemo(`${code}|${from}`, () => fetchMarketHistory(market, from))
     if (!points) return NextResponse.json({ error: 'Fiyat verisi alınamadı' }, { status: 502 })
     return NextResponse.json(points, { headers: { 'Cache-Control': 'no-store' } })
   }

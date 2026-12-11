@@ -59,7 +59,7 @@ export default function ResetPasswordPage() {
     if (error) {
       setError(error.code === 'same_password'
         ? 'Yeni şifre eskisiyle aynı olamaz.'
-        : 'Şifre güncellenemedi. Bağlantının süresi dolmuş olabilir; yeniden isteyin.')
+        : 'Şifre güncellenemedi. Bağlantının süresi dolmuş olabilir; yeniden iste.')
       setLoading(false)
       return
     }
@@ -94,8 +94,8 @@ export default function ResetPasswordPage() {
           <h1 className="text-2xl font-semibold text-foreground">Yeni Şifre Belirle</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {step === 'mfa'
-              ? 'Devam etmek için önce doğrulama kodunu girin'
-              : 'Hesabınız için yeni bir şifre seçin'}
+              ? 'Devam etmek için önce doğrulama kodunu gir'
+              : 'Hesabın için yeni bir şifre seç'}
           </p>
         </div>
 

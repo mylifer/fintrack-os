@@ -70,7 +70,7 @@ function LockScreen() {
         </div>
         <div>
           <h1 className="text-lg font-semibold text-foreground">FinTrack OS kilitli</h1>
-          <p className="text-sm text-muted-foreground mt-1">Devam etmek için PIN&apos;inizi girin</p>
+          <p className="text-sm text-muted-foreground mt-1">Devam etmek için PIN&apos;ini gir</p>
         </div>
         <Input
           type="password"

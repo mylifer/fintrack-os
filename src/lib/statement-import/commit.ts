@@ -477,7 +477,7 @@ export function buildCommit(input: CommitInput): CommitResult {
   }
   for (const r of refundLinks) {
     if (!input.existing.has(r.id) && !createdTxIds.includes(r.id)) {
-      problems.push({ rowKey: r.rowKey, message: 'Bağlanan alım bu onayda girilmiyor; önce o alımı girin ya da başka bir alım seçin' })
+      problems.push({ rowKey: r.rowKey, message: 'Bağlanan alım bu onayda girilmiyor; önce o alımı gir ya da başka bir alım seç' })
     }
   }
 

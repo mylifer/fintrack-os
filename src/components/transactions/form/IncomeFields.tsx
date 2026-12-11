@@ -79,7 +79,7 @@ export function CollectionField({
       </div>
       {receivables.length === 0 ? (
         <div className="h-9 flex items-center px-3 rounded-md border border-input bg-muted/50 text-sm text-muted-foreground select-none">
-          Açık alacağınız yok
+          Açık alacağın yok
         </div>
       ) : (
         <AppSelect
@@ -90,7 +90,7 @@ export function CollectionField({
             patch({ debtId: v, ...(debt && !form.description.trim() ? { description: `${debt.name} tahsilatı` } : {}) })
           }}
           options={receivables.map(d => ({ value: d.id, label: d.name }))}
-          placeholder="Alacak seçin..."
+          placeholder="Alacak seç..."
           error={!!errors.debtId}
           onOpenChange={onSelectOpen}
         />

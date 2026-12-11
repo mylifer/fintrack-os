@@ -303,7 +303,7 @@ export function CategoryBoard() {
             <EmptyState
               icon="🏷️"
               title={`Henüz ${SCOPE_LABELS[scope].toLocaleLowerCase('tr-TR')} kategorisi yok`}
-              description="Kategori ekleyerek işlemlerinizi gruplayabilir, bütçe ve raporlarda takip edebilirsiniz."
+              description="Kategori ekleyerek işlemlerini gruplayabilir, bütçe ve raporlarda takip edebilirsin."
               action={<Button size="sm" onClick={() => setAdding(true)}>Kategori Ekle</Button>}
             />
           ) : rows.length === 0 ? (
@@ -390,7 +390,7 @@ export function CategoryBoard() {
           )}
           <p className="text-xs text-muted-foreground mt-2">
             Bağlı işlemlere dokunulmaz — kategori adları görünmeye devam eder.
-            Arşivden her zaman geri alabilirsiniz.
+            Arşivden her zaman geri alabilirsin.
           </p>
           <div className="flex items-center justify-end gap-2 mt-5">
             <Button variant="ghost" size="sm" onClick={() => setArchiving(null)}>İptal</Button>

@@ -164,10 +164,10 @@ export function DeleteConfirmDialog({
               <>
                 <span className="font-medium text-foreground">&ldquo;{tx.description}&rdquo;</span> bir yatırım alımının
                 hesap bacağı — <span className="font-medium text-foreground">{assetLabel(investBuy.asset)}</span> alımında
-                paranın hesaptan çıkışını temsil ediyor. Yalnızca bu satırı silerseniz{' '}
+                paranın hesaptan çıkışını temsil ediyor. Yalnızca bu satırı silersen{' '}
                 <span className="font-medium text-foreground">varlık portföyde kalır ama para hesaba geri döner</span>;
                 Net Varlık alım tutarı kadar fazla görünür. Alımı tamamen kaldırmak için{' '}
-                <span className="font-medium text-foreground">Yatırımlar</span> sayfasından yatırım kaydını silin.
+                <span className="font-medium text-foreground">Yatırımlar</span> sayfasından yatırım kaydını sil.
               </>
             ) : tx.isInstallment && tx.installGroupId ? (
               <>
@@ -1405,7 +1405,7 @@ export function TransactionList({
   layout = 'table',
   showAccount = true,
   emptyTitle = 'İşlem bulunamadı',
-  emptyDescription = 'Filtrelerinizi değiştirin veya yeni işlem ekleyin.',
+  emptyDescription = 'Filtrelerini değiştir veya yeni işlem ekle.',
   primaryAccountId,
   projectedIds,
   plannedTxs,

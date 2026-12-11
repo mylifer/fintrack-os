@@ -183,7 +183,7 @@ export function CategoryCascadeSelect({ categories, value, onChange, error, plac
               <span className="truncate">{selected.name}</span>
             </span>
           ) : (
-            <span className="flex-1 text-left text-muted-foreground">{placeholder ?? 'Seçin...'}</span>
+            <span className="flex-1 text-left text-muted-foreground">{placeholder ?? 'Seç...'}</span>
           )}
           <ChevronDownIcon className="pointer-events-none size-4 shrink-0 text-muted-foreground" />
         </button>

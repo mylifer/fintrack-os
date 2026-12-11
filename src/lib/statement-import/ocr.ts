@@ -53,7 +53,7 @@ export async function readImagesText(files: Blob[], onProgress?: (done: number) 
     }
     return pages
   } catch {
-    throw new Error('Görüntü okunamadı. Ekran görüntüsünü (PNG/JPG) yeniden deneyin.')
+    throw new Error('Görüntü okunamadı. Ekran görüntüsünü (PNG/JPG) yeniden dene.')
   } finally {
     await worker.terminate()
   }
@@ -75,6 +75,6 @@ async function imageWidth(file: Blob): Promise<number> {
     bmp.close()
     return w
   } catch {
-    throw new Error('Görüntü açılamadı. PNG ya da JPG ekran görüntüsü yükleyin.')
+    throw new Error('Görüntü açılamadı. PNG ya da JPG ekran görüntüsü yükle.')
   }
 }

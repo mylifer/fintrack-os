@@ -109,7 +109,7 @@ export function NotificationPanel({
       await fn()
     } catch (err) {
       console.error('[notifications:action]', err)
-      setActionError(err instanceof Error && err.message ? `İşlem tamamlanamadı: ${err.message}` : 'İşlem tamamlanamadı. Tekrar deneyin.')
+      setActionError(err instanceof Error && err.message ? `İşlem tamamlanamadı: ${err.message}` : 'İşlem tamamlanamadı. Tekrar dene.')
     } finally {
       setBusyKey(null)
     }
@@ -423,7 +423,7 @@ export function NotificationPanel({
           <div role="alert" className="px-4 py-2 text-xs text-destructive border-b border-border">{actionError}</div>
         )}
         {due.length === 0 && upcoming.length === 0 && budgetAlerts.length === 0 && (
-          <EmptyState icon="🔔" title="Bekleyen bildirim yok" description="Onay bekleyen veya yaklaşan işleminiz bulunmuyor." />
+          <EmptyState icon="🔔" title="Bekleyen bildirim yok" description="Onay bekleyen veya yaklaşan işlemin bulunmuyor." />
         )}
 
         {/* ── Onay bekleyen ─────────────────────────────────────────── */}

@@ -165,7 +165,7 @@ export function buildHistoryCommit(input: HistoryCommitInput): HistoryCommitResu
     const live = input.liveMatches.get(r.stableKey)?.filter(id => !base.ownTxIds.has(id)) ?? []
     const sel = selectedOption(r, input.choices)
     const creates = sel !== null && r.options[sel]?.actions.some(a => a.type === 'create')
-    if (creates && live.length) res.problems.push({ rowKey: r.key, message: 'Bu satır sonradan başka bir kayıtla sisteme girilmiş; mükerrer olmasın diye önce o kaydı silin' })
+    if (creates && live.length) res.problems.push({ rowKey: r.key, message: 'Bu satır sonradan başka bir kayıtla sisteme girilmiş; mükerrer olmasın diye önce o kaydı sil' })
   }
 
   const again = new Set(res.createdTxIds.filter(id => prevIds.includes(id)))

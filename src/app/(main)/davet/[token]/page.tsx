@@ -44,8 +44,8 @@ export default function InvitePage() {
         {state.kind === 'done' && (
           <div className="rounded-xl border border-border bg-card p-5 flex flex-col gap-3">
             <p className="text-sm">
-              <span className="font-semibold">{state.name}</span> alanına katıldınız. Artık bu alanın hesaplarını,
-              işlemlerini ve bütçelerini görüp düzenleyebilirsiniz; çalışma alanı seçicisinden geçiş yapabilirsiniz.
+              <span className="font-semibold">{state.name}</span> alanına katıldın. Artık bu alanın hesaplarını,
+              işlemlerini ve bütçelerini görüp düzenleyebilirsin; çalışma alanı seçicisinden geçiş yapabilirsin.
             </p>
             <Link href="/dashboard" className="self-start px-4 h-9 inline-flex items-center rounded-xl bg-primary text-primary-foreground text-sm font-semibold">
               Ana sayfaya git

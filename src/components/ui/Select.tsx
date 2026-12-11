@@ -224,7 +224,7 @@ function SelectField({
           className,
         )}
       >
-        <SelectValue placeholder={placeholder ?? 'Seçiniz'} />
+        <SelectValue placeholder={placeholder ?? 'Seç...'} />
       </SelectTrigger>
       <SelectContent>
         {options.map(o => (

@@ -320,7 +320,7 @@ export default function BudgetsPage() {
           <EmptyState
             icon="◎"
             title="Bu ay bütçe tanımlı değil"
-            description={readOnly ? 'Bu alan sizinle salt okuma olarak paylaşılıyor.' : 'Harcama kategorilerinize limit belirleyin.'}
+            description={readOnly ? 'Bu alan seninle salt okuma olarak paylaşılıyor.' : 'Harcama kategorilerine limit belirle.'}
             action={readOnly ? undefined : <Button size="sm" onClick={startAdd}>Bütçe Ekle</Button>}
           />
         ) : (

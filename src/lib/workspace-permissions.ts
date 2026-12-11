@@ -46,8 +46,8 @@ export function blockedWorkspace(
 }
 
 export const READ_ONLY_MESSAGE =
-  'Bu çalışma alanı sizinle salt okuma olarak paylaşılıyor — değişiklik kaydedilmedi. ' +
-  'Düzenlemek için alanın sahibinden düzenleme yetkisi isteyin.'
+  'Bu çalışma alanı seninle salt okuma olarak paylaşılıyor — değişiklik kaydedilmedi. ' +
+  'Düzenlemek için alanın sahibinden düzenleme yetkisi iste.'
 
 /** Yerel yazma katmanının fırlattığı hata — çağıran yakalamasa da hata
  *  kaydına (error_logs) düşmez (bkz. error-reporter.ts). */

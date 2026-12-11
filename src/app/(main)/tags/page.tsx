@@ -69,7 +69,7 @@ export default function TagsPage() {
                 description={
                   search
                     ? 'Aramanızla eşleşen etiket yok.'
-                    : 'İşlem eklerken etiket atadığınızda burada görünür.'
+                    : 'İşlem eklerken etiket atadığında burada görünür.'
                 }
               />
             ) : (

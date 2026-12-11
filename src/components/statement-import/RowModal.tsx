@@ -288,7 +288,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
             </div>
             <span className="absolute bottom-1.5 text-xs text-muted-foreground">
               {Math.round(absAmount * 100) === Math.round(bankAbs * 100)
-                ? (amountEditable ? 'Bankanın tutarı · düzeltmek için tıklayın' : 'Tutar bankanın satırından gelir')
+                ? (amountEditable ? 'Bankanın tutarı · düzeltmek için tıkla' : 'Tutar bankanın satırından gelir')
                 : <>Bankada {fmt(bankAbs)} ₺{edit?.amount !== undefined && <> · <button type="button" className="text-primary hover:underline" onClick={() => onEdit({ amount: undefined })}>geri al</button></>}</>}
             </span>
           </div>
@@ -304,7 +304,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
           {draft && (
             <>
               {/* Açıklama */}
-              <Field label="Açıklama" error={!description.trim() ? 'Açıklama girin' : undefined}>
+              <Field label="Açıklama" error={!description.trim() ? 'Açıklama gir' : undefined}>
                 <DescriptionAutocomplete
                   autoFocus={false}
                   value={description}
@@ -357,7 +357,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
                               onChange={id => onEdit({ categoryId: id, categoryAuto: false })} error={!categoryId} onCreate={createCategory} />
                           : <AppSelect value={categoryId} onChange={() => {}} disabled
                               options={categories.filter(c => c.id === categoryId).map(c => ({ value: c.id, label: c.name }))} placeholder="—" />}
-                        {editable && !categoryId && !splits && <span className="text-xs text-destructive">Kategori seçin</span>}
+                        {editable && !categoryId && !splits && <span className="text-xs text-destructive">Kategori seç</span>}
                       </div>
                     )}
                   </>
@@ -435,7 +435,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
                     ? <PersonField role="family_member" value={familyMemberId} onChange={id => onEdit({ familyMemberId: id ?? null })} />
                     : <Field label="Aile Üyesi" optional><AppSelect value="" onChange={() => {}} disabled options={[]} placeholder="—" /></Field>}
                   <Field label="Alıcı" optional={!draft.needsRecipient}
-                    error={draft.needsRecipient && newRecipientName === undefined && !recipientId ? 'Alıcı seçin' : undefined}>
+                    error={draft.needsRecipient && newRecipientName === undefined && !recipientId ? 'Alıcı seç' : undefined}>
                     {/* Aramada yoksa "… ekle": yeni alıcı onayda oluşturulur */}
                     <PersonSelect
                       people={newRecipientName !== undefined ? [...recipients, pendingPerson(newRecipientName)] : recipients}
@@ -447,7 +447,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
                       }}
                       onCreate={editable ? async name => { setNewRecipient(name); return PENDING_ID } : undefined}
                       createAlongsideResults
-                      placeholder="Alıcı seçin"
+                      placeholder="Alıcı seç"
                     />
                     {newRecipientName !== undefined && editable && (
                       <input

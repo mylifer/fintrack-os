@@ -619,23 +619,20 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ### Yarım kalan / bekleyen
 
-- **Kullanıcıya hatırlatılacaklar (10 Ara 2026, "iş sonrası hatırlat" dedi):**
-  1. Supabase panelinde Authentication → "Secure password change" açılacak
-     (kullanıcı yapacak).
-  2. iOS sohbetine taşınacak 12 madde (hata taramasının web düzeltmeleri):
-     taksitli iade grup toplamı; "12.50" tutar yazımı; transferde aynı hesap
-     engeli; tekrarlayanın sıradaki tarihi (başlangıç değişince / duraklatıp
-     açınca); borç ödemelerinin en eski aydan dağıtılması ve silinen ödemenin
-     ayı ödenmemiş; kesim günü değişince geçmiş ekstre tarihleri korunur (kart
-     eklenmeden önceki döngüler hariç); net varlıkta borç ödemesi çıkış ve
-     fiyatsız/kursuz varlık hariç; altın önbelleği ortak fiyat kaydına
-     yazılmaz (`PricesService.swift`); eski damgalı yazma reddinde bulut
-     sürümü cihaza yazılır; borç ödemesi ve hesap silme tek yazma; iç içe
-     bütçe bir kez; yatırım satışında kuruşla K/Z ve satış günündeki miktar
-     sınırı. Ayrıca ekstre satırında çoklu kategori (iOS'ta ekstre akışı varsa).
-  3. ~200 arayüz metni "siz" dilinde; "sen"e çevrilecek (liste:
-     `audit/` raporundaki arayüz bölümü).
-  4. TEFAS/Yahoo fiyat önbelleği (#12) ertelendi.
+- **Hatırlatmalar (10 Ara'da istendi) 11 Ara 2026'da yapıldı:**
+  1. "Secure password change": şifre ekranı Supabase'in istediği e-posta
+     kodunu (nonce) soruyor (`AccountSettings.tsx`, `reauthenticate()`;
+     `e2e/settings-password-reauth.spec.ts`). Ayar Management API ile açıldı
+     (`security_update_password_require_reauthentication`). iOS şifre
+     değiştiriyorsa aynı akışı ister (iOS listesine eklendi).
+  2. iOS listesi kullanıcıya iOS sohbetine yapıştırması için verildi.
+  3. ~200 "siz" metni "sen" diline çevrildi (92 dosya). Banka PDF metinleri
+     ve ayrıştırıcı kalıpları bilerek değişmedi.
+  4. TEFAS/Yahoo geçmiş serileri 10 dk süreç önbelleğinde (`ttl-memo.ts`).
+- **Tera Portföy logosu (11 Ara 2026):** teraportfoy.com favicon'u düz "T";
+  kullanıcının gönderdiği logo SVG olarak çizildi
+  (`public/fund-logos/teraportfoy.svg`), `faviconUrl` `LOCAL_LOGOS` ile onu
+  verir. iOS'a kendiliğinden geçmez.
 
 - **TestFlight konusu:** kullanıcı "sonra geleceğiz" dedi. iOS uygulaması bu
   depoda değil (bkz. `docs/ios-native-plan.md`).

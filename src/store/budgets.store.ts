@@ -115,7 +115,7 @@ export const useBudgetStore = create<BudgetState>()((set, get) => ({
 
   setTotalLimit: async (amount, alertThreshold) => {
     const workspaceId = getActiveWorkspaceId()
-    if (!workspaceId) throw new Error('Çalışma alanı henüz yüklenmedi — biraz sonra tekrar deneyin.')
+    if (!workspaceId) throw new Error('Çalışma alanı henüz yüklenmedi — biraz sonra tekrar dene.')
     const id = totalBudgetId(workspaceId)
     const existing = get().budgets.find(b => b.id === id)
     if (amount === null || !(amount > 0)) {

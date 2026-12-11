@@ -222,7 +222,7 @@ export function parseBurganScreenshots(pages: OcrPage[]): ParsedStatement | null
 
   if (!merged.length) issues.push('Ekran görüntüsünde işlem satırı bulunamadı.')
   for (const { row } of merged) {
-    if (row.amount.signUnread) issues.push(`"${row.desc}" satırının işareti (+/−) okunamadı; borç sayıldı — önizlemede kontrol edin.`)
+    if (row.amount.signUnread) issues.push(`"${row.desc}" satırının işareti (+/−) okunamadı; borç sayıldı — önizlemede kontrol et.`)
   }
 
   // Liste yeniden eskiye; ekstre sırası eskiden yeniye (aynı gün ekrandaki tersine)
@@ -235,11 +235,11 @@ export function parseBurganScreenshots(pages: OcrPage[]): ParsedStatement | null
   // ── Kontrol: bekleyenler hariç borç satırları = "Toplam Dönem İçi Harcama" ──
   const spentMinor = sorted.reduce((s, { row }) => s + (!row.pending && !row.amount.credit ? toMinor(row.amount.value) : 0), 0)
   const spent = toMajor(spentMinor)
-  if (total === null) issues.push('Ekrandaki "Toplam Dönem İçi Harcama" okunamadı; tutarlar kontrol edilemedi. Listenin en üstünü gösteren ekran görüntüsünü de ekleyin.')
+  if (total === null) issues.push('Ekrandaki "Toplam Dönem İçi Harcama" okunamadı; tutarlar kontrol edilemedi. Listenin en üstünü gösteren ekran görüntüsünü de ekle.')
   const diff = total === null ? 0 : toMajor(spentMinor - toMinor(total))
   if (diff !== 0) {
     issues.push(`Okunan harcamaların toplamı (${spent.toFixed(2)}) ekrandaki "Toplam Dönem İçi Harcama"yı (${total!.toFixed(2)}) tutmuyor: ${diff < 0
-      ? 'listenin tamamı görüntülerde olmayabilir (aşağı kaydırıp kalan ekran görüntülerini de ekleyin) ya da bir tutar yanlış okunmuş.'
+      ? 'listenin tamamı görüntülerde olmayabilir (aşağı kaydırıp kalan ekran görüntülerini de ekle) ya da bir tutar yanlış okunmuş.'
       : 'bir tutar yanlış okunmuş ya da bir satır iki kez sayılmış olabilir.'}`)
   }
 

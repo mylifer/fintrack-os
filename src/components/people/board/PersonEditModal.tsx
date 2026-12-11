@@ -67,7 +67,7 @@ export function PersonEditModal({ config, person, onClose }: Props) {
           />
           <p className="text-xs text-muted-foreground">
             {config.hasUrl
-              ? 'Logo, girdiğiniz adresten çözülür. Boş bırakırsanız bilinen markalar otomatik bulunur, bulunamazsa baş harfler kullanılır.'
+              ? 'Logo, girdiğin adresten çözülür. Boş bırakırsan bilinen markalar otomatik bulunur, bulunamazsa baş harfler kullanılır.'
               : 'Avatar, adın baş harflerinden oluşturulur; renk isme göre sabit kalır.'}
           </p>
         </div>

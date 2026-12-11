@@ -335,13 +335,13 @@ export function validateTransactionForm({
   // Magnitude only — the sign is carried separately (amountSign). Negative
   // `expense` amounts (refunds) are allowed; the input holds the magnitude.
   const amount = parseCurrencyInput(amountStr)
-  if (!amount || amount <= 0)                      e.amount      = 'Geçerli bir tutar girin'
-  if (!form.accountId)                             e.accountId   = 'Hesap seçin'
+  if (!amount || amount <= 0)                      e.amount      = 'Geçerli bir tutar gir'
+  if (!form.accountId)                             e.accountId   = 'Hesap seç'
   // Bölme açıkken kategori payların içinden gelir; tek alan boş olabilir.
   // Alacak tahsilatı kategori taşımaz — yerine alacak seçilir.
-  if (tab !== 'transfer' && !isCollection && !splits && !form.categoryId) e.categoryId  = 'Kategori seçin'
+  if (tab !== 'transfer' && !isCollection && !splits && !form.categoryId) e.categoryId  = 'Kategori seç'
   if (isInterest && !(taxRate >= 0 && taxRate < 100)) e.interestRate = 'Stopaj oranı 0 ile 99 arasında olmalı'
-  if (isCollection && !form.debtId)                e.debtId      = 'Alacak seçin'
+  if (isCollection && !form.debtId)                e.debtId      = 'Alacak seç'
   else if (isCollection && selectedReceivable && amount > 0) {
     // Alacak TL bazlıdır; yabancı para hesaba gelen tahsilat TL'ye çevrilip kıyaslanır.
     const cur = (accounts.find(a => a.id === form.accountId)?.currency ?? 'TRY') as CurrencyCode
@@ -352,7 +352,7 @@ export function validateTransactionForm({
   // Oran barı toplamı yapısal olarak korur → geriye iki kural kalır: her payın
   // kategorisi dolu ve payı 0'dan büyük olmalı (0 paylı kategori hiçbir rapora
   // katkı vermez, yalnızca yanıltır — taksit editörüyle aynı kural).
-  if (splits?.some(s => !s.categoryId))            e.categorySplits = 'Her pay için kategori seçin'
+  if (splits?.some(s => !s.categoryId))            e.categorySplits = 'Her pay için kategori seç'
   else if (splits && hasDuplicateCategory(splits))
     e.categorySplits = 'Aynı kategori birden fazla payda seçilemez'
   else if (splits?.some(s => Math.abs(s.amount) < 0.01))
@@ -360,18 +360,18 @@ export function validateTransactionForm({
   if (isRecurring) {
     // Recurring: name + startDate required; description falls back to name;
     // transfer target is always an account (no debt payments on templates).
-    if (!rec.name.trim())                          e.name        = 'Ad girin'
-    if (!rec.startDate)                            e.startDate   = 'Başlangıç tarihi seçin'
-    if (tab === 'transfer' && !form.toAccountId)   e.toAccountId = 'Hedef hesap seçin'
+    if (!rec.name.trim())                          e.name        = 'Ad gir'
+    if (!rec.startDate)                            e.startDate   = 'Başlangıç tarihi seç'
+    if (tab === 'transfer' && !form.toAccountId)   e.toAccountId = 'Hedef hesap seç'
     else if (tab === 'transfer' && form.toAccountId === form.accountId) e.toAccountId = SAME_ACCOUNT_ERROR
   } else {
-    if (!form.date)                                e.date        = 'Tarih seçin'
-    if (tab === 'transfer' && !form.isDebtPayment && !form.toAccountId) e.toAccountId = 'Hedef hesap seçin'
+    if (!form.date)                                e.date        = 'Tarih seç'
+    if (tab === 'transfer' && !form.isDebtPayment && !form.toAccountId) e.toAccountId = 'Hedef hesap seç'
     else if (tab === 'transfer' && !form.isDebtPayment && form.toAccountId === form.accountId) {
       e.toAccountId = SAME_ACCOUNT_ERROR
     }
-    if (tab === 'transfer' && form.isDebtPayment && !form.debtId)       e.debtId      = 'Borç seçin'
-    if (!form.description.trim())                  e.description = 'Açıklama girin'
+    if (tab === 'transfer' && form.isDebtPayment && !form.debtId)       e.debtId      = 'Borç seç'
+    if (!form.description.trim())                  e.description = 'Açıklama gir'
     // Büyüklüğe bakılır: iade grubunun taksitleri de (eski "-495" dahil) geçerlidir.
     if (form.isInstallment && manualAmounts?.some(s => !(Math.abs(parseCurrencyInput(s)) > 0))) {
       e.installments = 'Tüm taksit tutarları 0’dan büyük olmalı'

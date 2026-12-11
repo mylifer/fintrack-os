@@ -192,14 +192,14 @@ export async function handleSignOut() {
     const waiting = await pendingCount()
     if (waiting > 0) {
       const ok = window.confirm(
-        `${waiting} kayıt henüz buluta senkronlanmadı. Şimdi çıkarsanız bu kayıtlar KALICI olarak silinir.\n\nYine de çıkmak istiyor musunuz?`,
+        `${waiting} kayıt henüz buluta senkronlanmadı. Şimdi çıkarsan bu kayıtlar KALICI olarak silinir.\n\nYine de çıkmak istiyor musun?`,
       )
       if (!ok) return
     }
   } catch (err) {
     console.error('[signout:flush]', err)
     const ok = window.confirm(
-      'Senkron durumu doğrulanamadı; çıkış, buluta ulaşmamış kayıtları silebilir.\n\nYine de çıkmak istiyor musunuz?',
+      'Senkron durumu doğrulanamadı; çıkış, buluta ulaşmamış kayıtları silebilir.\n\nYine de çıkmak istiyor musun?',
     )
     if (!ok) return
   }

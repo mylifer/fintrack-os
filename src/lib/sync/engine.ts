@@ -1230,7 +1230,7 @@ export async function reconcilingPull<T>(table: SyncTable): Promise<T[]> {
     // karışabiliyor (Temmuz 2026 vakası).
     useSyncStatusStore.getState().notify(
       `${requeued} yerel kayıt (${table}) bulutta yoktu ve buluta geri yüklendi. ` +
-      'Bu kayıtları siz oluşturmadıysanız verilerinizi kontrol edin.',
+      'Bu kayıtları sen oluşturmadıysan verilerini kontrol et.',
     )
     kickSync()
   }

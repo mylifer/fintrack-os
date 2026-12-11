@@ -144,7 +144,7 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
       onClose()
     } catch (err) {
       console.error('[payments:edit]', err)
-      setError('Kaydedilemedi. Tekrar deneyin.')
+      setError('Kaydedilemedi. Tekrar dene.')
     } finally {
       setBusy(false)
     }
@@ -154,14 +154,14 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
     const raw = amountStr.trim()
     const amount = raw ? parseCurrencyInput(raw) : null
     if (amount !== null && (!Number.isFinite(amount) || amount < 0)) {
-      setError('Geçerli bir tutar girin.')
+      setError('Geçerli bir tutar gir.')
       return
     }
     if (!validDue) {
-      setError('Ödeme tarihini seçin.')
+      setError('Ödeme tarihini seç.')
       return
     }
-    if (cardDays && !validClosing) { setError('Kesim tarihini seçin.'); return }
+    if (cardDays && !validClosing) { setError('Kesim tarihini seç.'); return }
     if (closingAfterDue) { setError('Kesim tarihi son ödeme tarihinden önce olmalı.'); return }
     void run(() => saveRowEdit(row, {
       amount: amount === null ? null : roundMoney(amount),
@@ -223,7 +223,7 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
           value={amountStr}
           currency={cur}
           onChange={v => { setAmountStr(v); if (error) setError('') }}
-          placeholder={target.defaultAmount !== null ? formatNumberForInput(target.defaultAmount) : 'Tutar girin'}
+          placeholder={target.defaultAmount !== null ? formatNumberForInput(target.defaultAmount) : 'Tutar gir'}
         />
         <p className="text-xs text-muted-foreground">{amountHint}</p>
         {chips.length > 0 && (

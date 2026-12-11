@@ -49,12 +49,12 @@ export function AccountSettings() {
       <CardContent>
         <div className="text-xs font-medium text-muted-foreground mb-3">Hesap</div>
         <div className="text-sm font-semibold break-all">{email || '—'}</div>
-        <div className="text-xs text-muted-foreground mt-0.5">Giriş yaptığınız e-posta adresi</div>
+        <div className="text-xs text-muted-foreground mt-0.5">Giriş yaptığın e-posta adresi</div>
 
         <div className="flex flex-col gap-4 mt-4">
           <Row
             title="Şifre"
-            description="Şifrenizi değiştirin. Mevcut şifreniz istenir."
+            description="Şifreni değiştir. Mevcut şifren istenir."
             action={<Button size="sm" variant="secondary" className="rounded-xl" onClick={() => toggle('password')}>{panel === 'password' ? 'Kapat' : 'Değiştir'}</Button>}
           >
             {panel === 'password' && <ChangePasswordForm email={email} onDone={() => setPanel(null)} />}
@@ -75,7 +75,7 @@ export function AccountSettings() {
           <Row
             title="Hesabı Sil"
             danger
-            description="Hesabınızı ve buluttaki tüm verinizi (yedekler dahil) kalıcı olarak siler. Geri alınamaz — önce Yedekler bölümünden bir yedek indirin."
+            description="Hesabını ve buluttaki tüm verini (yedekler dahil) kalıcı olarak siler. Geri alınamaz — önce Yedekler bölümünden bir yedek indir."
             action={<Button size="sm" variant="secondary" className="rounded-xl" onClick={() => toggle('delete')}>{panel === 'delete' ? 'Kapat' : 'Hesabı Sil'}</Button>}
           >
             {panel === 'delete' && <DeleteAccountForm email={email} />}
@@ -118,13 +118,18 @@ function ChangePasswordForm({ email, onDone }: { email: string; onDone: () => vo
   const [error, setError]     = useState('')
   const [done, setDone]       = useState(false)
   const [loading, setLoading] = useState(false)
+  // Supabase "Secure password change" açık: oturum 24 saatten eskiyse şifre
+  // değişikliği e-postayla gelen tek kullanımlık kodu (nonce) ister.
+  const [codeSent, setCodeSent] = useState(false)
+  const [code, setCode]         = useState('')
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
     if (next !== confirm) { setError('Yeni şifreler eşleşmiyor.'); return }
     // Kayıt sayfasıyla aynı istemci kuralı; asıl zorunluluk Supabase politikasında
-    if (next.length < 12) { setError('Yeni şifre en az 12 karakter olmalıdır.'); return }
+    if (next.length < 12) { setError('Yeni şifre en az 12 karakter olmalı.'); return }
+    if (codeSent && !code.trim()) { setError('E-postana gelen kodu gir.'); return }
 
     setLoading(true)
     if (!(await verifyCurrentPassword(email, current))) {
@@ -132,10 +137,21 @@ function ChangePasswordForm({ email, onDone }: { email: string; onDone: () => vo
       setLoading(false)
       return
     }
-    const { error } = await supabase.auth.updateUser({ password: next })
+    const { error } = await supabase.auth.updateUser(codeSent ? { password: next, nonce: code.trim() } : { password: next })
+    if (error?.code === 'reauthentication_needed' || error?.code === 'reauth_nonce_missing') {
+      const sent = await supabase.auth.reauthenticate()
+      setLoading(false)
+      if (sent.error) { setError('Doğrulama kodu gönderilemedi. Biraz sonra tekrar dene.'); return }
+      setCodeSent(true)
+      return
+    }
     setLoading(false)
     if (error) {
-      setError(error.code === 'same_password' ? 'Yeni şifre eskisiyle aynı olamaz.' : 'Şifre güncellenemedi.')
+      setError(
+        error.code === 'same_password' ? 'Yeni şifre eskisiyle aynı olamaz.'
+          : error.code === 'reauthentication_not_valid' ? 'Kod hatalı ya da süresi dolmuş.'
+            : 'Şifre güncellenemedi.',
+      )
       return
     }
     setDone(true)
@@ -144,7 +160,7 @@ function ChangePasswordForm({ email, onDone }: { email: string; onDone: () => vo
   if (done) {
     return (
       <div className="mt-3 text-xs text-green-600">
-        Şifreniz güncellendi.{' '}
+        Şifren güncellendi.{' '}
         <button type="button" onClick={onDone} className="underline">Kapat</button>
       </div>
     )
@@ -155,6 +171,14 @@ function ChangePasswordForm({ email, onDone }: { email: string; onDone: () => vo
       <Input label="Mevcut Şifre" type="password" value={current} onChange={e => setCurrent(e.target.value)} autoComplete="current-password" required />
       <Input label="Yeni Şifre" type="password" value={next} onChange={e => setNext(e.target.value)} autoComplete="new-password" hint="En az 12 karakter" required />
       <Input label="Yeni Şifre Tekrar" type="password" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" required />
+      {codeSent && (
+        <>
+          <p className="text-xs text-muted-foreground">
+            Güvenlik için e-postana ({email}) bir doğrulama kodu gönderdik. Kodu yaz ve tekrar &quot;Şifreyi Güncelle&quot;ye bas.
+          </p>
+          <Input label="Doğrulama Kodu" value={code} onChange={e => setCode(e.target.value)} autoComplete="one-time-code" inputMode="numeric" />
+        </>
+      )}
       {error && <p className="text-xs text-destructive">{error}</p>}
       <Button type="submit" size="sm" loading={loading} className="self-start rounded-xl px-4">Şifreyi Güncelle</Button>
     </form>
@@ -174,7 +198,7 @@ function ChangeEmailForm({ email }: { email: string }) {
     e.preventDefault()
     setError('')
     const target = newEmail.trim()
-    if (target.toLowerCase() === email.toLowerCase()) { setError('Bu zaten mevcut adresiniz.'); return }
+    if (target.toLowerCase() === email.toLowerCase()) { setError('Bu zaten mevcut adresin.'); return }
 
     setLoading(true)
     if (!(await verifyCurrentPassword(email, password))) {
@@ -187,7 +211,7 @@ function ChangeEmailForm({ email }: { email: string }) {
       { emailRedirectTo: `${window.location.origin}/auth/callback?next=/settings` },
     )
     setLoading(false)
-    if (error) { setError('E-posta değiştirilemedi. Adresi kontrol edip tekrar deneyin.'); return }
+    if (error) { setError('E-posta değiştirilemedi. Adresi kontrol edip tekrar dene.'); return }
     setSentTo(target)
   }
 
@@ -195,7 +219,7 @@ function ChangeEmailForm({ email }: { email: string }) {
     return (
       <div className="mt-3 text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{sentTo}</span> adresine onay bağlantısı gönderildi.
-        Güvenli e-posta değişikliği açıksa mevcut adresinize de bir onay gelir; ikisi de onaylanınca adres değişir.
+        Güvenli e-posta değişikliği açıksa mevcut adresine de bir onay gelir; ikisi de onaylanınca adres değişir.
       </div>
     )
   }
@@ -233,7 +257,7 @@ function TwoFactorSection({ factors, reload }: { factors: Factor[]; reload: () =
       friendlyName: `Doğrulayıcı · ${new Date().toLocaleString('tr-TR')}`,
     })
     setBusy(false)
-    if (error || !data) { setError('Kurulum başlatılamadı. Tekrar deneyin.'); return }
+    if (error || !data) { setError('Kurulum başlatılamadı. Tekrar dene.'); return }
     setEnrollment({ factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret })
     setCode('')
   }
@@ -245,7 +269,7 @@ function TwoFactorSection({ factors, reload }: { factors: Factor[]; reload: () =
     setBusy(true)
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: enrollment.factorId, code: code.trim() })
     setBusy(false)
-    if (error) { setError('Kod hatalı. Uygulamadaki güncel 6 haneli kodu girin.'); return }
+    if (error) { setError('Kod hatalı. Uygulamadaki güncel 6 haneli kodu gir.'); return }
     setEnrollment(null)
     await reload()
   }
@@ -264,7 +288,7 @@ function TwoFactorSection({ factors, reload }: { factors: Factor[]; reload: () =
     setRemovingId(factorId)
     const { error } = await supabase.auth.mfa.unenroll({ factorId })
     setRemovingId(null)
-    if (error) { setError('Kaldırılamadı. Oturumu yenileyip tekrar deneyin.'); return }
+    if (error) { setError('Kaldırılamadı. Oturumu yenileyip tekrar dene.'); return }
     await reload()
   }
 
@@ -303,7 +327,7 @@ function TwoFactorSection({ factors, reload }: { factors: Factor[]; reload: () =
           ))}
           {factors.length === 1 && (
             <p className="text-xs text-muted-foreground">
-              Telefonunuzu kaybederseniz hesabınıza giremezsiniz. Yedek olarak ikinci bir cihaz eklemeniz önerilir.
+              Telefonunu kaybedersen hesabına giremezsin. Yedek olarak ikinci bir cihaz eklemen önerilir.
             </p>
           )}
         </div>
@@ -312,12 +336,12 @@ function TwoFactorSection({ factors, reload }: { factors: Factor[]; reload: () =
       {enrollment && (
         <form onSubmit={confirmEnroll} className="mt-3 flex flex-col gap-3 rounded-lg bg-background px-3 py-3">
           <div className="text-xs text-muted-foreground">
-            1. Doğrulama uygulamanızla bu QR kodu okutun.
+            1. Doğrulama uygulamanla bu QR kodu okut.
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element -- Supabase'in ürettiği data: URI SVG; next/image optimizasyonu uygulanamaz */}
           <img src={enrollment.qrCode} alt="İki adımlı doğrulama QR kodu" className="size-44 self-center rounded-lg bg-white p-2" />
           <div className="text-xs text-muted-foreground">
-            Okutamıyorsanız bu anahtarı elle girin:{' '}
+            Okutamıyorsan bu anahtarı elle gir:{' '}
             <span className="font-mono text-foreground break-all select-all">{enrollment.secret}</span>
           </div>
           <Input
@@ -360,8 +384,8 @@ function SignOutOthersRow() {
           {state === 'done'
             ? 'Bu cihaz dışındaki tüm oturumlar kapatıldı.'
             : state === 'error'
-              ? 'Oturumlar kapatılamadı. Tekrar deneyin.'
-              : 'Kaybolan bir telefon ya da paylaşılan bir bilgisayardaki oturumları kapatın.'}
+              ? 'Oturumlar kapatılamadı. Tekrar dene.'
+              : 'Kaybolan bir telefon ya da paylaşılan bir bilgisayardaki oturumları kapat.'}
         </div>
       </div>
       <Button size="sm" variant="secondary" className="rounded-xl flex-shrink-0" loading={state === 'busy'} disabled={state === 'done'} onClick={handleClick}>
@@ -402,7 +426,7 @@ function DeleteAccountForm({ email }: { email: string }) {
   return (
     <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-3 rounded-lg bg-background px-3 py-3">
       <div className="text-xs text-muted-foreground">
-        Onaylamak için <span className="font-mono font-bold text-destructive">{DELETE_PHRASE}</span> yazın:
+        Onaylamak için <span className="font-mono font-bold text-destructive">{DELETE_PHRASE}</span> yaz:
       </div>
       <Input value={phrase} onChange={e => setPhrase(e.target.value)} placeholder={DELETE_PHRASE} className="font-mono" autoFocus />
       <Input label="Mevcut Şifre" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
