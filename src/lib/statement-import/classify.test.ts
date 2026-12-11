@@ -238,9 +238,43 @@ describe('taksitler', () => {
     ], group)
     expect(p.rows.map(r => [r.status, r.match?.txIds])).toEqual([['exists', ['n2']], ['exists', ['n2']]])
   })
+
+  it('aynı işyerinden ayrı taksitli alım, başka alımın grubuna "net" diye bağlanmaz', () => {
+    // Sistemde 27 Kas'ta 3 × 774,44 Amazon alımı var; dönem içinde 2. taksiti de
+    // görünüyor (aynı grup). 30 Kas'taki 3 × 949,68 Amazon alımı ayrı bir alımdır.
+    const group = [1, 2, 3].map(k => tx({ id: `a${k}`, amount: 774.44, date: addMonthsIso('2026-09-27', k - 1), merchant: 'IYZICO *AMAZON.COM.T', isInstallment: true, installIndex: k, installTotal: 3, installGroupId: 'A' }))
+    const p = plan([
+      line({ description: 'IYZICO *AMAZON.COM.T', amount: 949.68, date: '2026-09-30', installment: { index: 1, count: 3, total: 2849.04 } }),
+      line({ description: 'IYZICO *AMAZON.COM.T', amount: 774.44, date: '2026-10-27', installment: { index: 2, count: 3, total: 2323.32 } }),
+    ], group)
+    const newBuy = p.rows.find(r => r.lines.includes(0))!
+    expect([newBuy.kind, newBuy.match, newBuy.options[newBuy.recommended!].key]).toEqual(['installment-new', undefined, 'create-new'])
+    expect(p.rows.find(r => r.lines.includes(1))?.match?.txIds).toEqual(['a2'])
+  })
 })
 
 describe('iade, net sıfır, ters kontrol', () => {
+  it('aynı tutarlı ama başka işyerinin kaydı "olası mükerrer" sayılmaz', () => {
+    const other = tx({ id: 'e', amount: 125, date: '2026-10-01', merchant: 'ERENKÖY EKMEK', description: 'Erenköy Ekmek' })
+    const p = plan([line({ description: 'EMAAR AVM', amount: 125, date: '2026-10-08' })], [other])
+    const r = p.rows[0]
+    expect(r.kind).not.toBe('possible-dup')
+    expect(r.match).toBeUndefined()
+    expect(r.options.some(o => o.actions.some(a => a.type === 'create'))).toBe(true)
+  })
+
+  it('aynı tutarlı, işyeri bilinmeyen (elle girilmiş) kayıt hâlâ "olası mükerrer" sorulur', () => {
+    const manual = tx({ id: 'm', amount: 125, date: '2026-10-01', description: 'Ekmek' })
+    const p = plan([line({ description: 'EMAAR AVM', amount: 125, date: '2026-10-08' })], [manual])
+    expect([p.rows[0].kind, p.rows[0].match?.txIds]).toEqual(['possible-dup', ['m']])
+  })
+
+  it('aynı işyerinin yazım farkı (aynı marka) mükerrer olarak sorulur', () => {
+    const t = tx({ id: 'k', amount: 125, date: '2026-10-01', merchant: 'MIGROS 4512 KADIKOY' })
+    const p = plan([line({ description: 'MIGROS SANAL MARKET', amount: 125, date: '2026-10-08' })], [t])
+    expect([p.rows[0].kind, p.rows[0].match?.txIds]).toEqual(['possible-dup', ['k']])
+  })
+
   it('aynı tutarda çekim + iade: ikisini de girmemek önerilir', () => {
     const p = plan([
       line({ description: 'LinkedIn Pre', amount: 2108.33, date: '2026-10-01' }),
