@@ -38,7 +38,6 @@ import { SmoothHeight } from '@/components/ui/SmoothHeight'
 import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
 import { FundGainToggle } from '@/components/dashboard/FundGainToggle'
 import { MonthRecap } from '@/components/dashboard/MonthRecap'
-import { BankDiffAlert } from '@/components/dashboard/BankDiffAlert'
 import { MobileDashboard } from '@/components/dashboard/MobileDashboard'
 import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
@@ -458,8 +457,6 @@ function DesktopDashboard() {
       />
 
       <div className="p-6 space-y-6">
-
-        <BankDiffAlert />
 
         {/* ── Stat Cards ─────────────────────────────────────── */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">

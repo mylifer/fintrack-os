@@ -1,7 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useMemo, useState } from 'react'
 import { IconAlertTriangle, IconArrowBackUp, IconArrowBarToRight, IconCheck, IconCopy, IconHistory, IconPlus, IconQuestionMark, IconArrowsExchange } from '@tabler/icons-react'
 import { Button } from '@/components/ui/button'
 import { useTransactionStore, useUIStore } from '@/store'
@@ -12,8 +11,6 @@ import { toMinor } from '@/lib/utils/money'
 import { autoFixable, explainBankDiff, simulateOps, withoutDismissed, type DiffCause, type DiffCauseKind } from '@/lib/statement-import/diff-explain'
 import { diffDismissKey, useDismissedCauses } from '@/lib/statement-import/diff-dismiss'
 import type { ParsedStatement } from '@/lib/statement-import/statement'
-import { useStatementDraftsStore } from '@/store/statement-drafts.store'
-import { latestDiffDraft } from './useBankDiffs'
 import type { BatchOp } from '@/lib/sync/engine'
 import type { Account, Transaction } from '@/types'
 
@@ -274,18 +271,4 @@ export function StatementDiffExplainer({ statement, account, defaultOpen = false
       )}
     </div>
   )
-}
-
-/** Hesap sayfası: hesabın en son yüklenen ekstresine (kart: kesilmiş ekstre,
- *  vadesiz: bakiyeli döküm) göre fark varsa aynı açıklamayı gösterir. Ekstre
- *  yoksa ya da fark 0 ise hiçbir şey çizmez. Ana sayfadaki uyarıdan
- *  (`?fark=1`) gelindiyse açıklama açık gelir. */
-export function AccountStatementDiff({ account }: { account: Account }) {
-  const drafts = useStatementDraftsStore(s => s.drafts)
-  const load = useStatementDraftsStore(s => s.load)
-  useEffect(() => { load() }, [load])
-  const fromAlert = useSearchParams().has('fark')
-  const latest = useMemo(() => latestDiffDraft(drafts, account), [drafts, account])
-  if (!latest) return null
-  return <StatementDiffExplainer key={latest.id} statement={latest.statement} account={account} defaultOpen={fromAlert} className="px-6 lg:px-8 py-4 border-b border-border flex-shrink-0" />
 }
