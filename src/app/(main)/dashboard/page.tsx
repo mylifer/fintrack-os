@@ -1,14 +1,15 @@
 'use client'
 
 import { amountAt } from '@/lib/utils/recurring-amount'
-import { TransactionList } from '@/components/transactions/TransactionList'
+import { TagBadges } from '@/components/transactions/TagBadges'
+import { PersonAvatar } from '@/components/people/PersonAvatar'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useShallow } from 'zustand/react/shallow'
 import {
   useTransactionStore, useAccountStore, useUIStore,
   useInvestmentStore, useBudgetStore, useCategoryStore,
-  useDebtStore, useRecurringStore, useSettingsStore,
+  useDebtStore, useRecurringStore, usePeopleStore, useSettingsStore,
 } from '@/store'
 import { format, parseISO, startOfMonth, subDays, differenceInDays } from 'date-fns'
 import { calcNetWorth, calcTotalAssets, calcPeriodFlow, calcDebtBurden, calcDebtBurdenAsOf, computeTransactionEffect, isPosted, isRealizedInvestmentPnlTx, resolveBudgetCategories } from '@/lib/utils/calculations'
@@ -23,7 +24,7 @@ import { clipToElapsed } from '@/lib/utils/period-compare'
 import { tefasCodesIn } from '@/lib/tefas'
 import { calcFundPeriodGain, calcFundRealizedGain, fundIncomeGain, type FundPricePoint } from '@/lib/utils/fund-period-gain'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
-import { getPeriodRangeAt, formatPeriodLabel, formatDate, daysUntil, isOverdue, today } from '@/lib/utils/date'
+import { getPeriodRangeAt, formatPeriodLabel, formatDateShort, formatDate, daysUntil, isOverdue, today } from '@/lib/utils/date'
 import { approveRecurring } from '@/lib/utils/recurring-actions'
 import dynamic from 'next/dynamic'
 import { useCountUp } from '@/lib/hooks/useCountUp'
@@ -178,6 +179,7 @@ function DesktopDashboard() {
   const allAccounts  = useAccountStore(s => s.accounts)
   const accounts     = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
   const categories   = useCategoryStore(s => s.categories)
+  const people       = usePeopleStore(s => s.people)
   const prices       = useInvestmentStore(s => s.prices)
   const fundPrices   = useInvestmentStore(s => s.fundPrices)
   const investTxs    = useInvestmentStore(s => s.transactions)
@@ -618,17 +620,61 @@ function DesktopDashboard() {
             <CardContent className="p-0"><SmoothHeight>
               {!txReady || !accountsReady ? (
                 <ListSkeleton rows={8} />
+              ) : recent.length === 0 ? (
+                <p className="px-6 py-4 text-sm text-muted-foreground">Henüz işlem yok.</p>
               ) : (
-                // Ortak işlem listesi, varsayılanlarıyla (telefondaki RecentList ile aynı)
-                <div className="px-3 pb-3">
-                  <TransactionList
-                    transactions={recent}
-                    showAccount
-                    heightClass="max-h-[26rem]"
-                    emptyTitle="Henüz işlem yok"
-                    emptyDescription="Sağ üstteki + ile ilk işlemini ekle."
-                  />
-                </div>
+                <ul className="divide-y divide-border animate-in fade-in-0 duration-300">
+                  {recent.map(tx => {
+                    const cat       = categories.find(c => c.id === tx.categoryId)
+                    const account   = allAccounts.find(a => a.id === tx.accountId)
+                    const recipient = tx.recipientId    ? people.find(p => p.id === tx.recipientId)    : null
+                    const family    = tx.familyMemberId ? people.find(p => p.id === tx.familyMemberId) : null
+                    const person    = recipient ?? family
+                    const isIncome   = tx.type === 'income'
+                    const isTransfer = tx.type === 'transfer'
+                    const isRefund   = tx.type === 'expense' && tx.amount < 0
+                    // Transferde ikon, paranın gittiği hesabın logosu
+                    const toAccount  = isTransfer && tx.toAccountId ? allAccounts.find(a => a.id === tx.toAccountId) : undefined
+                    return (
+                      <li key={tx.id} className="flex items-center gap-3 px-6 py-3">
+                        {toAccount ? (
+                          <AccountAvatar account={toAccount} size="sm" className="shrink-0" />
+                        ) : person ? (
+                          <PersonAvatar person={person} size="sm" className="shrink-0" />
+                        ) : cat ? (
+                          <span
+                            className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
+                            style={{ background: cat.color ? `${cat.color}20` : 'rgba(255,255,255,0.06)' }}
+                          >
+                            <CategoryIcon icon={cat.icon} color={cat.color} size={15} />
+                          </span>
+                        ) : (
+                          <span className="text-base w-7 text-center shrink-0 select-none">
+                            {tx.icon ?? (isTransfer ? '↔' : '·')}
+                          </span>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">
+                            {tx.description}
+                            {isRefund && (
+                              <span className="ml-1.5 align-middle rounded-sm bg-green-500/10 px-1 py-px text-xs font-medium text-green-600">
+                                İade
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {formatDateShort(tx.date)} · {account?.name ?? '—'}
+                            {tx.createdAt && <> · eklendi {formatDate(tx.createdAt, 'd MMM HH:mm')}</>}
+                          </p>
+                          <TagBadges tags={tx.tags} className="mt-1" />
+                        </div>
+                        <span className={`text-sm tabular-nums shrink-0 font-medium ${isIncome || isRefund ? 'text-green-600' : isTransfer ? 'text-primary' : 'text-foreground'}`}>
+                          {isIncome || isRefund ? '+' : isTransfer ? '↔' : '−'}{formatCurrency(Math.abs(tx.amount), tx.currency)}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
               )}
             </SmoothHeight></CardContent>
           </Card>

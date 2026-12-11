@@ -19,6 +19,12 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Ana sayfa "Son İşlemler" eski listesine döndü (11 Ara 2026, kullanıcı talebi)** —
+#224 bilgisayardaki kartı ortak `TransactionList` tablosuna çevirmişti (iç
+çerçeve, sütunlar, satır arka planları). Kullanıcı eski hâli istedi: #223'teki
+sade liste geri kondu (`dashboard/page.tsx`). Telefon ana sayfası değişmedi.
+AGENTS.md'deki "her yerde TransactionList" kuralına istisna olarak yazıldı.
+
 **Ekstre eşleştirmesi yalnız aynı gün (11 Ara 2026, kullanıcı: "toleransı aynı gün olsun")** —
 Tek çekim ve iade satırı yalnız AYNI GÜNDEKİ aynı tutarlı kayıtla kendiliğinden
 "zaten var" olur (eskiden ±4 gün; Emaar 125 TL böyle sessizce atlanmıştı).
