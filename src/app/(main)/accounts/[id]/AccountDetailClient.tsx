@@ -25,7 +25,6 @@ import { Button }             from '@/components/ui/button'
 import { SelectField }        from '@/components/ui/Select'
 import { AccountFormModal }   from '@/components/accounts/AccountFormModal'
 import { CardDueCard, CardStatementButton } from '@/components/accounts/CardStatementPanel'
-import { AccountStatementDiff } from '@/components/statement-import/StatementDiffExplainer'
 import { DepositPanel } from '@/components/accounts/DepositPanel'
 import { AccountDocumentsButton } from '@/components/accounts/AccountDocuments'
 import { TX_SORT_OPTIONS, type TxSortOption } from '@/components/transactions/TransactionList'
@@ -372,7 +371,6 @@ export default function AccountDetailClient({ id }: { id: string }) {
 
       {account.type === 'savings' && <DepositPanel account={account} />}
       {account.type === 'credit_card' && <CardDueCard account={account} />}
-      <AccountStatementDiff account={account} />
 
       {/* Search + filters */}
       <div className="flex items-center flex-wrap gap-2 px-6 py-3 border-b border-border flex-shrink-0">

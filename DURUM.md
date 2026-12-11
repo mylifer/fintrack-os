@@ -590,16 +590,13 @@ yok) satırın "Eksik satır" nedeni "Eksik bilgi · Kesin" başlığı ve "Bu s
 notuyla gösterilir. Kaynak `preview.problems` ("Karar verilmedi" hariç),
 `DiffPreview.blockedBy(rowKey)` ile verilir.
 
-**Ana sayfada fark uyarısı ve "Bu değil" (10 Ara 2026)** — `useBankDiffs()`
-(`statement-import/useBankDiffs.ts`) her hesabın son onaylı ekstresiyle farkını
-hesap sayfasıyla aynı hesapla (`explainBankDiff`) bulur; kayıtlar yüklenmeden
-boş döner. Masaüstü: ana sayfanın üstünde `BankDiffAlert` şeridi. Telefon:
-"Dikkat" listesinde "Fark" satırı. İkisi de `/accounts/<id>?fark=1`'e gider;
-`AccountStatementDiff` bu parametreyle açıklamayı açık getirir. Olası nedenler
-"Bu değil, gizle" ile kapatılır (`withoutDismissed`: tutar "Açıklanamayan"a
-geçer, kesin nedenler gizlenmez). Tercih cihazda: localStorage
-`fintrack:diff-dismissed`, anahtar `hesap|tür|tarih` (`diff-dismiss.ts`, en çok
-40 anahtar). Onay ekranında gizleme kapalı.
+**Fark uyarıları kaldırıldı (11 Ara 2026, kullanıcı: "işime yaramıyor")** —
+ana sayfa şeridi (`BankDiffAlert`), telefondaki "Dikkat → Fark" satırı ve hesap
+sayfasındaki fark kartı (`AccountStatementDiff`, `useBankDiffs`) silindi. Fark
+açıklaması (`StatementDiffExplainer`) yalnız ekstre yükleme ekranında kaldı;
+"Bu değil, gizle" (`diff-dismiss.ts`) orada sürüyor. `e2e/statement-diff.spec.ts`
+uyarının hesap sayfasında ve ana sayfada çıkmadığını denetler. Geri istenirse
+10 Ara 2026 sürümüne (#223 civarı) bakılır.
 
 **Kart ekstresi eşleştirme: iki atlanan satır (11 Ara 2026)** — Garanti
 Platinum'da banka ile 2.974,04 ₺ fark çıktı: 10 Ara dönem içi dökümünde iki
@@ -632,7 +629,9 @@ içgörü sütunu ve widget'lar (#108 – #110).
 - **Tera Portföy logosu (11 Ara 2026):** teraportfoy.com favicon'u düz "T";
   kullanıcının gönderdiği logo SVG olarak çizildi
   (`public/fund-logos/teraportfoy.svg`), `faviconUrl` `LOCAL_LOGOS` ile onu
-  verir. iOS'a kendiliğinden geçmez.
+  verir. "Çevrimiçi logolar" kapalıyken de görünür (dışarıya istek yok);
+  fon adı gelmezse koddan bulunur (`FUND_CODE_DOMAINS`: TP2, THF). iOS'a
+  kendiliğinden geçmez.
 
 - **TestFlight konusu:** kullanıcı "sonra geleceğiz" dedi. iOS uygulaması bu
   depoda değil (bkz. `docs/ios-native-plan.md`).

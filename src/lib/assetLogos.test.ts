@@ -18,6 +18,11 @@ describe('assetLogos', () => {
   })
   it('varlık anahtarına göre alan adı', () => {
     expect(assetLogoDomain('TEFAS:TP2', 'TERA PORTFÖY PARA PİYASASI FONU')).toBe('teraportfoy.com')
+    // Ad gelmezse koddan; ayrık yazılmış "Ö" de tanınır
+    expect(assetLogoDomain('TEFAS:TP2', null)).toBe('teraportfoy.com')
+    expect(assetLogoDomain('TEFAS:THF')).toBe('teraportfoy.com')
+    expect(assetLogoDomain('TEFAS:ZZZ')).toBeNull()
+    expect(assetLogoDomain('TEFAS:XYZ', 'TERA PORTFO\u0308Y HİSSE FONU')).toBe('teraportfoy.com')
     expect(assetLogoDomain('BIST:THYAO')).toBe('turkishairlines.com')
     expect(assetLogoDomain('BIST:XXXXX')).toBeNull()
     expect(assetLogoDomain('CRYPTO:BTC')).toBe('bitcoin.org')
