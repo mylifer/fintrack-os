@@ -27,6 +27,11 @@ public enum Fmt {
         return full[c]!.string(from: NSNumber(value: amount.isFinite ? amount : 0)) ?? ""
     }
 
+    /// Kayda yazılan metin için: "Tutarları gizle" açıkken de gerçek tutar.
+    public static func currencyStored(_ amount: Double, _ c: CurrencyCode = .TRY) -> String {
+        full[c]!.string(from: NSNumber(value: amount.isFinite ? amount : 0)) ?? ""
+    }
+
     public static func whole(_ amount: Double, _ c: CurrencyCode = .TRY) -> String {
         if amountsHidden { return "\(c.symbol)•••" }
         return whole[c]!.string(from: NSNumber(value: amount.isFinite ? amount : 0)) ?? ""

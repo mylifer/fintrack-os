@@ -1774,6 +1774,14 @@ public final class AppModel {
         let out = try InvestmentTrade.make(input, editing: current, account: acc, investments: investments,
                                            fundTax: fundTax, categories: categories, fx: fx,
                                            workspaceId: activeWorkspaceId, now: now, ids: ids)
+        // Değişiklik başka bir satışı o gün elde olandan fazla yapıyorsa hiçbir şey yazılmaz
+        let before = investments.filter(\.isLive)
+        let after = before.filter { $0.id != out.investment.id } + [out.investment]
+        var assets: Set<String> = [input.asset]
+        if let c = current { assets.insert(c.asset) }
+        if let p = InvestmentTrade.findNewOversell(before: before, after: after, assets: assets) {
+            throw InvestmentTrade.TradeError.oversell(InvestmentTrade.oversellMessage(p, changedId: out.investment.id))
+        }
         let stale = current.map { InvestmentTrade.linkedLedgerIds($0, in: all.transactions) } ?? []
         let isNewAsset = !all.investments.contains { $0.isLive && $0.asset == input.asset }
         try await batched {
@@ -1785,7 +1793,41 @@ public final class AppModel {
             }
             for l in out.ledger { await writeFollowUp(l, in: \.transactions) }
         }
+        var from = out.investment
+        if let c = current, InvestmentTrade.isEarlier(c, than: from) { from = c }
+        await resyncLaterSales(assets: assets, from: from, skipId: out.investment.id)
         if isNewAsset { Task { await refreshPrices() } }
+    }
+
+    /// Değişen noktadan SONRAKİ aynı varlık satışlarının defter satırlarını yeniden
+    /// hesaplar (web resyncLaterSales): alım değişince satışın maliyeti ve K/Z'si de
+    /// değişir. Tetikleyen düzenlemenin parçası; hata asıl kaydı geri almaz.
+    private func resyncLaterSales(assets: Set<String>, from: InvestmentTransaction, skipId: String) async {
+        let now = Self.nowISO()
+        let ctx = InvestmentTrade.SellResyncContext(
+            investments: investments, ledger: all.transactions, fx: fx, fundTax: fundTax,
+            categories: categories, newId: { UUID().uuidString.lowercased() }, now: now)
+        let fixes = InvestmentTrade.laterSaleFixes(assets: assets, fromDate: from.date,
+                                                   fromCreatedAt: from.createdAt, skipId: skipId, ctx)
+        for f in fixes {
+            var unit: [UnitRow] = []
+            for c in f.changes {
+                switch c {
+                case .patch(_, let after): unit.append(unitRow(after, in: \.transactions))
+                case .create(let row): unit.append(unitRow(row, in: \.transactions))
+                case .delete(let row): unit.append(unitRow(row.tombstoned(at: now), in: \.transactions))
+                }
+            }
+            if !f.linkPatch.isEmpty {
+                var raw = f.sale.raw
+                for (k, v) in f.linkPatch { raw[k] = v }
+                unit.append(unitRow(InvestmentTransaction(raw: raw), in: \.investments))
+            }
+            do { try await batched { try await writeUnit(unit) } } catch {
+                // Asıl kayıt yazıldı; bu satış Ayarlar'daki onarımla ya da sonraki düzenlemede düzelir
+                continue
+            }
+        }
     }
 
     /// Yatırım işlemini ve bağlı defter satırlarını sil (web removeTransaction).
@@ -1793,6 +1835,11 @@ public final class AppModel {
         guard userId != nil else { throw ServiceError.notSignedIn }
         let now = Self.nowISO()
         let current = all.investments.first { $0.id == t.id } ?? t
+        let before = investments.filter(\.isLive)
+        if let p = InvestmentTrade.findNewOversell(before: before, after: before.filter { $0.id != current.id },
+                                                   assets: [current.asset]) {
+            throw InvestmentTrade.TradeError.oversell(InvestmentTrade.oversellMessage(p, changedId: current.id))
+        }
         let ledger = InvestmentTrade.linkedLedgerIds(current, in: all.transactions)
         try await batched {
             try await write(current.tombstoned(at: now), in: \.investments)
@@ -1802,6 +1849,7 @@ public final class AppModel {
                 }
             }
         }
+        await resyncLaterSales(assets: [current.asset], from: current, skipId: current.id)
     }
 
     /// Bir varlığın işlemleri (yeni → eski)
