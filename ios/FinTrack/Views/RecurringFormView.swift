@@ -118,6 +118,16 @@ struct RecurringFormView: View {
 
     private var footer: String {
         let start = DateUtil.day(draft.startDate)
+        if let old = editing {
+            // Düzenleme: işlenmiş dönemler yeniden yazılmaz; sıradaki dönem gösterilir
+            let next = old.startDate != start
+                ? Recurrence.rescheduledNextDue(old, newStartDate: start, frequency: draft.frequency)
+                : old.nextDueDate
+            if next <= DateUtil.today() {
+                return "Sıradaki dönem (\(DateUtil.display(next))) gelmiş; onaya düşer. Kaydedilmiş işlemler yeniden yazılmaz."
+            }
+            return "Sıradaki dönem \(DateUtil.display(next)) tarihinde onaya düşer. Kaydedilmiş işlemler yeniden yazılmaz."
+        }
         if start <= DateUtil.today() {
             return "Başlangıç bugün ya da geçmişteyse ilk dönem hemen onaya düşer; Kaydet ile işlem yazılır."
         }
