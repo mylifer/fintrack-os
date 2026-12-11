@@ -391,6 +391,23 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     matchOf.set(idx, { txIds, via })
     txIds.forEach(id => used.add(id))
   }
+  /** Taksit grubunun başka bir taksiti bu ekstrede toplamı farklı bir alımın
+   *  satırıyla eşleşmiş: grup o alımındır (aynı işyerinden ayrı bir alım). Net
+   *  tutar ya da tutar farkı sanılıp bu satırın alımı atlanmaz. Eşleşmeler
+   *  1. aşamada biter; burada yalnız okunur. */
+  const groupOfOtherPurchase = (t: Transaction, total: number) =>
+    !!t.installGroupId && [...matchOf].some(([idx, m]) => {
+      const ml = lineByIdx.get(idx)
+      return !!ml?.installment && minor(ml.installment.total) !== minor(total) &&
+        m.txIds.some(id => byId.get(id)?.installGroupId === t.installGroupId)
+    })
+  /** Kayıt başka işyerinin ekstre satırından gelmiş: işyeri adı öğrenilmiş ve
+   *  yazım farkı (sameCore) ya da aynı marka (brandOf) da değil */
+  const otherMerchant = (t: Transaction, l: StatementLine) => {
+    if (!t.merchant || merchantKey(t.merchant) === merchantKey(l.description) || sameCore(t.merchant, l.description)) return false
+    const a = brandOf(t.merchant), b = brandOf(l.description)
+    return !a || !b || a !== b
+  }
 
   // 1a) Daha önce içe aktarılmış satırlar (kimlikten)
   for (const l of lines) {
@@ -458,7 +475,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
         continue
       }
       // Tek çekim harcama
-      if (t.type === 'expense' && !t.isInstallment && minor(t.amount) === amt && dayDiff(t.date, d) <= 4) {
+      if (t.type === 'expense' && !t.isInstallment && minor(t.amount) === amt && dayDiff(t.date, d) <= 4 && !otherMerchant(t, l)) {
         cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) })
       } else if (st.provisional && l.kind === 'purchase' && t.type === 'expense' && t.isInstallment &&
         Math.abs(minor(t.amount) - amt) <= 5 && dayDiff(t.date, d) <= 4) {
@@ -1045,7 +1062,8 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       // Aynı sıradaki taksit sistemde farklı tutarla (ör. iadesi düşülmüş net tutar)
       const diffTx = accTx.find(t => !used.has(t.id) && t.type === 'expense' && t.isInstallment && t.installIndex === inst.index &&
         t.installTotal === inst.count && dayDiff(t.date, dateOf(l)) <= 4 &&
-        (rule?.recipientId ? t.recipientId === rule.recipientId : true))
+        (rule?.recipientId ? t.recipientId === rule.recipientId : true) &&
+        !groupOfOtherPurchase(t, inst.total))
       if (diffTx && diffTx.merchant && merchantKey(diffTx.merchant) === merchantKey(l.description)) {
         // Önceki ekstrede iadesiyle birlikte "net" eşleşmiş grubun taksiti
         used.add(diffTx.id)
@@ -1247,8 +1265,10 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     }
 
     // Tek çekim harcama
+    // İşyeri adı taşıyan kayıt başka bir ekstre satırına bağlanmıştır: işyeri
+    // farklıysa (EMAAR AVM ≠ ERENKÖY EKMEK) aynı tutar tesadüftür, mükerrer sorulmaz
     const near = accTx.find(t => !used.has(t.id) && t.accountId === acc && t.type === 'expense' && !t.isInstallment &&
-      minor(t.amount) === minor(l.amount!) && dayDiff(t.date, dateOf(l)) <= 10)
+      minor(t.amount) === minor(l.amount!) && dayDiff(t.date, dateOf(l)) <= 10 && !otherMerchant(t, l))
     const draft = draftFor(l, rule)
     if (near) {
       used.add(near.id)

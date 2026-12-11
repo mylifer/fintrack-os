@@ -601,6 +601,19 @@ geçer, kesin nedenler gizlenmez). Tercih cihazda: localStorage
 `fintrack:diff-dismissed`, anahtar `hesap|tür|tarih` (`diff-dismiss.ts`, en çok
 40 anahtar). Onay ekranında gizleme kapalı.
 
+**Kart ekstresi eşleştirme: iki atlanan satır (11 Ara 2026)** — Garanti
+Platinum'da banka ile 2.974,04 ₺ fark çıktı: 10 Ara dönem içi dökümünde iki
+satır sistemde "zaten var" sanılıp girilmemişti. (1) EMAAR AVM 125 ₺ (6 Ara),
+10 gün önceki "Erenköy Ekmek 125 ₺" kaydına "olası mükerrer" diye bağlandı;
+işyeri farklı olduğu halde yalnız tutar/tarihe bakılıyordu. Artık işyeri adı
+öğrenilmiş ve farklı (`otherMerchant`: aynı anahtar, `sameCore` ya da aynı
+`brandOf` değil) kayıt aday olmaz. (2) Amazon 3 × 949,68 (30 Kas), aynı
+işyerinin 27 Kas'taki 3 × 774,44 grubuna "iadesi düşülmüş net tutar" diye
+bağlandı. Artık grubun başka taksiti bu ekstrede toplamı farklı bir alımın
+satırıyla eşleştiyse (`groupOfOtherPurchase`) grup aday olmaz. Gerçek veride
+yalnız bu iki satır değişti; Kasım ekstresinde fark yok. Kullanıcının verisi
+(eksik iki kayıt, 7 kuruşluk taksit farkları) ayrıca, onayıyla düzeltilecek.
+
 **Diğer** — banka logoları (#119 – #123), İşlem Kaydı (#121), hesap detayı
 içgörü sütunu ve widget'lar (#108 – #110).
 
