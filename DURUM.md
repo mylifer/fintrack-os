@@ -19,6 +19,22 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Ekstre eşleştirmesi yalnız aynı gün (11 Ara 2026, kullanıcı: "toleransı aynı gün olsun")** —
+Tek çekim ve iade satırı yalnız AYNI GÜNDEKİ aynı tutarlı kayıtla kendiliğinden
+"zaten var" olur (eskiden ±4 gün; Emaar 125 TL böyle sessizce atlanmıştı).
+Tarihi farklı kayıt: bu hesabın bir ekstresinden girilmişse
+(`PlanInput.importedTxIds`, aynı hesabın taslaklarının `createdTxIds`'i) ayrı
+harcamadır, sorulmaz; elle girilmişse "olası mükerrer" sorulur, "Aynı kayıt
+(tarihi X olsun)" kaydın tarihini ekstredeki güne çeker. Öneri: ≤3 gün aynı
+kayıt, daha uzak ayrı harcama. Vadesizde (`classify-account.ts` adım 5) 1–3 gün
+kaymış elle kayıt önceden ayrılır, satırın kendi seçenekleri "Ayrı kayıt — …"
+olur (öğrenilmiş biçimle kendiliğinden yeni kayıt girilmesin). Taksit, ödeme
+transferi, aracı kurum ve elle girilmiş ücret satırları eski pencereyle kaldı.
+Gerçek 21 ekstrede yeniden oynatıldı: yalnız 7 satır sorulur (6 gerçekten aynı
+kayıt, 1 ayrı Uber Eats). Başka hesabın ekstresinden gelen kayıt (karttan
+girilen transfer) "elle" sayılır. Test: `classify.test.ts`,
+`classify-account.test.ts`, `e2e/statement-same-day.spec.ts`.
+
 **Ekstrede gelen transferin kaynağı diğer çalışma alanı (10 Ara 2026)** —
 Satır penceresinde gelen transferin "Kaynak" alanında "Hesap / Diğer Alan"
 seçimi (`TransferSourceSelect`). Diğer alan + o alandaki TL hesap seçilince
