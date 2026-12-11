@@ -24,7 +24,7 @@ struct AccountDraftTests {
     @Test func limitRequired() {
         var d = AccountDraft()
         d.name = "Kart"; d.type = .credit_card
-        #expect(d.validationError() == "Limit girin.")
+        #expect(d.validationError() == "Limit gir.")
     }
 
     @Test func depositTerms() {

@@ -37,7 +37,7 @@ public enum ServiceError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .notSignedIn: "Oturum yok. Yeniden giriş yapın."
+        case .notSignedIn: "Oturum yok. Yeniden giriş yap."
         case .message(let m): m
         }
     }
@@ -154,7 +154,7 @@ public final class SupabaseService: Sendable {
             _ = try await client.auth.mfa.challengeAndVerify(
                 params: MFAChallengeAndVerifyParams(factorId: factorId, code: code))
         } catch {
-            throw ServiceError.message("Kod doğrulanamadı. Uygulamadaki güncel kodu girin.")
+            throw ServiceError.message("Kod doğrulanamadı. Uygulamadaki güncel kodu gir.")
         }
         return await currentAuthState()
     }
@@ -180,7 +180,7 @@ public final class SupabaseService: Sendable {
         }
         if text.contains("email not confirmed") { return "E-posta adresi henüz doğrulanmamış." }
         if text.contains("network") || text.contains("offline") || text.contains("nsurlerrordomain") {
-            return "Bağlantı yok. İnternet bağlantınızı kontrol edin."
+            return "Bağlantı yok. İnternet bağlantını kontrol et."
         }
         return "Giriş yapılamadı. (\(error.localizedDescription))"
     }
@@ -254,7 +254,7 @@ public final class SupabaseService: Sendable {
         struct Row: Decodable { let id: String; let updatedAt: String? }
         let rows: [Row] = try await client.from(table).update(values, returning: .representation)
             .eq("id", value: id).select("id,updatedAt").execute().value
-        guard let row = rows.first else { throw ServiceError.message("Kayıt bulunamadı ya da değiştirme yetkiniz yok.") }
+        guard let row = rows.first else { throw ServiceError.message("Kayıt bulunamadı ya da değiştirme yetkin yok.") }
         if let sent = values["updatedAt"]?.string, row.updatedAt != sent {
             throw ServiceError.message("Kayıt başka bir cihazda daha yeni; güncelleme uygulanmadı.")
         }
@@ -286,13 +286,13 @@ public final class SupabaseService: Sendable {
         let msg = "\(error)".lowercased()
         if msg.contains("bucket not found") { return ServiceError.message("Sunucu tarafı hazır değil (0019 migration uygulanmamış).") }
         if msg.contains("row-level security") || msg.contains("unauthori") || msg.contains("jwt") {
-            return ServiceError.message("Oturum doğrulanamadı — tekrar giriş yapıp deneyin.")
+            return ServiceError.message("Oturum doğrulanamadı — tekrar giriş yapıp dene.")
         }
         if msg.contains("exceeded") || msg.contains("too large") || msg.contains("payload") {
             return ServiceError.message("Dosya çok büyük (en çok 5 MB).")
         }
         if isNetworkError(error) { return ServiceError.message("Bağlantı yok — fiş eklemek için internet gerekli.") }
-        return ServiceError.message("Fiş yüklenemedi, tekrar deneyin.")
+        return ServiceError.message("Fiş yüklenemedi, tekrar dene.")
     }
 
     // MARK: Çalışma alanı paylaşımı (web lib/sharing.ts, migration 0021)
@@ -361,7 +361,7 @@ public final class SupabaseService: Sendable {
         do {
             let res = try await client.from("workspace_members").delete(count: .exact)
                 .eq("workspace_id", value: workspaceId).eq("user_id", value: userId).execute()
-            if res.count == 0 { throw ServiceError.message("Üyelik bulunamadı ya da bu işlem için yetkiniz yok.") }
+            if res.count == 0 { throw ServiceError.message("Üyelik bulunamadı ya da bu işlem için yetkin yok.") }
         } catch let e as ServiceError { throw e } catch { throw Self.friendly(error) }
     }
 
@@ -374,24 +374,64 @@ public final class SupabaseService: Sendable {
         if msg.contains("geçersiz ya da süresi dolmuş") {
             return ServiceError.message("Davet geçersiz, kullanılmış ya da süresi dolmuş. Yeni bağlantı isteyin.")
         }
-        if msg.contains("kendi alanınıza") { return ServiceError.message("Bu davet sizin kendi alanınız için — eşinizle paylaşın.") }
+        if msg.contains("kendi alanınıza") { return ServiceError.message("Bu davet senin kendi alanın için — eşinle paylaş.") }
         if msg.contains("varsayılan alan") {
             return ServiceError.message("Varsayılan \"Genel\" alan paylaşılamaz. Aile için ayrı bir alan oluşturun.")
         }
         if msg.contains("42501") || msg.contains("row-level security") || msg.contains("yetki yok") || msg.contains("alan bulunamadı") {
-            return ServiceError.message("Bu işlem için yetkiniz yok. İki adımlı doğrulama açıksa kodla giriş yaptığınızdan emin olun.")
+            return ServiceError.message("Bu işlem için yetkin yok. İki adımlı doğrulama açıksa kodla giriş yaptığından emin ol.")
         }
         if isNetworkError(error) { return ServiceError.message("Bağlantı yok — paylaşım için internet gerekli.") }
-        return ServiceError.message("İşlem tamamlanamadı, tekrar deneyin.")
+        return ServiceError.message("İşlem tamamlanamadı, tekrar dene.")
     }
 
     /// Hazır (damgalı) satırı yaz — çevrimdışı kuyruğun gönderimi de bunu kullanır.
-    func upsertRow(_ table: String, _ row: JSONObject, userId: String) async throws {
+    /// Sunucu SAKLADIĞI satırı döndürür (return=representation): keep_newer_row
+    /// eski damgalı yazmayı hata vermeden reddettiyse bu, buluttaki daha yeni
+    /// sürümdür. Döner: sunucunun sürümü gönderilenden farklıysa o (çağıran yerele
+    /// yazar — veri denetimi #1, web keptCloudVersion); aynıysa ya da bilinmiyorsa nil.
+    @discardableResult
+    func upsertRow(_ table: String, _ row: JSONObject, userId: String) async throws -> KeptRow? {
         var row = row
         row["user_id"] = .string(userId)
         // Boş kimlik referansı ('' geçerli değil) → null (web sanitizeIdRefs)
         for (k, v) in row where k.hasSuffix("Id") && v == .string("") { row[k] = .null }
-        try await client.from(table).upsert(row, onConflict: "id", returning: .minimal).execute()
+        let response: PostgrestResponse<Void> = try await client.from(table)
+            .upsert(row, onConflict: "id", returning: .representation).execute()
+        // Cevap okunamazsa eski davranış: yazma kabul edilmiş sayılır
+        let rows = (try? JSONDecoder().decode([JSONObject].self, from: response.data)) ?? []
+        return Self.keptCloudVersion(sent: row, returned: rows)
+    }
+
+    /// Sunucunun sakladığı satır (bizim gönderdiğimizden farklı sürüm).
+    /// `newer`: buluttaki damga bizimkinden yeni — yazmamız reddedildi. Değilse
+    /// sunucu yalnız damgayı düzeltmiştir (0039: bozuk/ileri tarihli damga);
+    /// satır yine bulut sürümüyle eşitlenir ama kullanıcıya bildirilmez.
+    struct KeptRow: Sendable {
+        let row: JSONObject
+        let newer: Bool
+    }
+
+    /// Web keptCloudVersion: damgalar ANA göre kıyaslanır (timestamptz sütunu
+    /// "+00:00" biçiminde döner, metin sütunu gönderileni aynen). Bilgi yoksa
+    /// (satır dönmedi, kimlik ya da damga yok) nil.
+    static func keptCloudVersion(sent: JSONObject, returned rows: [JSONObject]) -> KeptRow? {
+        guard let row = rows.first, let id = sent.str("id"), row.str("id") == id,
+              let s = sent.str("updatedAt"), let k = row.str("updatedAt") else { return nil }
+        guard let sd = stampMillis(s), let kd = stampMillis(k) else {
+            return s == k ? nil : KeptRow(row: row, newer: false)
+        }
+        return sd == kd ? nil : KeptRow(row: row, newer: kd > sd)
+    }
+
+    /// ISO 8601 damgası → milisaniye (kesirli ya da kesirsiz; "Z" ya da "+00:00").
+    static func stampMillis(_ s: String) -> Double? {
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        guard let d = withFraction.date(from: s) ?? plain.date(from: s) else { return nil }
+        return (d.timeIntervalSince1970 * 1000).rounded()
     }
 }
 

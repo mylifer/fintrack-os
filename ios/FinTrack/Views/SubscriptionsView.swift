@@ -44,7 +44,7 @@ struct SubscriptionsContent: View {
                 ContentUnavailableView {
                     Label("Henüz abonelik yok", systemImage: "repeat.circle")
                 } description: {
-                    Text("Netflix, Spotify gibi ödemeleri eklerken \"Abonelik\"i açın; burada toplanır, zamlar yakalanır.")
+                    Text("Netflix, Spotify gibi ödemeleri eklerken \"Abonelik\"i aç; burada toplanır, zamlar yakalanır.")
                 }
             }
         }

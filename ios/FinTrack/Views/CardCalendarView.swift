@@ -107,7 +107,7 @@ struct CardCalendarDetail: View {
                 } header: {
                     Text("Aylar")
                 } footer: {
-                    Text("Bankanız bir ayın tarihini kaydırdıysa tarihe dokunup değiştirin; yalnız o ay değişir. Varsayılana döndürmek için aynı güne geri alın.")
+                    Text("Bankan bir ayın tarihini kaydırdıysa tarihe dokunup değiştir; yalnız o ay değişir. Varsayılana döndürmek için aynı güne geri al.")
                 }
             }
             .homeList()

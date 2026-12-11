@@ -32,8 +32,8 @@ public enum PaymentActions {
         public var errorDescription: String? {
             switch self {
             case .noAccount: "Ödeme hesabı seçilmedi."
-            case .amount: "Tutar girin."
-            case .noRate: "Kur alınamadı; döviz hesabından ödeme için internete bağlanıp yeniden deneyin."
+            case .amount: "Tutar gir."
+            case .noRate: "Kur alınamadı; döviz hesabından ödeme için internete bağlanıp yeniden dene."
             }
         }
     }
@@ -85,7 +85,7 @@ public enum PaymentActions {
             "month": .string(row.month), "createdAt": .string(now), "workspaceId": JSONValue(workspaceId),
         ]
         raw["deleted_at"] = .null
-        let alreadyPaid = row.paidVia == .detected ? row.paidAmount : 0
+        let alreadyPaid = row.paidVia == .detected || row.paidVia == .prior ? row.paidAmount : 0
         raw["status"] = "paid"
         raw["amount"] = .number(row.amount ?? input.amount)
         raw["dueDate"] = .string(row.dueDate)

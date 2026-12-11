@@ -28,6 +28,24 @@ struct OutboxTests {
         #expect(Outbox(userId: uid).isEmpty)
     }
 
+    @Test func birlikteYazilanlarTekSeferdeKuyruga() {
+        // Borç ödemesi + borç (veri denetimi #5): ikisi birlikte diske yazılır
+        var o = Outbox(userId: uid)
+        defer { o.clear() }
+        o.enqueue(table: "debts", row: ["id": "d1", "paidAmount": 100, "updatedAt": "a"])
+        let added = o.enqueueAll([(table: "transactions", row: ["id": "t1", "amount": 50]),
+                                  (table: "debts", row: ["id": "d1", "paidAmount": 150, "updatedAt": "b"])])
+        #expect(added.map(\.table) == ["transactions", "debts"])
+        #expect(added.map(\.seq) == [2, 3])
+        // Aynı satırın bekleyen eski sürümü düştü; disktekiler birimin tamamı
+        let disk = Outbox(userId: uid)
+        #expect(disk.count == 2)
+        #expect(disk.entries.first { $0.table == "debts" }?.row["paidAmount"] == 150)
+        // Gönderilen girdi kuyruktan düşer, kalan bekler
+        o.remove(added[0])
+        #expect(Outbox(userId: uid).entries.map(\.table) == ["debts"])
+    }
+
     @Test func bulutGoruntusununUstuneYerlesir() {
         var snap = Snapshot()
         snap.transactions = [Transaction(raw: ["id": "t1", "amount": 10])]

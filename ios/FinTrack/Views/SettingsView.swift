@@ -88,7 +88,7 @@ struct SettingsView: View {
                     Text("Bildirimler")
                 } footer: {
                     Text(remindersDenied
-                         ? "Bildirim izni verilmedi. iPhone Ayarlar → Orbit → Bildirimler'den açabilirsiniz."
+                         ? "Bildirim izni verilmedi. iPhone Ayarlar → Orbit → Bildirimler'den açabilirsin."
                          : "Kart son ödeme günü (bir gün önce ve günü), tekrarlayan ve planlı işlemler için sabah 9'da hatırlatır; vadeli mevduatın vade gününde de hatırlatır; bütçe uyarı eşiğini geçince ya da aşılınca haber verir. \"Tutarları gizle\" açıksa tutar yazılmaz.")
                 }
 
@@ -171,9 +171,9 @@ struct SettingsView: View {
                 }
             } message: {
                 if model.pendingWrites > 0 {
-                    Text("\(model.pendingWrites) değişiklik henüz buluta gönderilmedi ve çıkışta kaybolur. Önce internete bağlanıp \"Şimdi güncelle\"ye dokunun.")
+                    Text("\(model.pendingWrites) değişiklik henüz buluta gönderilmedi ve çıkışta kaybolur. Önce internete bağlanıp \"Şimdi güncelle\"ye dokun.")
                 } else {
-                    Text("Bu cihazdaki önbellek silinir. Verileriniz bulutta kalır.")
+                    Text("Bu cihazdaki önbellek silinir. Verilerin bulutta kalır.")
                 }
             }
         }

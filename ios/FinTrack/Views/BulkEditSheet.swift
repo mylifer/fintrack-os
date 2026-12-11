@@ -53,7 +53,7 @@ struct BulkEditSheet: View {
                         NavigationLink {
                             CategoryPicker(type: categoryScope, selection: $categoryId)
                         } label: {
-                            LabeledContent("Kategori", value: model.category(categoryId)?.name ?? "Seçin")
+                            LabeledContent("Kategori", value: model.category(categoryId)?.name ?? "Seç")
                         }
                         Text("Bölünmüş işlemler tek kategoriye iner.").font(.caption).foregroundStyle(.secondary)
                     }

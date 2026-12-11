@@ -182,9 +182,9 @@ public enum DebtPayments {
         case overflow(Double)
         public var errorDescription: String? {
             switch self {
-            case .amount: "Tutar girin."
+            case .amount: "Tutar gir."
             case .overflow(let r): "Tutar kalan alacaktan fazla (kalan \(Fmt.currency(r)))."
-            case .noRate: "Kur alınamadı; döviz hesabından ödeme için internete bağlanıp yeniden deneyin."
+            case .noRate: "Kur alınamadı; döviz hesabından ödeme için internete bağlanıp yeniden dene."
             }
         }
     }

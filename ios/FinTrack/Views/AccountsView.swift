@@ -78,7 +78,7 @@ struct AccountsView: View {
                 ContentUnavailableView {
                     Label("Hesap yok", systemImage: "building.columns")
                 } description: {
-                    Text("Nakit, banka ya da kredi kartı hesabı ekleyin.")
+                    Text("Nakit, banka ya da kredi kartı hesabı ekle.")
                 } actions: {
                     Button("Hesap ekle") { addingAccount = true }.buttonStyle(.borderedProminent).foregroundStyle(Theme.onAccent)
                 }
@@ -167,8 +167,9 @@ struct NetWorthBreakdown: View {
             .foregroundStyle(.secondary)
             Text("Toplam varlık \(Fmt.currency(model.totalAssets))")
                 .font(.footnote).foregroundStyle(.secondary)
-            if model.hasForeignAccountsWithoutRates {
-                Text("Kurlar alınamadı; döviz hesapları çevrilmeden eklendi.")
+            // Fiyatı/kuru hiç bilinmeyen kalem toplama katılmadı (web hesaplar sayfası)
+            if let note = model.valuationGapNote {
+                Text("\(note); bunlar toplama katılmadı.")
                     .font(.footnote).foregroundStyle(Theme.warning)
             }
         }

@@ -53,7 +53,7 @@ struct ForecastView: View {
             if model.recurring.filter(\.isActive).isEmpty && r.events.isEmpty {
                 Section {
                     ContentUnavailableView("Tahmin için veri yok", systemImage: "chart.line.uptrend.xyaxis",
-                                           description: Text("Tahmin aktif tekrarlayan gelir ve giderlerinize göre hesaplanır. Önce Plan → Tekrarlayan'dan ekleyin."))
+                                           description: Text("Tahmin aktif tekrarlayan gelir ve giderlerine göre hesaplanır. Önce Plan → Tekrarlayan'dan ekle."))
                 }
             } else {
                 Section {

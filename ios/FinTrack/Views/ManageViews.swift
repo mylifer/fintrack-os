@@ -69,7 +69,7 @@ struct CategoriesManageView: View {
                     }
                 }
             } footer: {
-                Text("Arşivlenen kategori seçicilerde gizlenir; geçmiş işlemler adını göstermeye devam eder. Sola kaydırın: arşivle / alt kategori ekle.")
+                Text("Arşivlenen kategori seçicilerde gizlenir; geçmiş işlemler adını göstermeye devam eder. Sola kaydır: arşivle / alt kategori ekle.")
             }
         }
         .homeList()
@@ -338,7 +338,7 @@ struct WorkspacesManageView: View {
                     }
                 }
             } footer: {
-                Text("Dokunun: alana geçin. Sola kaydırın: yeniden adlandırın.")
+                Text("Dokunun: alana geç. Sola kaydır: yeniden adlandır.")
             }
             Section {
                 ForEach(model.workspaces.filter { !$0.isDefault }) { w in
@@ -376,7 +376,7 @@ struct WorkspacesManageView: View {
             }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Size gönderilen bağlantıyı yapıştırın.")
+            Text("Sana gönderilen bağlantıyı yapıştır.")
         }
         .alert("Yeni çalışma alanı", isPresented: $adding) {
             TextField("Ad (örn. Ev, İş)", text: $nameText)
@@ -389,7 +389,7 @@ struct WorkspacesManageView: View {
             }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Yeni alanda hesaplarınızı ve kategorilerinizi ayrı tutarsınız.")
+            Text("Yeni alanda hesaplarını ve kategorilerini ayrı tutarsın.")
         }
         .alert("Yeniden adlandır", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Ad", text: $nameText)

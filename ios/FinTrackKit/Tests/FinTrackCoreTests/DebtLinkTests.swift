@@ -142,7 +142,7 @@ struct DraftDebtLinkTests {
     @Test func newCollection() {
         var d = TransactionDraft()
         d.type = .income; d.isCollection = true; d.accountId = "a"; d.amountText = "500"
-        #expect(d.validationError() == "Alacak seçin.")
+        #expect(d.validationError() == "Alacak seç.")
         d.debtId = "R"
         let t = d.makeNew(id: "t", account: acc, workspaceId: "w", fx: fx, now: "n", today: "2026-01-01")
         #expect(t.debtId == "R" && t.icon == "🤝" && t.categoryId == nil && t.isPlainDebtCollection)
@@ -167,15 +167,15 @@ struct DraftDebtLinkTests {
     @Test func crossWorkspaceValidation() {
         var d = TransactionDraft()
         d.type = .transfer; d.transferTarget = .workspace; d.accountId = "a"; d.amountText = "100"
-        #expect(d.validationError() == "Çalışma alanı seçin.")
+        #expect(d.validationError() == "Çalışma alanı seç.")
         d.targetWorkspaceId = "w2"
-        #expect(d.validationError() == "Hedef hesabı seçin.")
+        #expect(d.validationError() == "Hedef hesabı seç.")
         d.toAccountId = "b"
-        #expect(d.validationError() == "Açıklama girin.")
+        #expect(d.validationError() == "Açıklama gir.")
         d.description = "Aile bütçesine"
         #expect(d.validationError() == nil)
         d.crossPayDebt = true
-        #expect(d.validationError() == "Borç seçin.")
+        #expect(d.validationError() == "Borç seç.")
     }
 
     @Test func interestRateDefaults() {

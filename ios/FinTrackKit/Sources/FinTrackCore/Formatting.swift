@@ -88,13 +88,36 @@ public enum Fmt {
         return f.string(from: NSNumber(value: q)) ?? "\(q)"
     }
 
-    /// Tutar alanına yazılırken: ondalık ayraç virgül. Harici klavyeden/yapıştırmadan
-    /// gelen tek "." virgüle çevrilir; ama metinde zaten virgül varsa ya da "."
-    /// binlik ayraç biçimindeyse ("1.250.000") dokunulmaz.
+    /// Tutar alanına yazılırken (web toRawAmountInput / formatCurrencyInputLive
+    /// kuralı). Ayrıştırma her yerde `parseAmount` ile yapılır; bu yalnız yazılan
+    /// metni o kurala uygun tutar:
+    ///   • virgül varsa ya da "." binlik biçimindeyse ("1.250", "1.234.567") dokunulmaz
+    ///     (`parseAmount` binlik okur),
+    ///   • kısa tam kısımlı nokta-ondalık ("12.5", "12.50", "0.99") olduğu gibi kalır
+    ///     (`parseAmount` ondalık okur); bir hane daha gelirse ("1.250") binliğe döner —
+    ///     TR usulü noktalı yazım bozulmaz,
+    ///   • uzun tam kısımlı nokta-ondalık ("1234.56") virgüle çevrilir,
+    ///   • başka noktalı yazımda ("1.2345") noktalar atılır (web gibi),
+    ///   • yalnız ".5" gibi baştaki nokta ondalık sayılır (",5").
+    /// Eskiden her tek nokta hemen virgüle çevriliyordu: tek tek yazılan "1.250"
+    /// 1,25 oluyordu.
     public static func normalizeTypedAmount(_ v: String) -> String {
         if v.contains(",") { return v }
-        if v.range(of: #"^\d{1,3}(\.\d{3})+$"#, options: .regularExpression) != nil { return v }
-        let dots = v.filter { $0 == "." }.count
-        return dots == 1 ? v.replacingOccurrences(of: ".", with: ",") : v
+        let negative = v.hasPrefix("-")
+        let body = negative ? String(v.dropFirst()) : v
+        guard body.contains(".") else { return v }
+        if body.range(of: #"^\d{1,3}(\.\d{3})+$"#, options: .regularExpression) != nil { return v }
+        let sign = negative ? "-" : ""
+        if body.range(of: #"^\d+\.\d{0,2}$"#, options: .regularExpression) != nil {
+            let parts = body.split(separator: ".", omittingEmptySubsequences: false)
+            let intPart = String(parts[0])
+            let decPart = parts.count > 1 ? String(parts[1]) : ""
+            let significant = intPart.drop(while: { $0 == "0" })
+            return significant.count > 3 ? sign + intPart + "," + decPart : v
+        }
+        if body.range(of: #"^\.\d{0,2}$"#, options: .regularExpression) != nil {
+            return sign + "," + String(body.dropFirst())
+        }
+        return sign + body.replacingOccurrences(of: ".", with: "")
     }
 }

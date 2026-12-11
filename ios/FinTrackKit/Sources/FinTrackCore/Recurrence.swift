@@ -76,6 +76,52 @@ public enum Recurrence {
         return d
     }
 
+    /// Takvimi baştan yürüten yardımcılar için daha geniş sınır: günlük şablon
+    /// yıllar önce başlamış olabilir (`cap` yalnız üretim sayısını sınırlar).
+    static let walkCap = 50_000
+
+    /// "yyyy-MM-dd" metninin günü (1–31) — anchorDay'in metin hali.
+    static func anchorDay(of start: String) -> Int? {
+        guard start.count >= 10, let d = Int(start.dropFirst(8).prefix(2)), (1...31).contains(d) else { return nil }
+        return d
+    }
+
+    /// Başlangıç tarihi (ve belki sıklık) düzenlenen şablonun yeni sıradaki tarihi
+    /// (web rescheduledNextDue, ödeme denetimi #1). Eski kural imleci doğrudan yeni
+    /// başlangıca sarıyordu; işlenmiş dönemler yeniden "bekleyen" olup onayda çift
+    /// işlem yazılıyordu. Şimdi:
+    ///  • Şablon hiç işlenmemişse (lastGeneratedDate yok, imleç hâlâ eski başlangıç)
+    ///    yeni başlangıç döner: geçmiş dönemler bilerek girilebilir.
+    ///  • Değilse yeni takvimde (yeni başlangıçtan yürüyen) eski imleçten ÖNCE
+    ///    GELMEYEN ilk tarih döner; işlenmiş ya da atlanmış dönem yeniden üretilmez.
+    public static func rescheduledNextDue(_ old: RecurringTransaction, newStartDate: String,
+                                          frequency: RecurringFrequency) -> String {
+        if old.lastGeneratedDate == nil && old.nextDueDate == old.startDate { return newStartDate }
+        let anchor = anchorDay(of: newStartDate)
+        var d = newStartDate
+        var guardCount = 0
+        while !d.isEmpty && d < old.nextDueDate && guardCount < walkCap {
+            d = advance(d, frequency, anchor: anchor)
+            guardCount += 1
+        }
+        return d
+    }
+
+    /// Duraklatılıp yeniden açılan şablonun sıradaki tarihi (web resumedNextDue,
+    /// ödeme denetimi #9): bugünden önceyse bugün ya da sonrasındaki ilk döneme
+    /// alınır; duraklatılan aylar "bekleyen" sayılıp onayda üretilmez. Gelecekteki
+    /// tarih korunur.
+    public static func resumedNextDue(_ r: RecurringTransaction, asOf: String) -> String {
+        let anchor = anchorDay(r)
+        var d = r.nextDueDate
+        var guardCount = 0
+        while !d.isEmpty && d < asOf && guardCount < walkCap {
+            d = advance(d, r.frequency, anchor: anchor)
+            guardCount += 1
+        }
+        return d
+    }
+
     /// Onay bekleyen mi? (web getDue)
     public static func isDue(_ r: RecurringTransaction, asOf: String = DateUtil.today()) -> Bool {
         // Bitiş BUGÜNE değil sıradaki döneme kıyaslanır (web denetim #18): bitişi

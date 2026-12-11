@@ -70,10 +70,10 @@ public struct CategoryDraft: Equatable, Sendable {
     }
 
     public func validationError(editing: Category?, _ cats: [Category]) -> String? {
-        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Ad girin." }
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Ad gir." }
         let newLevel = parentId.map { Self.level($0, cats) + 1 } ?? 0
         if let e = editing, newLevel + Self.subtreeHeight(e.id, cats) > 2 {
-            return "Bu kategorinin alt kategorileri var; daha derine taşınırsa 3. seviye oluşur. Daha üst bir kategori seçin."
+            return "Bu kategorinin alt kategorileri var; daha derine taşınırsa 3. seviye oluşur. Daha üst bir kategori seç."
         }
         if editing == nil && newLevel > 2 { return "En fazla 3 seviye desteklenir." }
         return nil

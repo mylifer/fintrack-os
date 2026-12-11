@@ -192,22 +192,14 @@ public enum Forecast {
         for a in accounts { liquidById[a.id] = liquidTypes.contains(a.type) }   // web Map: son yazan kazanır
         let isLiquid = { (id: String) in liquidById[id] ?? true }
 
+        // Kural net varlık yürüyüşüyle ortak (Calc.scopeDelta, web scopeDelta):
+        // hesaplar arası transfer toplamda sıfırlanır; hedefsiz transfer (borç
+        // ödemesi) paranın çıkışıdır. Nakit modunda kapsam likit havuz — sınırı
+        // aşan transfer (ör. kredi kartı ödemesi) gerçek nakit olayıdır.
         return { type, amountTry, accountId, toAccountId in
-            if !cash {
-                switch type {
-                case .income: return amountTry
-                case .expense: return -amountTry
-                case .transfer: return nil   // toplamda transferler sıfırlanır
-                }
-            }
-            let fromLiquid = isLiquid(accountId)
-            if type == .income { return fromLiquid ? amountTry : nil }
-            if type == .expense { return fromLiquid ? -amountTry : nil }
-            guard let to = toAccountId else { return nil }
-            let toLiquid = isLiquid(to)
-            if fromLiquid && !toLiquid { return -amountTry }   // ör. kredi kartı ödemesi
-            if !fromLiquid && toLiquid { return amountTry }
-            return nil   // likit havuz içinde (ya da tamamen dışında)
+            cash
+                ? Calc.scopeDelta(type, amountTry: amountTry, accountId: accountId, toAccountId: toAccountId, inScope: isLiquid)
+                : Calc.scopeDelta(type, amountTry: amountTry, accountId: accountId, toAccountId: toAccountId)
         }
     }
 

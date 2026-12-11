@@ -75,7 +75,7 @@ struct DebtFormView: View {
                 } footer: {
                     if editing == nil {
                         Text(draft.depositAccountId == nil
-                             ? "Hesap seçmezseniz yalnız borç kaydı oluşur, bakiye değişmez."
+                             ? "Hesap seçmezsen yalnız borç kaydı oluşur, bakiye değişmez."
                              : "Toplam tutar seçilen hesaba \(draft.direction == "owe" ? "girer" : "düşülür"); gelir/gider sayılmaz.")
                     }
                 }
@@ -109,7 +109,7 @@ struct DebtFormView: View {
                     Button("Borcu ve \(n) bağlı işlemi sil", role: .destructive) { delete(withTransactions: true) }
                 }
             } message: {
-                Text("Yalnız borç silinirse ödemeler (gerçekten yapıldıkları için) hesaplarda kalır. Yanlış girilmiş bir borçsa bağlı işlemleri de silin.")
+                Text("Yalnız borç silinirse ödemeler (gerçekten yapıldıkları için) hesaplarda kalır. Yanlış girilmiş bir borçsa bağlı işlemleri de sil.")
             }
         }
         .onAppear {
