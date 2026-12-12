@@ -49,12 +49,6 @@ struct FinTrackApp: App {
                 .onAppear {
                     let args = ProcessInfo.processInfo.arguments
                     if let i = args.firstIndex(of: "-openurl"), i + 1 < args.count, let u = URL(string: args[i + 1]) { router.open(u) }
-                    // Ekran görüntüsü alan iş akışı bu dosyayı bekler: ilk kare çizildi.
-                    // (Sabit 6 sn beklerken yavaş turlarda açılış ekranı çekiliyordu.)
-                    if args.contains("-demo"),
-                       let doc = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-                        try? "ok".write(to: doc.appendingPathComponent("hazir.txt"), atomically: true, encoding: .utf8)
-                    }
                 }
                 #endif
                 .task { await model.start(config: AppConfig.fromBundle()) }
