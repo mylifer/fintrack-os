@@ -19,6 +19,24 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Yüklenen Ekstreler hesaba göre gruplandı (12 Ara 2026)** — Kullanıcı sayfanın
+yazı hiyerarşisinin bozuk, görsel ayrıştırmanın zor olduğunu bildirdi; beş HTML
+tasarım alternatifi sunuldu (`tasarim/yuklenen-ekstreler.html`), **E seçildi**:
+
+- Her hesap kendi kutusunda. Başlıkta banka ikonu, hesap adı, "Banka · N belge"
+  ve sağda son ekstrenin tutarı ("son dönem borcu" / "son kapanış bakiyesi").
+- İçeride satırlar dönem odaklı: "19 Eki – 18 Kas 2026" 14 px kalın; altında
+  12 px soluk tek satır (tür · dosya · satır · girilen kayıt · onay zamanı);
+  sağda tutar ve son ödeme günü. Satıra tıklamak "İşlemleri aç" demek.
+- Dört düğme kalktı; Satırlar ve kararlar / Geri al / Listeden kaldır satırdaki
+  **⋯** menüsünde (Radix DropdownMenu, Esc ile kapanır). Onay (Geri al/Kaldır)
+  akışları aynı, satırın altında açılıyor.
+- Hesap filtresi çipleri kalktı (sayfa zaten hesaba göre bölünmüş).
+- Telefonda tutar kendi satırına iniyor, ⋯ sağ üste sabit.
+- `StatementCardHeader.tsx`'e `statementKindLabel` ve `statementAmount`
+  yardımcıları eklendi. Testler: `e2e/statement-history-groups.spec.ts` (yeni),
+  `statement-history*.spec.ts` ⋯ menüsüne göre güncellendi.
+
 **Geçmiş fiyat serileri cihazda saklanıyor (12 Ara 2026)** — TEFAS planlı
 bakımdayken (Takasbank bakım sayfası dönüyordu) fon grafikleri "Veri
 alınamadı" diyor, net varlık grafiği düzleşiyor, dönem getirileri boşalıyordu.

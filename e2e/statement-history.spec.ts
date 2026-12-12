@@ -109,7 +109,8 @@ test('yüklenen ekstre listeden geri alınır: kayıtları silinir, taslağa dö
 
   await page.goto('/ekstre-yukle/yuklenenler')
   await expect(page.getByText(/2 satır · 2 kayıt girildi/)).toBeVisible()
-  await page.getByRole('button', { name: 'Geri al', exact: true }).click()
+  await page.getByRole('button', { name: 'Ekstre işlemleri' }).first().click()
+  await page.getByRole('menuitem', { name: 'Geri al' }).click()
   await expect(page.getByText(/Bu ekstreden girilen 2 kayıt silinecek/)).toBeVisible()
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/history-undo-confirm.png` })
   await page.getByRole('button', { name: 'Geri al', exact: true }).click()
