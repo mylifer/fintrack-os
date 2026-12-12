@@ -16,6 +16,8 @@ import { collapseInstallments } from '@/lib/utils/installments'
 import { txHasCategory } from '@/lib/utils/categorySplits'
 import { useCountUp }         from '@/lib/hooks/useCountUp'
 import { useIsMobile }        from '@/lib/hooks/useIsMobile'
+import { useReconcileState }  from '@/lib/hooks/useReconcileState'
+import { ReconcilePanel, ReconcileLog } from '@/components/accounts/ReconcileBadge'
 import { getPeriodRangeAt, formatPeriodLabel, periodOffsetFor, today } from '@/lib/utils/date'
 import { useTxFocusStore } from '@/lib/tx-focus'
 import { projectPlannedTransactions } from '@/lib/utils/planned'
@@ -199,6 +201,7 @@ export default function AccountDetailClient({ id }: { id: string }) {
   const animIncome  = useCountUp(periodIncome)
   const animExpense = useCountUp(periodExpense)
   const isMobile    = useIsMobile()
+  const recon       = useReconcileState(id)
 
   // Alan değişince bu hesap yeni alanda yoksa: aynı adlı hesaba, yoksa (tercihen
   // aynı türdeki) ilk aktif hesaba, o da yoksa Hesaplar'a geç — 404 yerine.
@@ -367,6 +370,17 @@ export default function AccountDetailClient({ id }: { id: string }) {
             <div className="text-sm font-medium tabular-nums text-foreground">{filteredTxs.length}</div>
           </div>
         </div>
+      </div>
+
+      {/* Mutabakat — "hangi tarihe kadar doğrulanmış". Fark analizinde aramanın
+          başlangıç noktası; telefonda da aynı yerde görünür. */}
+      <div className="px-4 lg:px-8 py-4 border-b border-border bg-card flex-shrink-0">
+        <ReconcilePanel
+          state={recon}
+          currency={account.currency}
+          onReconcile={() => openModal('reconcile-balance', { id })}
+        />
+        <ReconcileLog stamps={account.reconciliations} currency={account.currency} />
       </div>
 
       {account.type === 'savings' && <DepositPanel account={account} />}
