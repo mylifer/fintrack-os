@@ -5,6 +5,7 @@ import type { CategorySplit, Person, Transaction } from '@/types'
 import { hasDuplicateCategory, primarySplitCategoryId, rescaleSplits, splitsForInstallments } from '@/lib/utils/categorySplits'
 import { txIdFromSeed, type Action, type CrossWsSource, type CrossWsTarget, type DraftTx, type PlanRow, type TransferMode } from './classify'
 import { simulateOps } from './diff-explain'
+import { baseAmount } from '@/lib/utils/fx'
 
 /* ── Onaylanan kararlardan tek seferlik yazım ────────────────────────────────
    SAF: kararlar + düzenlemeler → localBatch işlemleri ve geri alma işlemleri.
@@ -499,6 +500,14 @@ export function buildCommit(input: CommitInput): CommitResult {
   if (deleted.size) {
     ops.push({ kind: 'patchMany', table: 'transactions', ids: [...deleted], patch: { deleted_at: nowIso } })
     undo.push({ kind: 'patchMany', table: 'transactions', ids: [...deleted], patch: { deleted_at: null } })
+    // Silinen kayıt bir borç ödemesiyse ödeme de geri alınır: liste YÖN
+    // İŞARETLİDİR (eksi = geri alma), çağıran onu debtPaymentPatches(…, 1)
+    // ile uygular. Eskiden silme yalnız tombstone yazıyordu; borcun "ödenen"
+    // tutarı silinen ödemeyi saymaya devam ediyordu (12 Ara 2026).
+    for (const id of deleted) {
+      const t = input.existing.get(id)
+      if (t?.debtId) debtPayments.push({ debtId: t.debtId, amount: -Math.abs(baseAmount(t)) })
+    }
   }
   if (createdTxIds.length) undo.push({ kind: 'patchMany', table: 'transactions', ids: [...createdTxIds], patch: { deleted_at: nowIso } })
   if (createdPeople.length) undo.push({ kind: 'patchMany', table: 'people', ids: createdPeople.map(p => p.id), patch: { deleted_at: nowIso } })

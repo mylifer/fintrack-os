@@ -108,7 +108,7 @@ function Ticker({ label, value, current, previous }: {
             pct > 0 ? 'text-green-600' : pct < 0 ? 'text-destructive' : 'text-muted-foreground',
           ].join(' ')}>
             {pct > 0 ? '▲' : pct < 0 ? '▼' : ''}
-            {formatPercentNumber(Math.abs(pct), 2)}%
+            %{formatPercentNumber(Math.abs(pct), 2)}
           </span>
         )}
       </div>

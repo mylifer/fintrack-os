@@ -216,12 +216,13 @@ export function pnlColor(pnl: number) {
   return pnl > 0 ? 'text-green-600' : pnl < 0 ? 'text-destructive' : 'text-muted-foreground'
 }
 
-/** İşaretli yüzde — sayfanın geri kalanı gibi son ek '%', ondalık AYRACI VİRGÜL. */
+/** İşaretli yüzde — ön ekli '%' (ör. '+%12,35'), ondalık AYRACI VİRGÜL.
+ *  Yüzde işareti her yerde sayının ÖNÜNDE (kullanıcı talebi, 12 Ara 2026). */
 export function fmtPct(pct: number, digits = 2) {
   const n = Math.abs(pct).toLocaleString('tr-TR', {
     minimumFractionDigits: digits, maximumFractionDigits: digits,
   })
-  return (pct >= 0 ? '+' : '−') + n + '%'
+  return (pct >= 0 ? '+' : '−') + '%' + n
 }
 
 /** İşaretsiz pay yüzdesi ('%32,8') — dağılım/pay kolonları için ön ekli biçim. */

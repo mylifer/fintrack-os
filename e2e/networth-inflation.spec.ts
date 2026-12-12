@@ -40,7 +40,7 @@ test('net varlık: enflasyondan arındırılmış değişim ve ikinci çizgi', a
   const real = page.getByTestId('nw-real-change')
   await expect(real).toContainText('enflasyondan arındırılmış')
   // Nominal artış enflasyondan arındırılmış artıştan büyük olmalı (enflasyon > 0)
-  const realPct = Number((await real.innerText()).match(/([+-]?\d+[.,]\d)%/)![1].replace(',', '.'))
+  const realPct = Number((await real.innerText()).match(/([+−-])%(\d+[.,]\d)/)!.slice(1).join('').replace('−', '-').replace('+', '').replace(',', '.'))
   expect(realPct).toBeLessThan(100)
   await expect(page.getByTestId('nw-legend')).toContainText('Bugünün parasıyla')
   await expect(page.getByTestId('nw-legend')).toContainText(/TÜFE \S+ \d{4}'a kadar/)

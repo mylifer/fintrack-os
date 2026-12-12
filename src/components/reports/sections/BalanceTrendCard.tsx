@@ -32,7 +32,7 @@ export function BalanceTrendCard({
             {trendData.length >= 2 && trendDelta !== 0 && (
               <span className={trendDelta >= 0 ? 'text-green-600' : 'text-destructive'}>
                 {trendDelta >= 0 ? '+' : ''}{formatCompact(trendDelta)}
-                {' '}({trendPct >= 0 ? '+' : ''}{formatPercentNumber(trendPct, 1)}%)
+                {' '}({trendPct >= 0 ? '+' : '−'}%{formatPercentNumber(Math.abs(trendPct), 1)})
               </span>
             )}
             <span className={trendLast >= 0 ? 'text-green-600' : 'text-destructive'}>

@@ -84,6 +84,30 @@ describe('borca transfer', () => {
   })
 })
 
+describe('"Sistemden sil" kararı', () => {
+  const del = (txIds: string[]): RowOption => ({ key: 'delete', label: 'Sistemden sil', actions: [{ type: 'delete', txIds }] })
+  const tx = (p: Partial<Transaction>) => ({
+    id: 'x1', type: 'expense', amount: 250, amountTry: 250, currency: 'TRY', date: '2026-10-21',
+    accountId: 'acc', description: 'x', isInstallment: false, createdAt: '', updatedAt: '', ...p,
+  } as Transaction)
+  const run = (existing: Map<string, Transaction>) => buildCommit({
+    rows: [row([del(['x1'])])], choices: { l0: 'delete' }, edits: {},
+    accountId: 'acc', existing, people: [], nowIso: '2026-11-03T00:00:00Z', todayStr: '2026-11-03', newId: () => 'p',
+  })
+
+  it('borç ödemesi olan kayıt silinince ödeme de geri alınır (eksi tutar)', () => {
+    const res = run(new Map([['x1', tx({ debtId: 'debt-1', type: 'transfer' })]]))
+    expect(res.deletedTxIds).toEqual(['x1'])
+    expect(res.debtPayments).toEqual([{ debtId: 'debt-1', amount: -250 }])
+  })
+
+  it('borca bağlı olmayan kayıtta borç yaması yazılmaz', () => {
+    const res = run(new Map([['x1', tx({})]]))
+    expect(res.deletedTxIds).toEqual(['x1'])
+    expect(res.debtPayments).toEqual([])
+  })
+})
+
 describe('commitEffect: onayın karta etkisi önce/sonra farkıdır', () => {
   const t = (id: string, p: Partial<Transaction> = {}) => ({ id, type: 'expense', amount: 100, amountTry: 100, currency: 'TRY', date: '2026-11-05', accountId: 'acc', description: 'x', isInstallment: false, createdAt: '', updatedAt: '', ...p } as Transaction)
   const old = t('old')

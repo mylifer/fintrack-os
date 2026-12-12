@@ -92,7 +92,8 @@ describe('eşleştirme', () => {
     const t = tx({ id: 't1', amount: 500, date: '2026-10-12', approvalStatus: 'pending', recipientId: 'p-itc', categoryId: 'c-hgs', description: 'HGS' })
     const r = plan([line({ description: 'HGS-34ABC', amount: 500 })], [t]).rows[0]
     expect([r.status, r.kind, r.match?.txIds, r.recommended, r.defaultOption]).toEqual(['review', 'possible-dup', ['t1'], 0, null])
-    expect(r.options.map(o => o.key)).toEqual(['keep', 'create'])
+    // 'delete': eşleşen sistem kaydı her satırda silinebilir (7. adım)
+    expect(r.options.map(o => o.key)).toEqual(['keep', 'create', 'delete'])
     expect(r.options[0].actions).toEqual([{ type: 'patch', txId: 't1', patch: { approvalStatus: 'approved', merchant: 'HGS-34ABC', date: '2026-10-10' } }])
     // Onay ve işyeri öğrenimi yalnız "aynı kayıt" seçilirse
     expect(r.sideEffects).toEqual([])
@@ -400,7 +401,7 @@ describe('iade, net sıfır, ters kontrol', () => {
       const t = pendingRefund('2026-10-08')
       const first = plan([refundLine()], [t]).rows.find(x => x.lines.includes(0))!
       const r = plan([refundLine()], [t], { skipped: new Set([first.stableKey]) }).rows.find(x => x.lines.includes(0))!
-      expect(r.options.map(o => o.key)).toEqual(['keep', 'standalone'])
+      expect(r.options.map(o => o.key)).toEqual(['keep', 'standalone', 'delete'])
       expect(r.options[0].actions).toEqual(first.options[0].actions)
       expect(r.options[0].actions).toEqual([{ type: 'patch', txId: 'r1', patch: { approvalStatus: 'approved', merchant: 'TRENDYOL IADE', date: '2026-10-20' } }])
     })

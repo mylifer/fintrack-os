@@ -27,14 +27,14 @@ import { expandByCategory } from '@/lib/utils/categorySplits'
 import { toMinor, toMajor, sumBy } from '@/lib/utils/money'
 import type { Account, Category, Debt, Transaction, InvestmentTransaction, PriceData, TefasFundPrice } from '@/types'
 
-/* Percentages: TR formatting with a decimal comma, e.g. 41.58 → "41,58%". */
+/* Percentages: TR formatting with a decimal comma and a LEADING "%", e.g. 41.58 → "%41,58". */
 const PCT_FMT = new Intl.NumberFormat('tr-TR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
 function formatPct(value: number): string {
   if (!Number.isFinite(value)) return '—'
-  return `${PCT_FMT.format(value)}%`
+  return `%${PCT_FMT.format(value)}`
 }
 
 /* Resolve a full category path ("Ulaşım > Kiralama/Kredi") by walking
