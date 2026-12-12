@@ -67,13 +67,23 @@ jobs:
           app=$(ls -d build/Build/Products/Debug-iphonesimulator/FinTrack.app)
           xcrun simctl install "$udid" "$app"
           mkdir -p shots
+          data=$(xcrun simctl get_app_container "$udid" com.mylifer.fintrack data 2>/dev/null || true)
           shot() { # ad, argümanlar…
             name=$1; shift
             xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
             # "-koyu" ile biten adlar koyu modda çekilir
             case "$name" in *-koyu) xcrun simctl ui "$udid" appearance dark ;; *) xcrun simctl ui "$udid" appearance light ;; esac
+            rm -f "$data/Documents/hazir.txt"
             to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo "$@" >/dev/null || echo "launch zaman aşımı: $name"
-            sleep 6
+            # Uygulama ilk kareyi çizince "hazir.txt" yazar; sabit bekleme yavaş turlarda
+            # açılış ekranını çekiyordu. En çok 30 sn beklenir.
+            if [ -n "$data" ]; then
+              for _ in $(seq 1 60); do [ -f "$data/Documents/hazir.txt" ] && break; sleep 0.5; done
+              [ -f "$data/Documents/hazir.txt" ] || echo "ilk kare gelmedi: $name"
+            else
+              sleep 6
+            fi
+            sleep 4
             case "$name" in *detay*|*raporlar*) sleep 3 ;; esac
             to 30 xcrun simctl io "$udid" screenshot "shots/$name.png" >/dev/null 2>&1 && echo "✓ $name"
           }

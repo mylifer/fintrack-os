@@ -372,11 +372,11 @@ public final class SupabaseService: Sendable {
             return ServiceError.message("Sunucu tarafı hazır değil (0021 migration uygulanmamış).")
         }
         if msg.contains("geçersiz ya da süresi dolmuş") {
-            return ServiceError.message("Davet geçersiz, kullanılmış ya da süresi dolmuş. Yeni bağlantı isteyin.")
+            return ServiceError.message("Davet geçersiz, kullanılmış ya da süresi dolmuş. Yeni bağlantı iste.")
         }
         if msg.contains("kendi alanınıza") { return ServiceError.message("Bu davet senin kendi alanın için — eşinle paylaş.") }
         if msg.contains("varsayılan alan") {
-            return ServiceError.message("Varsayılan \"Genel\" alan paylaşılamaz. Aile için ayrı bir alan oluşturun.")
+            return ServiceError.message("Varsayılan \"Genel\" alan paylaşılamaz. Aile için ayrı bir alan oluştur.")
         }
         if msg.contains("42501") || msg.contains("row-level security") || msg.contains("yetki yok") || msg.contains("alan bulunamadı") {
             return ServiceError.message("Bu işlem için yetkin yok. İki adımlı doğrulama açıksa kodla giriş yaptığından emin ol.")

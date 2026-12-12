@@ -354,7 +354,7 @@ struct WorkspacesManageView: View {
             } header: {
                 Text("Paylaşım")
             } footer: {
-                Text("Eşinizle ortak bütçe için ayrı bir alan açıp davet bağlantısı gönderin; o kendi hesabıyla katılır ve alanın tüm verisini görür, düzenler. Varsayılan alan paylaşılamaz.")
+                Text("Eşinle ortak bütçe için ayrı bir alan açıp davet bağlantısı gönder; o kendi hesabıyla katılır ve alanın tüm verisini görür, düzenler. Varsayılan alan paylaşılamaz.")
             }
         }
         .homeList()

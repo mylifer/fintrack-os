@@ -57,9 +57,24 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("\(lock.biometryName) kilidi", isOn: $lock.isEnabled)
+                    // Kilidi kapatmak ve süreyi uzatmak korumayı zayıflatır: önce kimlik sorulur
+                    Toggle("\(lock.biometryName) kilidi", isOn: Binding(
+                        get: { self.lock.isEnabled },
+                        set: { on in
+                            if on { self.lock.isEnabled = true; return }
+                            Task {
+                                if await self.lock.confirmWeakening("Kilidi kapatmak için") { self.lock.isEnabled = false }
+                            }
+                        }))
                     if lock.isEnabled {
-                        Picker("Kilitle", selection: $lock.graceSeconds) {
+                        Picker("Kilitle", selection: Binding(
+                            get: { self.lock.graceSeconds },
+                            set: { secs in
+                                if secs <= self.lock.graceSeconds { self.lock.graceSeconds = secs; return }
+                                Task {
+                                    if await self.lock.confirmWeakening("Kilitlenme süresini uzatmak için") { self.lock.graceSeconds = secs }
+                                }
+                            })) {
                             ForEach(AppLock.graceOptions, id: \.seconds) { Text($0.label).tag($0.seconds) }
                         }
                     }

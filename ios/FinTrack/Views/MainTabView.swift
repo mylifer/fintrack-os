@@ -99,11 +99,22 @@ struct MainTabView: View {
     }
 
 
+    /// Ekran görüntüsü alan iş akışı bu dosyayı bekler: açılış perdesi kalktı, gerçek
+    /// ekran çizildi. Sabit süre beklerken yavaş turlarda perde çekiliyordu.
+    private func markReadyForScreenshots() {
+        #if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("-demo"),
+              let doc = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+        else { return }
+        try? "ok".write(to: doc.appendingPathComponent("hazir.txt"), atomically: true, encoding: .utf8)
+        #endif
+    }
+
     /// Her sekmenin ekranı ilk gösterilişte sıfırdan kurulur (liste, grafik, yazı, cam
     /// efektleri) ve ilk geçiş yarım saniye takılıyordu. Açılışta, örtü dururken her
     /// sekme bir kez seçilip kurulur; kullanıcının ilk dokunuşu hazır ekrana gelir.
     private func prewarm() async {
-        guard !Self.didWarm else { warmed = true; return }
+        guard !Self.didWarm else { warmed = true; markReadyForScreenshots(); return }
         Self.didWarm = true
         // Veri gelmeden kurulan ekran veri gelince yeniden kurulur: önce veriyi bekle
         let start = Date()
@@ -120,6 +131,7 @@ struct MainTabView: View {
         try? await Task.sleep(for: .milliseconds(60))
         PerfRecorder.shared.note("ön kurulum bitti")
         withAnimation(.easeOut(duration: 0.25)) { warmed = true }
+        markReadyForScreenshots()
     }
 }
 
