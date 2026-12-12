@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 9 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 12 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -18,6 +18,40 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 ## 2. Nerede kaldık
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
+
+**Ana sayfa "Durum" kartı — finansal sağlık (12 Ara 2026)** — Kullanıcı bir
+makaleden yola çıkıp "net varlık beni işsiz kaldığımda beslemiyor" diyen üç
+göstergeyi istedi. Yerleşim için 5 HTML alternatifi sunuldu, **E seçildi**:
+masaüstünde Bütçe + Borç satırı iki kolondan üçe çıktı ve üçüncü kart "Durum"
+oldu (üç SVG halka, dili MobileBudgets'teki bütçe halkasıyla aynı); telefonda
+ay özetinin altında kaydırmalı şerit (`HealthStrip`, hesap kart şeridiyle aynı
+desen — net varlık kartı üstte kalsın diye 120 px yükseklik). Üstteki 5 KPI
+kartına dokunulmadı (kullanıcı şartı).
+
+- Hesap: `src/lib/utils/financial-health.ts` (saf; store import etmez —
+  investment.store üstünden sync motoru testlere sızıyordu). Üç gösterge:
+  **özgürlük ayı** (nakit ÷ aylık gider, hedef 6), **tasarruf oranı / aylık
+  açık** (+ açık varsa "nakit kaç ay sonra biter"), **yoğunlaşma** (en büyük
+  tek varlık ÷ yatırılabilir servet, sınır %10; altın türleri tek varlık).
+- Ortak kaynak `src/lib/hooks/useFinancialHealth.ts` — masaüstü ve telefon
+  asla ayrışamaz.
+- Akış tabanı Raporlar → Aylık Özet ile aynı (`calcPeriodFlow`,
+  `collapseInstallments`). İki ek kural: (1) kendi kartına yapılan ödeme iki
+  bacağıyla düşülür (`assignCardPayments` + `isCardPaymentText`), yoksa aynı
+  para iki kez yanıyordu; (2) **gerçekleşen yatırım K/Z akışa girmez** —
+  kullanıcının Eylül 2026'daki 1,65 milyon ₺'lik fon satış zararı o ayın
+  giderini on katına çıkarıp özgürlük ayını anlamsız kılıyordu.
+- Ortalama son **3 TAM ay**; içinde bulunulan ay hariç (yarım ay ortalamayı
+  aşağı çeker). `completeMonthsBefore` saf, `new Date()` kullanmaz.
+- Halka içine en çok 5 karakter sığıyor: `ringPct` ondalığı atar ("−%120,5"
+  halkadan taşıyordu), telefonda eksi işareti yüzde iminin önüne alındı.
+- Testler: `financial-health.test.ts` (28) + `e2e/health-card.spec.ts` (2).
+- **Doğrulama notu:** kullanıcının gerçek yedeği IndexedDB'ye yazılıp iki
+  çalışma alanında da görüldü. Sayılar **alana göre** değişiyor: Kaan
+  (varsayılan) alanında nakit yalnız 87.122 ₺ → özgürlük 0,4 ay, aylık açık
+  −134.735 ₺, en büyük varlık Altın %86,5; Damla alanında Odeabank 1,28 M₺ ve
+  ZBJ fonu 5,48 M₺ → özgürlük 129 ay, ZBJ %81. Yani para bir alanda, harcama
+  öbüründe.
 
 **iOS çökmesi: Bütçe → Yemek → geri (9 Ara 2026)** — Kök neden: tab kök
 sayfalarında **büyük başlık**. İç sayfadan (küçük başlık) geri dönünce iOS 26

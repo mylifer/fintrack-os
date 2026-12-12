@@ -18,6 +18,7 @@ import { TransactionList } from '@/components/transactions/TransactionList'
 import { useSettingsStore } from '@/store/settings.store'
 import { recentTransactions } from '@/lib/utils/recent'
 import { RecentFutureToggle } from './RecentFutureToggle'
+import { HealthStrip } from './HealthStrip'
 import { useBankDiffs } from '@/components/statement-import/useBankDiffs'
 import type { Account, Transaction } from '@/types'
 
@@ -83,6 +84,9 @@ export function MobileDashboard({ netWorth, flowTxs, reportTxs }: Props) {
           ? <Stat label="Kalan bütçe" value={formatCurrency(budgetLeft, 'TRY')} href="/budgets" />
           : <Stat label="Net" value={formatCurrency(income - expense, 'TRY')} tone={income - expense < 0 ? 'neg' : undefined} />}
       </div>
+
+      {/* Durum şeridi: özgürlük ayı, aylık açık/fazla, en büyük tek varlık */}
+      <HealthStrip />
 
       {/* Önce son işlemler, sonra Dikkat (kullanıcı talebi, 8 Ara 2026) */}
       <section className="mt-6 px-4" aria-labelledby="mob-recent">
