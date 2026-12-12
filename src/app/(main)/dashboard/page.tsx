@@ -39,6 +39,7 @@ import { SmoothHeight } from '@/components/ui/SmoothHeight'
 import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
 import { FundGainToggle } from '@/components/dashboard/FundGainToggle'
 import { MonthRecap } from '@/components/dashboard/MonthRecap'
+import { HealthCard } from '@/components/dashboard/HealthCard'
 import { MobileDashboard } from '@/components/dashboard/MobileDashboard'
 import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
@@ -731,8 +732,8 @@ function DesktopDashboard() {
           </Card>
         )}
 
-        {/* ── Budget + Debt ───────────────────────────────────── */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* ── Budget + Debt + Durum ───────────────────────────── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
           {/* Budget */}
           <Card>
@@ -827,6 +828,9 @@ function DesktopDashboard() {
               )}
             </CardContent>
           </Card>
+
+          {/* Durum — özgürlük ayı, tasarruf oranı, en büyük tek varlık */}
+          <HealthCard />
 
         </div>
       </div>
