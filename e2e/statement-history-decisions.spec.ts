@@ -28,7 +28,7 @@ test('yüklenmiş ekstre kararlarıyla açılır, "Girme" dahil; değişen satı
   await page.getByRole('button', { name: 'BIRINCI DUKKAN ayrıntısı', exact: true }).click()
   const row = page.getByRole('dialog')
   await row.getByRole('radio', { name: 'Gider olarak gir' }).check()
-  await row.getByRole('combobox').filter({ hasText: 'Seçin' }).click()
+  await row.getByRole('combobox').filter({ hasText: /seç(?!\p{L})/iu }).click()
   await page.getByPlaceholder('Kategori ara...').fill('Karar Gideri')
   await page.getByRole('button', { name: /“Karar Gideri” kategorisini ekle/ }).click()
   await row.getByRole('button', { name: 'Tamam' }).click()
@@ -41,7 +41,8 @@ test('yüklenmiş ekstre kararlarıyla açılır, "Girme" dahil; değişen satı
 
   // Yüklenenler → Satırlar ve kararlar
   await page.goto('/ekstre-yukle/yuklenenler')
-  await page.getByRole('link', { name: 'Satırlar ve kararlar' }).click()
+  await page.getByRole('button', { name: 'Ekstre işlemleri' }).first().click()
+  await page.getByRole('menuitem', { name: 'Satırlar ve kararlar' }).click()
   await expect(page.getByRole('heading', { name: 'Karar Bank · hesap dökümü' })).toBeVisible()
   await expect(page.getByText(/ilk yüklediğin haliyle, verdiğin kararlarla/)).toBeVisible()
   await expect(page.getByText('satıra “Girme” dedin')).toBeVisible()
@@ -54,7 +55,7 @@ test('yüklenmiş ekstre kararlarıyla açılır, "Girme" dahil; değişen satı
   await page.getByRole('button', { name: 'IKINCI DUKKAN ayrıntısı', exact: true }).click()
   const row2 = page.getByRole('dialog')
   await row2.getByRole('radio', { name: 'Gider olarak gir' }).check()
-  await row2.getByRole('combobox').filter({ hasText: 'Seçin' }).click()
+  await row2.getByRole('combobox').filter({ hasText: /seç(?!\p{L})/iu }).click()
   await page.getByPlaceholder('Kategori ara...').fill('Karar Gideri')
   await page.getByRole('dialog').last().getByText('Karar Gideri', { exact: true }).click()
   await row2.getByRole('button', { name: 'Tamam' }).click()
@@ -65,7 +66,8 @@ test('yüklenmiş ekstre kararlarıyla açılır, "Girme" dahil; değişen satı
   await page.goto('/ekstre-yukle/yuklenenler')
   await expect(page.getByText(/2 satır · 2 kayıt girildi/)).toBeVisible()
   // Yeniden açınca ikisi de "gir" kararıyla
-  await page.getByRole('link', { name: 'Satırlar ve kararlar' }).click()
+  await page.getByRole('button', { name: 'Ekstre işlemleri' }).first().click()
+  await page.getByRole('menuitem', { name: 'Satırlar ve kararlar' }).click()
   await expect(decisionCell(page, 'IKINCI DUKKAN')).toContainText('Gider olarak gir')
   await expect(page.getByText('satıra “Girme” dedin')).toHaveCount(0)
 })

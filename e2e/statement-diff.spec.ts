@@ -76,7 +76,7 @@ for (const [name, viewport] of [['bilgisayar', { width: 1440, height: 1000 }], [
 
     })
 
-    test('vadesiz hesap sayfası: dökümle tutmayan bakiye, iki kez girilen kayıt silinir', async ({ page }) => {
+    test('dökümle tutmayan hesap için hesap sayfasında ve ana sayfada uyarı çıkmaz (kullanıcı isteği, 11 Ara 2026)', async ({ page }) => {
       test.setTimeout(180_000)
       await openApp(page)
       await vadesiz(page)
@@ -110,21 +110,14 @@ for (const [name, viewport] of [['bilgisayar', { width: 1440, height: 1000 }], [
         return acc.id
       })
       await page.goto(`/accounts/${accId}`)
-
-      const box = page.getByTestId('card-diff')
-      await expect(box).toContainText('Hesap bakiyen bankayla tutmuyor: fark ₺250,00')
-      await box.getByRole('button', { name: 'Farkı açıkla' }).click()
-      const cause = box.getByTestId('card-diff-cause')
-      await expect(cause).toHaveCount(1)
-      await expect(cause).toContainText('İki kez girilmiş')
-      await expect(cause).toContainText('Dökümde bir kez')
-      await expect(cause).toContainText('−₺250,00')
-      if (process.env.SHOT_DIR) await box.screenshot({ path: `${process.env.SHOT_DIR}/diff-checking-${viewport.width}.png` })
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
-
-      await cause.getByRole('button', { name: 'Birini sil' }).click()
-      await expect(box).toContainText('Hesap bakiyen artık bankayla birebir tutuyor')
-      await expect(cause).toContainText('Düzeltildi')
+      await expect(page.getByText('E2E Vadesiz').filter({ visible: true }).first()).toBeVisible()
+      // Dökümle 250 ₺ fark var (aynı market iki kez girildi) ama uyarı gösterilmez
+      await expect(page.getByTestId('card-diff')).toHaveCount(0)
+      await expect(page.getByText(/bankayla tutmuyor/)).toHaveCount(0)
+      await page.goto('/dashboard')
+      await expect(page.getByText(/Net varlık|Toplam/).filter({ visible: true }).first()).toBeVisible()
+      await expect(page.getByText(/bankayla tutmuyor|son ekstresiyle tutmuyor/)).toHaveCount(0)
+      await expect(page.getByTestId('bank-diff-alert')).toHaveCount(0)
     })
   })
 }

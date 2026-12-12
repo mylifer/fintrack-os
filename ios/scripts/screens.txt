@@ -14,6 +14,13 @@
 08-kart-detay|-page accounts -account acc-card
 09-yatirimlar|-tab investments
 09b-yatirimlar-buyuk-yazi-koyu|-tab investments -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
+09c-kapanan-pozisyonlar|-tab investments -investscroll closed
+09f-tum-altin-satiri|-tab investments -investscroll group-gold
+09e-altin-grubu|-tab investments -investgroup gold
+09g-varlik-detay-grafik|-tab investments -investasset GOLD_QUARTER
+09h-kapanan-detay-grafik|-tab investments -investasset TEFAS:TP2
+09i-fon-detay-grafik|-tab investments -investasset TEFAS:AFA
+09d-kapanan-buyuk-yazi-koyu|-tab investments -investscroll closed -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 03f-butce-buyuk-yazi-koyu|-tab budgets -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 03g-raporlar-buyuk-yazi-koyu|-tab reports -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 10-hizli-ekle|-quickadd

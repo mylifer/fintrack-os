@@ -61,6 +61,7 @@ export function InvestmentBoard() {
   const prices            = useInvestmentStore(s => s.prices)
   const pricesLoading     = useInvestmentStore(s => s.pricesLoading)
   const pricesError       = useInvestmentStore(s => s.pricesError)
+  const goldStaleAt       = useInvestmentStore(s => s.goldStaleAt)
   const fetchPrices       = useInvestmentStore(s => s.fetchPrices)
   const fundPrices        = useInvestmentStore(s => s.fundPrices)
   const fundPricesError   = useInvestmentStore(s => s.fundPricesError)
@@ -72,6 +73,14 @@ export function InvestmentBoard() {
   const [modalOpen, setModalOpen] = useState(false)
   const [modalType, setModalType] = useState<'buy' | 'sell'>('buy')
   const [editingTx, setEditingTx] = useState<InvestmentTransaction | null>(null)
+  // Silme reddedilirse (ör. alım silinince sonraki satış elde olmayanı satmış
+  // görünür) nedeni gösterilir — store hiçbir şey yazmadan durur
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  async function deleteTx(id: string) {
+    setDeleteError(null)
+    try { await removeTransaction(id) }
+    catch (err) { setDeleteError(err instanceof Error ? err.message : 'Silinemedi, tekrar dene.') }
+  }
 
   const [query, setQuery] = useState('')
   const [sort,  setSort]  = useState<SortId>('value')
@@ -223,9 +232,17 @@ export function InvestmentBoard() {
         fundPrices={fundPrices}
         wsFundCodes={wsFundCodes}
         loading={pricesLoading}
-        error={pricesError ?? fundPricesError}
+        error={[pricesError, fundPricesError].filter(Boolean).join(' · ') || null}
         onRefresh={fetchPrices}
+        goldStaleAt={goldStaleAt}
       />
+
+      {deleteError && (
+        <div role="alert" className="mx-6 lg:mx-8 mt-3 flex items-start justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+          <span>{deleteError}</span>
+          <button onClick={() => setDeleteError(null)} aria-label="Kapat" className="flex-shrink-0 text-muted-foreground hover:text-foreground">✕</button>
+        </div>
+      )}
 
       <PeriodTabs
         value={periodType}
@@ -359,7 +376,7 @@ export function InvestmentBoard() {
           <div className="rounded-xl border border-border/60 bg-card px-5 py-12 text-center text-sm text-muted-foreground">
             {query ? 'Aramaya uyan varlık yok.'
               : transactions.length ? 'Elde varlık yok — satılan varlıklar aşağıda, Kapanan Pozisyonlar bölümünde.'
-              : 'Portföyde varlık yok. Yatırım işlemi ekleyin.'}
+              : 'Portföyde varlık yok. Yatırım işlemi ekle.'}
           </div>
         ) : view === 'classic' ? (
           <ClassicView
@@ -386,7 +403,7 @@ export function InvestmentBoard() {
             rows={rows} transactions={transactions} fundPrices={fundPrices} accounts={accounts}
             query={query} sort={sort}
             onEditTx={openEdit}
-            onDeleteTx={removeTransaction}
+            onDeleteTx={deleteTx}
             chartRange={chartRange}
           />
         )}
@@ -399,7 +416,7 @@ export function InvestmentBoard() {
           accounts={accounts}
           query={query}
           onEditTx={openEdit}
-          onDeleteTx={removeTransaction}
+          onDeleteTx={deleteTx}
           range={isAllTime ? null : { from, to }}
         />
 
@@ -426,7 +443,7 @@ export function InvestmentBoard() {
               fundPrices={fundPrices}
               accounts={accounts}
               onEdit={openEdit}
-              onDelete={removeTransaction}
+              onDelete={deleteTx}
             />
           </div>
         )}

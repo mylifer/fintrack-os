@@ -7,6 +7,7 @@ import FinTrackData
 /// pozisyonlar ve işlem geçmişi. Alım/satım buradan da yapılır.
 struct InvestmentsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
     @State private var trade: TradeRoute?
     @State private var period = DatePeriod(.all)
     @AppStorage("fintrack.investSort") private var sortRaw = HoldingSort.value.rawValue
@@ -90,6 +91,7 @@ struct InvestmentsView: View {
         let closed = InvestmentReturns.closedPositions(model.investments).filter { c in
             period.range().map { DateUtil.isInRange(c.lastSell, $0.from, $0.to) } ?? true
         }
+        ScrollViewReader { proxy in
         List {
             if !model.investments.isEmpty {
                 Section { summary } footer: { pricesFooter }
@@ -112,6 +114,12 @@ struct InvestmentsView: View {
                 if sort == .value {
                     ForEach(groups, id: \.kind) { g in
                         Section {
+                            // Birden çok türde ilk satır tüm grubun sayfasını açar (kullanıcı seçimi A;
+                            // başlıktaki bağlantı fark edilmiyordu)
+                            if g.items.count > 1 {
+                                NavigationLink(value: InvestmentGroupRoute(kind: g.kind)) { GroupTotalRow(kind: g.kind, items: g.items) }
+                                    .id("group-\(g.kind.rawValue)")
+                            }
                             ForEach(g.items, id: \.asset) { h in
                                 NavigationLink(value: InvestmentAssetRoute(asset: h.asset)) { HoldingRow(h: h, weight: weight(h)) }
                             }
@@ -124,6 +132,15 @@ struct InvestmentsView: View {
                         }
                     }
                 } else if !model.holdings.isEmpty {
+                    // Değer dışı sıralamada gruplar ayrı bölümde (tüm altın vb. her zaman bulunsun)
+                    let multi = groups.filter { $0.items.count > 1 }
+                    if !multi.isEmpty {
+                        Section("Gruplar") {
+                            ForEach(multi, id: \.kind) { g in
+                                NavigationLink(value: InvestmentGroupRoute(kind: g.kind)) { GroupTotalRow(kind: g.kind, items: g.items) }
+                            }
+                        }
+                    }
                     Section("Varlıklar · \(sort.label)") {
                         ForEach(sorted(model.holdings), id: \.asset) { h in
                             NavigationLink(value: InvestmentAssetRoute(asset: h.asset)) { HoldingRow(h: h, weight: weight(h)) }
@@ -131,17 +148,21 @@ struct InvestmentsView: View {
                     }
                 }
                 if !closed.isEmpty {
-                    Section {
-                        ForEach(closed) { c in
+                    // Her kapanan pozisyon kendi kartında (sıkıştırılmış satır yerine)
+                    ForEach(closed) { c in
+                        Section {
                             NavigationLink(value: InvestmentAssetRoute(asset: c.asset)) { ClosedPositionRow(c: c) }
-                        }
-                    } header: {
-                        HStack {
-                            Text("Kapanan pozisyonlar")
-                            Spacer()
-                            let total = Money.sum(closed) { $0.realized }
-                            RollingText(value: total, format: { Fmt.signed($0) }).monospacedDigit()
-                                .foregroundStyle(total >= 0 ? Theme.income : Theme.expense)
+                                .id(c.id == closed.first?.id ? "closed" : c.id)
+                        } header: {
+                            if c.id == closed.first?.id {
+                                HStack {
+                                    Text("Kapanan pozisyonlar")
+                                    Spacer()
+                                    let total = Money.sum(closed) { $0.realized }
+                                    RollingText(value: total, format: { Fmt.signed($0) }).monospacedDigit()
+                                        .foregroundStyle(total >= 0 ? Theme.income : Theme.expense)
+                                }
+                            }
                         }
                     }
                 }
@@ -159,6 +180,27 @@ struct InvestmentsView: View {
                     }
                 }
             }
+        }
+        .onAppear {
+            #if DEBUG
+            // `-investscroll closed`: ekran görüntüsü için kapanan pozisyonlara kaydır
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-investscroll"), i + 1 < args.count {
+                let target = args[i + 1]
+                Task { try? await Task.sleep(for: .seconds(3)); proxy.scrollTo(target, anchor: .top) }
+            }
+            // `-investasset GOLD_QUARTER`: ekran görüntüsü için varlık detayını aç
+            if let i = args.firstIndex(of: "-investasset"), i + 1 < args.count, router.depth == 0 {
+                let a = args[i + 1]
+                Task { try? await Task.sleep(for: .seconds(2)); router.push(InvestmentAssetRoute(asset: a)) }
+            }
+            // `-investgroup gold`: ekran görüntüsü için grup sayfasını aç
+            if let i = args.firstIndex(of: "-investgroup"), i + 1 < args.count, router.depth == 0,
+               let k = AssetKind(rawValue: args[i + 1]) {
+                Task { try? await Task.sleep(for: .seconds(2)); router.push(InvestmentGroupRoute(kind: k)) }
+            }
+            #endif
+        }
         }
         .homeList()
         .animation(.smooth, value: period)
@@ -318,10 +360,16 @@ struct InvestmentsView: View {
     }
 
     @ViewBuilder private var pricesFooter: some View {
-        if let at = model.prices.updatedAt {
-            Text("Fiyatlar \(at.formatted(.relative(presentation: .named).locale(Locale(identifier: "tr_TR")))) güncellendi. Değerler stopaj öncesi (brüt).")
-        } else {
-            Text("Fiyatlar henüz alınamadı.")
+        VStack(alignment: .leading, spacing: 4) {
+            if let at = model.prices.updatedAt {
+                Text("Fiyatlar \(at.formatted(.relative(presentation: .named).locale(Locale(identifier: "tr_TR")))) güncellendi. Değerler stopaj öncesi (brüt).")
+            } else {
+                Text("Fiyatlar henüz alınamadı.")
+            }
+            // Kaynak ve buluttan fiyat gelmeyince son işlem fiyatı kullanılır (web #245)
+            if let note = model.tradePriceNote {
+                Label(note, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
         }
     }
 }
@@ -339,34 +387,63 @@ func rateText(_ r: Double?) -> String {
     return String(format: "%@%%%.1f", r < 0 ? "−" : "", abs(r * 100)).replacingOccurrences(of: ".", with: ",")
 }
 
-/// Kapanan pozisyon satırı: varlık, süre, gerçekleşen K/Z
+/// Kapanan pozisyon kartı: başta varlık (logo, kod, fonun tam adı), ortada
+/// gerçekleşen K/Z (ana değer), altta alış/satış ve elde tutma süresi.
+/// Hiçbir şey tek satıra sıkıştırılmaz; uzun ad iki satıra iner.
 struct ClosedPositionRow: View {
+    @Environment(AppModel.self) private var model
     let c: ClosedPosition
+
     var body: some View {
-        HStack(spacing: 12) {
-            AssetBadge(asset: c.asset)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(Asset.label(c.asset)).lineLimit(1)
-                    Pill(text: "satıldı", color: .secondary)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 12) {
+                AssetBadge(asset: c.asset, size: 44)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(Asset.label(c.asset)).font(.headline).lineLimit(1)
+                        Pill(text: "satıldı", color: .secondary)
+                    }
+                    if let name = assetQuoteName(model, c.asset) {
+                        Text(fundTitleCase(name))
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                Text("\(DateUtil.display(c.firstBuy, "d MMM yy")) – \(DateUtil.display(c.lastSell, "d MMM yy")) · \(c.daysHeld) gün")
-                    .font(.caption).foregroundStyle(.secondary)
-                // Aktif pozisyondaki maliyet/değer karşılığı: toplam alış ve satış (web ClosedPositions)
-                Text("Alış \(Fmt.currency(c.bought)) · Satış \(Fmt.currency(c.sold))")
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                RollingText(value: c.realized, format: { Fmt.signed($0) })
-                    .font(.subheadline.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(c.realized >= 0 ? Theme.income : Theme.expense)
-                Text([c.realizedPct.map { String(format: "%@%%%.1f", $0 < 0 ? "−" : "+", abs($0)).replacingOccurrences(of: ".", with: ",") },
-                      c.xirr.map { "yıllık \(rateText($0))" }].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            Text("Gerçekleşen K/Z").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                .padding(.top, 16)
+            RollingText(value: c.realized, format: { Fmt.signed($0) }, alignment: .leading)
+                .font(.title.weight(.bold).monospacedDigit())
+                .foregroundStyle(MetricTone.of(c.realized))
+                .minimumScaleFactor(0.6).lineLimit(1)
+            let chips: [(String, String, Color)] = [c.realizedPct.map { ("Getiri", pct($0), MetricTone.of($0)) },
+                         c.xirr.map { ("Yıllık", rateText($0), MetricTone.of($0)) }].compactMap { $0 }
+            if !chips.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { ForEach(chips, id: \.0) { MetricChip(label: $0.0, value: $0.1, color: $0.2) } }
+                    VStack(alignment: .leading, spacing: 6) { ForEach(chips, id: \.0) { MetricChip(label: $0.0, value: $0.1, color: $0.2) } }
+                }
+                .padding(.top, 8)
             }
+            Divider().padding(.vertical, 14)
+            Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 0) {
+                GridRow {
+                    MetricCell(label: "Alış", value: Fmt.currency(c.bought))
+                    MetricCell(label: "Satış", value: Fmt.currency(c.sold))
+                }
+            }
+            Text("\(DateUtil.display(c.firstBuy, "d MMM yyyy")) – \(DateUtil.display(c.lastSell, "d MMM yyyy")) · \(c.daysHeld) gün")
+                .font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10)
         }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func pct(_ p: Double) -> String {
+        String(format: "%@%%%.1f", p < 0 ? "−" : "+", abs(p)).replacingOccurrences(of: ".", with: ",")
     }
 }
 
@@ -382,7 +459,8 @@ struct InvestmentTxRow: View {
                     Pill(text: t.type == "buy" ? "Alım" : "Satış", color: t.type == "buy" ? Theme.planned : Theme.income)
                 }
                 Text("\(DateUtil.display(t.date, "d MMM yyyy")) · \(formatQuantity(t.quantity)) × \(Fmt.currency(t.pricePerUnit))")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             RollingText(value: t.quantity * t.pricePerUnit, format: { Fmt.currency($0) })
@@ -418,30 +496,133 @@ extension AssetKind {
     }
 }
 
+/// Varlık logosu: fon/hisse/kriptoda gerçek logo (fon → portföy şirketi,
+/// bkz. AssetLogos), dövizde bayrak, altında uygulamanın kendi altın çizimi.
+/// Logo yoksa ya da "Çevrimiçi logolar" kapalıysa sınıf renginde kısaltma.
 struct AssetBadge: View {
+    @Environment(AppModel.self) private var model
     let asset: String
     var size: CGFloat = 36
 
-    private var style: (text: String, color: Color) {
-        let kind = Asset.kind(asset)
-        switch kind {
-        case .gold: return ("Au", kind.color)
-        case .currency: return (asset == "USD" ? "$" : asset == "EUR" ? "€" : "£", kind.color)
-        case .fund: return ("F", kind.color)
-        case .stock: return ("H", kind.color)
-        case .crypto: return ("₿", kind.color)
-        }
-    }
+    private var kind: AssetKind { Asset.kind(asset) }
+    private var radius: CGFloat { size * 0.24 }
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(style.color.opacity(0.14))
-            Text(style.text)
-                .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
-                .foregroundStyle(style.color)
+        Group {
+            switch kind {
+            case .gold: gold
+            case .currency: flag
+            default:
+                LogoTile(domain: AssetLogos.domain(asset, name: assetQuoteName(model, asset)), size: size) { monogram }
+            }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+
+    private var monogram: some View {
+        let code = Asset.code(asset)
+        let text = kind == .crypto ? String(code.prefix(1)) : String(code.prefix(size >= 40 ? 3 : 2))
+        return ZStack {
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(kind.color.opacity(0.16))
+            Text(text)
+                .font(.system(size: size * (text.count > 2 ? 0.3 : 0.36), weight: .bold, design: .rounded))
+                .foregroundStyle(kind.color)
+                .minimumScaleFactor(0.6).lineLimit(1)
+                .padding(.horizontal, 3)
+        }
+    }
+
+    private var flag: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(kind.color.opacity(0.12))
+            Text(AssetLogos.currencyFlags[asset] ?? "¤").font(.system(size: size * 0.56))
+        }
+    }
+
+    /// Altın: sıcak altın geçişli kutu ve "Au"; ziynetlerde kesir.
+    private var gold: some View {
+        let mark: String = switch asset {
+        case "GOLD_QUARTER": "¼"
+        case "GOLD_HALF": "½"
+        default: "Au"
+        }
+        return ZStack {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: "#F9E08B"), Color(hex: "#E2B43F"), Color(hex: "#B8862A")],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(.white.opacity(0.35), lineWidth: 1)
+            Text(mark)
+                .font(.system(size: size * 0.38, weight: .heavy, design: .rounded))
+                .foregroundStyle(Color(hex: "#5C3F06"))
+        }
+    }
+}
+
+/// TEFAS adları tamamı büyük harf gelir; okunur olsun diye baş harfler büyük
+/// yazılır. Kısaltmalar (TL, BIST, ABD, BES, QNB…) büyük kalır, "ve/ile" küçük.
+private let fundAcronyms: Set<String> = ["TL", "BIST", "ABD", "BES", "QNB", "TEB", "ING", "HSBC", "ETF", "USD", "EUR",
+                                         "KKM", "OKS", "ICBC", "GSYF", "GYF", "BYF"]
+
+func fundTitleCase(_ s: String) -> String {
+    let tr = Locale(identifier: "tr_TR")
+    guard s == s.uppercased(with: tr) else { return s }
+    return s.split(separator: " ").map { w -> String in
+        let word = String(w)
+        let letters = word.filter(\.isLetter)
+        if ["VE", "İLE"].contains(letters) { return word.lowercased(with: tr) }
+        if fundAcronyms.contains(letters) || word.contains(where: \.isNumber) { return word }
+        let low = word.lowercased(with: tr)
+        guard let i = low.firstIndex(where: \.isLetter) else { return low }
+        return String(low[..<i]) + String(low[i]).uppercased(with: tr) + String(low[low.index(after: i)...])
+    }.joined(separator: " ")
+}
+
+/// TEFAS / piyasa adı (ör. "TERA PORTFÖY PARA PİYASASI FONU")
+@MainActor func assetQuoteName(_ model: AppModel, _ asset: String) -> String? {
+    switch Asset.kind(asset) {
+    case .fund: model.prices.quotes[Asset.code(asset)]?.name
+    case .stock, .crypto: model.prices.quotes[asset]?.name
+    default: nil
+    }
+}
+
+/// Grubun toplam satırı ("Tüm altın · 2 tür"): grup sayfasını açar
+struct GroupTotalRow: View {
+    let kind: AssetKind
+    let items: [Holding]
+
+    var body: some View {
+        let priced = items.filter(\.hasPrice)
+        let value = Money.sum(priced) { $0.currentValue }
+        let cost = Money.sum(priced) { $0.totalCost }
+        let pnl = Money.sub(value, cost)
+        let grams = InvestmentGroup.goldGrams(items)
+        HStack(spacing: 12) {
+            Image(systemName: "chart.bar.xaxis.ascending")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(kind.color)
+                .frame(width: 36, height: 36)
+                .background(kind.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Tüm \(kind.label.lowercased(with: Locale(identifier: "tr_TR")))").font(.body.weight(.semibold))
+                Text(["\(items.count) tür",
+                      grams.map { "\($0.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "tr_TR")))) gr" }]
+                        .compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(Fmt.currency(value)).font(.body.monospacedDigit().weight(.semibold))
+                if cost > 0 {
+                    Text("\(Fmt.signed(pnl)) \(percent(pnl, of: cost))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(pnl >= 0 ? Theme.income : Theme.expense)
+                }
+            }
+        }
     }
 }
 
@@ -512,16 +693,26 @@ struct InvestmentDetailView: View {
     private var closed: ClosedPosition? {
         InvestmentReturns.closedPositions(model.investments).first { $0.asset == asset }
     }
-    private var quoteName: String? {
-        switch Asset.kind(asset) {
-        case .fund: model.prices.quotes[Asset.code(asset)]?.name
-        case .stock, .crypto: model.prices.quotes[asset]?.name
-        default: nil
-        }
-    }
+    private var quoteName: String? { assetQuoteName(model, asset) }
 
     var body: some View {
         List {
+            // Baş: büyük logo, kod ve tam ad (ad kesilmez)
+            Section {
+                HStack(alignment: .center, spacing: 14) {
+                    AssetBadge(asset: asset, size: 56)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(Asset.label(asset)).font(.title2.weight(.bold))
+                        Text(quoteName.map(fundTitleCase) ?? Asset.kind(asset).label)
+                            .font(.subheadline).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 4)
+            }
+            // Geçmiş grafiği (net varlık grafiği gibi); kapanan pozisyonda fiyatla açılır
+            Section { InvestmentHistoryCard(assets: [asset], allowPrice: true, startInPrice: holding == nil) }
             if let h = holding {
                 Section {
                     row("Miktar", "\(formatQuantity(h.quantity)) \(Asset.unit(asset))")
@@ -537,8 +728,6 @@ struct InvestmentDetailView: View {
                         row("Kâr/Zarar", "\(Fmt.signed(h.pnl)) \(percent(h.pnl, of: h.totalCost))",
                             h.pnl >= 0 ? Theme.income : Theme.expense)
                     }
-                } header: {
-                    if let quoteName { Text(quoteName).textCase(nil) }
                 }
             }
             if holding == nil, let c = closed {
@@ -563,7 +752,6 @@ struct InvestmentDetailView: View {
                 } header: {
                     HStack(spacing: 6) {
                         Text("Kapanan pozisyon")
-                        if let quoteName { Text("· " + quoteName).lineLimit(1) }
                     }
                     .textCase(nil)
                 }

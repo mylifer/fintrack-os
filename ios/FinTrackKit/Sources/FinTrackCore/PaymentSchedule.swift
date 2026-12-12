@@ -27,6 +27,10 @@ import Foundation
    şey yazmaz. Takip başlangıcından önceki aylarda bulunan ödemeler geçmiş
    kaydı olarak görünür; takip dışı AÇIK ay satır üretmez (yığınla yanlış
    "gecikti" alarmı çıkmasın).
+   Aylık tutarı bilinen BORÇTA pencere kuralı yerine ödemeler aylara en eskiden
+   başlayarak toplu dağıtılır (allocateDebtPayments): geç, erken ya da fazla
+   ödeme komşu aya sayılır. Kartta pencere kuralı sürer. "Öde" ile yazılan işlem
+   sonradan silindiyse ayın "ödendi" işareti sayılmaz (ödeme denetimi #2, #3).
 
    Web'den farklar: kart bakiyesi web'de hesapta çalışma anında durur; burada
    `balances` (hesap id → kendi para biriminde bakiye) olarak verilir. Kurlar
@@ -63,7 +67,9 @@ public enum PaymentTiming: String, Sendable, Hashable, CaseIterable {
 }
 
 public enum PaymentPaidVia: String, Sendable, Hashable {
-    case manual, detected
+    /// prior: borç eklenirken girilen, hiçbir ödeme işlemine dayanmayan "ödenen"
+    /// tutardan (uygulama öncesi taksitler) kapandı — web 'prior'.
+    case manual, detected, prior
 }
 
 public struct PaymentTarget: Hashable, Sendable {
@@ -364,6 +370,116 @@ public enum PaymentSchedule {
         "\(kind):\(targetId):\(month)"
     }
 
+    /// Borçta ayın, havuzdan aldığı pay (allocateDebtPayments).
+    struct DebtAlloc {
+        var paid = 0.0
+        var transactionIds: [String] = []
+        var lastDate: String?
+        /// En az bir ödeme işleminden pay aldı (yoksa yalnız uygulama öncesi ödeme).
+        var viaTx = false
+    }
+
+    /// Havuzdaki bir parça: ödeme işlemi (id dolu) ya da uygulama öncesi tutar (id nil).
+    struct DebtChunk {
+        var id: String?
+        var date: String
+        var left: Double
+    }
+
+    /// Borç ödemelerini aylara EN ESKİDEN başlayarak toplu dağıtır — web
+    /// allocateDebtPayments (ödeme denetimi #3).
+    ///
+    /// Eskiden her ay yalnız kendi ödeme penceresindeki işlemi görüyordu: geciken
+    /// Eylül taksiti 5 Ekim'de Ekim'le birlikte ödenince Eylül sonsuza kadar
+    /// "Gecikti" kalıyor, erken ödenen Kasım taksiti Kasım'ı "Gecikti" yapıyordu.
+    /// Şimdi takip başlangıcından sonraki ödemeler (ve uygulama öncesi ödenen
+    /// tutar) tek havuzda toplanır; takip edilen aylar sırayla bu havuzdan
+    /// tutarları kadar pay alır.
+    ///  • Takip başlangıcından önceki pencerelere düşen işlemler havuza girmez.
+    ///  • Elle "ödendi" işaretli ay havuzdan pay almaz; ama içine sayılmış tespit /
+    ///    uygulama öncesi tutar havuzdan düşülür (aynı para iki aya sayılmasın):
+    ///    bağlı işlemi olan ayda (paidAmount − işlem) kadarı, işlemsiz işarette
+    ///    yalnız kendi penceresindeki ödemeler.
+    /// Sonuç aralığın sonundan (`to`) bağımsızdır.
+    static func allocateDebtPayments(
+        target: PaymentTarget,
+        payments: [Transaction],
+        prior: Double,
+        occurrences: [PaymentOccurrence],
+        occOf: (String) -> PaymentOccurrence?,
+        linked: Set<String>,
+        txById: [String: Transaction],
+        statusOf: (PaymentOccurrence?) -> String?,
+        dueOf: (String) -> String,
+        value: (Transaction) -> Double,
+        to: String
+    ) -> (allocBy: [String: DebtAlloc], pooled: Set<String>) {
+        let boundary = ISODay.add(dueOf(shiftMonth(target.startMonth, -1)), detectGraceDays)
+        let pooledTx = payments
+            .filter { !linked.contains($0.id) && String($0.date.prefix(10)) > boundary && value($0) > 0 }
+            .sorted { $0.date < $1.date }
+        // Uygulama öncesi ödenen tutar en başta: işlemlerden önce yapılmış sayılır.
+        var chunks: [DebtChunk] = []
+        if prior > 0 { chunks.append(DebtChunk(id: nil, date: "", left: prior)) }
+        for t in pooledTx { chunks.append(DebtChunk(id: t.id, date: String(t.date.prefix(10)), left: value(t))) }
+
+        func isTracked(_ m: String) -> Bool {
+            m >= target.startMonth && (target.endMonth.map { m <= $0 } ?? true)
+        }
+
+        // Elle işaretli ayların içine sayılmış tutarı havuzdan düş.
+        for o in occurrences where o.isLive {
+            if o.targetKind != target.kind.rawValue || o.targetId != target.id { continue }
+            if statusOf(o) != "paid" || !isTracked(o.month) { continue }
+            let linkedTx = o.transactionId.flatMap { txById[$0] }
+            var want = linkedTx.map { max(0, Money.sub(o.paidAmount ?? 0, value($0))) }
+                ?? (o.paidAmount ?? o.amount ?? target.defaultAmount ?? 0)
+            let winFrom = ISODay.add(dueOf(shiftMonth(o.month, -1)), detectGraceDays)
+            let winTo = ISODay.add(dueOf(o.month), detectGraceDays)
+            for i in chunks.indices {
+                if want <= 0 { break }
+                if chunks[i].id != nil && chunks[i].date > winFrom && chunks[i].date <= winTo {
+                    let n = min(chunks[i].left, want)
+                    chunks[i].left = Money.sub(chunks[i].left, n)
+                    want = Money.sub(want, n)
+                }
+            }
+            if linkedTx != nil {
+                for i in chunks.indices {
+                    if want <= 0 { break }
+                    let n = min(chunks[i].left, want)
+                    chunks[i].left = Money.sub(chunks[i].left, n)
+                    want = Money.sub(want, n)
+                }
+            }
+        }
+
+        var allocBy: [String: DebtAlloc] = [:]
+        for month in monthKeys(target.startMonth, to) {
+            if !isTracked(month) { break }
+            let occ = occOf(month)
+            if statusOf(occ) != nil { continue }
+            guard let amount = occ?.amount ?? target.defaultAmount, amount > 0 else { continue }
+            var a = DebtAlloc()
+            var want = amount
+            for i in chunks.indices {
+                if want <= 0 { break }
+                if chunks[i].left <= 0 { continue }
+                let n = min(chunks[i].left, want)
+                chunks[i].left = Money.sub(chunks[i].left, n)
+                want = Money.sub(want, n)
+                a.paid = Money.add(a.paid, n)
+                if let id = chunks[i].id {
+                    a.transactionIds.append(id)
+                    a.viaTx = true
+                    if a.lastDate.map({ chunks[i].date > $0 }) ?? true { a.lastDate = chunks[i].date }
+                }
+            }
+            if a.paid > 0 { allocBy[month] = a }
+        }
+        return (allocBy, Set(pooledTx.map(\.id)))
+    }
+
     /// [from, to] aylarındaki ödeme satırları, vade tarihine göre sıralı.
     /// Pasif (takipten çıkarılmış) ve ödeme günü girilmemiş hedefler satır üretmez.
     /// - cardPayments: `CardPayments.assignCardPayments(TÜM hesaplar, işlemler)`.
@@ -391,6 +507,16 @@ public enum PaymentSchedule {
         for o in occurrences where o.isLive {
             occBy[occKey(o.targetKind, o.targetId, o.month)] = o
             if let tid = o.transactionId, !tid.isEmpty { linked.insert(tid) }
+        }
+        // "Öde" ile yazılan işlem sonradan silindiyse ayın "ödendi" işareti artık bir
+        // ödemeye dayanmaz: ay ödenmemiş sayılır (web statusOf, ödeme denetimi #2).
+        // İşlemsiz "ödendi" işareti olduğu gibi kalır.
+        var txById: [String: Transaction] = [:]
+        for t in liveTx { txById[t.id] = t }
+        func statusOf(_ o: PaymentOccurrence?) -> String? {
+            guard let o else { return nil }
+            if o.status == "paid", let tid = o.transactionId, !tid.isEmpty, txById[tid] == nil { return nil }
+            return o.status
         }
 
         var rows: [PaymentRow] = []
@@ -434,9 +560,32 @@ public enum PaymentSchedule {
             // başlangıcından yürümek için gezinti aralığın başından ÖNCE başlayabilir.
             var consumed = 0.0
             let walkFrom = from < target.startMonth ? from : target.startMonth
+            // Borç: kayıtta "ödenmiş" görünen ama hiçbir ödeme işlemine dayanmayan
+            // tutar (borç eklenirken girilen "ödenen" — uygulamadan önceki
+            // taksitler). Takip başlangıcından önceki taksitler (ilk taksit …
+            // startMonth-1) bu tutardan önce düşülür (web prior).
+            var prior = 0.0
+            if target.kind == .debt, let debt = target.debt {
+                let viaTx = Money.sum(candidates) { abs(paymentValue($0)) }
+                prior = max(0, Money.sub(debt.paidAmount, viaTx))
+                let first = monthOf(debt.startDate)
+                if let monthly = target.defaultAmount, monthly != 0, !first.isEmpty, first < target.startMonth {
+                    let before = monthKeys(first, shiftMonth(target.startMonth, -1)).count
+                    prior = max(0, Money.sub(prior, Money.mul(monthly, Double(before))))
+                }
+            }
+            // Aylık tutarı bilinen borçta ödemeler aylara en eskiden başlayarak
+            // dağıtılır; tutar bilinmiyorsa eski pencere kuralı geçerli.
+            let fifo: (allocBy: [String: DebtAlloc], pooled: Set<String>)? = target.kind == .debt && target.defaultAmount != nil
+                ? allocateDebtPayments(target: target, payments: payments, prior: prior,
+                                       occurrences: occurrences, occOf: occOf, linked: linked, txById: txById,
+                                       statusOf: statusOf, dueOf: dueOf, value: paymentValue, to: to)
+                : nil
+            if fifo != nil { prior = 0 }
 
             for month in monthKeys(walkFrom, to) {
                 let occ = occOf(month)
+                let status = statusOf(occ)
                 let prev = shiftMonth(month, -1)
                 let dueDate = dueOf(month)
                 let prevDue = dueOf(prev)
@@ -448,7 +597,7 @@ public enum PaymentSchedule {
                 let winFrom = ISODay.add(prevDue, detectGraceDays)
                 let winTo = ISODay.add(dueDate, detectGraceDays)
                 let detected = payments.filter { t in
-                    if linked.contains(t.id) { return false }
+                    if linked.contains(t.id) || fifo?.pooled.contains(t.id) == true { return false }
                     let d = String(t.date.prefix(10))
                     return d > winFrom && d <= winTo
                 }
@@ -470,14 +619,25 @@ public enum PaymentSchedule {
                 var paidVia: PaymentPaidVia?
                 var transactionIds: [String] = []
 
-                if let occ, occ.status == "paid" {
+                if let occ, status == "paid" {
                     state = .paid
                     paidVia = .manual
                     paidAmount = occ.paidAmount ?? amount ?? 0
                     paidDate = occ.paidDate
                     transactionIds = occ.transactionId.flatMap { $0.isEmpty ? nil : [$0] } ?? []
-                } else if occ?.status == "skipped" {
+                } else if status == "skipped" {
                     state = .skipped
+                } else if let fifo, tracked {
+                    if let a = fifo.allocBy[month], let amt = amount {
+                        paidVia = a.viaTx ? .detected : .prior
+                        paidAmount = a.paid
+                        paidDate = a.lastDate
+                        transactionIds = a.transactionIds
+                        // Tamamı uygulama öncesi ödemeyle kapanan ay satır üretmez (aşağıda).
+                        state = a.paid >= amt ? (a.viaTx ? .paid : .clear) : .partial
+                    } else {
+                        state = amount == 0 ? .clear : .open
+                    }
                 } else if detectedSum > 0 {
                     paidVia = .detected
                     paidAmount = detectedSum
@@ -489,6 +649,19 @@ public enum PaymentSchedule {
                     state = (amount.map { detectedSum >= $0 } ?? true) ? .paid : .partial
                 } else {
                     state = amount == 0 ? .clear : .open
+                }
+
+                if prior > 0 && tracked && status == nil, let amt = amount, isActionable(state) {
+                    let apply = min(prior, max(0, Money.sub(amt, paidAmount)))
+                    if apply > 0 {
+                        prior = Money.sub(prior, apply)
+                        paidAmount = Money.add(paidAmount, apply)
+                        // Tamamı uygulama öncesi ödemeyle kapanan ay satır üretmez
+                        // (işlemi yok); kısmen kapanan ay kalanıyla görünür.
+                        let onlyPrior = paidVia == nil
+                        paidVia = paidVia ?? .prior
+                        state = paidAmount >= amt ? (onlyPrior ? .clear : .paid) : .partial
+                    }
                 }
 
                 var remaining = 0.0

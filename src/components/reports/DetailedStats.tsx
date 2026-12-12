@@ -18,7 +18,7 @@ import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { isReconciliation } from '@/lib/utils/reconciliation'
-import { isPrincipalMoveTx, isRealizedInvestmentPnlTx, calcNetWorth, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
+import { isPrincipalMoveTx, isRealizedInvestmentPnlTx, calcNetWorth, netWorthDelta, excludeFuture, calcDebtBurden, buildDebtBurdenSeries, debtBirthDate } from '@/lib/utils/calculations'
 import { computeHoldings, getAssetPrice } from '@/store/investment.store'
 import { usePeopleStore } from '@/store'
 import { today, elapsedPeriodDays } from '@/lib/utils/date'
@@ -27,14 +27,14 @@ import { expandByCategory } from '@/lib/utils/categorySplits'
 import { toMinor, toMajor, sumBy } from '@/lib/utils/money'
 import type { Account, Category, Debt, Transaction, InvestmentTransaction, PriceData, TefasFundPrice } from '@/types'
 
-/* Percentages: TR formatting with a decimal comma, e.g. 41.58 → "41,58%". */
+/* Percentages: TR formatting with a decimal comma and a LEADING "%", e.g. 41.58 → "%41,58". */
 const PCT_FMT = new Intl.NumberFormat('tr-TR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
 function formatPct(value: number): string {
   if (!Number.isFinite(value)) return '—'
-  return `${PCT_FMT.format(value)}%`
+  return `%${PCT_FMT.format(value)}`
 }
 
 /* Resolve a full category path ("Ulaşım > Kiralama/Kredi") by walking
@@ -60,22 +60,6 @@ function resolveCategoryPath(
     depth++
   }
   return names.join(' > ')
-}
-
-/* Net effect of a single transaction on the net worth of the selected
-   account set. Transfers between two selected accounts net to zero. */
-function netDelta(tx: Transaction, selectedIds: Set<string>): number {
-  const amt = baseAmount(tx)
-  if (tx.type === 'transfer') {
-    let d = 0
-    if (selectedIds.has(tx.accountId)) d -= amt
-    if (tx.toAccountId && selectedIds.has(tx.toAccountId)) d += amt
-    return d
-  }
-  if (selectedIds.has(tx.accountId)) {
-    return tx.type === 'income' ? amt : -amt
-  }
-  return 0
 }
 
 type RankItem = { key: string; name: string; color: string; amount: number; pct: number }
@@ -298,11 +282,15 @@ export function DetailedStats({
     const anchorMinor = toMinor(calcNetWorth(inScope, prices)) + toMinor(investNow) - toMinor(burdenNow)
 
     // Nakit + yatırım hareketlerinin günlük net deltaları (minor birim). Nakit:
-    // yalnız posted, seçili hesap kümesine netDelta. Yatırım: işaretli miktar ×
+    // yalnız posted, seçili hesap kümesine netWorthDelta. Yatırım: işaretli miktar ×
     // GÜNCEL fiyat (Raporlar trendiyle aynı — geçmiş fiyat tutmuyoruz).
     const deltaByDate = new Map<string, number>()
     const add = (d: string, minor: number) => deltaByDate.set(d, (deltaByDate.get(d) ?? 0) + minor)
-    for (const t of excludeFuture(transactions)) add(t.date, toMinor(netDelta(t, selectedIds)))
+    // Ortak kural (netWorthDelta): "Tüm Hesaplar" ana sayfa grafiğiyle aynı
+    // kapsamı kullanır; tek hesapta yalnız o hesabın bacakları sayılır.
+    const scope  = accountId === 'all' ? undefined : (id: string) => selectedIds.has(id)
+    const posted = excludeFuture(transactions)
+    for (const t of posted) add(t.date.slice(0, 10), toMinor(netWorthDelta(t, scope)))
     if (includeInvest) {
       for (const t of investTxs) {
         const v = (t.type === 'buy' ? 1 : -1) * t.quantity * getAssetPrice(t.asset, prices!, fundPrices)
@@ -318,20 +306,22 @@ export function DetailedStats({
 
     // Yürüyüş tarihleri: nakit/yatırım deltası olan günler + dönem sınırları +
     // borç doğum tarihleri (nakit hareketi olmayan yükümlülük değişimi de
-    // örneklensin). Yükümlülük serisi bu tarihler için bir kez hesaplanır.
+    // örneklensin). Doğum = paranın hesaba girdiği gün (debtBirthDate), ilk
+    // taksit değil — yükümlülük serisiyle aynı tarih. Yükümlülük serisi bu
+    // tarihler için bir kez hesaplanır.
     const walkDates = [...new Set([
       from,
       ...[...deltaByDate.keys()].filter(d => d >= from && d <= walkEnd),
       ...(includeDebt
         ? debts
             .filter(d => d.direction === 'owe')
-            .map(d => d.startDate.slice(0, 10))
+            .map(d => debtBirthDate(d, posted))
             .filter(d => d >= from && d <= walkEnd)
         : []),
       walkEnd,
     ])].sort()
     const burdens = includeDebt
-      ? buildDebtBurdenSeries(debts, excludeFuture(transactions), walkDates)
+      ? buildDebtBurdenSeries(debts, posted, walkDates)
       : walkDates.map(() => 0)
 
     // Dönem içinde ileri yürüyüş (bugünle sınırlı), en yüksek/en düşüğü izle.
@@ -386,7 +376,14 @@ export function DetailedStats({
             <Panel title="Dönem">
               <StatLine label="Başlangıç Tarihi" value={formatDate(dateRange.from)} />
               <StatLine label="Bitiş Tarihi"     value={formatDate(dateRange.to)} />
-              <StatLine label="Gün Sayısı"       value={`${period.days} gün`} strong />
+              {/* Gün sayısı bugüne kırpılır (ortalamalar yaşanmamış güne bölünmesin);
+                  bitiş ileri bir tarihse bunu yazıyoruz — "12 Mar 2027 / 61 gün"
+                  birlikte okununca yanlış görünüyordu (12 Ara 2026 denetimi). */}
+              <StatLine
+                label="Gün Sayısı"
+                value={`${period.days} gün${dateRange.to.slice(0, 10) > today() ? ' (bugüne kadar)' : ''}`}
+                strong
+              />
             </Panel>
           </TwoCol>
 

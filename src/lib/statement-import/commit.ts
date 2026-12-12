@@ -1,8 +1,11 @@
 import { foldText } from '@/lib/auto-category'
 import { toMajor, toMinor } from '@/lib/utils/money'
 import type { BatchOp } from '@/lib/sync/engine'
-import type { Person, Transaction } from '@/types'
-import { txIdFromSeed, type Action, type CrossWsTarget, type DraftTx, type PlanRow, type TransferMode } from './classify'
+import type { CategorySplit, Person, Transaction } from '@/types'
+import { hasDuplicateCategory, primarySplitCategoryId, rescaleSplits, splitsForInstallments } from '@/lib/utils/categorySplits'
+import { txIdFromSeed, type Action, type CrossWsSource, type CrossWsTarget, type DraftTx, type PlanRow, type TransferMode } from './classify'
+import { simulateOps } from './diff-explain'
+import { baseAmount } from '@/lib/utils/fx'
 
 /* ── Onaylanan kararlardan tek seferlik yazım ────────────────────────────────
    SAF: kararlar + düzenlemeler → localBatch işlemleri ve geri alma işlemleri.
@@ -16,6 +19,8 @@ export interface RowEdit {
   /** Yeni alıcı adı (recipientId yerine) */
   newRecipient?: string
   categoryId?: string
+  /** Çoklu kategori payları (büyüklük, toplamı satırın tutarı). null: bölme kaldırıldı */
+  categorySplits?: CategorySplit[] | null
   /** categoryId alıcıdan otomatik geldi (elle seçilmedi): başka alıcı seçilince yenilenebilir */
   categoryAuto?: boolean
   familyMemberId?: string | null
@@ -34,6 +39,8 @@ export interface RowEdit {
   linkFill?: true
   /** Transferin karşı hesabı (gelen transferde kaynak, giden transferde hedef) */
   fromAccountId?: string
+  /** Gelen transferin kaynağı başka çalışma alanında (null: bu alandaki hesaba dönüldü) */
+  fromWs?: CrossWsSource | null
   toAccountId?: string
   /** Elle giden transferin hedef türü ve hedefi (bkz. DraftTx.transferMode) */
   transferMode?: TransferMode
@@ -200,6 +207,10 @@ function transferExtras(d: DraftTx): Partial<Transaction> {
 
 function applyEdit(draft: DraftTx, e: RowEdit | undefined): DraftTx {
   const d = applyCommon(draft, e)
+  // Gelen transfer, kaynağı başka çalışma alanındaki bir hesap
+  if (d.type === 'transfer' && !d.toAccountId && !d.transferMode && e?.fromWs) {
+    return { ...d, fromAccountId: undefined, fromWs: e.fromWs }
+  }
   // Elle transfer: hedef onay ekranında seçilir (hesap / borç / diğer alan)
   if (d.manual && d.type === 'transfer') {
     const out = { ...d }
@@ -224,9 +235,21 @@ function applyEdit(draft: DraftTx, e: RowEdit | undefined): DraftTx {
   if (e.recipientId !== undefined) { out.recipientId = e.recipientId; out.newRecipient = undefined }
   else if (e.newRecipient !== undefined) { out.newRecipient = e.newRecipient.trim() || undefined; out.recipientId = null }
   if (e.categoryId !== undefined) out.categoryId = e.categoryId
+  if (e.categorySplits !== undefined) {
+    const splits = e.categorySplits?.map(x => ({ categoryId: x.categoryId, amount: x.amount }))
+    out.categorySplits = splits && splits.length > 1 ? splits : undefined
+    // Tek kategori alanı en büyük payla damgalanır (İşlem Ekle ile aynı)
+    if (out.categorySplits) out.categoryId = primarySplitCategoryId(out.categorySplits) ?? out.categoryId
+  }
   if (e.familyMemberId !== undefined) out.familyMemberId = e.familyMemberId
   if (e.refundOfId !== undefined) out.refundOfId = e.refundOfId ?? undefined
   return out
+}
+
+/** Payları kaydın tutarına ölçekler ve kaydın işaretini verir (iade eksi) */
+function signedSplits(splits: readonly CategorySplit[], amount: number): CategorySplit[] {
+  const sign = amount < 0 ? -1 : 1
+  return rescaleSplits(splits, Math.abs(amount)).map(s => ({ categoryId: s.categoryId, amount: sign * s.amount }))
 }
 
 export function buildCommit(input: CommitInput): CommitResult {
@@ -282,6 +305,10 @@ export function buildCommit(input: CommitInput): CommitResult {
       problems.push({ rowKey, message: 'Kategori seçilmedi' })
       return
     }
+    if (d.categorySplits && (d.categorySplits.some(x => !x.categoryId || !(x.amount > 0)) || hasDuplicateCategory(d.categorySplits))) {
+      problems.push({ rowKey, message: 'Kategori payları eksik ya da aynı kategori iki kez seçili' })
+      return
+    }
     if (d.needsRecipient && !d.recipientId && !d.newRecipient) {
       problems.push({ rowKey, message: 'Alıcı seçilmedi' })
       return
@@ -290,19 +317,22 @@ export function buildCommit(input: CommitInput): CommitResult {
       problems.push({ rowKey, message: 'Açıklama boş' })
       return
     }
-    const push = (tx: Transaction) => {
-      if (input.existing.has(tx.id) || createdTxIds.includes(tx.id)) return   // kimlikten: zaten var
+    /** Yazılırsa true; kimlikten zaten varsa false (borç ödemesi de yazılmaz) */
+    const push = (tx: Transaction): boolean => {
+      if (input.existing.has(tx.id) || createdTxIds.includes(tx.id)) return false   // kimlikten: zaten var
       ops.push({ kind: 'upsert', table: 'transactions', entity: tx })
       createdTxIds.push(tx.id)
+      return true
     }
     if (d.type === 'transfer' && d.transferMode === 'debt') {
       if (!d.debtId) { problems.push({ rowKey, message: 'Ödenecek borç seçilmedi' }); return }
       const amount = Math.abs(d.amount)
-      push({
+      const wrote = push({
         id: txIdFromSeed(d.idSeed), type: 'transfer', amount, amountTry: amount, currency: 'TRY', date: d.date,
         accountId, debtId: d.debtId, description: d.description.trim(), ...transferExtras(d), isInstallment: false, createdAt: nowIso, updatedAt: nowIso,
       })
-      debtPayments.push({ debtId: d.debtId, amount })
+      // Kayıt zaten varsa ödemesi de borçta: ikinci kez ödenmez
+      if (wrote) debtPayments.push({ debtId: d.debtId, amount })
       return
     }
     if (d.type === 'transfer' && d.transferMode === 'workspace') {
@@ -330,9 +360,30 @@ export function buildCommit(input: CommitInput): CommitResult {
       if (t.payDebt && t.debtId) {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { icon: _icon, ...fields } = incoming
-        push({ ...fields, id: txIdFromSeed(d.idSeed, 'ws-debt'), type: 'transfer', debtId: t.debtId })
-        debtPayments.push({ debtId: t.debtId, amount })
+        if (push({ ...fields, id: txIdFromSeed(d.idSeed, 'ws-debt'), type: 'transfer', debtId: t.debtId })) debtPayments.push({ debtId: t.debtId, amount })
       }
+      return
+    }
+    if (d.type === 'transfer' && d.fromWs) {
+      // Gelen para başka alandaki hesaptan: addCrossWorkspaceTransfer ile AYNI
+      // biçim, yön ters — kaynak alanda gider (çıkış), bu hesapta gelir (giriş),
+      // ortak bağ kimliği. Satırın kendi kaydı bu alandaki giriştir.
+      const s = d.fromWs
+      if (!s.workspaceId) { problems.push({ rowKey, message: 'Kaynak çalışma alanı seçilmedi' }); return }
+      if (!s.accountId) { problems.push({ rowKey, message: 'Kaynak hesap seçilmedi' }); return }
+      const amount = Math.abs(d.amount)
+      const link = txIdFromSeed(d.idSeed, 'ws-link')
+      const incoming: Transaction = {
+        id: txIdFromSeed(d.idSeed), type: 'income', amount, amountTry: amount, currency: 'TRY', date: d.date,
+        accountId, icon: '⇄', description: d.description.trim(), ...transferExtras(d), isInstallment: false, createdAt: nowIso, updatedAt: nowIso,
+        ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
+        workspaceTransferId: link, peerWorkspaceId: s.workspaceId,
+      }
+      push(incoming)
+      push({
+        ...incoming, id: txIdFromSeed(d.idSeed, 'ws-out'), type: 'expense', accountId: s.accountId,
+        workspaceId: s.workspaceId, peerWorkspaceId: input.workspaceId ?? undefined,
+      })
       return
     }
     if (d.type === 'transfer') {
@@ -352,6 +403,7 @@ export function buildCommit(input: CommitInput): CommitResult {
       push({
         ...txBase(d), id: txIdFromSeed(d.idSeed), type: 'income', amount: Math.abs(d.amount), amountTry: Math.abs(d.amount), date: d.date,
         isInstallment: false,
+        ...(d.categorySplits ? { categorySplits: signedSplits(d.categorySplits, Math.abs(d.amount)) } : {}),
         ...(d.date > todayStr ? { approvalStatus: 'approved' as const, approvedAt: nowIso } : {}),
       })
       return
@@ -360,10 +412,16 @@ export function buildCommit(input: CommitInput): CommitResult {
     if (d.installments) {
       const groupId = txIdFromSeed(d.idSeed)
       const count = d.installments.amounts.length
-      d.installments.amounts.forEach((amount, i) => {
+      const amounts = d.installments.amounts
+      // Satın alma düzeyindeki paylar taksitlere kuruşu kuruşuna dağıtılır
+      const rowSplits = d.categorySplits
+        ? splitsForInstallments(rescaleSplits(d.categorySplits, toMajor(amounts.reduce((a, x) => a + toMinor(x), 0))), amounts)
+        : null
+      amounts.forEach((amount, i) => {
         const date = d.installments!.dates[i]
         push({
           ...base, id: txIdFromSeed(d.idSeed, i + 1), type: 'expense', amount, amountTry: amount, date,
+          ...(rowSplits ? { categorySplits: rowSplits[i] } : {}),
           isInstallment: true, installTotal: count, installIndex: i + 1, installGroupId: groupId,
           // Taksitler onay kapısında beklemez (addInstallmentGroup ile aynı)
           approvalStatus: 'approved', approvedAt: nowIso,
@@ -374,6 +432,7 @@ export function buildCommit(input: CommitInput): CommitResult {
     if (d.installmentOf) {
       push({
         ...base, id: txIdFromSeed(d.idSeed), type: 'expense', amount: d.amount, amountTry: d.amount, date: d.date,
+        ...(d.categorySplits ? { categorySplits: signedSplits(d.categorySplits, d.amount) } : {}),
         isInstallment: true, installTotal: d.installmentOf.count, installIndex: d.installmentOf.index, installGroupId: d.installmentOf.groupId,
         approvalStatus: 'approved', approvedAt: nowIso,
       })
@@ -381,6 +440,7 @@ export function buildCommit(input: CommitInput): CommitResult {
     }
     push({
       ...base, id: txIdFromSeed(d.idSeed), type: 'expense', amount: d.amount, amountTry: d.amount, date: d.date,
+      ...(d.categorySplits ? { categorySplits: signedSplits(d.categorySplits, d.amount) } : {}),
       isInstallment: false,
       ...(d.date > todayStr ? { approvalStatus: 'approved' as const, approvedAt: nowIso } : {}),
     })
@@ -418,7 +478,7 @@ export function buildCommit(input: CommitInput): CommitResult {
   }
   for (const r of refundLinks) {
     if (!input.existing.has(r.id) && !createdTxIds.includes(r.id)) {
-      problems.push({ rowKey: r.rowKey, message: 'Bağlanan alım bu onayda girilmiyor; önce o alımı girin ya da başka bir alım seçin' })
+      problems.push({ rowKey: r.rowKey, message: 'Bağlanan alım bu onayda girilmiyor; önce o alımı gir ya da başka bir alım seç' })
     }
   }
 
@@ -440,6 +500,14 @@ export function buildCommit(input: CommitInput): CommitResult {
   if (deleted.size) {
     ops.push({ kind: 'patchMany', table: 'transactions', ids: [...deleted], patch: { deleted_at: nowIso } })
     undo.push({ kind: 'patchMany', table: 'transactions', ids: [...deleted], patch: { deleted_at: null } })
+    // Silinen kayıt bir borç ödemesiyse ödeme de geri alınır: liste YÖN
+    // İŞARETLİDİR (eksi = geri alma), çağıran onu debtPaymentPatches(…, 1)
+    // ile uygular. Eskiden silme yalnız tombstone yazıyordu; borcun "ödenen"
+    // tutarı silinen ödemeyi saymaya devam ediyordu (12 Ara 2026).
+    for (const id of deleted) {
+      const t = input.existing.get(id)
+      if (t?.debtId) debtPayments.push({ debtId: t.debtId, amount: -Math.abs(baseAmount(t)) })
+    }
   }
   if (createdTxIds.length) undo.push({ kind: 'patchMany', table: 'transactions', ids: [...createdTxIds], patch: { deleted_at: nowIso } })
   if (createdPeople.length) undo.push({ kind: 'patchMany', table: 'people', ids: createdPeople.map(p => p.id), patch: { deleted_at: nowIso } })
@@ -457,15 +525,27 @@ function outflow(t: Transaction, accountId: string): number {
 
 /** Hesaba net etki (önizleme özeti için): + çıkış (kartta borç artışı), − giriş.
  *  `upTo` verilirse yalnız o tarihe kadarki kayıtlar sayılır (bankayla kıyasta
- *  ileri ayların taksitleri kesim tarihindeki borca girmez). */
+ *  ileri ayların taksitleri kesim tarihindeki borca girmez).
+ *  Önce/sonra farkıdır: işlemlerin dokunduğu her kaydın onaydan sonraki hali
+ *  (simulateOps — fark açıklamasıyla aynı) eksi önceki hali. Var olan kaydın
+ *  yeniden yazılması yeni kayıt sayılmaz; tutar ya da tarih yaması sayılır. */
 export function commitEffect(ops: readonly BatchOp[], accountId: string, existing: ReadonlyMap<string, Transaction>, upTo?: string): number {
-  const inRange = (t: Transaction) => !upTo || t.date <= upTo
-  let m = 0
+  const counts = (t: Transaction | undefined): t is Transaction => !!t && !t.deleted_at && (!upTo || t.date <= upTo)
+  const touched = new Set<string>()
   for (const op of ops) {
-    if (op.kind === 'upsert' && op.table === 'transactions' && inRange(op.entity as Transaction)) m += outflow(op.entity as Transaction, accountId)
-    if (op.kind === 'patchMany' && op.table === 'transactions' && op.patch.deleted_at) {
-      for (const id of op.ids) { const t = existing.get(id); if (t && inRange(t)) m -= outflow(t, accountId) }
-    }
+    if (op.table !== 'transactions') continue
+    if (op.kind === 'upsert') touched.add(op.entity.id)
+    else if (op.kind === 'patch') touched.add(op.id)
+    else op.ids.forEach(id => touched.add(id))
+  }
+  const before = [...touched].map(id => existing.get(id)).filter((t): t is Transaction => !!t)
+  const after = new Map(simulateOps(before, ops).map(t => [t.id, t]))
+  let m = 0
+  for (const id of touched) {
+    const was = existing.get(id)
+    const now = after.get(id)
+    if (counts(now)) m += outflow(now, accountId)
+    if (counts(was)) m -= outflow(was, accountId)
   }
   return toMajor(m)
 }

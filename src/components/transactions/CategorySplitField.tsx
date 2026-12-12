@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { CategoryCascadeSelect } from '@/components/categories/CategoryCascadeSelect'
-import { formatCurrency, getCurrencySymbol, parseCurrencyInput } from '@/lib/utils/currency'
+import { formatCurrency, getCurrencySymbol, parseCurrencyInput, toRawAmountInput } from '@/lib/utils/currency'
 import { setSplitAmount, type DraftSplit } from '@/lib/utils/categorySplits'
 import { toMinor } from '@/lib/utils/money'
 import { cn } from '@/lib/utils'
@@ -30,14 +30,6 @@ function fmtAmount(v: number): string {
   }).format(v)
 }
 
-// Ana tutar alanıyla aynı giriş kuralı: sadece rakam ve TEK virgül.
-function sanitize(input: string): string {
-  const cleaned = input.replace(/[^0-9,]/g, '')
-  const first = cleaned.indexOf(',')
-  return first === -1
-    ? cleaned
-    : cleaned.slice(0, first + 1) + cleaned.slice(first + 1).replace(/,/g, '')
-}
 
 interface Props {
   splits: DraftSplit[]
@@ -149,7 +141,7 @@ export function CategorySplitField({
               style={{ flex: `0 0 ${share}%`, background: c?.color ?? 'var(--muted-foreground)' }}
             >
               {share > 11 && (
-                <span style={{ textShadow: '0 1px 2px rgba(0,0,0,.35)' }}>{Math.round(share)}%</span>
+                <span style={{ textShadow: '0 1px 2px rgba(0,0,0,.35)' }}>%{Math.round(share)}</span>
               )}
               {i < splits.length - 1 && (
                 <button
@@ -190,14 +182,15 @@ export function CategorySplitField({
               disabledIds={usedIds}
             />
             <span className="text-right text-xs tabular-nums text-muted-foreground">
-              {Math.round(pct(s.amount))}%
+              %{Math.round(pct(s.amount))}
             </span>
             <input
               type="text"
               inputMode="decimal"
               value={draft?.index === i ? draft.value : fmtAmount(s.amount)}
               onChange={e => {
-                const v = sanitize(e.target.value)
+                // Ana tutar alanıyla aynı giriş kuralı (nokta-ondalık dahil).
+                const v = toRawAmountInput(e.target.value)
                 const typed = parseCurrencyInput(v)
                 // Toplamı aşan giriş kırpılır. Alanın GÖSTERDİĞİ değer de
                 // kırpılır: aksi halde satır 1.250 olurken kutuda "900625,00"

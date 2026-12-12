@@ -78,7 +78,7 @@ struct PendingCard: View {
                         Text(r.name).lineLimit(1)
                         Text(missed > 1 ? "\(missed) dönem birikti · \(DateUtil.display(r.nextDueDate, "d MMM")) itibarıyla"
                                         : "Tekrarlayan · \(DateUtil.display(r.nextDueDate, "d MMM"))")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     }
                 } trailing: {
                     Text(r.signedAmountText)

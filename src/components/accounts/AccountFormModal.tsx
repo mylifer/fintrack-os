@@ -9,6 +9,7 @@ import { SelectField as Select } from '@/components/ui/Select'
 import { CurrencyInput } from '@/components/ui/CurrencyInput'
 import { useAccountStore, useTransactionStore, usePaymentsStore } from '@/store'
 import { planIdFor } from '@/lib/payments/ids'
+import { freezeCardHistory } from '@/lib/payments/actions'
 import { bankRuleFor, nominalDueDay } from '@/lib/payments/bank-rules'
 import { parseCurrencyInput, formatCurrency, formatNumberForInput } from '@/lib/utils/currency'
 import { computeTransactionEffect, excludeFuture } from '@/lib/utils/calculations'
@@ -204,8 +205,8 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
 
   async function handleSubmit() {
     const e: Record<string, string> = {}
-    if (!name.trim()) e.name = 'Ad girin'
-    if (isCreditCard && !parseCurrencyInput(limitStr)) e.limit = 'Limit girin'
+    if (!name.trim()) e.name = 'Ad gir'
+    if (isCreditCard && !parseCurrencyInput(limitStr)) e.limit = 'Limit gir'
     if (depositUsed && !depositOk) e.deposit = 'Faiz oranı, vade başlangıcı ve (başlangıçtan sonraki) vade sonu gerekli'
     setErrors(e)
     if (Object.keys(e).length > 0) return
@@ -216,6 +217,14 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
 
     // Düzenlemede tam satır yazılmaz: açılış değerleriyle kıyaslanıp yalnız
     // kullanıcının değiştirdiği alanlar güncel hesabın üzerine yamalanır.
+    // Kesim/son ödeme günü değişiyorsa kapanmış ekstrelerin tarihleri önce
+    // ayın kaydına yazılır: geçmiş ekstreler yeni günle yeniden kurulmaz.
+    if (account && isCreditCard) {
+      const day = Math.round(Number(dueDayStr))
+      await freezeCardHistory(account, {
+        name: data.name, statementDay: data.statementDay, dueGapDays: data.dueGapDays ?? null, holidayRule: account.holidayRule ?? null,
+      }, day >= 1 && day <= 31 ? day : null)
+    }
     if (account) { await update(account.id, accountFormPatch(buildData(opening), data)) }
     else         { await add(data) }
 
@@ -231,7 +240,7 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
     onClose()
     } catch (err) {
       console.error('[account:save]', err)
-      setErrors({ name: 'Kaydetme başarısız oldu, tekrar deneyin' })
+      setErrors({ name: 'Kaydetme başarısız oldu, tekrar dene' })
     } finally {
       setLoading(false)
     }
@@ -489,7 +498,7 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
           <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
             <p className="text-sm text-destructive font-medium mb-1">Bu işlem geri alınamaz</p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Bu hesabı ve ona bağlı olan tüm işlemleri (harcamalar, transferler vb.) kalıcı olarak silmek üzeresiniz. Bu işlem kesinlikle geri alınamaz.
+              Bu hesabı ve ona bağlı olan tüm işlemleri (harcamalar, transferler vb.) kalıcı olarak silmek üzeresin. Bu işlem kesinlikle geri alınamaz.
             </p>
           </div>
 
@@ -521,7 +530,7 @@ export function AccountFormModal({ open, onClose, account, onDeleted }: AccountF
           {/* Confirmation input */}
           <div className="flex flex-col gap-2">
             <Input
-              label={`İşlemi onaylamak için kutucuğa "${CONFIRM_WORD}" yazın`}
+              label={`İşlemi onaylamak için kutucuğa "${CONFIRM_WORD}" yaz`}
               value={confirmText}
               onChange={e => setConfirmText(e.target.value)}
               placeholder={CONFIRM_WORD}

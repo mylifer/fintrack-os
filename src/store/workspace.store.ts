@@ -72,7 +72,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
       const names = get().workspaces.filter(w => revoked.includes(w.id)).map(w => w.name)
       await purgeWorkspacesLocal(revoked)
       useSyncStatusStore.getState().notify(
-        `${names.length ? names.join(', ') : 'Paylaşılan bir alan'} artık sizinle paylaşılmıyor; bu cihazdaki kopyası kaldırıldı.`,
+        `${names.length ? names.join(', ') : 'Paylaşılan bir alan'} artık seninle paylaşılmıyor; bu cihazdaki kopyası kaldırıldı.`,
       )
     }
     setMemberWorkspaceIds(next)
@@ -83,7 +83,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     const dropped = await dropReadOnlyPending(readOnly)
     if (dropped > 0) {
       useSyncStatusStore.getState().notify(
-        `${dropped} bekleyen değişiklik gönderilmedi: alan artık sizinle salt okuma olarak paylaşılıyor.`,
+        `${dropped} bekleyen değişiklik gönderilmedi: alan artık seninle salt okuma olarak paylaşılıyor.`,
       )
     }
     set({
@@ -145,8 +145,16 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     const defaultWs = rows.find(w => w.isDefault) ?? rows[0]
     setDefaultWorkspaceId(defaultWs.id)
 
+    // Sekmenin KENDİ seçimi önce (hâlâ geçerliyse). Tarayıcı belleğindeki kayıt
+    // sekmeler arasında ortaktır: başka sekme alan değiştirdiyse, bu sekmede
+    // canlı eşitlemenin tetiklediği yeniden yükleme aktif alanı sessizce o
+    // alana çeviriyor, açık formdan kaydedilen işlem yanlış alana yazılıyordu
+    // (veri denetimi #6). Tarayıcı belleği yalnız ilk açılışta kullanılır.
+    const current = get().activeId
     const persisted = getPersistedActiveWorkspaceId()
-    const activeId = rows.some(w => w.id === persisted) ? persisted! : defaultWs.id
+    const activeId = current && rows.some(w => w.id === current)
+      ? current
+      : rows.some(w => w.id === persisted) ? persisted! : defaultWs.id
     setActiveWorkspaceId(activeId)
 
     set({ workspaces: sortWorkspaces(rows), activeId, ready: true })

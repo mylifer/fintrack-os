@@ -197,6 +197,22 @@ function subsetSum<T>(items: readonly T[], value: (t: T) => number, target: numb
   return null
 }
 
+/** Döküm satırlarının kimlik tohumları (satır indeksi → tohum). Satırdan girilen
+ *  kaydın kimliği bundan türer (txIdFromSeed). Aynı imza tekrarlanırsa (aynı
+ *  dakikada iki eş çekim) sıra numarası eklenir; ilk tekrar eski tohumu korur,
+ *  önceki yüklemeler eşleşmeye devam eder. */
+export function accountLineSeeds(lines: readonly StatementLine[], accountId: string): Map<number, string> {
+  const out = new Map<number, string>()
+  const seen = new Map<string, number>()
+  for (const l of lines) {
+    const base = `acct:${accountId}:${l.date}:${l.time ?? ''}:${minor(l.amount!)}:${merchantKey(l.description)}`
+    const n = seen.get(base) ?? 0
+    seen.set(base, n + 1)
+    out.set(l.index, n === 0 ? base : `${base}:${n}`)
+  }
+  return out
+}
+
 // ── Plan ────────────────────────────────────────────────────────────────────
 
 export function buildAccountPlan(input: PlanInput): ImportPlan {
@@ -210,6 +226,10 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
   const live = input.transactions.filter(t => !t.deleted_at)
   const byId = new Map(live.map(t => [t.id, t]))
   const inAccount = live.filter(t => t.accountId === A || t.toAccountId === A)
+  /** Bu hesabın dökümlerinden girilmiş kayıt bankanın tarihini taşır: yalnız aynı
+   *  günde eşleşir, tarihi farklıysa ayrı işlemdir (sorulmaz). */
+  const imported = input.importedTxIds ?? new Set<string>()
+  const dayOk = (t: Transaction, day: string) => !imported.has(t.id) || t.date === day
   const peopleById = new Map(input.people.map(p => [p.id, p]))
   const accountById = new Map(input.accounts.map(a => [a.id, a]))
   const firstDate = info.periodStart < (lines[0]?.date ?? info.periodStart) ? info.periodStart : lines[0].date!
@@ -217,18 +237,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
 
   const infoOf = new Map<number, LineInfo>(lines.map(l => [l.index, analyzeLine(l.description, info.owner)]))
   const signed = (l: StatementLine) => -minor(l.amount!)   // + giriş
-  // Satır kimliği; aynı imza tekrarlanırsa (aynı dakikada iki eş çekim) sıra numarası
-  // eklenir. İlk tekrar eski tohumu korur, önceki yüklemeler eşleşmeye devam eder.
-  const seedByIdx = new Map<number, string>()
-  {
-    const seen = new Map<string, number>()
-    for (const l of lines) {
-      const base = `acct:${A}:${l.date}:${l.time ?? ''}:${minor(l.amount!)}:${merchantKey(l.description)}`
-      const n = seen.get(base) ?? 0
-      seen.set(base, n + 1)
-      seedByIdx.set(l.index, n === 0 ? base : `${base}:${n}`)
-    }
-  }
+  const seedByIdx = accountLineSeeds(lines, A)
   const seedOf = (l: StatementLine) => seedByIdx.get(l.index)!
   const tolFor = (l: StatementLine) => (infoOf.get(l.index)!.type === 'broker' ? Math.max(5, Math.round(Math.abs(signed(l)) * 0.001)) : 2)
 
@@ -247,14 +256,17 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
     if (byId.has(id) && !usedTx.has(id)) take([l.index], [id], 'imported')
   }
 
-  // 2) Birebir: önce en yakın tarihliler
+  // 2) Birebir: yalnız aynı gün. Tarihi farklı, elle girilmiş kayıt aşağıda
+  // "olası mükerrer" diye sorulur (seçilirse tarihi dökümdeki güne çekilir).
   const window = inAccount.filter(t => dayNum(t.date) >= dayNum(firstDate) - 5 && dayNum(t.date) <= dayNum(lastDate) + 5)
   const pairs: { l: StatementLine; t: Transaction; d: number }[] = []
   for (const l of matchable) {
     if (matchOf.has(l.index)) continue
     const it = infoOf.get(l.index)!
-    const maxD = it.type === 'interest' || it.type === 'tax' ? 1 : 3
+    // Aracı kurum: fiyat farkı ve valör yüzünden ±3 gün kalır (bu hesabın dökümünden girilen hariç)
+    const maxD = it.type === 'broker' ? 3 : 0
     for (const t of window) {
+      if (!dayOk(t, l.date!)) continue
       const d = dayDiff(t.date, l.date!)
       if (d > maxD) continue
       if (Math.abs(effectOn(t, A) - signed(l)) <= (it.type === 'broker' ? tolFor(l) : 0)) pairs.push({ l, t, d })
@@ -270,7 +282,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
   for (const t of window) {
     if (usedTx.has(t.id)) continue
     const e = effectOn(t, A)
-    const cands = matchable.filter(l => !matchOf.has(l.index) && Math.sign(signed(l)) === Math.sign(e) && dayDiff(l.date!, t.date) <= 3)
+    const cands = matchable.filter(l => !matchOf.has(l.index) && Math.sign(signed(l)) === Math.sign(e) && dayDiff(l.date!, t.date) <= 3 && dayOk(t, l.date!))
       .sort((a, b) => dayDiff(a.date!, t.date) - dayDiff(b.date!, t.date))
     const hit = subsetSum(cands, signed, e, 0, 4)
     if (hit) take(hit.map(l => l.index), [t.id], 'many-lines')
@@ -279,7 +291,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
   // 4) Bir satır ← birden çok kayıt (net toplam, ±2 gün)
   for (const l of matchable) {
     if (matchOf.has(l.index)) continue
-    const cands = window.filter(t => !usedTx.has(t.id) && dayDiff(t.date, l.date!) <= 2)
+    const cands = window.filter(t => !usedTx.has(t.id) && dayDiff(t.date, l.date!) <= 2 && dayOk(t, l.date!))
       .sort((a, b) => dayDiff(a.date, l.date!) - dayDiff(b.date, l.date!))
     // Önce kuruşu kuruşuna; aracı kurumda bulunamazsa küçük fiyat farkına izin verilir
     const hit = subsetSum(cands, t => effectOn(t, A), signed(l), 2, 5) ?? subsetSum(cands, t => effectOn(t, A), signed(l), tolFor(l), 5)
@@ -296,9 +308,31 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
   for (const [day, group] of brokerDays) {
     if (group.length < 2) continue
     const target = group.reduce((s, l) => s + signed(l), 0)
-    const cands = window.filter(t => !usedTx.has(t.id) && dayDiff(t.date, day) <= 2).sort((a, b) => dayDiff(a.date, day) - dayDiff(b.date, day))
+    const cands = window.filter(t => !usedTx.has(t.id) && dayDiff(t.date, day) <= 2 && dayOk(t, day)).sort((a, b) => dayDiff(a.date, day) - dayDiff(b.date, day))
     const hit = subsetSum(cands, t => effectOn(t, A), target, 2, 6) ?? subsetSum(cands, t => effectOn(t, A), target, Math.max(5, Math.round(Math.abs(target) * 0.001)), 6)
     if (hit) take(group.map(l => l.index), hit.map(t => t.id), 'many-many')
+  }
+
+  // 5) Tarihi 1–3 gün kaymış, elle girilmiş aynı tutarlı kayıt: kendiliğinden
+  // eşleşmez, sorulur (aşağıda satırın kendi seçeneklerine "Aynı kayıt" eklenir).
+  // Önceden ayrılır ki öğrenilmiş biçimle kendiliğinden yeni kayıt girilmesin.
+  const nearManual = new Map<number, Transaction>()
+  {
+    const pairs: { l: StatementLine; t: Transaction; d: number }[] = []
+    for (const l of matchable) {
+      if (matchOf.has(l.index) || infoOf.get(l.index)!.type === 'broker') continue
+      for (const t of window) {
+        if (usedTx.has(t.id) || imported.has(t.id) || effectOn(t, A) !== signed(l)) continue
+        const d = dayDiff(t.date, l.date!)
+        if (d >= 1 && d <= 3) pairs.push({ l, t, d })
+      }
+    }
+    pairs.sort((a, b) => a.d - b.d || a.l.index - b.l.index)
+    for (const p of pairs) {
+      if (nearManual.has(p.l.index) || usedTx.has(p.t.id)) continue
+      nearManual.set(p.l.index, p.t)
+      usedTx.add(p.t.id)
+    }
   }
 
   // ── Öğrenme: karşı taraf → geçmişteki kayıt biçimleri ──
@@ -320,7 +354,10 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
     if (!t.merchant || seenTx.has(t.id)) continue
     pushShape(t.merchant, effectOn(t, A) > 0, shapeOf(t, A))
   }
-  const shapesFor = (l: StatementLine) => shapesByKey.get(`${merchantKey(infoOf.get(l.index)!.label)}|${signed(l) > 0 ? 'in' : 'out'}`) ?? []
+  // Çıkış satırına gelir biçimi önerilmez: gelir taslağı hep artıdır (DraftTx),
+  // eksi gelirden öğrenilmiş biçim para çıkışını gelir diye yazardı.
+  const shapesFor = (l: StatementLine) => (shapesByKey.get(`${merchantKey(infoOf.get(l.index)!.label)}|${signed(l) > 0 ? 'in' : 'out'}`) ?? [])
+    .filter(s => signed(l) > 0 || s.type !== 'income')
 
   const recipients = input.people
     .filter(p => p.role === 'recipient' && !p.isArchived && !p.deleted_at)
@@ -347,9 +384,12 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
   // ── Satır taslakları ──
   const draft = (l: StatementLine, s: Partial<Shape> & { type: Shape['type'] }, label: string, extra: Partial<DraftTx> = {}): DraftTx => {
     const incoming = signed(l) > 0
+    const size = toMajor(Math.abs(signed(l)))
     const base: DraftTx = {
       type: s.type,
-      amount: toMajor(Math.abs(signed(l))),
+      // Gider biçimiyle kurulan GİRİŞ satırı iadedir (eksi gider): hesaba para
+      // girer. Artı yazılsaydı bakiye artacağına azalırdı (denetim, 10 Ara 2026).
+      amount: s.type === 'expense' && incoming ? -size : size,
       date: l.date!,
       description: s.description ?? label,
       merchant: label,
@@ -365,13 +405,13 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
     }
     return base
   }
-  const shapeLabel = (s: Shape) => {
+  const shapeLabel = (s: Shape, incoming: boolean) => {
     if (s.type === 'transfer') {
       const other = s.otherAccountId ? accountById.get(s.otherAccountId)?.name ?? 'hesap' : 'hesap'
       return `Transfer: ${other}`
     }
     const who = s.recipientId ? peopleById.get(s.recipientId)?.name : undefined
-    return `${s.type === 'income' ? 'Gelir' : 'Gider'}: ${s.description}${who && who !== s.description ? ` (${who})` : ''}`
+    return `${s.type === 'income' ? 'Gelir' : incoming ? 'İade (gider)' : 'Gider'}: ${s.description}${who && who !== s.description ? ` (${who})` : ''}`
   }
   const createOpt = (key: string, label: string, d: DraftTx): RowOption => ({ key, label, actions: [{ type: 'create', draft: d }] })
   const skip = (label = 'Girme'): RowOption => ({ key: 'skip', label, actions: [] })
@@ -408,7 +448,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
     raw: ls.map(l => l.description).join(' + '),
     foreign: null,
   })
-  const kindOf = (s: Shape['type'], incoming: boolean): RowKind => (s === 'transfer' ? (incoming ? 'transfer-in' : 'transfer-out') : s === 'income' ? 'income' : 'purchase')
+  const kindOf = (s: Shape['type'], incoming: boolean): RowKind => (s === 'transfer' ? (incoming ? 'transfer-in' : 'transfer-out') : s === 'income' ? 'income' : incoming ? 'refund' : 'purchase')
   const decorate = (r: Row, d?: DraftTx): Row => {
     if (!d || d.type === 'transfer') {
       const other = d?.fromAccountId ?? d?.toAccountId
@@ -470,7 +510,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
         const tally = new Map<string, number>()
         for (const x of g) tally.set(x.description, (tally.get(x.description) ?? 0) + 1)
         const desc = [...tally].sort((a, b) => b[1] - a[1])[0][0]   // en sık; eşitlikte en yeni (g yeniden eskiye)
-        return createOpt(`h${i}`, shapeLabel({ ...g[0], description: desc }), draft(l, { ...g[0], description: desc }, it.label))
+        return createOpt(`h${i}`, shapeLabel({ ...g[0], description: desc }, incoming), draft(l, { ...g[0], description: desc }, it.label))
       })
       const d0 = (opts[0].actions[0] as { draft: DraftTx }).draft
       const sure = ranked.length === 1 && (d0.type === 'transfer' ? !!(d0.fromAccountId ?? d0.toAccountId) : true)
@@ -494,7 +534,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
         status: 'review',
         issue: incoming ? 'Yatırım satışı sistemde yok' : 'Yatırım alımı sistemde yok',
         reason: `${it.label} ${incoming ? 'hesabından gelen' : 'hesabına giden'} ${fmtTr(Math.abs(toMajor(signed(l))))} ₺ sistemde bulunamadı. ` +
-          `Döküm pay miktarını bilmediği için buradan girilmez: ${incoming ? 'satışı' : 'alımı'} Yatırımlar'dan girin; bir sonraki yüklemede eşleşir.`,
+          `Döküm pay miktarını bilmediği için buradan girilmez: ${incoming ? 'satışı' : 'alımı'} Yatırımlar'dan gir; bir sonraki yüklemede eşleşir.`,
         options: [skip('Şimdilik girme')], recommended: 0, defaultOption: null, sideEffects: [],
       })
       continue
@@ -518,8 +558,8 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
       rows.push({
         ...rowBase([l], 'transfer-out', it.label), status: 'review', issue: 'Kendi hesabına gönderim',
         reason: cards.length
-          ? `${it.label}: ${bankAccounts.length ? 'o bankadaki hesaplarınız' : 'kartlarınız'} önerildi. Seçtiğin hesap bir dahaki dökümde hatırlanır.`
-          : `${it.label}: sistemde o bankada bir hesabınız ya da kartınız yok. Transfer ile hedefini (hesap, borç, diğer alan) seçebilir ya da gider olarak girebilirsin.`,
+          ? `${it.label}: ${bankAccounts.length ? 'o bankadaki hesapların' : 'kartların'} önerildi. Seçtiğin hesap bir dahaki dökümde hatırlanır.`
+          : `${it.label}: sistemde o bankada bir hesabın ya da kartın yok. Transfer ile hedefini (hesap, borç, diğer alan) seçebilir ya da gider olarak girebilirsin.`,
         options: [...opts, skip()], recommended: bankAccounts.length === 1 ? 0 : null, defaultOption: null, sideEffects: [],
       })
       continue
@@ -530,7 +570,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
       const opts = cards.slice(0, 6).map((a, i) => createOpt(`t${i}`, `Kart ödemesi: ${a.name}`, draft(l, { type: 'transfer', otherAccountId: a.id, description: 'Kredi Kartı Ödemesi' }, it.label)))
       rows.push({
         ...rowBase([l], 'transfer-out', it.label), status: 'review', issue: `*${it.card4 ?? '????'} kartına ödeme`,
-        reason: `Kart numarası *${it.card4} hangi hesabınız? Seçtiğin kart bir dahaki dökümde hatırlanır.`,
+        reason: `Kart numarası *${it.card4} hangi hesabın? Seçtiğin kart bir dahaki dökümde hatırlanır.`,
         options: [...opts, skip()], recommended: sameBank.length === 1 ? 0 : null, defaultOption: null, sideEffects: [],
       })
       continue
@@ -545,7 +585,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
       }, it.label)
       rows.push(decorate({
         ...rowBase([l], income ? 'interest' : 'tax', d.description),
-        status: d.categoryId ? 'new' : 'review', issue: d.categoryId ? undefined : 'Kategori seçin',
+        status: d.categoryId ? 'new' : 'review', issue: d.categoryId ? undefined : 'Kategori seç',
         reason: income ? 'Brüt faiz geliri; stopaj ayrı satırda gider olarak girilir.' : 'Faizden kesilen gelir vergisi stopajı.',
         options: [createOpt('c', income ? 'Gelir olarak gir' : 'Gider olarak gir', d), skip()], recommended: 0, defaultOption: d.categoryId ? 0 : null, sideEffects: [],
       }, d))
@@ -560,7 +600,7 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
     const d = draft(l, {
       type, description: person?.name ?? it.label, recipientId: person?.id ?? null, categoryId: categoryId ?? null,
     }, it.label, person || !it.name ? {} : { newRecipient: it.label })
-    const dup = inAccount.filter(t => !usedTx.has(t.id) && effectOn(t, A) === signed(l) && dayDiff(t.date, l.date!) <= 15)
+    const dup = inAccount.filter(t => !usedTx.has(t.id) && !imported.has(t.id) && effectOn(t, A) === signed(l) && dayDiff(t.date, l.date!) <= 15)
       .sort((a, b) => dayDiff(a.date, l.date!) - dayDiff(b.date, l.date!))[0]
     if (dup) {
       usedTx.add(dup.id)
@@ -602,6 +642,29 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
 
   // Kullanıcı kuralları (öğrenilmiş öneriden önce — bkz. user-rules.ts),
   // sabit anahtar ve önceki "girme / kalsın" kararları
+  // Tarihi kaymış elle girilmiş kayıt: satırın önerisi yerine önce "aynı kayıt mı?" sorulur
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]
+    const t = r.lines.length === 1 ? nearManual.get(r.lines[0]) : undefined
+    if (!t || r.status === 'exists' || r.status === 'info' || r.kind === 'possible-dup') continue
+    const label = infoOf.get(r.lines[0])!.label
+    rows[i] = {
+      ...r, kind: 'possible-dup', status: 'review',
+      issue: `Sistemde ${dayDiff(t.date, r.date)} gün farkla aynı tutar var`,
+      match: { txIds: [t.id], text: describeTx(t) },
+      reason: 'Tarihi farklı ama tutarı aynı, elle girilmiş bir kayıt var. Aynı işlemse kaydın tarihi dökümdeki gibi düzeltilir (yeni kayıt girilmez, sonraki yüklemelerde doğrudan eşleşir); ayrı bir işlemse gir.',
+      options: [
+        { key: 'same', label: `Aynı kayıt (tarihi ${fmtDay(r.date)} olsun)`, actions: [{ type: 'patch', txId: t.id, patch: {
+          date: r.date,
+          ...(t.merchant ? {} : { merchant: label }),
+          ...(t.approvalStatus === 'pending' ? { approvalStatus: 'approved' as const } : {}),
+        } }] },
+        ...r.options.filter(o => o.key !== 'skip').map(o => ({ ...o, label: `Ayrı kayıt — ${o.label}` })),
+      ],
+      recommended: 0, defaultOption: null, sideEffects: [],
+    }
+  }
+
   const ruledRows = input.rules?.length
     ? applyUserRulesToRows(rows, { rules: input.rules, accountId: A, categories: input.categories, people: input.people })
     : rows

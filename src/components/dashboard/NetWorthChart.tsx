@@ -6,11 +6,10 @@ import { useChartsReady } from '@/lib/hooks/useChartsReady'
 import { useEffect, useMemo, useState } from 'react'
 import { useTransactionStore, useAccountStore, useInvestmentStore, useDebtStore } from '@/store'
 import { useShallow } from 'zustand/react/shallow'
-import { calcNetWorth, calcNetRaw, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
-import { getAssetPrice, computeHoldings, GOLD_GRAMS, assetLabel } from '@/store/investment.store'
+import { calcNetWorth, calcNetWorthDelta, netWorthDelta, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
+import { getAssetPrice, computeHoldings, GOLD_GRAMS, assetLabel, valuePortfolio } from '@/store/investment.store'
 import { summarizeMarketMoves, type AssetMove } from '@/lib/utils/market-moves'
-import { baseAmount } from '@/lib/utils/fx'
-import { formatCurrency, formatCompact } from '@/lib/utils/currency'
+import { formatCurrency, formatCompact, formatPercentNumber } from '@/lib/utils/currency'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import type { Transaction, InvestmentAsset, InvestmentTransaction } from '@/types'
 import {
@@ -19,6 +18,7 @@ import {
 import type { NWTxItem } from './_NetWorthChart'
 import { tufeLastLabel } from '@/lib/inflation'
 import { buildChartPoints } from './nw-series'
+import { fetchPriceHistory } from '@/lib/price-history-cache'
 
 const Chart = dynamic(() => import('./_NetWorthChart'), {
   ssr: false,
@@ -92,10 +92,13 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
   const prices       = useInvestmentStore(s => s.prices)
   const fundPrices   = useInvestmentStore(s => s.fundPrices)
   const investTxs    = useInvestmentStore(s => s.transactions)
-  const investValue  = useMemo(
-    () => prices ? computeHoldings(investTxs, prices, fundPrices).reduce((s, h) => s + h.currentValue, 0) : 0,
+  // Fiyatı HİÇ bilinmeyen varlık başlıktan da seriden de çıkar (dashboard kartı
+  // ile aynı kural; geçmiş seriden fiyatlanırsa grafik sahte düşüş çizerdi)
+  const portfolio    = useMemo(
+    () => valuePortfolio(computeHoldings(investTxs, prices, fundPrices)),
     [investTxs, prices, fundPrices],
   )
+  const investValue  = portfolio.value
 
   // Net Varlık borçtan arındırılmıştır (dashboard kartıyla aynı değer) —
   // seri de gün gün o günün yükümlülüğünü düşer, yoksa son nokta başlıkla
@@ -165,7 +168,7 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
         const params = new URLSearchParams({ asset: group, from: investEarliest })
         if (code) params.set('code', code)
         try {
-          const res = await fetch(`/api/prices/history?${params}`, { signal: ctrl.signal })
+          const res = await fetchPriceHistory(`/api/prices/history?${params}`, { signal: ctrl.signal })
           if (!res.ok) return
           const data: PricePoint[] = await res.json()
           if (ctrl.signal.aborted || !Array.isArray(data) || !data.length) return
@@ -194,7 +197,7 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
   // aralıkta gerçek gün-gün değişimdir.
   //
   // Seri iki bileşenden kurulur:
-  //  1. Nakit: bugünkü hesap bakiyelerinden calcNetRaw ile gün gün geriye
+  //  1. Nakit: bugünkü hesap bakiyelerinden calcNetWorthDelta ile gün gün geriye
   //     (yatırım alım/satımlarının bağlı gider/gelir kayıtları zaten burada).
   //  2. Yatırım: gün sonu kümülatif miktar × o GÜNÜN fiyatı (geçmiş seri).
   //     Geçmiş seri yoksa canlı fiyat sabitine düşülür (eski davranış).
@@ -237,10 +240,11 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     // Varlık başına fiyat çözümü (ileri/geri doldurma, gram çarpanı, canlı
     // fiyata oran ankrajı) ortak modülde: kenar çubuğundaki "geçen aya göre"
     // karşılaştırması da aynı kuralı kullanıyor (bkz. lib/utils/price-history).
-    const assets = [...new Set(investTxs.map(tx => tx.asset))]
+    const unpriced = new Set(portfolio.unpriced)
+    const assets = [...new Set(investTxs.map(tx => tx.asset))].filter(a => !unpriced.has(a))
     const priceAt = makePriceAt({
       goldGrams: GOLD_GRAMS,
-      liveOf: asset => (prices ? getAssetPrice(asset, prices, fundPrices) : 0),
+      liveOf: asset => getAssetPrice(asset, prices, fundPrices),
       histories: histories ?? {},
     })
     const priceOf = (asset: InvestmentAsset, i: number): number => priceAt(asset, days[i])
@@ -252,7 +256,7 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     // değişiminin geri kalanı tam olarak budur (bkz. market-moves.ts).
     const investVal = new Array<number>(days.length).fill(0)
     const priceMoves: AssetMove[][] = Array.from({ length: days.length }, () => [])
-    if (prices) {
+    if (assets.length) {
       const qty = new Map<InvestmentAsset, number>()
       for (let i = 0; i < days.length; i++) {
         if (i > 0) {
@@ -276,7 +280,8 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     }
 
     // Yükümlülük serisi: bugünkü kalan borçtan gün gün geriye (o günden sonra
-    // yapılan ödemeler geri eklenir; borç startDate'inden önce sayılmaz).
+    // yapılan ödemeler geri eklenir; borç doğmadan — paranın hesaba girdiği
+    // günden (debtBirthDate) — önce sayılmaz).
     // Borç ödemesi hem nakdi hem yükümlülüğü aynı tutarda düşürdüğü için net
     // varlık o gün DEĞİŞMEZ — grafikte sahte düşüş oluşmaz.
     const burden = buildDebtBurdenSeries(debts, transactions, days)
@@ -288,17 +293,29 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     for (let i = days.length - 1; i >= 0; i--) {
       const key = days[i]
 
-      // Günün deltasını açıklayan kalemler: nakit işlemler (calcNetRaw ile aynı
-      // kural — TRY-normalize gelir +, gider −, transfer etkisiz, mutabakat
-      // dahil) + portföy giriş/çıkışları (günün fiyatıyla değerlenmiş)
+      // Günün deltasını açıklayan kalemler: nakit işlemler (calcNetWorthDelta ile
+      // aynı kural — TRY-normalize gelir +, gider −, hesaplar arası transfer
+      // etkisiz, hedefsiz transfer = borç ödemesi −, mutabakat dahil) + portföy
+      // giriş/çıkışları (günün fiyatıyla değerlenmiş) + yükümlülük değişimi.
       const items: NWTxItem[] = []
       for (const t of txByDay.get(key) ?? []) {
-        if (t.type === 'transfer') continue
-        const amount = t.type === 'income' ? baseAmount(t) : -baseAmount(t)
-        if (amount !== 0) items.push({ label: t.description || (t.type === 'income' ? 'Gelir' : 'Gider'), amount, group: 'tx' })
+        const amount = netWorthDelta(t)
+        if (amount !== 0) items.push({
+          label: t.description || (t.type === 'income' ? 'Gelir' : t.type === 'expense' ? 'Gider' : 'Borç ödemesi'),
+          amount,
+          group: 'tx',
+        })
       }
-      if (prices) {
+      // Borç ödemesi nakdi ve yükümlülüğü aynı tutarda düşürür; borç girişi ikisini
+      // birlikte artırır. Yükümlülük tarafı da kalem olarak yazılmazsa o günün
+      // farkı "piyasa/kur hareketi" diye açıklanırdı.
+      if (i > 0) {
+        const burdenMove = Math.round((burden[i - 1] - burden[i]) * 100) / 100
+        if (burdenMove !== 0) items.push({ label: burdenMove > 0 ? 'Borç kalanı azaldı' : 'Borç kalanı arttı', amount: burdenMove, group: 'tx' })
+      }
+      if (assets.length) {
         for (const itx of investTxByDay.get(key) ?? []) {
+          if (unpriced.has(itx.asset)) continue
           const value = itx.quantity * priceOf(itx.asset, i)
           // Tutar işlemin kendi bedeli DEĞİL, grafiğin o günkü fiyat serisinden
           // değeri. Fiyat serisi gerçeği yansıtmadığında (ör. batan fon, TEFAS
@@ -317,8 +334,8 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
       // Günün noktası = gün SONU bakiyesi; sonra günün neti çıkarılıp önceki güne geçilir
       points[i] = { date: key, netWorth: Math.round((cash + investVal[i] - burden[i]) * 100) / 100, delta: 0, items }
 
-      // Ham net (mutabakat DAHİL) — mutabakat kayıtları ham bakiyeyi gerçekten oynattı
-      cash -= calcNetRaw(txByDay.get(key) ?? [])
+      // Ham net (mutabakat ve borç ödemesi DAHİL) — ikisi de ham bakiyeyi gerçekten oynattı
+      cash -= calcNetWorthDelta(txByDay.get(key) ?? [])
     }
 
     for (let i = 1; i < points.length; i++) {
@@ -353,7 +370,7 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     let start = 0
     while (start < points.length - 1 && points[start + 1].delta === 0) start++
     return start > 0 && points.length - start >= 2 ? points.slice(start) : points
-  }, [transactions, accounts, investTxs, prices, fundPrices, histories, debts])
+  }, [transactions, accounts, investTxs, prices, fundPrices, histories, debts, portfolio])
 
   const { data, trendLabel } = useMemo(() => {
     if (customRange) {
@@ -429,14 +446,14 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
                 {up ? '+' : ''}{formatCompact(trend)}
               </p>
               <p className="text-xs opacity-75">
-                {pct >= 0 ? '+' : ''}{pct.toFixed(1)}%
+                {pct >= 0 ? '+' : '−'}%{formatPercentNumber(Math.abs(pct), 1)}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">{trendLabel}</p>
               {realPct !== null && (
                 <p className="text-xs text-muted-foreground" data-testid="nw-real-change">
                   enflasyondan arındırılmış{' '}
                   <span className={`font-medium tabular-nums ${realPct >= 0 ? 'text-green-500' : 'text-destructive'}`}>
-                    {realPct >= 0 ? '+' : ''}{realPct.toFixed(1)}%
+                    {realPct >= 0 ? '+' : '−'}%{formatPercentNumber(Math.abs(realPct), 1)}
                   </span>
                 </p>
               )}

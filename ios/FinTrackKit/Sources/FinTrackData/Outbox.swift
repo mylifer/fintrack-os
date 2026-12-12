@@ -35,6 +35,25 @@ struct Outbox {
         save()
     }
 
+    /// Birlikte yazılması gereken satırlar (ör. borç ödemesi + borç) TEK dosya
+    /// yazımıyla kuyruğa girer: uygulama arada kapansa da ya hepsi ya hiçbiri
+    /// bekler (web localBatch). Döner: eklenen girdiler, verilen sırayla.
+    @discardableResult
+    mutating func enqueueAll(_ rows: [(table: String, row: JSONObject)]) -> [Entry] {
+        var seq = entries.map(\.seq).max() ?? 0
+        var added: [Entry] = []
+        for (table, row) in rows {
+            let id = row.str("id")
+            seq += 1
+            entries.removeAll { $0.table == table && $0.row.str("id") == id }
+            let e = Entry(table: table, row: row, seq: seq)
+            entries.append(e)
+            added.append(e)
+        }
+        save()
+        return added
+    }
+
     /// Gönderilen sürüm hâlâ kuyruktaysa (arada daha yenisi girmediyse) sil.
     mutating func remove(_ e: Entry) {
         entries.removeAll { $0.table == e.table && $0.seq == e.seq }

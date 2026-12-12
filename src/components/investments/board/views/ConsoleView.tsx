@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react'
 import { formatCurrency } from '@/lib/utils/currency'
 import { Highlight, SortTh } from '@/components/ui/BoardBits'
 import { PriceHistoryChart } from '@/components/investments/LazyCharts'
-import { ClassDot, DayCell, Sparkline, WeightBar } from '../bits'
+import { DayCell, Sparkline, WeightBar } from '../bits'
+import { AssetLogo } from '../AssetLogo'
 import { fmtQty, pnlColor, fmtPct, sortRows, type AssetRow, type SortId } from '../shared'
 import { qtyTimelineFor } from '../timeline'
 import { cashFlowsOf } from '@/lib/utils/period-pnl'
@@ -130,7 +131,7 @@ function FragmentRow({
         <td className="pl-4 pr-3 whitespace-nowrap">
           <span className="inline-flex items-center gap-2">
             <span className={`text-xs text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
-            <ClassDot cls={r.cls} />
+            <AssetLogo asset={r.asset} name={r.meta.subLabel} size={20} />
             <span className="font-medium text-foreground">
               <Highlight text={r.meta.label} query={query} />
             </span>

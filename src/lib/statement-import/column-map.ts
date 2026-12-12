@@ -386,10 +386,10 @@ export function guessMapping(t: StatementTable): ColumnMapping {
 /** Eşleme eksikse kullanıcıya gösterilecek hata; tamamsa null. */
 export function mappingProblem(m: ColumnMapping, columns: number): string | null {
   const ok = (i: number) => i >= 0 && i < columns
-  if (!ok(m.date)) return 'Tarih sütununu seçin.'
-  if (!ok(m.description)) return 'Açıklama sütununu seçin.'
+  if (!ok(m.date)) return 'Tarih sütununu seç.'
+  if (!ok(m.description)) return 'Açıklama sütununu seç.'
   if (m.amountMode === 'single' ? !ok(m.amount) : !ok(m.debit) || !ok(m.credit)) {
-    return m.amountMode === 'single' ? 'Tutar sütununu seçin.' : 'Borç ve Alacak sütunlarını seçin.'
+    return m.amountMode === 'single' ? 'Tutar sütununu seç.' : 'Borç ve Alacak sütunlarını seç.'
   }
   const picked = [m.date, m.description, ...(m.amountMode === 'single' ? [m.amount] : [m.debit, m.credit])]
   if (new Set(picked).size !== picked.length) return 'Aynı sütun iki alana seçilmiş.'
@@ -481,7 +481,7 @@ export function buildMappedStatement(t: StatementTable, m: ColumnMapping, label:
   const problem = mappingProblem(m, t.headers.length)
   if (problem) throw new Error(problem)
   let rows = applyMapping(t, m).rows
-  if (!rows.length) throw new Error('Seçilen sütunlarla hiçbir satır okunamadı. Tarih biçimini ve ondalık ayracını kontrol edin.')
+  if (!rows.length) throw new Error('Seçilen sütunlarla hiçbir satır okunamadı. Tarih biçimini ve ondalık ayracını kontrol et.')
   if (rows[0].date > rows[rows.length - 1].date) rows = [...rows].reverse()
   rows = rows.map((r, i) => ({ r, i })).sort((a, b) => (a.r.date < b.r.date ? -1 : a.r.date > b.r.date ? 1 : a.i - b.i)).map(x => x.r)
 

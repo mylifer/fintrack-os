@@ -41,7 +41,7 @@ struct StatisticsView: View {
             Section("Dönem toplamı") {
                 averages("Gider", s.expense, Theme.expense)
                 averages("Gelir", s.income, Theme.income)
-                LabeledContent("Net", value: Fmt.signed(Money.sub(s.income.total, s.expense.total)))
+                netRow(Money.sub(s.income.total, s.expense.total))
             }
 
             Section("İşlem sayısı") {
@@ -103,6 +103,15 @@ struct StatisticsView: View {
             } footer: {
                 Text("Hesaplar + yatırımlar − kalan borç. Yatırımlar her gün o günün fiyatıyla değerlenir (web ile aynı).")
             }
+        }
+    }
+
+    /// Net: gelir ve gider gibi renkli ve belirgin (soluk gri okunmuyordu)
+    private func netRow(_ net: Double) -> some View {
+        LabeledContent("Net") {
+            Text(Fmt.signed(net))
+                .font(.subheadline.bold().monospacedDigit())
+                .foregroundStyle(net < 0 ? Theme.expense : Theme.income)
         }
     }
 

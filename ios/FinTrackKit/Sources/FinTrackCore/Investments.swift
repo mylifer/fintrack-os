@@ -97,9 +97,20 @@ public struct PriceBook: Codable, Hashable, Sendable {
         public var price: Double
         public var prevPrice: Double?
         public var date: String
-        public init(name: String, price: Double, prevPrice: Double?, date: String) {
-            self.name = name; self.price = price; self.prevPrice = prevPrice; self.date = date
+        /// "trade": kaynak ve bulut cevap vermedi, son alım/satım fiyatından türetildi
+        /// (web TefasFundPrice.source). Cihaza ve buluta yazılmaz, gerçek fiyat gelince ezilir.
+        public var source: String?
+        public init(name: String, price: Double, prevPrice: Double?, date: String, source: String? = nil) {
+            self.name = name; self.price = price; self.prevPrice = prevPrice; self.date = date; self.source = source
         }
+        public var isEstimate: Bool { source == "trade" }
+    }
+
+    /// Diske yazılacak hali: işlem fiyatından tahminler atılır (gerçek fiyatı ezmesin).
+    public var withoutEstimates: PriceBook {
+        var b = self
+        b.quotes = quotes.filter { !$0.value.isEstimate }
+        return b
     }
 
     public var usdTry: Double = 0, eurTry: Double = 0, gbpTry: Double = 0

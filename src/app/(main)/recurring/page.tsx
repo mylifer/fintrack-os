@@ -20,6 +20,7 @@ import { detectRecurring, suggestionToRecurring, type RecurringSuggestion } from
 import { approveRecurring }   from '@/lib/utils/recurring-actions'
 import { groupSubscriptions, linkRecurringToSubscriptions, type SubscriptionGroup } from '@/lib/utils/subscriptions'
 import { amountAt, amountSteps, nextChangeAfter, next12Months, normalizeChanges, type AmountStep } from '@/lib/utils/recurring-amount'
+import { rescheduledNextDue }  from '@/lib/utils/recurrence'
 import { formatCurrency, parseCurrencyInput, formatCurrencyInputLive } from '@/lib/utils/currency'
 import { compareCategoriesByName } from '@/lib/utils/categories'
 import { today, formatDate }  from '@/lib/utils/date'
@@ -420,8 +421,9 @@ function RecurringEditor({
         name: name.trim(), accountId, categoryId: categoryId || undefined, frequency,
         startDate, endDate: endDate || undefined,
         dayOfMonth: frequency === 'monthly' || frequency === 'yearly' ? Number(startDate.slice(8, 10)) : undefined,
-        // Başlangıç değiştiyse bir sonraki üretim o tarihten başlasın (düzenleme penceresiyle aynı kural)
-        ...(startDate !== r.startDate ? { nextDueDate: startDate } : {}),
+        // Başlangıç değiştiyse sıradaki tarih yeni takvime taşınır; işlenmiş
+        // dönemler yeniden üretilmez (düzenleme penceresiyle aynı kural)
+        ...(startDate !== r.startDate ? { nextDueDate: rescheduledNextDue(r, startDate, frequency) } : {}),
       })
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)

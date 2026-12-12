@@ -89,7 +89,7 @@ struct TransactionsView: View {
                             }
                         } else {
                             ContentUnavailableView("Henüz işlem yok", systemImage: "list.bullet.rectangle",
-                                                   description: Text("Sağ üstteki + ile ilk işlemi ekleyin."))
+                                                   description: Text("Sağ üstteki + ile ilk işlemi ekle."))
                         }
                     }
                 }

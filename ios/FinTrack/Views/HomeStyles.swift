@@ -536,7 +536,7 @@ struct AiryHome: View {
     private var monthCard: some View {
         let my = MonthYear.current()
         let flow = model.derived?.monthFlow ?? Calc.monthlyFlow(model.reportTransactions, my, fx: model.fx)
-        let budgets = model.budgetStates(my)
+        let budgets = model.budgetSummaryStates(my)   // iç içe bütçe bir kez
         let left = Money.sum(budgets) { max(0, $0.remaining) }
         return Button { router.openPage(.monthly) } label: {
             HStack(alignment: .bottom, spacing: 12) {
@@ -626,7 +626,7 @@ struct WidgetHome: View {
     }
 
     private var budgetTile: some View {
-        let budgets = model.budgetStates(MonthYear.current())
+        let budgets = model.budgetSummaryStates(MonthYear.current())   // iç içe bütçe bir kez
         let spent = Money.sum(budgets) { $0.spent }
         let limit = Money.sum(budgets) { $0.limit }
         let left = Money.sum(budgets) { max(0, $0.remaining) }
@@ -750,6 +750,12 @@ struct LayeredHome: View {
                     Text("Net varlık").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.7))
                     RollingAmount(value: model.netWorth, font: .system(size: 44, weight: .bold))
                         .lineLimit(1).minimumScaleFactor(0.5)
+                    // Fiyatı/kuru bilinmeyen kalem net varlığa katılmadı (web ana sayfa "· hariç")
+                    if let note = model.valuationGapNote {
+                        Text("\(note) · hariç")
+                            .font(.caption).foregroundStyle(.white.opacity(0.7))
+                            .multilineTextAlignment(.center)
+                    }
                     Label("Bu ay \(Fmt.signed(flow.net))", systemImage: flow.net >= 0 ? "arrow.up.right" : "arrow.down.right")
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .padding(.horizontal, 14).padding(.vertical, 7)
@@ -799,7 +805,7 @@ struct LayeredHome: View {
     }
 
     private func monthGlass(_ flow: Calc.Flow) -> some View {
-        let budgets = model.budgetStates(MonthYear.current())
+        let budgets = model.budgetSummaryStates(MonthYear.current())   // iç içe bütçe bir kez
         let left = Money.sum(budgets) { max(0, $0.remaining) }
         return Button { router.openPage(.monthly) } label: {
             HStack(alignment: .top) {

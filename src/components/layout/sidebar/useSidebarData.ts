@@ -11,7 +11,8 @@ import {
   useTransactionStore, useBudgetStore, useCategoryStore, useDebtStore,
 } from '@/store'
 import { calcNetWorth, calcTotalAssets, calcDebtBurden, calcDebtBurdenAsOf, calcPendingInstallments, computeTransactionEffect, isPosted, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
-import { computeHoldings, getAssetPrice, GOLD_GRAMS } from '@/store/investment.store'
+import { computeHoldings, getAssetPrice, GOLD_GRAMS, valuePortfolio, assetLabel } from '@/store/investment.store'
+import { unvaluedCurrencies, valuationGapLabel } from '@/lib/utils/valuation'
 import { fxPricesAt, historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
 import { useFxHistories } from '@/lib/hooks/useFxHistories'
 import { currentMonthYear, prevMonth, monthRange } from '@/lib/utils/date'
@@ -34,10 +35,13 @@ export function useSidebarData() {
   const prices      = useInvestmentStore(s => s.prices)
   const fundPrices  = useInvestmentStore(s => s.fundPrices)
   const investTxs   = useInvestmentStore(s => s.transactions)
-  const investValue = useMemo(
-    () => prices ? computeHoldings(investTxs, prices, fundPrices).reduce((s, h) => s + h.currentValue, 0) : 0,
+  // Fiyatı HİÇ bilinmeyen varlık (ne canlı ne cihazda saklı) 0 sayılmaz:
+  // toplamdan ve trendin iki ucundan çıkar, altta belirtilir (bkz. valuePortfolio)
+  const portfolio = useMemo(
+    () => valuePortfolio(computeHoldings(investTxs, prices, fundPrices)),
     [investTxs, prices, fundPrices],
   )
+  const investValue = portfolio.value
   const transactions = useTransactionStore(useShallow(s => s.transactions))
   const debts        = useDebtStore(useShallow(s => s.debts))
   // Rozet sayıları (tekrarlayan, ödeme, taslak) mobil "Diğer" sayfasıyla ortak.
@@ -47,6 +51,8 @@ export function useSidebarData() {
   const debtBurden      = calcDebtBurden(debts)
   const totalWealth     = calcNetWorth(accounts, prices) + investValue - debtBurden
   const animTotalWealth = useCountUp(totalWealth)
+  // Kuru ya da fiyatı bilinmediği için toplama katılmayanlar ("AFA fiyatı bekleniyor")
+  const valuationNote = valuationGapLabel(portfolio.unpriced.map(assetLabel), unvaluedCurrencies(accounts, prices))
 
   // Yabancı paralı hesapların geçen ay sonundaki kuru için seri (bkz. fxPricesAt)
   const prevMonthRange = monthRange(prevMonth(currentMonthYear()))
@@ -60,8 +66,10 @@ export function useSidebarData() {
       balance: a.initialBalance + computeTransactionEffect(a, prevTxs),
     }))
     const prevInvestTxs = investTxs.filter(t => t.date <= cutoff)
-    // investValue ile AYNI kapı: fiyatlar yokken bugünkü değer 0 sayılıyor;
-    // geçen ay fundPrices'la fiyatlanırsa trend sahte bir düşüş gösterirdi.
+    // investValue ile AYNI kapı: bugün fiyatı bilinmeyen varlık geçen ay
+    // tarafında da sayılmaz; geçmiş seriden fiyatlanırsa trend sahte bir
+    // düşüş gösterirdi (denetim #1: −239.098 ₺).
+    const unpriced = new Set(portfolio.unpriced)
     /* Geçen ayın portföyü GEÇEN AY SONUNDAKİ fiyatla değerlenir. Eskiden
        bugünkü fiyatla değerleniyordu: portföyün fiyat hareketi karşılaştırmadan
        tamamen düşüyordu — yalnız alım/satım yapıldığında fark oluşuyordu. Bu
@@ -74,7 +82,7 @@ export function useSidebarData() {
        davranış sürer, uydurma bir değer üretilmez. */
     const priceAtCutoff = makePriceAt({
       goldGrams: GOLD_GRAMS,
-      liveOf: asset => (prices ? getAssetPrice(asset, prices, fundPrices) : 0),
+      liveOf: asset => getAssetPrice(asset, prices, fundPrices),
       // Önbellek her hesapta taze okunur (grafik sonradan seri yazmış olabilir);
       // `histories` yeni bir kur serisi düşünce yeniden hesaplatır.
       histories: { ...histories, ...historiesFromCache() },
@@ -82,14 +90,15 @@ export function useSidebarData() {
     // Hesaplar da geçen ay sonundaki KURLA: dolar hesabındaki 1.000 $ kur
     // 34 → 36 olunca bugün 2.000 ₺ fazla eder; bu fark kıyasta görünmeli.
     const prevAccountNetWorth = calcNetWorth(prevAccounts, prices && fxPricesAt(prices, priceAtCutoff, cutoff))
-    const prevInvestValue = prices
-      ? computeHoldings(prevInvestTxs, prices, fundPrices)
-          .reduce((s, h) => s + h.quantity * priceAtCutoff(h.asset, cutoff), 0)
-      : 0
-    // Geçen ayın yükümlülüğü de o tarihe göre (bkz. calcDebtBurdenAsOf).
-    const prevBurden = calcDebtBurdenAsOf(debts, prevTxs, cutoff)
+    const prevInvestValue = computeHoldings(prevInvestTxs, prices, fundPrices)
+      .filter(h => !unpriced.has(h.asset))
+      .reduce((s, h) => s + h.quantity * priceAtCutoff(h.asset, cutoff), 0)
+    // Geçen ayın yükümlülüğü de o tarihe göre (bkz. calcDebtBurdenAsOf). Yürüyüş
+    // kesimden SONRAKİ ödemeleri geri ekler; bu yüzden prevTxs değil bugüne
+    // kadarki tüm işlenmiş satırlar verilir (yoksa bu ayki ödeme kadar sahte düşüş).
+    const prevBurden = calcDebtBurdenAsOf(debts, transactions.filter(t => isPosted(t)), cutoff)
     return totalWealth - (prevAccountNetWorth + prevInvestValue - prevBurden)
-  }, [accounts, transactions, investTxs, prices, fundPrices, totalWealth, debts, histories])
+  }, [accounts, transactions, investTxs, prices, fundPrices, totalWealth, debts, histories, portfolio])
 
   // Geçen ay sıfır (veya yoksa) yüzde tanımsız — oran yerine yalnızca tutar gösterilir.
   const prevWealth = totalWealth - trendAmount
@@ -164,6 +173,7 @@ export function useSidebarData() {
     draftCount,
     totalWealth,
     animTotalWealth,
+    valuationNote,
     trendAmount,
     trendPct,
     isOnAccounts, accountsOpen, setAccountsOpen,
@@ -182,14 +192,14 @@ export async function handleSignOut() {
     const waiting = await pendingCount()
     if (waiting > 0) {
       const ok = window.confirm(
-        `${waiting} kayıt henüz buluta senkronlanmadı. Şimdi çıkarsanız bu kayıtlar KALICI olarak silinir.\n\nYine de çıkmak istiyor musunuz?`,
+        `${waiting} kayıt henüz buluta senkronlanmadı. Şimdi çıkarsan bu kayıtlar KALICI olarak silinir.\n\nYine de çıkmak istiyor musun?`,
       )
       if (!ok) return
     }
   } catch (err) {
     console.error('[signout:flush]', err)
     const ok = window.confirm(
-      'Senkron durumu doğrulanamadı; çıkış, buluta ulaşmamış kayıtları silebilir.\n\nYine de çıkmak istiyor musunuz?',
+      'Senkron durumu doğrulanamadı; çıkış, buluta ulaşmamış kayıtları silebilir.\n\nYine de çıkmak istiyor musun?',
     )
     if (!ok) return
   }

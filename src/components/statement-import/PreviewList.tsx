@@ -28,7 +28,7 @@ import { RefundLinkPicker, refundLinkable, refundLinkSelection } from './RefundL
 export const STATUS_META: Record<'error' | RowStatus, { label: string; dot: string; hint: string }> = {
   error:  { label: 'Sorun',          dot: 'bg-destructive',       hint: 'Bunlar çözülmeden kayıt yapılmaz.' },
   review: { label: 'Kontrol et',     dot: 'bg-orange-600',        hint: 'Önerilen kararlar uygulandı; yanlış olanı değiştir' },
-  new:    { label: 'Girilecek',      dot: 'bg-green-600',         hint: 'Geçmiş kayıtlarınızdan öğrenilen alıcı ve kategoriyle' },
+  new:    { label: 'Girilecek',      dot: 'bg-green-600',         hint: 'Geçmiş kayıtlarından öğrenilen alıcı ve kategoriyle' },
   exists: { label: 'Zaten sistemde', dot: 'bg-muted-foreground/60', hint: 'Tekrar girilmeyecek' },
   info:   { label: 'Kayda girmez',   dot: 'bg-sky-500',           hint: 'Bonus, hesap içi aktarım ve takip dışı hareketler' },
 }
@@ -219,13 +219,27 @@ export function PreviewList(props: ListProps) {
   const categoryCell = (r: PlanRow): React.ReactNode => {
     if (noParty(r)) return null
     const edit = edits[r.key]
+    if (edit?.categorySplits && edit.categorySplits.length > 1) {
+      const names = edit.categorySplits.map(x => catById.get(x.categoryId)?.name).filter(Boolean).join(', ')
+      return (
+        <span className="inline-flex items-center gap-1.5 min-w-0" title={names}>
+          <span className="flex items-center">
+            {edit.categorySplits.slice(0, 3).map((x, i) => {
+              const c = catById.get(x.categoryId)
+              return c ? <span key={`${x.categoryId}-${i}`} className={cn('flex', i > 0 && '-ml-1')}><CategoryIcon icon={c.icon} color={c.color} size={10} /></span> : null
+            })}
+          </span>
+          <span className="truncate">{edit.categorySplits.length} kategori</span>
+        </span>
+      )
+    }
     const cat = catById.get(edit?.categoryId ?? r.categoryId ?? '')
     if (!cat) {
       // "Girme" gibi kayıt oluşturmayan bir karar seçildiyse kategori gerekmez;
       // turuncu "Seçin" eksik iş varmış gibi gösteriyordu.
       const si = selectedOption(r, choices)
       if (si !== null && !r.options[si]?.actions.some(a => a.type === 'create')) return null
-      return r.status === 'review' || r.status === 'new' ? <span className="text-orange-600">Seçin</span> : null
+      return r.status === 'review' || r.status === 'new' ? <span className="text-orange-600">Seç</span> : null
     }
     const guess = r.categoryGuess && !edit?.categoryId
     return (
@@ -247,8 +261,11 @@ export function PreviewList(props: ListProps) {
   }
 
   // ── Karar: seçili karar + "Değiştir"; seçenekler satırın altında düğme olarak ──
+  // "Zaten var" / "Bilgi" satırlarında da gösterilir: oralarda da bir karar
+  // (ör. "Sistemden sil") seçilebilir, ama seçili karar kullanıcının değil
+  // sistemin varsayılanı olabilir → selectedOption (kullanıcı talebi, 12 Ara 2026).
   const decision = (r: PlanRow) => {
-    const sel = chosenIndex(r, choices)
+    const sel = r.status === 'review' ? chosenIndex(r, choices) : selectedOption(r, choices)
     if (sel === null) {
       return <span className="text-xs font-medium text-orange-700 dark:text-orange-400" title={r.issue}>Karar bekliyor</span>
     }
@@ -272,9 +289,13 @@ export function PreviewList(props: ListProps) {
 
   /** Kararın seçenekleri: önerisi olmayan satırda baştan, ötekilerde "Değiştir"le açık */
   const decisionOptions = (r: PlanRow) => {
-    if (r.status !== 'review') return null
-    const sel = chosenIndex(r, choices)
+    const sel = r.status === 'review' ? chosenIndex(r, choices) : selectedOption(r, choices)
+    if (r.status !== 'review') return changing === r.key ? optionButtons(r, sel) : null
     if (sel !== null && changing !== r.key) return null
+    return optionButtons(r, sel)
+  }
+
+  const optionButtons = (r: PlanRow, sel: number | null) => {
     return (
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${r.title} için karar`}>
         {optionDisplayOrder(r.options).map(i => {
@@ -341,7 +362,7 @@ export function PreviewList(props: ListProps) {
           {selecting && <SelectBox checked={picked} />}{formatDate(r.date, 'd MMM')}
         </div>
         <div className="min-w-0">
-          <div className={cn('text-sm truncate group-hover:underline underline-offset-2', quiet ? 'text-foreground/80' : 'font-medium')} title={`${r.raw} — ayrıntı için tıklayın`}>
+          <div className={cn('text-sm truncate group-hover:underline underline-offset-2', quiet ? 'text-foreground/80' : 'font-medium')} title={`${r.raw} — ayrıntı için tıkla`}>
             {title}{r.lines.length > 1 && <span className="text-muted-foreground font-normal"> · {r.lines.length} satır</span>}
           </div>
           {source && (
@@ -358,7 +379,7 @@ export function PreviewList(props: ListProps) {
         <div className="hidden md:flex text-xs text-muted-foreground min-w-0">{recipientCell(r)}</div>
         <div className="hidden md:flex text-xs text-muted-foreground min-w-0">{categoryCell(r)}</div>
         <div className={cn('col-start-2 col-span-2 row-start-2 md:row-start-auto md:col-start-auto md:col-span-1 min-w-0', selecting && 'pointer-events-none')} onClick={e => { if (!selecting) e.stopPropagation() }}>
-          {r.status === 'review' ? decision(r) : null}
+          {r.status === 'review' || r.options.length > 1 ? decision(r) : null}
         </div>
         <div className="row-start-1 col-start-3 md:row-start-auto md:col-start-auto"><Amount row={r} quiet={quiet} recorded={recordedAmount(r, selOpt, edit)} /></div>
         <button
@@ -369,7 +390,15 @@ export function PreviewList(props: ListProps) {
           <IconDots className="size-4" />
         </button>
         {opts && !selecting && (
-          <div className="col-start-2 col-span-2 md:col-start-2 md:col-span-6 mt-1.5 min-w-0" onClick={e => e.stopPropagation()}>{opts}</div>
+          <div className="col-start-2 col-span-2 md:col-start-2 md:col-span-6 mt-1.5 min-w-0 flex flex-col gap-1.5" onClick={e => e.stopPropagation()}>
+            {/* Neden karar isteniyor: eskiden yalnız "Karar bekliyor"un üstüne
+                gelince çıkan ipuçtaydı, kullanıcı satıra bakıp nedenini
+                anlayamadığını söyledi (12 Ara 2026). */}
+            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              {r.issue && <span className="font-medium text-foreground">{r.issue}. </span>}{r.reason}
+            </p>
+            {opts}
+          </div>
         )}
         {linking && !selecting && (
           <div className="col-start-2 col-span-2 md:col-start-2 md:col-span-6 mt-1.5 min-w-0">
@@ -378,7 +407,7 @@ export function PreviewList(props: ListProps) {
         )}
         {problemByKey.has(r.key) && (
           <div className="col-start-2 col-span-2 md:col-span-6 mt-1 flex items-center gap-1.5 text-xs font-medium text-destructive">
-            <IconAlertTriangle className="size-3.5 flex-shrink-0" />{problemByKey.get(r.key)} — düzeltmek için tıklayın
+            <IconAlertTriangle className="size-3.5 flex-shrink-0" />{problemByKey.get(r.key)} — düzeltmek için tıkla
           </div>
         )}
       </div>

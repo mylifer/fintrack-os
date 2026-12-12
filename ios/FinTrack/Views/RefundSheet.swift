@@ -18,12 +18,19 @@ struct RefundSheet: View {
 
     var body: some View {
         let remaining = model.refundRemaining(original)
+        // Taksitli alımda tutar grubun toplamıdır; iade 1. taksite bağlanır (web refundTarget)
+        let target = Refund.target(original, in: model.transactions)
+        let anchor = target.anchor
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("İşlem", value: original.description.isEmpty ? "—" : original.description)
-                    LabeledContent("Tutar", value: Fmt.currency(original.amount, original.currency))
-                    LabeledContent("İade edilebilir", value: Fmt.currency(remaining, original.currency))
+                    LabeledContent("İşlem", value: anchor.description.isEmpty ? "—" : anchor.description)
+                    LabeledContent("Tutar", value: Fmt.currency(target.total, anchor.currency))
+                    LabeledContent("İade edilebilir", value: Fmt.currency(remaining, anchor.currency))
+                } footer: {
+                    if target.installments > 1 {
+                        Text("\(target.installments) taksitli alımın toplamı. Banka iadeyi tek seferde yapar; iade 1. taksite bağlanır.")
+                    }
                 }
                 Section {
                     Picker("İade", selection: $partial) {
@@ -40,7 +47,7 @@ struct RefundSheet: View {
                                     let fixed = Fmt.normalizeTypedAmount(v)
                                     if fixed != v { amountText = fixed }
                                 }
-                            Text(original.currency.symbol).foregroundStyle(.secondary)
+                            Text(anchor.currency.symbol).foregroundStyle(.secondary)
                         }
                     }
                     DatePicker("İade tarihi", selection: $date, displayedComponents: .date)

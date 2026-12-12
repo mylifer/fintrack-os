@@ -1,4 +1,5 @@
 import { useAccountStore, useTransactionStore, usePeopleStore, useDebtStore, useRecurringStore, useWorkspaceStore } from '@/store'
+import { debtPaymentEditPatches } from '@/store/debts.store'
 import { parseCurrencyInput } from '@/lib/utils/currency'
 import { splitInstallments, toMinor } from '@/lib/utils/money'
 import { toBaseTry, baseAmount } from '@/lib/utils/fx'
@@ -8,10 +9,11 @@ import { foldText } from '@/lib/auto-category'
 import { dedupeTags } from '@/lib/utils/tags'
 import { primarySplitCategoryId, type DraftSplit } from '@/lib/utils/categorySplits'
 import { withCurrentAmount } from '@/lib/utils/recurring-amount'
+import { rescheduledNextDue } from '@/lib/utils/recurrence'
 import { today } from '@/lib/utils/date'
 import type { Transaction, TransactionType, CurrencyCode, RecurringTransaction, Category, CategorySplit, Account, Debt } from '@/types'
 import {
-  rememberAddedDate, rememberLastAccount, toAmountStr, validateTransactionForm,
+  rememberAddedDate, rememberLastAccount, signedInstallmentAmounts, toAmountStr, validateTransactionForm,
   type Tab, type TxForm, type RecForm,
 } from './form-model'
 import type { TransactionFormState } from './useTransactionFormState'
@@ -117,8 +119,11 @@ export function useTransactionSubmit({
           // Tutar takvimi: formdaki tutar bugünkü dönemin tutarıdır — şu an bir
           // değişiklik adımı geçerliyse o adım, değilse başlangıç tutarı güncellenir
           ...withCurrentAmount(editingRec, amount, today()),
-          // Başlangıç tarihi değiştiyse bir sonraki üretim o tarihten başlasın
-          ...(rec.startDate !== editingRec.startDate ? { nextDueDate: rec.startDate } : {}),
+          // Başlangıç tarihi değiştiyse sıradaki tarih yeni takvime taşınır;
+          // işlenmiş dönemler yeniden üretilmez (ödeme denetimi #1)
+          ...(rec.startDate !== editingRec.startDate
+            ? { nextDueDate: rescheduledNextDue(editingRec, rec.startDate, rec.frequency) }
+            : {}),
         })
       } else {
         await addRec({
@@ -132,7 +137,7 @@ export function useTransactionSubmit({
       closeModal()
     } catch (err) {
       console.error('[recurring:submit]', err)
-      setErrors({ name: 'Kaydetme başarısız oldu, tekrar deneyin' })
+      setErrors({ name: 'Kaydetme başarısız oldu, tekrar dene' })
     } finally {
       setLoading(false)
     }
@@ -144,14 +149,14 @@ export function useTransactionSubmit({
     if (loading) return
     const amount = parseCurrencyInput(amountStr)
     const e: Record<string, string> = {}
-    if (!amount || amount <= 0)   e.amount            = 'Geçerli bir tutar girin'
-    if (!form.accountId)          e.accountId         = 'Hesap seçin'
-    if (!targetWorkspaceId)       e.targetWorkspaceId = 'Çalışma alanı seçin'
-    if (crossWsDebt && !targetDebtId) e.debtId        = 'Borç seçin'
-    if (!targetAccountId)         e.toAccountId       = crossWsDirection === 'in' ? 'Kaynak hesap seçin'
-      : crossWsDebt ? 'Ödemenin geçeceği hesabı seçin' : 'Hedef hesap seçin'
-    if (!form.date)               e.date              = 'Tarih seçin'
-    if (!form.description.trim()) e.description       = 'Açıklama girin'
+    if (!amount || amount <= 0)   e.amount            = 'Geçerli bir tutar gir'
+    if (!form.accountId)          e.accountId         = 'Hesap seç'
+    if (!targetWorkspaceId)       e.targetWorkspaceId = 'Çalışma alanı seç'
+    if (crossWsDebt && !targetDebtId) e.debtId        = 'Borç seç'
+    if (!targetAccountId)         e.toAccountId       = crossWsDirection === 'in' ? 'Kaynak hesap seç'
+      : crossWsDebt ? 'Ödemenin geçeceği hesabı seç' : 'Hedef hesap seç'
+    if (!form.date)               e.date              = 'Tarih seç'
+    if (!form.description.trim()) e.description       = 'Açıklama gir'
     setErrors(e)
     if (Object.keys(e).length > 0) return
 
@@ -189,7 +194,7 @@ export function useTransactionSubmit({
       closeModal()
     } catch (err) {
       console.error('[transaction:cross-workspace-transfer]', err)
-      setErrors({ description: 'Kaydetme başarısız oldu, tekrar deneyin' })
+      setErrors({ description: 'Kaydetme başarısız oldu, tekrar dene' })
     } finally {
       setLoading(false)
     }
@@ -261,10 +266,9 @@ export function useTransactionSubmit({
 
     if (editingTx && editingTx.isInstallment && editingTx.installGroupId && installments > 1) {
       // Taksitli grup düzenleme: 'ilk giriş' gibi toplam/sayı/taksitler tüm gruba
-      // uygulanır. Taksit tutarları pozitif harcamadır → büyüklük kullanılır.
-      const total   = parseCurrencyInput(amountStr)
-      const rows    = manualAmounts ?? splitInstallments(total, installments).map(toAmountStr)
-      const amounts = rows.map(s => parseCurrencyInput(s))
+      // uygulanır. Tutarlar büyüklük olarak okunur, işaret grubun ilk taksitinden
+      // gelir (amountSign): eski taksitli iade grubu eksi kalır, borca dönmez.
+      const amounts = signedInstallmentAmounts(amountStr, installments, manualAmounts, amountSign)
       await updateGroup(editingTx.installGroupId, {
         type:           tab as TransactionType,
         currency,
@@ -302,6 +306,10 @@ export function useTransactionSubmit({
     } else if (editingTx && isPlannedEdit) {
       // Materialize: recurring approval'la aynı felsefe — bu düzenleme onay
       // anıdır, satır 'approved' doğar (approveRecurring ile tutarlı).
+      // Borç ödemesi işlemle tek yazmada (İşlem Kaydı'nda tek grup).
+      const plannedDebt = (tab === 'transfer' || tab === 'income') && form.isDebtPayment && formData.debtId
+        ? await debtPaymentEditPatches(null, { debtId: formData.debtId, amount: amountTry })
+        : undefined
       await addTx({
         ...formData, id: editingTx.id, type: tab as TransactionType, amount, currency,
         categorySplits: txSplits,
@@ -316,10 +324,7 @@ export function useTransactionSubmit({
         createdAt:      now,
         updatedAt:      now,
         ...collectionFields,
-      })
-      if ((tab === 'transfer' || tab === 'income') && form.isDebtPayment && formData.debtId) {
-        await useDebtStore.getState().recordPayment(formData.debtId, amountTry)
-      }
+      }, 'form', plannedDebt)
     } else if (editingTx) {
       // Alanlar arası transfer artık başka alana gitmiyor (aynı-alan hesabı,
       // borç ya da gider/gelir seçildi): karşı bacak silinir, bağ kopar —
@@ -327,6 +332,32 @@ export function useTransactionSubmit({
       if (linkedEditable && editingTx.workspaceTransferId) {
         await useTransactionStore.getState().detachCrossWorkspaceTransfer(editingTx.id)
       }
+      // Borç mutabakatı: eski ödeme geri alınır / yenisi uygulanır / aynı borçta
+      // yalnız tutar farkı (taksit sayısı değişmez). Yamalar YAZILMADAN
+      // hesaplanır ve işlemle AYNI yazmaya girer — eskiden ayrı yazılıyordu ve
+      // İşlem Kaydı'ndan işlemi geri almak borcu bozuk bırakıyordu (veri denetimi #5).
+      const editDebtId = editingTx.debtId
+      const formDebtId = formData.debtId
+      // Borca ödeme (transfer) ve alacak tahsilatı (gelir) aynı mutabakattan geçer.
+      const wasDebtPayment = (editingTx.type === 'transfer' && !!editDebtId && !editingTx.toAccountId)
+        || isDebtCollectionTx(editingTx)
+      const isDebtPaymentNow = (tab === 'transfer' || tab === 'income') && form.isDebtPayment && !!formDebtId
+      // Önceki ödemenin TL değeri — silme yoluyla (transactions.store remove) AYNI
+      // kural. `amountTry ?? amount` snapshot'sız yabancı para ödemesinde ham
+      // tutarı TL sayıyor, düzenleme ile silme paidAmount'u farklı oynatıyordu.
+      const oldPaidTry = baseAmount(editingTx)
+      let oldPay: { debtId: string; amount: number } | null = null
+      let newPay: { debtId: string; amount: number } | null = null
+      if (wasDebtPayment && editDebtId && isDebtPaymentNow && formDebtId) {
+        oldPay = { debtId: editDebtId, amount: oldPaidTry }
+        newPay = { debtId: formDebtId, amount: amountTry }
+      } else if (wasDebtPayment && editDebtId && !isDebtPaymentNow) {
+        oldPay = { debtId: editDebtId, amount: oldPaidTry }
+      } else if (!wasDebtPayment && isDebtPaymentNow && formDebtId) {
+        newPay = { debtId: formDebtId, amount: amountTry }
+      }
+      const debtPatches = await debtPaymentEditPatches(oldPay, newPay)
+
       await updateTx(editingTx.id, {
         ...formData, type: tab as TransactionType, amount: savedAmount, currency, updatedAt: now,
         // Taksit bayrağı bu dalda DEĞİŞMEZ: gruba dönüşüm yukarıdaki dalda
@@ -339,39 +370,7 @@ export function useTransactionSubmit({
         recipientId:    formData.recipientId    ?? null,
         tags:           cleanTags.length ? cleanTags : undefined,
         ...collectionFields,
-      })
-
-      // Reconcile debt paidAmount for edit.
-      // adjustPaidAmount: taksit sayısını değiştirmez (tutar düzeltmesi / geri alma);
-      // recordPayment: yeni bir ödeme kaydeder (taksit sayısını da artırır).
-      // Narrowed locals let TS follow the debt-id flow without non-null assertions.
-      const editDebtId = editingTx.debtId
-      const formDebtId = formData.debtId
-      // Borca ödeme (transfer) ve alacak tahsilatı (gelir) aynı mutabakattan geçer.
-      const wasDebtPayment = (editingTx.type === 'transfer' && !!editDebtId && !editingTx.toAccountId)
-        || isDebtCollectionTx(editingTx)
-      const isDebtPaymentNow = (tab === 'transfer' || tab === 'income') && form.isDebtPayment && !!formDebtId
-      const { recordPayment, revertPayment, adjustPaidAmount } = useDebtStore.getState()
-      // Önceki ödemenin TL değeri — silme yoluyla (transactions.store remove) AYNI
-      // kural. `amountTry ?? amount` snapshot'sız yabancı para ödemesinde ham
-      // tutarı TL sayıyor, düzenleme ile silme paidAmount'u farklı oynatıyordu.
-      const oldPaidTry = baseAmount(editingTx)
-
-      if (wasDebtPayment && editDebtId && isDebtPaymentNow && formDebtId) {
-        if (editDebtId === formDebtId) {
-          // Same payment, amount edited → adjust value only, keep installment count.
-          const delta = Math.round((amountTry - oldPaidTry) * 100) / 100
-          if (delta !== 0) await adjustPaidAmount(formDebtId, delta)
-        } else {
-          // Debt changed: fully reverse old payment, record a new one on the new debt.
-          await revertPayment(editDebtId, oldPaidTry)
-          await recordPayment(formDebtId, amountTry)
-        }
-      } else if (wasDebtPayment && editDebtId && !isDebtPaymentNow) {
-        await revertPayment(editDebtId, oldPaidTry)
-      } else if (!wasDebtPayment && isDebtPaymentNow && formDebtId) {
-        await recordPayment(formDebtId, amountTry)
-      }
+      }, 'form', debtPatches)
 
       // Bağlı stopaj satırı faizle birlikte güncellenir; faiz artık faiz
       // değilse (kategori/tip değişti) ya da stopaj 0'a indiyse silinir.
@@ -424,13 +423,18 @@ export function useTransactionSubmit({
         ...collectionFields,
       }
       const isGroup = formData.isInstallment && installments > 1
+      const isDebtPay = (tab === 'transfer' || tab === 'income') && form.isDebtPayment && !!formData.debtId
+      // Tekil borç ödemesi: borç yaması işlemle tek yazmada (veri denetimi #5)
+      const addDebt = isDebtPay && !isGroup && formData.debtId
+        ? await debtPaymentEditPatches(null, { debtId: formData.debtId, amount: amountTry })
+        : undefined
       let newId: string
       if (isGroup) {
         const ids = await addGroup(base, installments, manualAmounts?.map(s => parseCurrencyInput(s)))
         newId = ids[0]
       } else {
         newId = crypto.randomUUID()
-        await addTx({ ...base, id: newId, isInstallment: false, createdAt: now, updatedAt: now })
+        await addTx({ ...base, id: newId, isInstallment: false, createdAt: now, updatedAt: now }, 'form', addDebt)
       }
       const wroteTax = !isGroup && taxAmount > 0
       if (wroteTax) {
@@ -453,8 +457,7 @@ export function useTransactionSubmit({
       }
       rememberAddedDate(formData.date)
       rememberLastAccount(formData.accountId)
-      const isDebtPay = (tab === 'transfer' || tab === 'income') && form.isDebtPayment && !!formData.debtId
-      if (isDebtPay && formData.debtId) {
+      if (isDebtPay && isGroup && formData.debtId) {
         await useDebtStore.getState().recordPayment(formData.debtId, amountTry)
       }
       // Art arda ekle: modal kapanmaz — satır oturum listesine düşer ve form
@@ -477,7 +480,7 @@ export function useTransactionSubmit({
     closeModal()
     } catch (err) {
       console.error('[transaction:submit]', err)
-      setErrors({ description: 'Kaydetme başarısız oldu, tekrar deneyin' })
+      setErrors({ description: 'Kaydetme başarısız oldu, tekrar dene' })
     } finally {
       setLoading(false)
     }

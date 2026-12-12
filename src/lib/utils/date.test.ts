@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import type { Account } from '@/types'
-import { isInRange, getStatementPeriod, daysUntil, isDueSoon, isOverdue, formatDate, formatDateShort, elapsedPeriodDays } from './date'
+import { isInRange, getStatementPeriod, daysUntil, isDueSoon, isOverdue, formatDate, formatDateShort, elapsedPeriodDays, localDay } from './date'
 
 describe('formatDate — geçersiz tarih sayfayı çökertmez', () => {
   it('takvimde olmayan günü ham metin olarak döndürür', () => {
@@ -92,5 +92,16 @@ describe('elapsedPeriodDays — ortalamalar geçen günlere bölünür', () => {
   })
   it('gelecek dönemde en az 1', () => {
     expect(elapsedPeriodDays('2026-12-01', '2026-12-31', '2026-11-08')).toBe(1)
+  })
+})
+
+describe('localDay — damganın yerel günü', () => {
+  it('gece yarısından sonraki damga yerel güne düşer (UTC gününe değil)', () => {
+    // Yerel 10 Ara 01:30 (Türkiye'de UTC 9 Ara 22:30)
+    expect(localDay(new Date(2026, 11, 10, 1, 30).toISOString())).toBe('2026-12-10')
+    expect(localDay(new Date(2026, 11, 9, 23, 59).toISOString())).toBe('2026-12-09')
+  })
+  it('geçersiz damgada ilk 10 karakter döner', () => {
+    expect(localDay('2026-04-31Txx')).toBe('2026-04-31')
   })
 })

@@ -5,6 +5,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { format, parseISO } from 'date-fns'
 import { tr } from 'date-fns/locale'
 import { comparisonRange, type CompareMode } from '@/lib/utils/period-compare'
+import { useToday } from '@/lib/hooks/useToday'
+import { addMoney } from '@/lib/utils/money'
 import { periodChange } from '@/lib/inflation'
 import type { Transaction } from '@/types'
 import { Header }           from '@/components/layout/Header'
@@ -22,6 +24,7 @@ import {
 } from '@/lib/reports/report-data'
 import { buildTrendData } from '@/lib/reports/balance-trend'
 import { buildCategoryStories, storyLabels } from '@/lib/reports/category-stories'
+import { calcFundRealizedGain, fundIncomeGain } from '@/lib/utils/fund-period-gain'
 import { useFundPeriodGain } from '@/components/reports/sections/useFundPeriodGain'
 import { ReportFilterBar } from '@/components/reports/sections/ReportFilterBar'
 import { KpiCards } from '@/components/reports/sections/KpiCards'
@@ -135,7 +138,13 @@ export default function ReportsPage() {
   // Negatif dönem getirisi eklenmez (fundGain=0); alt-etikette bilgi olarak görünür.
   // Ledger'daki gerçekleşen "Satış Kârı" satırları ayrı yol izler: anahtar açıkken
   // filteredTxs'te kalıp flow.income'a girerler (bkz. buildIncomeCategoryData).
-  const fundGain = includeInvestmentIncome && fundPeriodNet > 0 ? fundPeriodNet : 0
+  // Kırpma "dönem getirisi + dönemin satış kârı" toplamına uygulanır (denetim #5);
+  // tek hesap seçiliyken fon getirisi 0 olduğundan satış kârı da sayılmaz.
+  const fundRealized = useMemo(
+    () => (accountId === 'all' ? calcFundRealizedGain(investTxs, dateRange.from, dateRange.to) : 0),
+    [accountId, investTxs, dateRange],
+  )
+  const fundGain = includeInvestmentIncome ? fundIncomeGain(fundPeriodNet, fundRealized) : 0
 
   // Taksitli alışverişler raporda BÖLÜNMEZ: tüm taksitler satın alma ayına tek
   // bir toplam gider olarak yazılır (bkz. collapseInstallments). İndirgeme
@@ -185,7 +194,7 @@ export default function ReportsPage() {
     const flow    = calcPeriodFlow(filteredTxs, dateRange.from, dateRange.to)
     const income  = flow.income
     const expense = flow.expense
-    const net     = income - expense
+    const net     = flow.net   // kuruş-exact (calcPeriodFlow)
     const rate    = income > 0 ? (net / income) * 100 : 0
     return { income, expense, net, rate }
   }, [filteredTxs, dateRange])
@@ -204,7 +213,11 @@ export default function ReportsPage() {
   )
   // Karşılaştırma: aynı uzunlukta önceki dönem ya da geçen yılın aynı dönemi
   const [compareMode, setCompareMode] = useState<CompareMode>('previous')
-  const prevRange       = useMemo(() => comparisonRange(dateRange, compareMode), [dateRange, compareMode])
+  // Süren dönem (ör. 1–10 Ara) önceki dönemin AYNI kesitiyle kıyaslanır (1–10 Kas);
+  // etiketler için kırpılmamış önceki dönem de tutulur (ay adı gösterilsin).
+  const prevFullRange   = useMemo(() => comparisonRange(dateRange, compareMode), [dateRange, compareMode])
+  const todayStr        = useToday()
+  const prevRange       = useMemo(() => comparisonRange(dateRange, compareMode, todayStr), [dateRange, compareMode, todayStr])
   const comparisonData  = useMemo(
     () => buildPeriodComparison(postedTxs, categories, dateRange, accountId, prevRange),
     [postedTxs, categories, dateRange, accountId, prevRange],
@@ -225,6 +238,9 @@ export default function ReportsPage() {
     const prevNet = prev.income - prev.expense
     return {
       label:   compareMode === 'year' ? 'geçen yıla göre' : 'önceki döneme göre',
+      // Telefonda kart dar: uzun etiket iki satıra sarıyor, dört kartı da
+      // gereksiz yükseltiyordu (kullanıcı bildirimi, 12 Ara 2026)
+      shortLabel: compareMode === 'year' ? 'geçen yıl' : 'önceki',
       income:  periodChange(kpi.income, prev.income, dateRange, prevRange),
       expense: periodChange(kpi.expense, prev.expense, dateRange, prevRange),
       net:     periodChange(kpi.net, prevNet, dateRange, prevRange),
@@ -238,7 +254,7 @@ export default function ReportsPage() {
     () => prevFlow ? buildCategoryStories(filteredTxs, prevScopeTxs, categories) : [],
     [prevFlow, filteredTxs, prevScopeTxs, categories],
   )
-  const storyLabel = useMemo(() => storyLabels(dateRange, prevRange), [dateRange, prevRange])
+  const storyLabel = useMemo(() => storyLabels(dateRange, prevFullRange), [dateRange, prevFullRange])
 
   const activeTrendCat  = useMemo(() => {
     if (!trendCatKey) return comparisonData[0] ?? null
@@ -246,8 +262,8 @@ export default function ReportsPage() {
   }, [trendCatKey, comparisonData])
 
   const catTrendData    = useMemo(
-    () => activeTrendCat ? buildCategoryTrendData(postedTxs, activeTrendCat.categoryId) : [],
-    [postedTxs, activeTrendCat],
+    () => activeTrendCat ? buildCategoryTrendData(postedTxs, activeTrendCat.categoryId, accountId) : [],
+    [postedTxs, activeTrendCat, accountId],
   )
 
   const prevPeriodLabel = useMemo(
@@ -289,8 +305,8 @@ export default function ReportsPage() {
   // varken gösterilir (aksi halde gereksiz gürültü).
   const hasInstallment = useMemo(() => filteredTxs.some(t => t.isInstallment), [filteredTxs])
 
-  const incomeTotal  = kpi.income + fundGain
-  const netTotal     = kpi.net + fundGain
+  const incomeTotal  = addMoney(kpi.income, fundGain)
+  const netTotal     = addMoney(kpi.net, fundGain)
   const rateTotal    = incomeTotal > 0 ? (netTotal / incomeTotal) * 100 : 0
   // Sayaç animasyonu <AnimatedNumber> YAPRAK bileşeninde tutulur; useCountUp bu
   // sayfada DOĞRUDAN çağrılamaz. Hook her karede setState eder: sayfa gövdesinde
@@ -340,6 +356,7 @@ export default function ReportsPage() {
           rateTotal={rateTotal}
           includeInvestmentIncome={includeInvestmentIncome}
           fundPeriodNet={fundPeriodNet}
+          fundGain={fundGain}
           compare={kpiCompare}
         />
 

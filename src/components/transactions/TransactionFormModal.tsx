@@ -24,7 +24,7 @@ import { dedupeTags } from '@/lib/utils/tags'
 import { isSubscriptionTag } from '@/lib/subscriptions/brands'
 import { CategorySplitField } from '@/components/transactions/CategorySplitField'
 import { distributeSplits } from '@/lib/utils/categorySplits'
-import { TABS, buildSuggestions, rememberKeepOpen, type Suggestion, type TxForm } from '@/components/transactions/form/form-model'
+import { TABS, accountChangePatch, buildSuggestions, isTabLocked, rememberKeepOpen, type Suggestion, type TxForm } from '@/components/transactions/form/form-model'
 import { Field, AppSelect, PersonField } from '@/components/transactions/form/fields'
 import { DescriptionAutocomplete } from '@/components/transactions/form/DescriptionAutocomplete'
 import { AmountHero } from '@/components/transactions/form/AmountHero'
@@ -141,6 +141,8 @@ export function TransactionFormModal() {
   const incomingLeg = tab === 'transfer' && crossWs && crossWorkspace.direction === 'in'
 
   const patch = (p: Partial<TxForm>) => setForm(f => ({ ...f, ...p }))
+  // Taksitli grup düzenlenirken tür değiştirilemez (bkz. isTabLocked).
+  const tabLocked = isTabLocked(installGroup)
 
   // ── Art arda ekleme (oturum) ───────────────────────────────────────────
   const { canKeepOpen, resetForNext, editSessionRow, removeSessionRow, showSession, sessionTotals } = useSessionRows({
@@ -181,7 +183,7 @@ export function TransactionFormModal() {
   const {
     canSubscription, convertibleTx, installmentLocked, payType, payTypeOptions, selectPayType, subBrand,
   } = usePaymentType({
-    form, patch, tab, isEdit, isRecurring, editingTx, isPlannedEdit, sessionEditId, installGroup,
+    form, patch, tab, amountSign, isEdit, isRecurring, editingTx, isPlannedEdit, sessionEditId, installGroup,
     setInstallments, setManualAmounts,
   })
 
@@ -248,16 +250,19 @@ export function TransactionFormModal() {
               <button
                 key={key}
                 type="button"
+                disabled={tabLocked && tab !== key}
+                title={tabLocked && tab !== key ? 'Taksitli işlemin türü değiştirilemez' : undefined}
                 onClick={() => {
+                  if (tabLocked) return
                   setTab(key)
                   // Kategoriler tipe göre filtrelendiğinden paylar da geçersizleşir.
                   setSplits(null)
                   setAutoCategory(null)
                   // Ödeme tipi (taksit/abonelik) ve iade işareti yalnızca giderde
                   // anlamlı; gizli kalıp gelir/transferi taksitli ya da negatif
-                  // kaydetmesin. Taksitli grup düzenlemesi kilitli, dokunulmaz.
+                  // kaydetmesin. Taksitli grup düzenlenirken sekme zaten kilitli.
                   const leavingExpense = key !== 'expense'
-                  const resetInstallment = leavingExpense && !installGroup.length
+                  const resetInstallment = leavingExpense
                   if (resetInstallment) {
                     setInstallments(1)
                     setManualAmounts(null)
@@ -273,7 +278,8 @@ export function TransactionFormModal() {
                   "rounded-md py-1.5 text-sm font-medium transition-all",
                   tab === key
                     ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                  "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-muted-foreground",
                 )}
               >
                 {label}
@@ -303,7 +309,7 @@ export function TransactionFormModal() {
 
         {/* ── Form body ──────────────────────────────────────────────────── */}
         <div className={cn(
-          "flex flex-col gap-4 px-6 py-5 overflow-y-auto",
+          "flex flex-col gap-4 px-6 py-5 overflow-y-auto overflow-x-hidden",
           showSession ? "max-h-[36vh]" : "max-h-[55vh]",
         )}>
 
@@ -352,9 +358,9 @@ export function TransactionFormModal() {
             <Field label={incomingLeg ? 'Hedef Hesap' : 'Hesap'} error={errors.accountId}>
               <AppSelect
                 value={form.accountId}
-                onChange={v => patch({ accountId: v })}
+                onChange={v => patch(accountChangePatch(form, v))}
                 options={accountOptions}
-                placeholder="Seçin..."
+                placeholder="Seç..."
                 error={!!errors.accountId}
                 onOpenChange={onSelectOpen}
               />
@@ -368,7 +374,7 @@ export function TransactionFormModal() {
                   value={form.toAccountId ?? ''}
                   onChange={v => patch({ toAccountId: v })}
                   options={accountOptions.filter(a => a.value !== form.accountId)}
-                  placeholder="Seçin..."
+                  placeholder="Seç..."
                   error={!!errors.toAccountId}
                   onOpenChange={onSelectOpen}
                 />

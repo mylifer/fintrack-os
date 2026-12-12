@@ -37,6 +37,10 @@ export function rebalanceInstallmentsBelow(total: number, amounts: number[], ind
    Yalnızca tutarları TAM OLARAK eski otomatik bölüşüme eşit olan gruplar
    döner; elle girilmiş özel tutarlara ve ekstreden gelen (zaten banka
    kuralıyla bölünmüş) gruplara dokunulmaz. Toplam her zaman korunur.
+
+   Borca bağlı (`debtId`) ya da çoklu kategori payı olan gruplar otomatik
+   düzeltilmez (kural): `unresolved` listesine "elle kontrol et" diye düşer.
+   Eskiden bunlara da dokunuluyor, paylar kendiliğinden yeniden dağıtılıyordu.
 ──────────────────────────────────────────────────────────────────────── */
 export interface InstallmentRoundingFix {
   groupId: string
@@ -46,7 +50,24 @@ export interface InstallmentRoundingFix {
   changes: { tx: Transaction; amount: number }[]
 }
 
+export interface InstallmentRoundingUnresolved {
+  groupId: string
+  description: string
+  /** Neden otomatik düzeltilmedi (kullanıcıya gösterilir) */
+  reason: string
+}
+
+export interface InstallmentRoundingScan {
+  fixes: InstallmentRoundingFix[]
+  unresolved: InstallmentRoundingUnresolved[]
+}
+
+/** Yalnız otomatik düzeltilecek gruplar (store'un onarım yolu). */
 export function findInstallmentRoundingFixes(transactions: readonly Transaction[]): InstallmentRoundingFix[] {
+  return scanInstallmentRounding(transactions).fixes
+}
+
+export function scanInstallmentRounding(transactions: readonly Transaction[]): InstallmentRoundingScan {
   const groups = new Map<string, Transaction[]>()
   for (const t of transactions) {
     if (!t.isInstallment || !t.installGroupId || t.deleted_at) continue
@@ -56,6 +77,7 @@ export function findInstallmentRoundingFixes(transactions: readonly Transaction[
   }
 
   const fixes: InstallmentRoundingFix[] = []
+  const unresolved: InstallmentRoundingUnresolved[] = []
   for (const [groupId, rows] of groups) {
     const n = rows.length
     if (n < 2) continue
@@ -73,9 +95,18 @@ export function findInstallmentRoundingFixes(transactions: readonly Transaction[
       .map((tx, i) => ({ tx, amount: bank[i] }))
       .filter(c => toMinor(c.amount) !== toMinor(c.tx.amount))
     if (changes.length === 0) continue
+    const description = rows[0].description || 'Taksitli işlem'
+    if (rows.some(t => t.debtId)) {
+      unresolved.push({ groupId, description, reason: 'borca bağlı taksitler' })
+      continue
+    }
+    if (rows.some(t => t.categorySplits?.length)) {
+      unresolved.push({ groupId, description, reason: 'çoklu kategori payı var' })
+      continue
+    }
     fixes.push({ groupId, description: rows[0].description, total, changes })
   }
-  return fixes
+  return { fixes, unresolved }
 }
 
 /* ────────────────────────────────────────────────────────────────────────

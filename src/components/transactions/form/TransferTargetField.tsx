@@ -47,7 +47,7 @@ export function TransferTargetField({
             value={targetAccountId}
             onChange={setTargetAccountId}
             options={targetAccounts.map(a => ({ value: a.id, label: `${a.name} (${a.currency})` }))}
-            placeholder={incoming ? "Kaynak hesap seçin..." : crossWsDebt ? "Ödemenin geçeceği hesap..." : "Hedef hesap seçin..."}
+            placeholder={incoming ? "Kaynak hesap seç..." : crossWsDebt ? "Ödemenin geçeceği hesap..." : "Hedef hesap seç..."}
             error={!!errors.toAccountId}
             onOpenChange={onSelectOpen}
           />
@@ -125,7 +125,7 @@ export function TransferTargetField({
               if (!incoming) { setTargetDebtId(''); setTargetDebts([]) }
             }}
             options={otherWorkspaces.map(w => ({ value: w.id, label: w.name }))}
-            placeholder={incoming ? "Kaynak alan..." : "Çalışma alanı seçin..."}
+            placeholder={incoming ? "Kaynak alan..." : "Çalışma alanı seç..."}
             error={!!errors.targetWorkspaceId}
             onOpenChange={onSelectOpen}
           />
@@ -176,7 +176,7 @@ export function TransferTargetField({
                   if (debt && !form.description.trim()) patch({ description: `${debt.name} ödemesi` })
                 }}
                 options={targetDebts.map(d => ({ value: d.id, label: d.name }))}
-                placeholder="Borç seçin..."
+                placeholder="Borç seç..."
                 error={!!errors.debtId}
                 onOpenChange={onSelectOpen}
               />
@@ -196,7 +196,7 @@ export function TransferTargetField({
         <>
           {activeDebts.length === 0 ? (
             <div className="h-9 flex items-center px-3 rounded-md border border-input bg-muted/50 text-sm text-muted-foreground select-none">
-              Aktif borcunuz bulunmuyor
+              Aktif borcun bulunmuyor
             </div>
           ) : (
             <AppSelect
@@ -206,7 +206,7 @@ export function TransferTargetField({
                 patch({ debtId: v, ...(debt && !form.description.trim() ? { description: debt.name } : {}) })
               }}
               options={activeDebts.map(d => ({ value: d.id, label: d.name }))}
-              placeholder="Borç seçin..."
+              placeholder="Borç seç..."
               error={!!errors.debtId}
               onOpenChange={onSelectOpen}
             />
@@ -219,7 +219,7 @@ export function TransferTargetField({
             value={form.toAccountId ?? ''}
             onChange={v => patch({ toAccountId: v })}
             options={accountOptions.filter(a => a.value !== form.accountId)}
-            placeholder="Seçin..."
+            placeholder="Seç..."
             error={!!errors.toAccountId}
             onOpenChange={onSelectOpen}
           />

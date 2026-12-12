@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { collapseInstallments, rebalanceInstallmentsBelow, findInstallmentRoundingFixes, findInstallmentSplitFixes, purchaseTotalsByGroup } from './installments'
+import { collapseInstallments, rebalanceInstallmentsBelow, findInstallmentRoundingFixes, findInstallmentSplitFixes, purchaseTotalsByGroup, scanInstallmentRounding } from './installments'
 import { rescaleSplits, splitsForInstallments } from './categorySplits'
 import { splitInstallments } from './money'
 import { calcPeriodFlow, excludeFuture, sumExpenseByKey } from './calculations'
@@ -200,6 +200,22 @@ describe('findInstallmentRoundingFixes', () => {
     const withDeleted = mk('d', legacy)
     withDeleted[2] = { ...withDeleted[2], deleted_at: '2026-01-01T00:00:00Z' }
     expect(findInstallmentRoundingFixes([...partial, ...withDeleted])).toEqual([])
+  })
+
+  it('borca bağlı ve çoklu paylı gruplar otomatik düzeltilmez, elle kontrol listesine düşer', () => {
+    const legacy = [333.34, 333.34, 333.33]
+    const debt = mk('borc', legacy, { debtId: 'd1', description: 'Kredi taksiti' })
+    const split = mk('pay', legacy, { description: 'Market' }).map(t => ({
+      ...t, categorySplits: [{ categoryId: 'a', amount: t.amount - 100 }, { categoryId: 'b', amount: 100 }],
+    }))
+    const plain = mk('duz', legacy)
+    const scan = scanInstallmentRounding([...debt, ...split, ...plain])
+    expect(scan.fixes.map(f => f.groupId)).toEqual(['duz'])
+    expect(scan.unresolved).toEqual([
+      { groupId: 'borc', description: 'Kredi taksiti', reason: 'borca bağlı taksitler' },
+      { groupId: 'pay', description: 'Market', reason: 'çoklu kategori payı var' },
+    ])
+    expect(findInstallmentRoundingFixes([...debt, ...split]).length).toBe(0)
   })
 })
 

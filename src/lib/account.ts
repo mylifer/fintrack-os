@@ -48,7 +48,7 @@ export async function deleteMyAccount(): Promise<void> {
       : 'Hesap silinemedi. Hiçbir veri silinmedi.')
   }
   if (pre.data !== true) {
-    throw new Error('Hesap silinemedi: iki adımlı doğrulama gerekli. Tekrar giriş yapıp deneyin. Hiçbir veri silinmedi.')
+    throw new Error('Hesap silinemedi: iki adımlı doğrulama gerekli. Tekrar giriş yapıp dene. Hiçbir veri silinmedi.')
   }
 
   // Fiş dosyaları ÖNCE: delete_my_account SQL'den Storage'ı silemez; hesap
@@ -58,20 +58,20 @@ export async function deleteMyAccount(): Promise<void> {
   } catch (err) {
     console.error('[account:delete:receipts]', err)
     // Toplu silme sayfa sayfa ilerler: hata ortada da çıkmış olabilir.
-    throw new Error('Fiş dosyaları silinemedi; bazı fiş fotoğrafları silinmiş olabilir. Hesabınız ve kayıtlarınız duruyor, tekrar deneyin.')
+    throw new Error('Fiş dosyaları silinemedi; bazı fiş fotoğrafları silinmiş olabilir. Hesabın ve kayıtların duruyor, tekrar dene.')
   }
   // Belge arşivi dosyaları da aynı gerekçeyle önce (0032)
   try {
     await removeAllDocuments()
   } catch (err) {
     console.error('[account:delete:documents]', err)
-    throw new Error('Arşivdeki belgeler silinemedi; bazıları silinmiş olabilir. Hesabınız ve kayıtlarınız duruyor, tekrar deneyin.')
+    throw new Error('Arşivdeki belgeler silinemedi; bazıları silinmiş olabilir. Hesabın ve kayıtların duruyor, tekrar dene.')
   }
 
   const { error } = await supabase.rpc('delete_my_account')
   if (error) {
     console.error('[account:delete:rpc]', error)
-    throw new Error('Hesap silinemedi. Fiş fotoğrafları silinmiş olabilir; hesabınız ve kayıtlarınız duruyor. Tekrar deneyin.')
+    throw new Error('Hesap silinemedi. Fiş fotoğrafları silinmiş olabilir; hesabın ve kayıtların duruyor. Tekrar dene.')
   }
 
   try {

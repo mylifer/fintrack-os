@@ -78,7 +78,7 @@ export async function readPdfPages(bytes: ArrayBuffer): Promise<PdfPage[]> {
       doc = await task.promise
     } catch (err) {
       const name = (err as { name?: string })?.name
-      if (name === 'PasswordException') throw new Error('PDF şifreli. Bankanın şifresiz ekstresini yükleyin.')
+      if (name === 'PasswordException') throw new Error('PDF şifreli. Bankanın şifresiz ekstresini yükle.')
       throw new Error('PDF açılamadı (bozuk olabilir).')
     }
     const pages: PdfPage[] = []

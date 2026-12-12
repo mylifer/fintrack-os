@@ -171,7 +171,7 @@ struct TagsView: View {
                             }
                     }
                 } footer: {
-                    Text("Etiket eklemek için işlemi açın. Sola kaydırın: yeniden adlandırın (aynı ada sahip etiketle birleşir).")
+                    Text("Etiket eklemek için işlemi aç. Sola kaydır: yeniden adlandır (aynı ada sahip etiketle birleşir).")
                 }
             }
         }
@@ -182,7 +182,7 @@ struct TagsView: View {
             } else if list.isEmpty {
                 if q.isEmpty {
                     ContentUnavailableView("Henüz etiket yok", systemImage: "number",
-                                           description: Text("İşlem eklerken etiket atadığınızda burada görünür."))
+                                           description: Text("İşlem eklerken etiket atadığında burada görünür."))
                 } else {
                     ContentUnavailableView.search(text: query)
                 }

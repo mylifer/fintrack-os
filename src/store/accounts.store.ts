@@ -89,19 +89,16 @@ export const useAccountStore = create<AccountState>()((set, get) => ({
     const linkedTxIds = [...linkedTxs, ...peerTxs].map(t => t.id)
 
     // 2. Borç bağlantılı işlemlerin ödemelerini geri al (TL bazında, taksit
-    //    sayısı da düşürülerek — M3/M4)
-    for (const tx of linkedTxs) {
-      if (tx.debtId) {
-        await useDebtStore.getState().revertPayment(tx.debtId, baseAmount(tx))
-      }
-    }
-    //    Karşı bacak da bir borç ödemesi olabilir (alanlar arası borç ödemesi):
-    //    borcu genelde BAŞKA alandadır, bellekte yoktur → yamalar Dexie'den
-    //    hesaplanıp aşağıdaki atomik bloğa girer.
-    const peerPayments = peerTxs.filter(t => t.debtId)
-    const peerDebtPatches = peerPayments.length === 0
+    //    sayısı da düşürülerek — M3/M4). Yamalar YAZILMADAN hesaplanır ve
+    //    aşağıdaki atomik bloğa girer (veri denetimi #7): eskiden borçlar ayrı
+    //    ayrı ÖNCE yazılıyordu; toplu yazma düşerse ya da sekme kapanırsa borç
+    //    geri alınmış, hesap ve ödemeler canlı kalıyordu. Karşı bacak da bir borç
+    //    ödemesi olabilir (alanlar arası borç ödemesi): borcu genelde BAŞKA
+    //    alandadır, bellekte yoktur → debtPaymentPatches Dexie'den okur.
+    const payments = [...linkedTxs, ...peerTxs].filter(t => t.debtId)
+    const debtPatches = payments.length === 0
       ? new Map<string, Partial<Debt>>()
-      : await debtPaymentPatches(peerPayments.map(t => ({ debtId: t.debtId!, amount: baseAmount(t) })), -1)
+      : await debtPaymentPatches(payments.map(t => ({ debtId: t.debtId!, amount: baseAmount(t) })), -1)
 
     // 3+4. Hesabı VE bağlı işlemleri TEK atomik blokta tombstone'la (C5): ikisi
     // ya birlikte silinir ya da hiç — yarıda kalıp dangling (hesapsız işlem /
@@ -113,9 +110,9 @@ export const useAccountStore = create<AccountState>()((set, get) => ({
         ? [{ kind: 'patchMany' as const, table: 'transactions' as const, ids: linkedTxIds, patch: { deleted_at: ts } }]
         : []),
       { kind: 'patch' as const, table: 'accounts' as const, id, patch: { deleted_at: ts } },
-      ...[...peerDebtPatches].map(([debtId, patch]) => ({ kind: 'patch' as const, table: 'debts' as const, id: debtId, patch })),
+      ...[...debtPatches].map(([debtId, patch]) => ({ kind: 'patch' as const, table: 'debts' as const, id: debtId, patch })),
     ])
-    if (peerDebtPatches.size > 0) useDebtStore.getState().applyLocal(peerDebtPatches)
+    if (debtPatches.size > 0) useDebtStore.getState().applyLocal(debtPatches)
 
     // 4b. Bu hesaba bağlı tekrarlayan işlemleri sil — aksi halde silinmiş
     // hesaba yeni işlemler üretilmeye devam eder

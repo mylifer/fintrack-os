@@ -125,29 +125,37 @@ public struct TransactionDraft: Equatable, Sendable {
 
     public var amount: Double { Fmt.parseAmount(amountText) }
 
+    /// Transferde kaynak ile hedef aynı hesap olamaz (web form-model SAME_ACCOUNT_ERROR)
+    public static let sameAccountError = "Kaynak ile hedef aynı hesap olamaz."
+
+    /// "Hesap" değişince: yeni kaynak hedefle aynıysa hedef temizlenir (web accountChangePatch).
+    public mutating func clearTargetIfSameAsSource() {
+        if let to = toAccountId, to == accountId { toAccountId = nil }
+    }
+
     /// Kaydedilebilir mi? Nedenini döner (nil = geçerli).
     public func validationError() -> String? {
-        if amount == 0 { return "Tutar girin." }
-        guard let accountId else { return "Hesap seçin." }
+        if amount == 0 { return "Tutar gir." }
+        guard let accountId else { return "Hesap seç." }
         if isDebtPayment {
-            if debtId == nil { return "Borç seçin." }
-            if amount < 0 { return "Tutar girin." }
+            if debtId == nil { return "Borç seç." }
+            if amount < 0 { return "Tutar gir." }
         } else if isCrossWorkspace {
-            if targetWorkspaceId == nil { return "Çalışma alanı seçin." }
-            if crossPayDebt && targetDebtId == nil { return "Borç seçin." }
-            if toAccountId == nil { return crossPayDebt ? "Ödemenin geçeceği hesabı seçin." : "Hedef hesabı seçin." }
-            if amount < 0 { return "Tutar girin." }
-            if description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Açıklama girin." }
+            if targetWorkspaceId == nil { return "Çalışma alanı seç." }
+            if crossPayDebt && targetDebtId == nil { return "Borç seç." }
+            if toAccountId == nil { return crossPayDebt ? "Ödemenin geçeceği hesabı seç." : "Hedef hesabı seç." }
+            if amount < 0 { return "Tutar gir." }
+            if description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Açıklama gir." }
         } else if type == .transfer {
-            guard let to = toAccountId else { return "Hedef hesabı seçin." }
-            if to == accountId { return "Kaynak ve hedef hesap aynı olamaz." }
+            guard let to = toAccountId else { return "Hedef hesabı seç." }
+            if to == accountId { return Self.sameAccountError }
         }
         if isDebtCollection {
-            if debtId == nil { return "Alacak seçin." }
-            if amount < 0 { return "Tutar girin." }
+            if debtId == nil { return "Alacak seç." }
+            if amount < 0 { return "Tutar gir." }
         }
         if type != .transfer && !isDebtCollection, let sp = splits {
-            if sp.count < 2 { return "En az iki pay girin ya da bölmeyi kaldırın." }
+            if sp.count < 2 { return "En az iki pay gir ya da bölmeyi kaldırın." }
             if sp.contains(where: { $0.categoryId.isEmpty }) { return "Her pay için kategori seçin." }
             if Set(sp.map(\.categoryId)).count != sp.count { return "Aynı kategori iki kez seçilemez." }
             if sp.contains(where: { $0.amount < 0.01 }) { return "Her payın tutarı girilmeli." }

@@ -59,9 +59,9 @@ public struct DebtDraft: Equatable, Sendable {
     public var paid: Double { Fmt.parseAmount(paidText) }
 
     public func validationError() -> String? {
-        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Ad girin." }
-        if total == 0 { return "Toplam tutarı girin." }
-        if startDate.isEmpty { return "Başlangıç tarihini seçin." }
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Ad gir." }
+        if total == 0 { return "Toplam tutarı gir." }
+        if startDate.isEmpty { return "Başlangıç tarihini seç." }
         return nil
     }
 

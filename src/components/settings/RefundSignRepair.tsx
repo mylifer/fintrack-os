@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTransactionStore, useAccountStore } from '@/store'
-import { findRefundSignFixes, type RefundSignScan } from '@/lib/utils/refund-installments'
+import { debtDeltaByCurrency, findRefundSignFixes, type RefundSignScan } from '@/lib/utils/refund-installments'
 import { formatCurrency } from '@/lib/utils/currency'
 
 /* Taksit grubunda işareti bozulmuş iadeleri onarır: borca dönmüş taksitler ilk
@@ -37,7 +37,8 @@ export function RefundSignRepair() {
     }
   }
 
-  const totalDelta = scan?.fixes.reduce((s, f) => s + f.debtDelta, 0) ?? 0
+  // Para birimine göre ayrı toplamlar (₺1.485,00 ve $20,00)
+  const deltas = scan ? debtDeltaByCurrency(scan.fixes) : []
 
   return (
     <div className="pt-4 border-t border-border">
@@ -71,7 +72,9 @@ export function RefundSignRepair() {
                 <div className="text-xs text-muted-foreground">
                   <span className="font-semibold text-foreground">{scan.fixes.length} taksitli iade</span>
                   {' '}({scan.fixes.reduce((s, f) => s + f.changes.length, 0)} taksit satırı) onarılacak; kart borcu
-                  {' '}<span className="font-semibold text-foreground tabular-nums">{formatCurrency(totalDelta, scan.fixes[0].currency)}</span>
+                  {' '}<span className="font-semibold text-foreground tabular-nums">
+                    {deltas.map(d => formatCurrency(d.amount, d.currency)).join(' ve ')}
+                  </span>
                   {' '}azalır.
                 </div>
                 <Button size="sm" onClick={handleFix} loading={fixing} className="flex-shrink-0 rounded-xl">

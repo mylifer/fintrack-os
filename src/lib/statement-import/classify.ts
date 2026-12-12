@@ -1,7 +1,7 @@
 import { foldText, recipientCategory } from '@/lib/auto-category'
 import { deterministicUuid } from '@/lib/utils/id'
 import { toMajor, toMinor } from '@/lib/utils/money'
-import type { Account, Category, Person, Transaction, TransactionRule } from '@/types'
+import type { Account, Category, CategorySplit, Person, Transaction, TransactionRule } from '@/types'
 import type { ParsedStatement, StatementLine } from './statement'
 import { buildRuleBook, merchantKey, merchantLabel, prettyMerchant, type MerchantRule } from './merchant'
 import { applyUserRulesToRows } from './user-rules'
@@ -24,8 +24,13 @@ import { brandOf, MAYBE, merchantCore, nameScore, sameCore } from './merchant-ma
         içe aktarıldı" olur. Taksit grubunun kimliği alım ayı + işyeri + taksit
         sayısı + toplamdan türetilir: sonraki ayın ekstresindeki 2. taksit,
         bu ay oluşturulan grubun 2. satırını kimliğiyle bulur.
-     2. Elle girilmiş kayıtlar: aynı hesap, aynı tutar, ±4 gün. Daha uzakta aynı
-        tutarlı kayıt varsa "olası mükerrer" sorulur (tek çekim ±10, iade ±30 gün).
+     2. Tarih: tek çekim ve iade yalnız AYNI GÜNDEKİ aynı tutarlı kayıtla
+        kendiliğinden eşleşir. Tarihi farklı kayıt bu hesabın bir ekstresinden
+        girilmişse (importedTxIds) ayrı harcamadır, sorulmaz bile: bankanın
+        tarihini taşır. Elle girilmişse "olası mükerrer" sorulur (tek çekim ±10,
+        iade ±30 gün); seçilirse kaydın tarihi ekstredeki güne çekilir.
+        (Elle girilen tarih bankanınkinden 1–3 gün kayabiliyor; eskiden ±4 gün
+        kendiliğinden eşleşiyordu ve farklı bir harcama sessizce atlanabiliyordu.)
      3. Ters kontrol: dönem içinde sistemde olup ekstrede olmayan kayıtlar. */
 
 export type RowStatus = 'review' | 'new' | 'exists' | 'info'
@@ -49,12 +54,18 @@ export interface DraftTx {
   /** Onayda oluşturulacak yeni alıcının adı (recipientId yerine) */
   newRecipient?: string
   categoryId?: string
+  /** Çoklu kategori payları (büyüklük; toplamı kaydın tutarı). Yalnız satır
+   *  düzenlemesinden gelir; kayıtta her işlemin tutarına ve işaretine göre yazılır. */
+  categorySplits?: CategorySplit[]
   familyMemberId?: string | null
   tags?: string[]
   notes?: string
   refundOfId?: string
   /** Hesaba GELEN transferin kaynak hesabı (karta ödeme, vadesize giriş) */
   fromAccountId?: string
+  /** Hesaba GELEN transferin kaynağı başka çalışma alanındaki bir hesap
+   *  (fromAccountId yerine): kayıtta o alanda çıkış, bu hesapta giriş yazılır */
+  fromWs?: CrossWsSource
   /** Hesaptan GİDEN transferin hedef hesabı (vadesizden kart ödemesi vb.) */
   toAccountId?: string
   /** Taksitli grup: her taksitin tutarı ve tarihi */
@@ -83,6 +94,12 @@ export interface DraftTx {
 }
 
 export type TransferMode = 'account' | 'debt' | 'workspace'
+
+export interface CrossWsSource {
+  workspaceId: string
+  /** Paranın çıktığı o alandaki TL hesap */
+  accountId?: string
+}
 
 export interface CrossWsTarget {
   workspaceId: string
@@ -190,6 +207,11 @@ export interface PlanInput {
   skipped?: ReadonlySet<string>
   /** Kullanıcının işlem kuralları (0025): öğrenilmiş öneriden ÖNCE uygulanır — bkz. user-rules.ts */
   rules?: readonly TransactionRule[]
+  /** BU hesabın daha önce yüklenmiş ekstrelerinden girilmiş kayıtlar (taslakların
+   *  createdTxIds'i). Bankanın tarihini taşırlar: yalnız aynı günde eşleşirler,
+   *  tarihi farklıysa ayrı işlemdir. Başka hesabın ekstresinden gelen kayıt
+   *  (karttan girilmiş transfer gibi) burada değildir: o hesabın tarihini taşır. */
+  importedTxIds?: ReadonlySet<string>
 }
 
 // ── Yardımcılar ──────────────────────────────────────────────────────────────
@@ -308,6 +330,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
   const live = input.transactions.filter(t => !t.deleted_at)
   const byId = new Map(live.map(t => [t.id, t]))
   const accTx = live.filter(t => t.accountId === acc || t.toAccountId === acc)
+  const imported = input.importedTxIds ?? new Set<string>()
   const peopleById = new Map(input.people.map(p => [p.id, p]))
   const catById = new Map(input.categories.map(c => [c.id, c]))
   const accName = new Map(input.accounts.map(a => [a.id, a.name]))
@@ -379,6 +402,23 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     matchOf.set(idx, { txIds, via })
     txIds.forEach(id => used.add(id))
   }
+  /** Taksit grubunun başka bir taksiti bu ekstrede toplamı farklı bir alımın
+   *  satırıyla eşleşmiş: grup o alımındır (aynı işyerinden ayrı bir alım). Net
+   *  tutar ya da tutar farkı sanılıp bu satırın alımı atlanmaz. Eşleşmeler
+   *  1. aşamada biter; burada yalnız okunur. */
+  const groupOfOtherPurchase = (t: Transaction, total: number) =>
+    !!t.installGroupId && [...matchOf].some(([idx, m]) => {
+      const ml = lineByIdx.get(idx)
+      return !!ml?.installment && minor(ml.installment.total) !== minor(total) &&
+        m.txIds.some(id => byId.get(id)?.installGroupId === t.installGroupId)
+    })
+  /** Kayıt başka işyerinin ekstre satırından gelmiş: işyeri adı öğrenilmiş ve
+   *  yazım farkı (sameCore) ya da aynı marka (brandOf) da değil */
+  const otherMerchant = (t: Transaction, l: StatementLine) => {
+    if (!t.merchant || merchantKey(t.merchant) === merchantKey(l.description) || sameCore(t.merchant, l.description)) return false
+    const a = brandOf(t.merchant), b = brandOf(l.description)
+    return !a || !b || a !== b
+  }
 
   // 1a) Daha önce içe aktarılmış satırlar (kimlikten)
   for (const l of lines) {
@@ -436,18 +476,19 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
         continue
       }
       if (l.kind === 'fee') {
-        if (t.type === 'expense' && minor(t.amount) === amt && dayDiff(t.date, d) <= (l.date ? 4 : 10)) cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) })
+        if (t.type === 'expense' && minor(t.amount) === amt && dayDiff(t.date, d) <= (imported.has(t.id) && l.date ? 0 : l.date ? 4 : 10)) cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) })
         continue
       }
       if (l.kind === 'refund') {
         const ok = (t.type === 'expense' && minor(t.amount) === amt) ||
           (t.type === 'income' && !t.workspaceTransferId && minor(t.amount) === -amt)
-        if (ok && dayDiff(t.date, d) <= 4) cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) })
+        if (ok && dayDiff(t.date, d) === 0) cands.push({ idx: l.index, txId: t.id, score: 0 })
         continue
       }
       // Tek çekim harcama
-      if (t.type === 'expense' && !t.isInstallment && minor(t.amount) === amt && dayDiff(t.date, d) <= 4) {
-        cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) })
+      // Yalnız aynı gün: tarihi farklıysa ya ayrı harcamadır ya da (elle girilmişse) sorulur
+      if (t.type === 'expense' && !t.isInstallment && minor(t.amount) === amt && dayDiff(t.date, d) === 0 && !otherMerchant(t, l)) {
+        cands.push({ idx: l.index, txId: t.id, score: 0 })
       } else if (st.provisional && l.kind === 'purchase' && t.type === 'expense' && t.isInstallment &&
         Math.abs(minor(t.amount) - amt) <= 5 && dayDiff(t.date, d) <= 4) {
         // Dönem içi listelerde taksit bilgisi olmayabilir (Odeabank, QNB): satır
@@ -714,7 +755,10 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
         const seedGroup = txIdFromSeed(installmentGroupSeed(acc, g[0], st.statementDate))
         groupTx = live.filter(t => t.installGroupId === seedGroup)
       }
-      const deletable = groupTx.length > 0 && groupTx.every(t => !t.debtId && !t.refundOfId)
+      // Borca bağlı, iadeye bağlanmış ya da kategorilere bölünmüş kayda kendiliğinden
+      // dokunulmaz (AGENTS.md): grup silinmeye önerilmez, elle kontrol istenir
+      const deletable = groupTx.length > 0 && groupTx.every(t => !t.debtId && !t.refundOfId && !t.categorySplits?.length)
+      const locked = groupTx.length > 0 && !deletable
       const onlyCredits = members.every(l => l.amount! < 0)
       const hasFirst = members.some(l => l.installment!.index === 1)
       const net = toMajor(members.reduce((s, l) => s + minor(l.amount!), 0))
@@ -745,8 +789,11 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
         kind: 'cancel',
         title: `${title} · ${head.installment!.count} taksitli ${onlyCredits ? 'iade' : 'alım iptal edilmiş'}`,
         ...ruleBits(rule),
-        issue: onlyCredits ? 'Taksitli iade' : 'İptal edilen taksitli alım',
-        reason: unclear
+        issue: `${onlyCredits ? 'Taksitli iade' : 'İptal edilen taksitli alım'}${locked ? ' · elle kontrol et' : ''}`,
+        reason: locked
+          ? `${fmtDayYear(pd)} tarihli ${fmtTr(head.installment!.total)} ₺'lik alım iade edilmiş ve sistemde bu alımın ${groupTx.length} taksiti var. ` +
+            'Aralarında borca bağlı, iadeye bağlanmış ya da kategorilere bölünmüş kayıt olduğu için taksitler kendiliğinden silinmez: İşlemler\'den elle kontrol et, sonra burada kararını ver.'
+          : unclear
           ? `${fmtTr(head.installment!.total)} ₺'lik bir iade ${head.installment!.count} taksitte karta geri ödeniyor; bu ekstredeki taksitlerin (${members.map(l => `${l.installment!.index}/${l.installment!.count}`).join(', ')}) sistemde karşılığı yok. ` +
             'İadeyi hesabın açılış bakiyesine dahil ettiysen girme; etmediysen satırları ayrı ayrı gir.'
           : deletable
@@ -755,7 +802,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
             ? `${fmtTr(head.installment!.total)} ₺ ${head.installment!.count} taksitte karta geri ödeniyor. Banka iadenin tamamını kullanılabilir limite tek seferde geri yükler; önerilen: tek iade olarak gir. Sonraki taksitler sonraki ekstrelerde "zaten var" görünür.`
             : `${fmtDayYear(pd)} tarihli ${fmtTr(head.installment!.total)} ₺'lik taksitli alım iade edilmiş; sistemde bu alımın taksitleri yok. Bu satırların karta net etkisi ${fmtTr(net)} ₺. Önerilen: hiçbirini girme.`,
         options,
-        recommended: unclear ? null : recommended,
+        recommended: unclear || locked ? null : recommended,
         defaultOption: null,
         sideEffects: [],
       })
@@ -1027,7 +1074,8 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       // Aynı sıradaki taksit sistemde farklı tutarla (ör. iadesi düşülmüş net tutar)
       const diffTx = accTx.find(t => !used.has(t.id) && t.type === 'expense' && t.isInstallment && t.installIndex === inst.index &&
         t.installTotal === inst.count && dayDiff(t.date, dateOf(l)) <= 4 &&
-        (rule?.recipientId ? t.recipientId === rule.recipientId : true))
+        (rule?.recipientId ? t.recipientId === rule.recipientId : true) &&
+        !groupOfOtherPurchase(t, inst.total))
       if (diffTx && diffTx.merchant && merchantKey(diffTx.merchant) === merchantKey(l.description)) {
         // Önceki ekstrede iadesiyle birlikte "net" eşleşmiş grubun taksiti
         used.add(diffTx.id)
@@ -1142,8 +1190,8 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       const amt = minor(l.amount!)
       const ld = dateOf(l)
       const dup = accTx
-        .filter(t => !used.has(t.id) && t.accountId === acc && dayDiff(t.date, ld) <= REFUND_DUP_DAYS &&
-          (t.approvalStatus === 'pending' || !t.merchant) &&
+        .filter(t => !used.has(t.id) && !imported.has(t.id) && t.accountId === acc && dayDiff(t.date, ld) <= REFUND_DUP_DAYS &&
+          (t.approvalStatus === 'pending' || !t.merchant || dayDiff(t.date, ld) <= 4) &&
           ((t.type === 'expense' && minor(t.amount) === amt) || (t.type === 'income' && !t.workspaceTransferId && minor(t.amount) === -amt)))
         .sort((a, b) => (Number(b.approvalStatus === 'pending') - Number(a.approvalStatus === 'pending')) || (dayDiff(a.date, ld) - dayDiff(b.date, ld)))[0]
       if (dup) {
@@ -1229,21 +1277,32 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     }
 
     // Tek çekim harcama
-    const near = accTx.find(t => !used.has(t.id) && t.accountId === acc && t.type === 'expense' && !t.isInstallment &&
-      minor(t.amount) === minor(l.amount!) && dayDiff(t.date, dateOf(l)) <= 10)
+    // İşyeri adı taşıyan kayıt başka bir ekstre satırına bağlanmıştır: işyeri
+    // farklıysa (EMAAR AVM ≠ ERENKÖY EKMEK) aynı tutar tesadüftür, mükerrer sorulmaz
+    // Bu hesabın ekstresinden girilmiş kayıt bankanın tarihini taşır: tarihi
+    // farklıysa ayrı harcamadır, sorulmaz. Yalnız elle girilmiş kayıt sorulur.
+    const ld = dateOf(l)
+    const near = accTx.filter(t => !used.has(t.id) && !imported.has(t.id) && t.accountId === acc && t.type === 'expense' && !t.isInstallment &&
+      minor(t.amount) === minor(l.amount!) && dayDiff(t.date, ld) <= 10 && !otherMerchant(t, l))
+      .sort((a, b) => dayDiff(a.date, ld) - dayDiff(b.date, ld))[0]
     const draft = draftFor(l, rule)
     if (near) {
       used.add(near.id)
+      // Onay/işyeri öğrenimi ve tarih düzeltmesi yalnız "Aynı kayıt" seçilirse
+      const fx = sideEffectsFor([near.id], l)[0]
+      const patch: Partial<Transaction> = { ...(fx?.type === 'patch' ? fx.patch : {}), date: ld }
       rows.push({
         ...base, ...rb, status: 'review', kind: 'possible-dup', title,
         match: { txIds: [near.id], text: describeTx(near) },
         issue: 'Olası mükerrer',
-        reason: `Sistemde ${dayDiff(near.date, dateOf(l))} gün arayla aynı tutarda bir kayıt var. Aynı harcama olabilir.`,
+        reason: `Sistemde ${dayDiff(near.date, ld)} gün farkla aynı tutarda, elle girilmiş bir kayıt var. Aynı harcamaysa kaydın tarihi ekstredeki gibi ${fmtDay(ld)} olarak düzeltilir (yeni kayıt girilmez); ayrı bir harcamaysa gir.`,
         options: [
-          { key: 'keep', label: 'Atla, zaten var', actions: [] },
-          { key: 'create', label: 'Yine de gir', actions: [{ type: 'create', draft }] },
+          { key: 'keep', label: `Aynı kayıt (tarihi ${fmtDay(ld)} olsun)`, actions: [{ type: 'patch', txId: near.id, patch }] },
+          { key: 'create', label: 'Ayrı harcama, gir', actions: [{ type: 'create', draft }] },
         ],
-        recommended: 0, defaultOption: null, sideEffects: sideEffectsFor([near.id], l),
+        // Elle girilen tarih bankanınkinden çoğu zaman 1–3 gün kayar; daha uzaksa
+        // büyük olasılıkla ayrı harcamadır (gerçek veride 8 gün arayla iki sipariş)
+        recommended: dayDiff(near.date, ld) <= 3 ? 0 : 1, defaultOption: null, sideEffects: [],
       })
       continue
     }
@@ -1306,7 +1365,9 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       reason: bonusPaid
         ? `Bu kayıt kartta duruyor ama ekstrede karşılığı yok. Aynı gün ${fmtTr(t.amount)} ₺ tamamen bonusla ödenmiş görünüyor; kuralına göre bonusla ödenen alışveriş girilmez.`
         : 'Bu kayıt kartta, ekstre dönemi içinde duruyor ama ekstrede karşılığı yok. Tutarı ya da kartı yanlış girilmiş olabilir.',
-      options: safeDelete ? [keep, { key: 'delete', label: 'Sistemden sil', actions: [{ type: 'delete', txIds: [t.id] }] }] : [keep],
+      // Silme seçeneği 7. adımda her satıra eklenir; burada yalnız ÖNERİ
+      // güvenli kayda (borçsuz, taksitsiz, iadesiz) bağlı kalır.
+      options: [keep],
       recommended: bonusPaid && safeDelete ? 1 : null,
       defaultOption: null, sideEffects: [],
     })
@@ -1320,9 +1381,19 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     const stableKey = r.lines.length ? r.lines.map(i => seedOf.get(i) ?? `i${i}`).join('+') : `orphan:${r.match?.txIds[0] ?? r.key}`
     const row: PlanRow = { ...r, stableKey }
     if (r.kind === 'orphan') {
+      // Kullanıcı "ekstrede var ama okumuyor" diye bildirdi (12 Ara 2026): aslında
+      // satır okunuyor, sistemdeki İKİNCİ (mükerrer) kayda eşleşmiyordu. Hangi
+      // durumda olduğunu arayüzde yazıyoruz.
+      const sameAmount = (x: Omit<PlanRow, 'stableKey'>, gun: number) =>
+        x !== r && x.kind !== 'orphan' && x.amount !== null && r.amount !== null &&
+        minor(x.amount) === minor(r.amount) && dayDiff(x.date, r.date) <= gun
+      const dup = ruledRows.find(x => sameAmount(x, 1) && (x.match?.txIds.length ?? 0) > 0)
       const twin = ruledRows.find(x => x !== r && (x.status === 'new' || x.status === 'review') && x.kind !== 'orphan' && x.amount !== null &&
         x.recipientId && x.recipientId === r.recipientId && dayDiff(x.date, r.date) <= 1)
-      if (twin) row.reason += ` Aynı gün aynı alıcıdan ekstrede ${fmtTr(twin.amount!)} ₺ var (“${twin.raw}”); tutar yanlış girilmiş olabilir.`
+      const other = ruledRows.find(x => sameAmount(x, 3) && (x.status === 'new' || x.status === 'review'))
+      if (dup) row.reason += ` Ekstredeki aynı tutarlı satır (“${dup.title}”) sistemdeki başka bir kayda eşleşti; bu kayıt aynı alışverişin ikinci kez girilmiş hâli olabilir.`
+      else if (twin) row.reason += ` Aynı gün aynı alıcıdan ekstrede ${fmtTr(twin.amount!)} ₺ var (“${twin.raw}”); tutar yanlış girilmiş olabilir.`
+      else if (other) row.reason += ` Ekstrede aynı tutarda “${other.title}” satırı var ama işyeri adı farklı olduğu için kendiliğinden eşleşmedi. Aynı alışverişse bu kaydı sil, o satırı gir.`
     }
     if (input.skipped?.has(stableKey) && (r.status === 'review' || r.status === 'new')) {
       return {
@@ -1419,6 +1490,39 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     return dropUnusedSlot(out)
   }
 
+  // ── 7) Her satırda "Sistemden sil" ──
+  // Ekstreyle eşleşen ya da ekstrede karşılığı olmayan sistem kaydı yanlış
+  // girilmişse buradan silinebilir (kullanıcı talebi, 12 Ara 2026). Eskiden
+  // silme yalnız "ters kontrol" (orphan) satırında, orada da yalnız borçsuz /
+  // taksitsiz / iadesiz kayıtta vardı; "zaten var" diyen satırda hiç yoktu, o
+  // yüzden bazı satırlarda seçenek hiç çıkmıyordu. Silme artık borç ödemesini
+  // de geri alıyor (commit.ts), bu yüzden borca bağlı kayıt da silinebilir;
+  // dikkat edilmesi gereken durumlar etiketin sonunda yazılır. Satırda zaten
+  // bir silme eylemi varsa (taksit grubu iptali, tek iade) ikinci seçenek
+  // eklenmez.
+  const deleteOptionFor = (r: PlanRow): RowOption | null => {
+    const ids = (r.match?.txIds ?? []).filter(id => byId.has(id))
+    if (!ids.length) return null
+    if (r.options.some(o => o.actions.some(a => a.type === 'delete'))) return null
+    const txs = ids.map(id => byId.get(id)!)
+    const idSet = new Set(ids)
+    const warn: string[] = []
+    if (txs.some(t => t.debtId)) warn.push('borç ödemesi geri alınır')
+    if (txs.some(t => t.categorySplits?.length)) warn.push('kategori payları da silinir')
+    if (txs.some(t => live.some(x => x.refundOfId === t.id && !idSet.has(x.id)))) warn.push('bağlı iade açıkta kalır')
+    if (txs.some(t => t.installGroupId && live.some(x => x.installGroupId === t.installGroupId && !idSet.has(x.id)))) warn.push('alımın öteki taksitleri kalır')
+    const label = ids.length > 1 ? `Sistemdeki ${ids.length} kaydı sil` : 'Sistemden sil'
+    return {
+      key: 'delete',
+      label: warn.length ? `${label} · ${warn.join(', ')}` : label,
+      actions: [{ type: 'delete', txIds: ids }],
+    }
+  }
+  const deletableRows = linkedRows.map(r => {
+    const opt = deleteOptionFor(r)
+    return opt ? { ...r, options: [...r.options, opt] } : r
+  })
+
   const totalLines = lines.filter(l => l.amount !== null).length
-  return { rows: linkedRows, blockers, periodStart, openingDate, matchedLines: matchOf.size, totalLines }
+  return { rows: deletableRows, blockers, periodStart, openingDate, matchedLines: matchOf.size, totalLines }
 }

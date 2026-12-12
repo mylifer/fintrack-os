@@ -6,7 +6,7 @@ export default function NotFound() {
       <div className="text-4xl">404</div>
       <h2 className="text-lg font-semibold text-foreground">Sayfa bulunamadı</h2>
       <p className="text-sm text-muted-foreground">
-        Aradığınız sayfa mevcut değil veya taşınmış olabilir.
+        Aradığın sayfa mevcut değil veya taşınmış olabilir.
       </p>
       <Link
         href="/dashboard"

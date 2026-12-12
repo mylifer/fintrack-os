@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { Workspace } from '@/types'
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -74,5 +74,48 @@ describe('workspace.store load', () => {
     expect(upserts).toHaveLength(0)
     expect(useWorkspaceStore.getState().activeId).toBe('w-def')
     expect(getDefaultWorkspaceId()).toBe('w-def')
+  })
+})
+
+describe('workspace.store load — sekmenin aktif alanı korunur (veri denetimi #6)', () => {
+  // Tarayıcı belleği (sekmeler arası ortak) — workspace-context window'a bakar
+  const mem = new Map<string, string>()
+  beforeEach(() => {
+    mem.clear()
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => { mem.set(k, v) },
+      removeItem: (k: string) => { mem.delete(k) },
+    })
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('başka sekme tarayıcı belleğine başka alan yazsa da bu sekmenin geçerli seçimi değişmez', async () => {
+    pulled = [ws('w-def', true), ws('A', false), ws('B', false)]
+    useWorkspaceStore.setState({ activeId: 'A' })
+    setActiveWorkspaceId('B')            // 2. sekme B'ye geçti (ortak bellek)
+    await useWorkspaceStore.getState().load()
+    expect(useWorkspaceStore.getState().activeId).toBe('A')
+  })
+
+  it('sekmenin seçimi artık yoksa tarayıcı belleğine, o da yoksa varsayılana düşer', async () => {
+    pulled = [ws('w-def', true), ws('B', false)]
+    useWorkspaceStore.setState({ activeId: 'silinen' })
+    setActiveWorkspaceId('B')
+    await useWorkspaceStore.getState().load()
+    expect(useWorkspaceStore.getState().activeId).toBe('B')
+
+    useWorkspaceStore.setState({ activeId: 'silinen' })
+    setActiveWorkspaceId('yok')
+    await useWorkspaceStore.getState().load()
+    expect(useWorkspaceStore.getState().activeId).toBe('w-def')
+  })
+
+  it('ilk açılışta (sekmede seçim yok) tarayıcı belleğindeki alan kullanılır', async () => {
+    pulled = [ws('w-def', true), ws('B', false)]
+    setActiveWorkspaceId('B')
+    await useWorkspaceStore.getState().load()
+    expect(useWorkspaceStore.getState().activeId).toBe('B')
   })
 })

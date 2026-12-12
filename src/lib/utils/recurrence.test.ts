@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { advanceDueDate, recurringOccurrences, nextDueAfter } from './recurrence'
+import { advanceDueDate, recurringOccurrences, nextDueAfter, rescheduledNextDue, resumedNextDue } from './recurrence'
 import type { RecurringTransaction } from '@/types'
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -130,5 +130,73 @@ describe('ayın 31\'i — düzeltilen hata #17', () => {
   it('çapa verilmezse eski davranış korunur (günlük/haftalık etkilenmez)', () => {
     expect(advanceDueDate('2026-02-28', 'monthly')).toBe('2026-03-28')
     expect(advanceDueDate('2026-02-28', 'weekly', 31)).toBe('2026-03-07')
+  })
+})
+
+/* ── Başlangıç tarihi düzenlenince sıradaki tarih — ödeme denetimi #1 ────────
+   Eskiden sıradaki tarih doğrudan yeni başlangıca sarılıyordu: işlenmiş
+   dönemler yeniden "bekleyen" oluyor, onayda farklı tarihli (yani farklı
+   kimlikli) çift işlemler yazılıyordu.
+──────────────────────────────────────────────────────────────────────── */
+describe('rescheduledNextDue — başlangıç düzenlemesi (#1)', () => {
+  it('12 kez işlenmiş kiranın başlangıcı 1 → 5 Ocak: geçmiş yeniden üretilmez', () => {
+    const old = { startDate: '2026-01-01', nextDueDate: '2027-01-01', lastGeneratedDate: '2026-12-01' }
+    const next = rescheduledNextDue(old, '2026-01-05', 'monthly')
+    expect(next).toBe('2027-01-05')
+    const r = rec({ startDate: '2026-01-05', nextDueDate: next, frequency: 'monthly' })
+    expect(recurringOccurrences(r, '2026-12-10')).toEqual([])
+  })
+
+  it('başlangıç ileri alınırsa yeni başlangıçtan önce dönem kalmaz', () => {
+    const old = { startDate: '2026-01-01', nextDueDate: '2026-06-01', lastGeneratedDate: '2026-05-01' }
+    expect(rescheduledNextDue(old, '2026-09-10', 'monthly')).toBe('2026-09-10')
+  })
+
+  it('eski sıradaki tarihle aynı gün yeni takvimdeyse o gün korunur', () => {
+    const old = { startDate: '2026-01-15', nextDueDate: '2026-06-15', lastGeneratedDate: '2026-05-15' }
+    expect(rescheduledNextDue(old, '2025-11-15', 'monthly')).toBe('2026-06-15')
+  })
+
+  it('hiç işlenmemiş şablon yeni başlangıçtan başlar (geçmiş bilerek girilebilir)', () => {
+    const old = { startDate: '2026-12-01', nextDueDate: '2026-12-01' }
+    expect(rescheduledNextDue(old, '2026-09-01', 'monthly')).toBe('2026-09-01')
+  })
+
+  it('yalnız atlanmış (üretilmemiş) şablon da atlanan dönemleri geri getirmez', () => {
+    const old = { startDate: '2026-01-01', nextDueDate: '2026-04-01' }
+    expect(rescheduledNextDue(old, '2026-01-05', 'monthly')).toBe('2026-04-05')
+  })
+
+  it('sıklık da değişirse yeni sıklıkla yürür; çapa yeni başlangıcın günü', () => {
+    const old = { startDate: '2026-01-01', nextDueDate: '2026-03-01', lastGeneratedDate: '2026-02-01' }
+    expect(rescheduledNextDue(old, '2026-01-31', 'monthly')).toBe('2026-03-31')
+    expect(rescheduledNextDue(old, '2026-01-02', 'weekly')).toBe('2026-03-06')
+  })
+
+  it('yıllar önce başlamış günlük şablonda da sonuca ulaşır', () => {
+    const old = { startDate: '2020-01-01', nextDueDate: '2026-12-10', lastGeneratedDate: '2026-12-09' }
+    expect(rescheduledNextDue(old, '2020-01-02', 'daily')).toBe('2026-12-10')
+  })
+})
+
+describe('resumedNextDue — duraklatılıp açılan şablon (#9)', () => {
+  it('Haziran\'da duraklatılıp Aralık\'ta açılan şablon bugünden sonraki ilk döneme geçer', () => {
+    const r = { startDate: '2026-01-15', nextDueDate: '2026-06-15', frequency: 'monthly' as const }
+    expect(resumedNextDue(r, '2026-12-10')).toBe('2026-12-15')
+  })
+
+  it('bugüne denk gelen dönem bekleyen kalır', () => {
+    const r = { startDate: '2026-01-10', nextDueDate: '2026-06-10', frequency: 'monthly' as const }
+    expect(resumedNextDue(r, '2026-12-10')).toBe('2026-12-10')
+  })
+
+  it('gelecekteki sıradaki tarih değişmez', () => {
+    const r = { startDate: '2026-01-15', nextDueDate: '2027-01-15', frequency: 'monthly' as const }
+    expect(resumedNextDue(r, '2026-12-10')).toBe('2027-01-15')
+  })
+
+  it('ay sonu çapası korunur', () => {
+    const r = { startDate: '2026-01-31', nextDueDate: '2026-02-28', frequency: 'monthly' as const }
+    expect(resumedNextDue(r, '2026-04-02')).toBe('2026-04-30')
   })
 })

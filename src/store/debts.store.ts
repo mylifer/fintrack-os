@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { db } from '@/lib/db'
 import type { Debt, DebtWithRemaining } from '@/types'
 import { enrichDebt } from '@/lib/utils/calculations'
+import { addMoney, subMoney } from '@/lib/utils/money'
 import { isDueSoon } from '@/lib/utils/date'
 import { isLive } from '@/lib/sync/tombstone'
 import { localUpsert, localPatch, softDelete, localBatch, type BatchOp } from '@/lib/sync/engine'
@@ -198,4 +199,28 @@ export async function debtPaymentPatches(
     ? []
     : (await db.debts.bulkGet(missing)).filter((d): d is Debt => !!d && isLive(d))
   return state.paymentPatches(changes, sign, extra)
+}
+
+/** Borç ödemesi ekleme/düzenlemesinin yamaları, YAZILMADAN (veri denetimi #5).
+ *  Form eskiden işlemi ve borcu ayrı yazıyordu; İşlem Kaydı'nda iki ayrı grup
+ *  doğuyor, işlemi geri almak borcu bozuk bırakıyordu. Çağıran bu yamaları
+ *  işlem yazmasıyla aynı localBatch'e koyar (transactions.store add/update).
+ *  Aritmetik eski recordPayment / revertPayment / adjustPaidAmount ile aynı:
+ *  aynı borçta tutar düzeltmesi taksit sayısını değiştirmez. */
+export async function debtPaymentEditPatches(
+  oldPay: { debtId: string; amount: number } | null,
+  newPay: { debtId: string; amount: number } | null,
+): Promise<Map<string, Partial<Debt>>> {
+  if (oldPay && newPay && oldPay.debtId === newPay.debtId) {
+    const delta = subMoney(newPay.amount, oldPay.amount)
+    if (delta === 0) return new Map()
+    const debt = useDebtStore.getState().debts.find(d => d.id === newPay.debtId)
+      ?? (await db.debts.get(newPay.debtId) as Debt | undefined)
+    if (!debt || !isLive(debt)) return new Map()
+    const paidAmount = Math.max(0, addMoney(debt.paidAmount, delta))
+    return new Map([[debt.id, { paidAmount, isSettled: paidAmount >= debt.totalAmount }]])
+  }
+  const out = oldPay ? await debtPaymentPatches([oldPay], -1) : new Map<string, Partial<Debt>>()
+  if (newPay) for (const [id, p] of await debtPaymentPatches([newPay], 1)) out.set(id, { ...out.get(id), ...p })
+  return out
 }

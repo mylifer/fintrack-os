@@ -9,7 +9,7 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput'
 import { SelectField as Select } from '@/components/ui/Select'
 import { formatCurrency, formatNumberForInput, parseCurrencyInput } from '@/lib/utils/currency'
 import { roundMoney } from '@/lib/utils/money'
-import { savePlanSettings } from '@/lib/payments/actions'
+import { freezeCardHistory, savePlanSettings } from '@/lib/payments/actions'
 import { MAX_GAP, MIN_GAP, nominalDueDay, resolveCardDays } from '@/lib/payments/bank-rules'
 import { useAccountStore } from '@/store'
 import type { PaymentTarget } from '@/lib/payments/schedule'
@@ -92,14 +92,24 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
       if (pctStr.trim() && parsePct(pctStr) === null) { setError('Asgari ödeme yüzdesi 0 ile 100 arasında olmalı.'); return }
     }
     if (!shownDay.trim() || !Number.isInteger(day) || day < 1 || day > 31) {
-      setError(isCard ? 'Kartın son ödeme gününü 1 ile 31 arasında girin.' : 'Ödeme günü 1 ile 31 arasında olmalı.')
+      setError(isCard ? 'Kartın son ödeme gününü 1 ile 31 arasında gir.' : 'Ödeme günü 1 ile 31 arasında olmalı.')
       return
     }
-    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) { setError('Geçerli bir tutar girin.'); return }
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(startMonth)) { setError('Takip başlangıcını YYYY-AA biçiminde girin.'); return }
+    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) { setError('Geçerli bir tutar gir.'); return }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(startMonth)) { setError('Takip başlangıcını YYYY-AA biçiminde gir.'); return }
     setBusy(true)
     setError('')
     try {
+      // Kesim günü / fark / tatil kuralı değişiyorsa kapanmış ekstrelerin
+      // tarihleri önce ayın kaydına yazılır (geçmiş yeni günle kurulmasın).
+      if (isCard && account) {
+        await freezeCardHistory(account, {
+          name: account.name,
+          statementDay: stmt ?? account.statementDay,
+          dueGapDays: autoDue ? gap : null,
+          holidayRule: holiday,
+        }, day)
+      }
       await savePlanSettings(target, {
         amount: amount === null ? null : roundMoney(amount),
         fromAccountId: fromAccountId || null,
@@ -121,7 +131,7 @@ function PlanForm({ target, accounts, onClose }: { target: PaymentTarget; accoun
       onClose()
     } catch (err) {
       console.error('[payments:plan]', err)
-      setError('Kaydedilemedi. Tekrar deneyin.')
+      setError('Kaydedilemedi. Tekrar dene.')
     } finally {
       setBusy(false)
     }

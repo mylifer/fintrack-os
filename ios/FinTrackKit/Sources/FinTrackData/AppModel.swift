@@ -70,6 +70,9 @@ public final class AppModel {
     private let cache = LocalCache()
     private var outbox: Outbox?
     private var isFlushing = false
+    /// Son kuyruk gönderiminde sunucunun daha yeni sürümü tuttuğu (bizimkini
+    /// reddettiği) satır sayısı — çekiş sonunda kullanıcıya bildirilir
+    private var flushKeptNewer = 0
     private var refreshAgain = false
     /// Çekiş sürerken yazılan satırlar — eski görüntü bunları geri almasın
     private var writesDuringRefresh: [(table: String, row: JSONObject)] = []
@@ -211,7 +214,7 @@ public final class AppModel {
         switch await service.sessionStatus() {
         case .invalid:
             await signOut(discardPending: false)
-            lastError = "Oturumunuz sona erdi. Yeniden giriş yapın."
+            lastError = "Oturumun sona erdi. Yeniden giriş yap."
             return
         case .offline:
             lastError = "Bağlantı yok. Son eşitlenen veriler gösteriliyor."
@@ -259,15 +262,17 @@ public final class AppModel {
             apply(snap)
             scheduleCacheSave()
             lastSync = Date()
-            lastError = rejected > 0 ? "\(rejected) çevrimdışı değişiklik sunucu tarafından kabul edilmedi." : nil
+            lastError = rejected > 0 ? "\(rejected) çevrimdışı değişiklik sunucu tarafından kabul edilmedi."
+                : flushKeptNewer > 0 ? Self.keptNewerMessage(flushKeptNewer) : nil
+            flushKeptNewer = 0
         } catch {
             if (error as NSError).code == NSURLErrorCancelled { return }
             if await service.sessionStatus() == .invalid {
                 await signOut(discardPending: false)
-                lastError = "Oturumunuz sona erdi. Yeniden giriş yapın."
+                lastError = "Oturumun sona erdi. Yeniden giriş yap."
                 return
             }
-            lastError = "Veriler güncellenemedi. Bağlantınızı kontrol edin."
+            lastError = "Veriler güncellenemedi. Bağlantını kontrol et."
             scheduleRetry()
         }
 
@@ -278,16 +283,42 @@ public final class AppModel {
     public func refreshPrices() async {
         guard !isDemo else { return }
         let assets = Set(all.investments.filter(\.isLive).map(\.asset))
-        guard let book = await PricesService.fetch(assets: assets, previous: prices.hasRates ? prices : nil,
-                                                   shared: sharedPrices) else { return }
+        guard let got = await PricesService.fetchDetailed(assets: assets, previous: prices.hasRates ? prices : nil,
+                                                          shared: sharedPrices) else { return }
+        var book = got.book
+        // Fon/hisse fiyatı kaynakta yoksa: önce buluttaki son fiyat, o da yoksa son
+        // işlem fiyatı (tahmini; saklanmaz). Taze fiyatlar buluta yazılır (web #245).
+        let cloud = fundPriceCloud
+        if let cloud, !got.fresh.isEmpty {
+            let rows = FundPriceFallback.cloudRows(got.fresh)
+            Task { await cloud.write(rows) }
+        }
+        let held = holdings.map(\.asset)
+        let gaps = FundPriceFallback.gaps(Array(Set(held + Array(assets))), book: book)
+        if !gaps.isEmpty {
+            let fromCloud = await cloud?.read(gaps.map(\.key)) ?? [:]
+            book = FundPriceFallback.fill(book, gaps: gaps, cloud: fromCloud, txs: all.investments)
+        }
         prices = book
         fx = FX(rates: book.fxRates)
-        if let d = try? JSONEncoder().encode(book) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
+        if let d = try? JSONEncoder().encode(book.withoutEstimates) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
         recomputeBalances()
 
         let dates = NetWorthHistory.allTimeDates(first: NetWorthHistory.firstDay(transactions, investments))
         let histories = await PriceHistoryService.fetch(assets: assets, dates: dates)
         if !histories.isEmpty || assets.isEmpty { priceHistories = histories }
+    }
+
+    /// Buluttaki son fon/hisse fiyatları (0040); demo/oturumsuzda nil.
+    private var fundPriceCloud: FundPriceCloud? {
+        guard !isDemo, userId != nil else { return nil }
+        return service?.fundPriceCloud
+    }
+
+    /// Yatırımlar ekranındaki not: kaynak ve buluttan fiyatı gelmeyen, son işlem
+    /// fiyatıyla değerlenen varlıklar (web tradeFallbackNote).
+    public var tradePriceNote: String? {
+        FundPriceFallback.note(prices, heldAssets: holdings.map(\.asset))
     }
 
     /// Ortak fiyat kaydı (0036): oturum açıkken web ile aynı dakikada aynı fiyat.
@@ -323,7 +354,7 @@ public final class AppModel {
               book != prices else { return }
         prices = book
         fx = FX(rates: book.fxRates)
-        if let d = try? JSONEncoder().encode(book) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
+        if let d = try? JSONEncoder().encode(book.withoutEstimates) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
         recomputeBalances()
     }
 
@@ -420,6 +451,7 @@ public final class AppModel {
         let my = MonthYear.current()
         let flow = derived?.monthFlow ?? Calc.monthlyFlow(reportTransactions, my, fx: fx)
         let states = budgetStates(my)
+        let summary = Calc.topLevelBudgetStates(states, categories: categories)   // iç içe bütçe bir kez
         let lines = states.prefix(6).map { s -> WidgetSnapshot.BudgetLine in
             let info = Calc.budgetLabel(s.budget, categories)
             return .init(name: info.label, colorHex: info.cats.first?.color ?? "#6B7280", spent: s.spent,
@@ -428,7 +460,7 @@ public final class AppModel {
         let snap = WidgetSnapshot(
             month: String(format: "%04d-%02d", my.year, my.month), monthTitle: DateUtil.monthTitle(my),
             expense: flow.expense, income: flow.income, net: flow.net, netWorth: netWorth,
-            budgetSpent: Money.sum(states) { $0.spent }, budgetLimit: Money.sum(states) { $0.limit },
+            budgetSpent: Money.sum(summary) { $0.spent }, budgetLimit: Money.sum(summary) { $0.limit },
             budgets: Array(lines), amountsHidden: Fmt.amountsHidden, updatedAt: Date(),
             pendingCount: dueApprovals.count + dueRecurring.count,
             upcoming: upcoming(days: 14).prefix(8).map {
@@ -484,8 +516,18 @@ public final class AppModel {
 
     /// Hesapların toplamı (TRY; döviz hesapları kurla)
     public var accountsTotal: Double { Calc.netWorth(accounts, balances: balances, fx: fx) }
-    /// Yatırımların güncel değeri (TRY)
-    public var investValue: Double { Money.sum(holdings) { $0.currentValue } }
+    /// Yatırımların güncel değeri (TRY). Fiyatı HİÇ bilinmeyen varlık 0 ₺ sayılmaz,
+    /// toplamdan çıkar; ekran `valuationGapNote` ile belirtir (web valuePortfolio).
+    public var investValue: Double { Money.sum(holdings.filter(\.hasPrice)) { $0.currentValue } }
+    /// Portföyde olup fiyatı bilinmeyen varlıklar (toplama katılmaz)
+    public var unpricedAssets: [String] { holdings.filter { !$0.hasPrice }.map(\.asset) }
+    /// Kuru bilinmediği için net varlığa katılmayan döviz hesaplarının para birimleri
+    public var unvaluedCurrencies: [CurrencyCode] { Calc.unvaluedCurrencies(accounts, balances: balances, fx: fx) }
+    /// "AFA fiyatı ve USD kuru bekleniyor" — net/toplam varlık yanında not; eksik yoksa nil
+    public var valuationGapNote: String? {
+        Calc.valuationGapLabel(assetLabels: unpricedAssets.map { Asset.label($0) },
+                               currencies: unvaluedCurrencies.map(\.rawValue))
+    }
     /// Kalan borç (yalnız "borçluyum", kapanmamış)
     public var debtBurden: Double { Calc.debtBurden(debts) }
     /// Net değer — web panosu ile aynı: hesaplar + yatırımlar − kalan borç
@@ -495,9 +537,8 @@ public final class AppModel {
         Money.add(Calc.netWorth(accounts, balances: balances, fx: fx, onlyPositive: true), investValue)
     }
 
-    public var hasForeignAccountsWithoutRates: Bool {
-        fx.rates == nil && activeAccounts.contains { $0.currency != .TRY }
-    }
+    /// Kuru bilinmeyen (bakiyesi olan) döviz hesabı var mı — bunlar toplama katılmaz
+    public var hasForeignAccountsWithoutRates: Bool { !unvaluedCurrencies.isEmpty }
 
     /// Kullanılan etiketler (işlem sayısı ↓). Yalnız arka plan türetiminden —
     /// 20 bin işlemde her çizimde yeniden toplamamak için; hazır değilse boş.
@@ -509,6 +550,12 @@ public final class AppModel {
     public func budgetStates(_ my: MonthYear = .current()) -> [Calc.BudgetState] {
         if let d = derived, d.month == my, d.budgetsSignature == Derived.signature(budgets) { return d.budgetStates }
         return Self.budgetStates(budgets, reportTransactions, my, categories: categories, fx: fx)
+    }
+
+    /// Özet toplamları (kalan/harcanan/limit) için: iç içe bütçeler bir kez sayılır —
+    /// üst kategori bütçesi alttakini kapsar (web topLevelBudgets).
+    public func budgetSummaryStates(_ my: MonthYear = .current()) -> [Calc.BudgetState] {
+        Calc.topLevelBudgetStates(budgetStates(my), categories: categories)
     }
 
     /// Web bütçe sayfası yalnız aylık bütçeleri gösterir (eski yıllıklar hariç)
@@ -555,11 +602,11 @@ public final class AppModel {
         if let e = draft.validationError() { throw ServiceError.message(e) }
         guard let account = account(draft.accountId) else { throw ServiceError.message("Hesap bulunamadı.") }
         if let editing, editing.isLinked, !editing.isPlainDebtLink {
-            throw ServiceError.message("Bu işlem başka kayıtlara bağlı; web'den düzenleyin.")
+            throw ServiceError.message("Bu işlem başka kayıtlara bağlı; web'den düzenle.")
         }
         let id = newId ?? UUID().uuidString.lowercased()
         if draft.isCrossWorkspace {
-            guard editing == nil else { throw ServiceError.message("Alanlar arası transfer düzenlenemez; silip yeniden ekleyin.") }
+            guard editing == nil else { throw ServiceError.message("Alanlar arası transfer düzenlenemez; silip yeniden ekle.") }
             try await saveWorkspaceTransfer(draft, source: account, seed: id)
             return
         }
@@ -590,11 +637,11 @@ public final class AppModel {
                     let remaining = Money.add(debt.remaining, own)
                     if self.fx.baseAmount(record) > remaining + 0.005 { throw DebtPayments.PaymentError.overflow(remaining) }
                 }
-                try await self.write(record, in: \.transactions)
-                let fresh = self.all.transactions.first { $0.id == record.id } ?? record
-                for d in DebtPayments.reconcileEdit(old: editing, new: fresh, debts: self.all.debts, fx: self.fx) {
-                    await self.writeFollowUp(d, in: \.debts)
-                }
+                // İşlem ve borç düzeltmeleri TEK birim (veri denetimi #5): yarıda
+                // kalırsa borç ödemesiz işlem / işlemsiz borç artışı kalmaz
+                let debtFixes = DebtPayments.reconcileEdit(old: editing, new: record, debts: self.all.debts, fx: self.fx)
+                try await self.writeUnit([self.unitRow(record, in: \.transactions)]
+                                         + debtFixes.map { self.unitRow($0, in: \.debts) })
             }
         } else {
             try await write(record, in: \.transactions)
@@ -677,7 +724,7 @@ public final class AppModel {
 
     /// Başka alana transfer (web addCrossWorkspaceTransfer): giden + gelen (+ borç ödemesi).
     private func saveWorkspaceTransfer(_ d: TransactionDraft, source: Account, seed: String) async throws {
-        guard let ws = activeWorkspaceId, let tws = d.targetWorkspaceId else { throw ServiceError.message("Çalışma alanı seçin.") }
+        guard let ws = activeWorkspaceId, let tws = d.targetWorkspaceId else { throw ServiceError.message("Çalışma alanı seç.") }
         guard let target = all.accounts.first(where: { $0.id == d.toAccountId && $0.isLive && workspaceOf($0) == tws })
         else { throw ServiceError.message("Hedef hesap bulunamadı.") }
         let debt: Debt?
@@ -697,12 +744,11 @@ public final class AppModel {
             var fresh = input
             if let d = debt { fresh.targetDebt = self.all.debts.first { $0.id == d.id } ?? d }
             let out = try WorkspaceTransfer.make(fresh, fx: self.fx, now: Self.nowISO(), ids: ids)
-            guard let first = out.rows.first else { return }
-            try await self.batched {
-                try await self.write(first, in: \.transactions)
-                for r in out.rows.dropFirst() { await self.writeFollowUp(r, in: \.transactions) }
-                if let debt = out.debt { await self.writeFollowUp(debt, in: \.debts) }
-            }
+            guard !out.rows.isEmpty else { return }
+            // Bacaklar ve (varsa) borcun ödenen tutarı TEK birim (veri denetimi #5)
+            var unit = out.rows.map { self.unitRow($0, in: \.transactions) }
+            if let debt = out.debt { unit.append(self.unitRow(debt, in: \.debts)) }
+            try await self.writeUnit(unit)
         }
     }
 
@@ -817,7 +863,7 @@ public final class AppModel {
             let before = lastSync
             await refresh()
             guard userId == uid, let s = lastSync, s != before else {
-                throw ServiceError.message("Güncel veriler alınamadı. Bağlantınızı kontrol edip tekrar deneyin.")
+                throw ServiceError.message("Güncel veriler alınamadı. Bağlantını kontrol edip tekrar dene.")
             }
         }
         guard let current = self.account(account.id), current.isLive, !current.isArchived else {
@@ -846,7 +892,7 @@ public final class AppModel {
             } catch {
                 // Faiz yazıldıysa tekrar denemede ikinci kez yazılmaz (interestBooked)
                 throw ServiceError.message(written > 0
-                    ? "Faiz işlendi ama vade güncellenemedi. Tekrar deneyin; faiz ikinci kez yazılmaz."
+                    ? "Faiz işlendi ama vade güncellenemedi. Tekrar dene; faiz ikinci kez yazılmaz."
                     : "Vade güncellenemedi: \(error.localizedDescription)")
             }
         }
@@ -914,7 +960,7 @@ public final class AppModel {
     /// birlikte silinir (web remove).
     public func delete(_ t: Transaction) async throws {
         guard userId != nil else { throw ServiceError.notSignedIn }
-        guard t.canDeleteOnIOS else { throw ServiceError.message("Bu işlem başka kayıtlara bağlı; web'den silin.") }
+        guard t.canDeleteOnIOS else { throw ServiceError.message("Bu işlem başka kayıtlara bağlı; web'den sil.") }
         let now = Self.nowISO()
         if t.isPlainInstallment, let group = t.installGroupId {
             // Taksit: TÜM grup silinir (web remove)
@@ -937,20 +983,20 @@ public final class AppModel {
             return
         }
         try await serializedDebtOp {
-            try await self.batched {
-                try await self.write(t.tombstoned(at: now), in: \.transactions)
-                for r in rows where r.id != t.id { await self.writeFollowUp(r.tombstoned(at: now), in: \.transactions) }
-                // Borcun EN GÜNCEL hali, işlemler yazıldıktan sonra; aynı borca iki satır birikir
-                var working: [String: Debt] = [:]
-                var order: [String] = []
-                for r in debtRows {
-                    guard let id = r.debtId, let debt = working[id] ?? self.all.debts.first(where: { $0.id == id && $0.isLive })
-                    else { continue }
-                    if working[id] == nil { order.append(id) }
-                    working[id] = DebtPayments.revert(debt, payment: r, fx: self.fx)
-                }
-                for id in order { if let d = working[id] { await self.writeFollowUp(d, in: \.debts) } }
+            // Borcun EN GÜNCEL hali (sıradaki borç işlemleri bitti); aynı borca iki satır birikir
+            var working: [String: Debt] = [:]
+            var order: [String] = []
+            for r in debtRows {
+                guard let id = r.debtId, let debt = working[id] ?? self.all.debts.first(where: { $0.id == id && $0.isLive })
+                else { continue }
+                if working[id] == nil { order.append(id) }
+                working[id] = DebtPayments.revert(debt, payment: r, fx: self.fx)
             }
+            // Silinen işlemler ve borç geri almaları TEK birim (veri denetimi #5)
+            var unit = [self.unitRow(t.tombstoned(at: now), in: \.transactions)]
+            for r in rows where r.id != t.id { unit.append(self.unitRow(r.tombstoned(at: now), in: \.transactions)) }
+            for id in order { if let d = working[id] { unit.append(self.unitRow(d, in: \.debts)) } }
+            try await self.writeUnit(unit)
         }
     }
 
@@ -958,7 +1004,7 @@ public final class AppModel {
     /// (alacaklıyım) "Tahsilat Al": gelir tipli 🤝 tahsilat, kalan alacağı aşamaz.
     public func payDebt(_ debt: Debt, accountId: String?, amount: Double, date: Date,
                         id: String = UUID().uuidString.lowercased()) async throws {
-        guard let account = account(accountId), !account.isArchived else { throw ServiceError.message("Hesap seçin.") }
+        guard let account = account(accountId), !account.isArchived else { throw ServiceError.message("Hesap seç.") }
         try await serializedDebtOp {
             let latest = self.all.debts.first { $0.id == debt.id } ?? debt
             let out = try latest.owe
@@ -966,9 +1012,11 @@ public final class AppModel {
                                    workspaceId: self.activeWorkspaceId, now: Self.nowISO(), id: id)
                 : DebtPayments.collect(latest, into: account, amount: amount, date: DateUtil.day(date), fx: self.fx,
                                            workspaceId: self.activeWorkspaceId, now: Self.nowISO(), id: id)
-            try await self.write(out.transaction, in: \.transactions)
-            let fresh = self.all.debts.first { $0.id == debt.id } ?? latest
-            await self.writeFollowUp(fresh.applyingPayment(out.transaction.amountTry ?? 0, installments: 1), in: \.debts)
+            // Ödeme işlemi ve borcun ödenen tutarı TEK birim (veri denetimi #5)
+            try await self.writeUnit([
+                self.unitRow(out.transaction, in: \.transactions),
+                self.unitRow(latest.applyingPayment(out.transaction.amountTry ?? 0, installments: 1), in: \.debts),
+            ])
         }
     }
 
@@ -1001,8 +1049,103 @@ public final class AppModel {
             replaceLocal(T(raw: raw), in: kp)
             scheduleRetry()
         } catch {
-            lastError = "İşlem kaydedildi ama bağlı kayıt güncellenemedi; web'den kontrol edin."
+            lastError = "İşlem kaydedildi ama bağlı kayıt güncellenemedi; web'den kontrol et."
         }
+    }
+
+    /// Birlikte yazılacak satırlardan biri (bkz. writeUnit): damgalı satır ve
+    /// yazıldıktan sonra yerel kopyayı güncelleyen adım.
+    private struct UnitRow {
+        let table: String
+        let row: JSONObject
+        let apply: @MainActor (JSONObject) -> Void
+    }
+
+    private func unitRow<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) -> UnitRow {
+        let row = record.rowForWrite(updatedAt: Self.stamp(after: record.updatedAt, now: Self.nowISO()))
+        return UnitRow(table: T.table, row: row, apply: { raw in self.replaceLocal(T(raw: raw), in: kp) })
+    }
+
+    /// Birlikte yazılması gereken satırlar TEK birim (veri denetimi #5/#7, web
+    /// localBatch): borç ödemesi + borcun ödenen tutarı; hesap silme + işlemleri +
+    /// borç geri almaları. Bulutta çok satırlı işlem yok; bunun yerine satırların
+    /// TAMAMI önce tek dosya yazımıyla çevrimdışı kuyruğa girer, sonra sırayla
+    /// buluta gider ve giden satır kuyruktan düşer. Arada uygulama kapanır ya da
+    /// bağlantı düşerse kalanlar kuyrukta bekler, sonraki gönderimde aynı sırayla
+    /// gider — borç ödemesiz işlem ya da hesapsız işlem yarım kalmaz.
+    /// İlk satır kalıcı olarak reddedilirse hiçbiri yazılmaz ve hata fırlatılır.
+    private func writeUnit(_ rows: [UnitRow]) async throws {
+        guard let uid = userId else { throw ServiceError.notSignedIn }
+        guard !rows.isEmpty else { return }
+        // Yerele yazılacak sürüm (nil: sunucu kalıcı olarak reddetti, yazılmaz)
+        var local: [JSONObject?] = rows.map(\.row)
+        if !isDemo {
+            guard let service else { throw ServiceError.notSignedIn }
+            if outbox == nil { openOutbox(uid) }
+            let entries = outbox?.enqueueAll(rows.map { (table: $0.table, row: $0.row) }) ?? []
+            var keptNewer = 0
+            send: for (i, u) in rows.enumerated() {
+                do {
+                    let kept = try await service.upsertRow(u.table, u.row, userId: uid)
+                    guard userId == uid else { return }   // beklerken çıkış yapıldı
+                    if i < entries.count { outbox?.remove(entries[i]) }
+                    if let kept {
+                        // Sunucu daha yeni sürümü tuttu: o yerele yazılır (veri denetimi #1)
+                        local[i] = kept.row
+                        if kept.newer { keptNewer += 1 }
+                    }
+                } catch where SupabaseService.isNetworkError(error) || SupabaseService.isAuthError(error) {
+                    guard userId == uid else { return }
+                    // Kalanlar kuyrukta: bağlantı gelince aynı sırayla gönderilir
+                    if SupabaseService.isAuthError(error) {
+                        Task { await refresh() }
+                    } else {
+                        scheduleRetry()
+                    }
+                    break send
+                } catch where i == 0 && SupabaseService.isPermanentWriteError(error) {
+                    // Hiçbiri yazılmadı: birim kuyruktan çıkar, hata kullanıcıya
+                    for e in entries { outbox?.remove(e) }
+                    pendingWrites = outbox?.count ?? 0
+                    throw error
+                } catch where SupabaseService.isPermanentWriteError(error) {
+                    if i < entries.count { outbox?.remove(entries[i]) }
+                    local[i] = nil
+                    lastError = "İşlem kaydedildi ama bağlı kayıt güncellenemedi; web'den kontrol et."
+                } catch {
+                    // Geçici sunucu hatası (5xx, 429): kalanlar kuyrukta bekler
+                    scheduleRetry()
+                    break send
+                }
+            }
+            pendingWrites = outbox?.count ?? 0
+            if keptNewer > 0 { lastError = Self.keptNewerMessage(keptNewer) }
+        }
+        guard userId == uid else { return }
+        await batched {
+            for (i, u) in rows.enumerated() {
+                guard var raw = local[i] else { continue }
+                if isRefreshing { writesDuringRefresh.append((u.table, raw)) }
+                raw["user_id"] = .string(uid)
+                u.apply(raw)
+            }
+        }
+    }
+
+    /// Sunucunun sakladığı (bizim gönderdiğimizden farklı) sürümü yerele yazar
+    /// (veri denetimi #1, web adoptCloudVersion): keep_newer_row eski damgalı
+    /// yazmayı sessizce reddedince cihaz kendi eski kopyasını göstermesin, sonraki
+    /// düzenleme de öbür cihazın değişikliğini ezmesin.
+    private func adoptCloudRow(table: String, row: JSONObject) {
+        if isRefreshing { writesDuringRefresh.append((table, row)) }
+        all.overlay(table: table, row: row)
+        if batchDepth > 0 { batchDirty = true; return }
+        rescope()
+        scheduleCacheSave()
+    }
+
+    nonisolated static func keptNewerMessage(_ count: Int) -> String {
+        "\(count) kayıt başka bir cihazda daha yeni düzenlenmişti; bu cihazdaki eski düzenleme yerine o sürüm alındı."
     }
 
     /// Yerel kopyayı güncelle (bulut yazması ya da kuyruğa alma sonrası) ve önbelleğe al.
@@ -1050,10 +1193,11 @@ public final class AppModel {
     private func write<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) async throws {
         guard let uid = userId else { throw ServiceError.notSignedIn }
         let row = record.rowForWrite(updatedAt: Self.stamp(after: record.updatedAt, now: Self.nowISO()))
+        var kept: SupabaseService.KeptRow?
         if !isDemo {
             guard let service else { throw ServiceError.notSignedIn }
             do {
-                try await service.upsertRow(T.table, row, userId: uid)
+                kept = try await service.upsertRow(T.table, row, userId: uid)
             } catch where SupabaseService.isNetworkError(error) || SupabaseService.isAuthError(error) {
                 guard userId == uid else { return }   // beklerken çıkış yapıldı: kuyruğa alma
                 if outbox == nil { openOutbox(uid) }
@@ -1067,6 +1211,13 @@ public final class AppModel {
                 }
             }
             guard userId == uid else { return }
+        }
+        if let kept {
+            // Sunucu bizimkini değil daha yeni sürümü tuttu (keep_newer_row): o
+            // yerele yazılır, kullanıcıya söylenir (veri denetimi #1)
+            adoptCloudRow(table: T.table, row: kept.row)
+            if kept.newer { lastError = Self.keptNewerMessage(1) }
+            return
         }
         if isRefreshing { writesDuringRefresh.append((T.table, row)) }
         var raw = row
@@ -1097,8 +1248,16 @@ public final class AppModel {
         var failedTransient = false
         for e in entries.sorted(by: { $0.seq < $1.seq }) {
             do {
-                try await service.upsertRow(e.table, e.row, userId: uid)
+                let kept = try await service.upsertRow(e.table, e.row, userId: uid)
                 outbox?.remove(e)
+                // Sunucu daha yeni sürümü tuttu (veri denetimi #1): o yerele yazılır —
+                // arada aynı satırın taze düzenlemesi kuyruğa girdiyse o korunur,
+                // sıradaki gönderim onu daha yeni damgayla götürür
+                let id = e.row.str("id")
+                if let kept, outbox?.entries.contains(where: { $0.table == e.table && $0.row.str("id") == id }) != true {
+                    adoptCloudRow(table: e.table, row: kept.row)
+                    if kept.newer { flushKeptNewer += 1 }
+                }
             } catch where SupabaseService.isNetworkError(error) {
                 scheduleRetry()
                 return rejected
@@ -1186,10 +1345,15 @@ public final class AppModel {
         try await write(Recurrence.skip(r, asOf: DateUtil.today()), in: \.recurring)
     }
 
-    /// Duraklat / sürdür — imleç değişmez (sürdürünce birikmiş dönemler onaya düşer, web ile aynı).
+    /// Duraklat / sürdür. Sürdürürken duraklatılan dönemler "bekleyen" sayılmaz:
+    /// imleç bugünden önceyse bugün ya da sonrasındaki ilk döneme alınır (web
+    /// resumedNextDue, ödeme denetimi #9).
     public func setRecurringActive(_ r: RecurringTransaction, _ active: Bool) async throws {
         var t = r
         t.isActive = active
+        if active && !r.isActive {
+            t.nextDueDate = Recurrence.resumedNextDue(r, asOf: DateUtil.today())
+        }
         try await write(t, in: \.recurring)
     }
 
@@ -1384,23 +1548,50 @@ public final class AppModel {
     /// Kesim günü: son ödeme kendiliğinden kesim + fark (bankada 10 gün)
     public func setCardStatementDay(_ a: Account, _ day: Int?) async throws {
         let resolved = BankRules.resolveCardDays(account: a, plan: CardStatements.plan(for: a, in: paymentPlans))
+        let g = resolved.days.gapDays ?? resolved.rule.gapDays
+        let cur = all.accounts.first { $0.id == a.id } ?? a
+        try await freezeCardHistory(cur, statementDay: day, dueGapDays: day != nil ? g : cur.dueGapDays,
+                                    holidayRule: cur.holidayRule,
+                                    planDay: day.map { BankRules.nominalDueDay($0, g) } ?? cardPlan(cur)?.dayOfMonth)
         let updated = try await patchAccount(a, ["statementDay": day.map { .number(Double($0)) } ?? .null])
         guard let day else { return }
-        let g = resolved.days.gapDays ?? resolved.rule.gapDays
         _ = try await patchAccount(updated, ["dueGapDays": .number(Double(g))])
         await patchCardPlan(updated, dayOfMonth: BankRules.nominalDueDay(day, g))
     }
 
     /// Kesimden son ödemeye gün farkı (nil = sabit son ödeme günü)
     public func setCardGap(_ a: Account, _ gap: Int?) async throws {
+        let cur = all.accounts.first { $0.id == a.id } ?? a
+        var nextPlanDay = cardPlan(cur)?.dayOfMonth
+        if let gap, let sd = cur.statementDay { nextPlanDay = BankRules.nominalDueDay(sd, gap) }
+        try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: gap,
+                                    holidayRule: cur.holidayRule, planDay: nextPlanDay)
         let updated = try await patchAccount(a, ["dueGapDays": gap.map { .number(Double($0)) } ?? .null])
         if let gap, let sd = updated.statementDay { await patchCardPlan(updated, dayOfMonth: BankRules.nominalDueDay(sd, gap)) }
     }
 
     /// Son ödeme günü elle: sabit gün modu (fark silinir)
     public func setCardDueDay(_ a: Account, _ day: Int?) async throws {
+        let cur = all.accounts.first { $0.id == a.id } ?? a
+        try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: nil,
+                                    holidayRule: cur.holidayRule, planDay: day)
         let updated = try await patchAccount(a, ["dueGapDays": .null])
         await patchCardPlan(updated, dayOfMonth: day)
+    }
+
+    /// Kesim/son ödeme kuralı değişmeden ÖNCE kapanmış ekstrelerin tarihlerini
+    /// ayın kaydına yaz (PaymentEdits.freezeCardHistory, ödeme denetimi #4).
+    /// Değerler kartın YENİ kesim günü / farkı / tatil kuralı / son ödeme günüdür.
+    private func freezeCardHistory(_ a: Account, statementDay: Int?, dueGapDays: Int?,
+                                   holidayRule: String?, planDay: Int?) async throws {
+        let writes = PaymentEdits.freezeCardHistory(
+            a, statementDay: statementDay, dueGapDays: dueGapDays, holidayRule: holidayRule, planDay: planDay,
+            plans: all.paymentPlans, occurrences: all.paymentOccurrences,
+            workspaceId: activeWorkspaceId, now: Self.nowISO())
+        guard !writes.isEmpty else { return }
+        try await batched {
+            for o in writes { try await write(o, in: \.paymentOccurrences) }
+        }
     }
 
     public func setCardMinPct(_ a: Account, _ pct: Double?) async throws {
@@ -1408,6 +1599,9 @@ public final class AppModel {
     }
 
     public func setCardHolidayRule(_ a: Account, _ rule: HolidayRule) async throws {
+        let cur = all.accounts.first { $0.id == a.id } ?? a
+        try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: cur.dueGapDays,
+                                    holidayRule: rule.rawValue, planDay: cardPlan(cur)?.dayOfMonth)
         _ = try await patchAccount(a, ["holidayRule": .string(rule.rawValue)])
     }
 
@@ -1517,8 +1711,14 @@ public final class AppModel {
         guard userId != nil else { throw ServiceError.notSignedIn }
         if let e = draft.validationError() { throw ServiceError.message(e) }
         let now = Self.nowISO()
-        let a = draft.build(editing: editing.flatMap { e in all.accounts.first { $0.id == e.id } } ?? editing,
-                            workspaceId: activeWorkspaceId, id: newId, now: now)
+        let current = editing.flatMap { e in all.accounts.first { $0.id == e.id } } ?? editing
+        let a = draft.build(editing: current, workspaceId: activeWorkspaceId, id: newId, now: now)
+        // Kesim/son ödeme günü değişiyorsa kapanmış ekstrelerin tarihleri önce
+        // ayın kaydına yazılır: geçmiş ekstreler yeni günle yeniden kurulmaz.
+        if let current, current.type == .credit_card, draft.isCreditCard {
+            try await freezeCardHistory(current, statementDay: a.statementDay, dueGapDays: a.dueGapDays,
+                                        holidayRule: a.holidayRule, planDay: draft.dueDay)
+        }
         try await write(a, in: \.accounts)
         if let plan = draft.cardPlan(for: a, existing: cardPlan(a), workspaceId: activeWorkspaceId, now: now) {
             await writeFollowUp(plan, in: \.paymentPlans)
@@ -1547,8 +1747,6 @@ public final class AppModel {
         let current = all.accounts.first { $0.id == a.id } ?? a
         try await serializedDebtOp {
             try await self.batched {
-                try await self.write(current.tombstoned(at: now), in: \.accounts)
-                for t in linked + peers { await self.writeFollowUp(t.tombstoned(at: now), in: \.transactions) }
                 var working: [String: Debt] = [:]
                 var order: [String] = []
                 for t in linked + peers {
@@ -1564,7 +1762,13 @@ public final class AppModel {
                     raw["accountId"] = .null
                     working[d.id] = Debt(raw: raw)
                 }
-                for id in order { if let d = working[id] { await self.writeFollowUp(d, in: \.debts) } }
+                // Hesap, bağlı işlemleri ve borç geri almaları TEK birim (veri denetimi #7):
+                // eskiden borçlar ayrı yazılıyordu; yarıda kalırsa borç geri alınmış,
+                // hesap ve ödemeler canlı kalabiliyordu (ya da tersi)
+                var unit = [self.unitRow(current.tombstoned(at: now), in: \.accounts)]
+                for t in linked + peers { unit.append(self.unitRow(t.tombstoned(at: now), in: \.transactions)) }
+                for id in order { if let d = working[id] { unit.append(self.unitRow(d, in: \.debts)) } }
+                try await self.writeUnit(unit)
                 for r in self.all.recurring where r.isLive && (r.accountId == a.id || r.toAccountId == a.id) {
                     var raw = r.raw
                     raw["deleted_at"] = .string(now)
@@ -1596,6 +1800,14 @@ public final class AppModel {
         let out = try InvestmentTrade.make(input, editing: current, account: acc, investments: investments,
                                            fundTax: fundTax, categories: categories, fx: fx,
                                            workspaceId: activeWorkspaceId, now: now, ids: ids)
+        // Değişiklik başka bir satışı o gün elde olandan fazla yapıyorsa hiçbir şey yazılmaz
+        let before = investments.filter(\.isLive)
+        let after = before.filter { $0.id != out.investment.id } + [out.investment]
+        var assets: Set<String> = [input.asset]
+        if let c = current { assets.insert(c.asset) }
+        if let p = InvestmentTrade.findNewOversell(before: before, after: after, assets: assets) {
+            throw InvestmentTrade.TradeError.oversell(InvestmentTrade.oversellMessage(p, changedId: out.investment.id))
+        }
         let stale = current.map { InvestmentTrade.linkedLedgerIds($0, in: all.transactions) } ?? []
         let isNewAsset = !all.investments.contains { $0.isLive && $0.asset == input.asset }
         try await batched {
@@ -1607,7 +1819,41 @@ public final class AppModel {
             }
             for l in out.ledger { await writeFollowUp(l, in: \.transactions) }
         }
+        var from = out.investment
+        if let c = current, InvestmentTrade.isEarlier(c, than: from) { from = c }
+        await resyncLaterSales(assets: assets, from: from, skipId: out.investment.id)
         if isNewAsset { Task { await refreshPrices() } }
+    }
+
+    /// Değişen noktadan SONRAKİ aynı varlık satışlarının defter satırlarını yeniden
+    /// hesaplar (web resyncLaterSales): alım değişince satışın maliyeti ve K/Z'si de
+    /// değişir. Tetikleyen düzenlemenin parçası; hata asıl kaydı geri almaz.
+    private func resyncLaterSales(assets: Set<String>, from: InvestmentTransaction, skipId: String) async {
+        let now = Self.nowISO()
+        let ctx = InvestmentTrade.SellResyncContext(
+            investments: investments, ledger: all.transactions, fx: fx, fundTax: fundTax,
+            categories: categories, newId: { UUID().uuidString.lowercased() }, now: now)
+        let fixes = InvestmentTrade.laterSaleFixes(assets: assets, fromDate: from.date,
+                                                   fromCreatedAt: from.createdAt, skipId: skipId, ctx)
+        for f in fixes {
+            var unit: [UnitRow] = []
+            for c in f.changes {
+                switch c {
+                case .patch(_, let after): unit.append(unitRow(after, in: \.transactions))
+                case .create(let row): unit.append(unitRow(row, in: \.transactions))
+                case .delete(let row): unit.append(unitRow(row.tombstoned(at: now), in: \.transactions))
+                }
+            }
+            if !f.linkPatch.isEmpty {
+                var raw = f.sale.raw
+                for (k, v) in f.linkPatch { raw[k] = v }
+                unit.append(unitRow(InvestmentTransaction(raw: raw), in: \.investments))
+            }
+            do { try await batched { try await writeUnit(unit) } } catch {
+                // Asıl kayıt yazıldı; bu satış Ayarlar'daki onarımla ya da sonraki düzenlemede düzelir
+                continue
+            }
+        }
     }
 
     /// Yatırım işlemini ve bağlı defter satırlarını sil (web removeTransaction).
@@ -1615,6 +1861,11 @@ public final class AppModel {
         guard userId != nil else { throw ServiceError.notSignedIn }
         let now = Self.nowISO()
         let current = all.investments.first { $0.id == t.id } ?? t
+        let before = investments.filter(\.isLive)
+        if let p = InvestmentTrade.findNewOversell(before: before, after: before.filter { $0.id != current.id },
+                                                   assets: [current.asset]) {
+            throw InvestmentTrade.TradeError.oversell(InvestmentTrade.oversellMessage(p, changedId: current.id))
+        }
         let ledger = InvestmentTrade.linkedLedgerIds(current, in: all.transactions)
         try await batched {
             try await write(current.tombstoned(at: now), in: \.investments)
@@ -1624,6 +1875,7 @@ public final class AppModel {
                 }
             }
         }
+        await resyncLaterSales(assets: [current.asset], from: current, skipId: current.id)
     }
 
     /// Bir varlığın işlemleri (yeni → eski)
@@ -1702,14 +1954,14 @@ public final class AppModel {
     public func addPerson(_ name: String, role: Person.Role) async throws -> Person {
         guard userId != nil else { throw ServiceError.notSignedIn }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw ServiceError.message("Ad girin.") }
+        guard !trimmed.isEmpty else { throw ServiceError.message("Ad gir.") }
         let p = Person.make(name: trimmed, role: role, workspaceId: activeWorkspaceId, now: Self.nowISO())
         try await write(p, in: \.people)
         return p
     }
 
     public func renamePerson(_ p: Person, to name: String) async throws {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ServiceError.message("Ad girin.") }
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ServiceError.message("Ad gir.") }
         let current = all.people.first { $0.id == p.id } ?? p
         try await write(current.renamed(name), in: \.people)
     }
@@ -1724,7 +1976,7 @@ public final class AppModel {
     @discardableResult
     public func addWorkspace(_ name: String) async throws -> Workspace {
         guard userId != nil else { throw ServiceError.notSignedIn }
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ServiceError.message("Ad girin.") }
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ServiceError.message("Ad gir.") }
         let w = Workspace.make(name: name, now: Self.nowISO())
         try await write(w, in: \.workspaces)
         workspaces = all.workspaces.filter(\.isLive).sorted {
@@ -1734,7 +1986,7 @@ public final class AppModel {
     }
 
     public func renameWorkspace(_ w: Workspace, to name: String) async throws {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ServiceError.message("Ad girin.") }
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ServiceError.message("Ad gir.") }
         let current = all.workspaces.first { $0.id == w.id } ?? w
         try await write(current.renamed(name), in: \.workspaces)
         workspaces = all.workspaces.filter(\.isLive).sorted {
@@ -1769,7 +2021,7 @@ public final class AppModel {
         let token = input.trimmingCharacters(in: .whitespacesAndNewlines)
             .split(separator: "/").last.map(String.init) ?? ""
         guard token.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else {
-            throw ServiceError.message("Davet kodu tanınmadı. Bağlantının tamamını yapıştırın.")
+            throw ServiceError.message("Davet kodu tanınmadı. Bağlantının tamamını yapıştır.")
         }
         let ws = try await service.acceptInvite(token)
         await refresh()

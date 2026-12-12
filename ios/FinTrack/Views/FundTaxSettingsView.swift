@@ -26,7 +26,7 @@ struct FundTaxSettingsView: View {
                     ))
                 }
             } footer: {
-                Text("Yalnız TEFAS fonları; zararlı satışta stopaj yok. Yürürlükteki oran fon türüne göre değişir — kendiniz girin. Bu ayar bu iPhone'da saklanır (web'deki ayardan ayrıdır).")
+                Text("Yalnız TEFAS fonları; zararlı satışta stopaj yok. Yürürlükteki oran fon türüne göre değişir — kendin gir. Bu ayar bu iPhone'da saklanır (web'deki ayardan ayrıdır).")
             }
             if model.fundTax.enabled && !funds.isEmpty {
                 Section("Fon bazında oran") {

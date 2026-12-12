@@ -71,6 +71,10 @@ başlamadan önce o dosya ve `README.md` okunur.
   kategori, bütçe ve abonelik detayları sıkı tabloyu (`dense`) kullanır:
   36 px tek satır, sabit sütunlar, rozet yok; marka/alıcı ikonu var (kullanıcı
   seçimi B1, ikon sonradan istendi).
+  İstisna: bilgisayardaki Ana Sayfa "Son İşlemler" kartı eski sade listesini
+  kullanır (ikon, açıklama, tarih · hesap · eklenme, etiket, tutar); #224'te
+  TransactionList'e çevrilmişti, kullanıcı geri istedi (11 Ara 2026). Telefon
+  ana sayfası TransactionList'te kalır.
 - Grafik tooltip'leri pencere dışına taşmaz. Recharts tooltip'i React'ten
   bağımsız ve geçiş animasyonuyla konumlandığı için konum düzeltmesi **ref
   callback + MutationObserver + ResizeObserver + transitionend** ile yapılır
@@ -81,8 +85,9 @@ başlamadan önce o dosya ve `README.md` okunur.
   Bir sayfa değişince telefon görünümü de aynı işte güncellenir (ayrı telefon
   bileşeni varsa o da, ör. `MobileDashboard`) ve 390 px ekran görüntüsüyle
   kontrol edilir. Telefondaki açık uygulama yeni sürümü `UpdateWatcher` ile
-  kendiliğinden alır (öne gelince yenilenir). iOS (SwiftUI) uygulaması bu
-  depoda değil; web değişikliği oraya kendiliğinden geçmez, kullanıcıya söylenir.
+  kendiliğinden alır (öne gelince yenilenir). iOS (SwiftUI) uygulaması
+  `ios/` klasöründe ayrı bir uygulamadır; web değişikliği oraya kendiliğinden
+  geçmez, kullanıcıya söylenir.
 
 - **Pencereler telefonda sağa sola kaymaz** (kullanıcı talebi, 7 Ara 2026).
   Telefonda yazı alanları 16 px (globals.css; iOS daha küçük yazıda odaklanınca

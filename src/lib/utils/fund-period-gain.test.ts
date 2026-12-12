@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
-import { calcFundPeriodGain, type FundPricePoint } from './fund-period-gain'
+import { calcFundPeriodGain, calcFundRealizedGain, fundIncomeGain, type FundPricePoint } from './fund-period-gain'
 import type { InvestmentTransaction, TefasFundPrice } from '@/types'
 
 // "Bugün"ü sabitle: calcFundPeriodGain'in asOf varsayılanı today() → endsInPast
@@ -9,7 +9,8 @@ beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 6, 23, 12,
 afterAll(() => { vi.useRealTimers() })
 
 function tx(p: Partial<InvestmentTransaction> & Pick<InvestmentTransaction, 'type' | 'quantity' | 'pricePerUnit' | 'date'>): InvestmentTransaction {
-  return { id: p.date + p.type, asset: 'TEFAS:AFA', createdAt: p.date + 'T10:00:00Z', ...p }
+  // Satış varsayılan olarak bir hesaba yatar (defterde kâr satırı var)
+  return { id: p.date + p.type, asset: 'TEFAS:AFA', createdAt: p.date + 'T10:00:00Z', targetAccountId: 'acc', ...p }
 }
 
 const FP: Record<string, TefasFundPrice> = {
@@ -163,5 +164,55 @@ describe('calcFundPeriodGain', () => {
   it('TEFAS dışı varlıkları yok sayar', () => {
     const txs = [{ ...tx({ type: 'buy', quantity: 10, pricePerUnit: 80, date: '2026-05-01' }), asset: 'USD' as const }]
     expect(calcFundPeriodGain(txs, FP, HIST, FROM, TO, false)).toBe(0)
+  })
+})
+
+describe('fon getirisi: çift sayım, aynı gün sırası, hesapsız satış (#5, #8, #9)', () => {
+  const BUY = tx({ type: 'buy', quantity: 1000, pricePerUnit: 1, date: '2026-04-10' })
+  const FP2: Record<string, TefasFundPrice> = { AFA: { code: 'AFA', name: 'AFA', price: 2, prevPrice: 2, date: '2026-06-05' } }
+  const H2: Record<string, FundPricePoint[]> = {
+    AFA: [{ date: '2026-04-30', price: 1 }, { date: '2026-05-29', price: 1.5 }, { date: '2026-06-05', price: 2 }],
+  }
+
+  it('Mayıs +500 kâğıt kazanç, Haziran satışı: iki ayın toplamı gerçek kazanç (1.000)', () => {
+    const sale = tx({ type: 'sell', quantity: 1000, pricePerUnit: 2, date: '2026-06-05' })
+    const txs = [BUY, sale]
+    const may = fundIncomeGain(
+      calcFundPeriodGain(txs, FP2, H2, '2026-05-01', '2026-05-31', false),
+      calcFundRealizedGain(txs, '2026-05-01', '2026-05-31'),
+    )
+    const junNet = calcFundPeriodGain(txs, FP2, H2, '2026-06-01', '2026-06-30', false)
+    const junRealized = calcFundRealizedGain(txs, '2026-06-01', '2026-06-30')
+    expect(may).toBeCloseTo(500, 6)
+    expect(junNet).toBeCloseTo(-500, 6)
+    expect(junRealized).toBeCloseTo(1000, 6)
+    // Haziran geliri = defterdeki satış kârı (1.000) + fon getirisi (−500)
+    expect(may + junRealized + fundIncomeGain(junNet, junRealized)).toBeCloseTo(1000, 6)
+  })
+
+  it('negatif dönem getirisi satış kârı yoksa gelire eklenmez', () => {
+    expect(fundIncomeGain(-300, 0)).toBe(0)
+    expect(fundIncomeGain(-300, -50)).toBe(0)
+    expect(fundIncomeGain(200, 1000)).toBe(200)
+    expect(fundIncomeGain(-1500, 1000)).toBe(-1000)
+  })
+
+  it('aynı gün alım/satım eklenme sırasına göre işlenir (yükleme sırası fark etmez)', () => {
+    const pre  = tx({ type: 'buy', quantity: 100, pricePerUnit: 1, date: '2026-06-01' })
+    const buy  = tx({ id: 'b', type: 'buy', quantity: 100, pricePerUnit: 1.1, date: '2026-07-05', createdAt: '2026-07-05T09:00:00Z' })
+    const sell = tx({ id: 's', type: 'sell', quantity: 150, pricePerUnit: 1.2, date: '2026-07-05', createdAt: '2026-07-05T10:00:00Z' })
+    const a = calcFundPeriodGain([pre, buy, sell], FP, HIST, FROM, TO, false)
+    const b = calcFundPeriodGain([pre, sell, buy], FP, HIST, FROM, TO, false)
+    expect(a).toBeCloseTo(b, 9)
+  })
+
+  it('hesap seçilmeden yapılan satışın kârı fon getirisinde kalır (defterde satırı yok)', () => {
+    const txs = [
+      tx({ type: 'buy',  quantity: 10, pricePerUnit: 90,  date: '2026-05-01' }),
+      tx({ type: 'sell', quantity: 5,  pricePerUnit: 120, date: '2026-07-10', targetAccountId: undefined }),
+    ]
+    // Toplam değer değişimi 250; kâr (150) defterde olmadığından düşülmez
+    expect(calcFundPeriodGain(txs, FP, HIST, FROM, TO, false)).toBeCloseTo(250, 6)
+    expect(calcFundRealizedGain(txs, FROM, TO)).toBe(0)
   })
 })

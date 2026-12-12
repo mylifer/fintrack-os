@@ -440,7 +440,7 @@ struct RecurringContent: View {
                 } header: {
                     Text("Önerilen")
                 } footer: {
-                    Text("Geçmişinizde her ay benzer gün ve tutarda tekrarlayan işlemler. Eklerseniz şablon bir sonraki ödemeden başlar; geçmiş aylar yeniden yazılmaz.")
+                    Text("Geçmişinde her ay benzer gün ve tutarda tekrarlayan işlemler. Eklersen şablon bir sonraki ödemeden başlar; geçmiş aylar yeniden yazılmaz.")
                 }
             }
             if !active.isEmpty {
@@ -460,7 +460,7 @@ struct RecurringContent: View {
         .overlay {
             if model.recurring.isEmpty {
                 ContentUnavailableView("Tekrarlayan işlem yok", systemImage: "arrow.triangle.2.circlepath",
-                                       description: Text("Kira, maaş, fatura gibi düzenli işlemleri sağ üstteki + ile ekleyin; sırası gelince tek dokunuşla kaydedilir."))
+                                       description: Text("Kira, maaş, fatura gibi düzenli işlemleri sağ üstteki + ile ekle; sırası gelince tek dokunuşla kaydedilir."))
             }
         }
         .alert("İşlem yapılamadı", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {

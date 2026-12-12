@@ -4,6 +4,8 @@ import { BoundedCache } from '@/lib/server/bounded-cache'
 import { fetchMarketHistory } from '@/lib/server/yahoo'
 import { parseMarketAsset } from '@/lib/market'
 import { rateLimit } from '@/lib/server/rate-limit'
+import { clampHistoryFrom } from '@/lib/server/history-range'
+import { ttlMemo } from '@/lib/server/ttl-memo'
 
 export const dynamic = 'force-dynamic'
 
@@ -130,9 +132,17 @@ function computePrice(asset: Exclude<AssetGroup, 'TEFAS' | 'MARKET'>, usd: Recor
 // TEFAS fon serisi: API günlük noktaları topluca döner; `from`'a göre kırpılır
 // ve TAMAMI döner — grafik her dönemde gün gün değişim gösterir (60 aylık MAX
 // dahi ~1250 iş günü noktası; recharts için sorun değil).
+// TEFAS ve Yahoo serileri 10 dakika süreç içinde tutulur (denetim #12): her
+// grafik açılışı dış servise gitmez. Anahtar uzayı kod düzenli ifadesiyle ve
+// periyot/tarih ile sınırlı; tavan yine de büyümeyi keser.
+const SERIES_TTL_MS = 10 * 60_000
+const tefasMemo = ttlMemo<Awaited<ReturnType<typeof fetchTefasSeries>>>(SERIES_TTL_MS, 500)
+const marketMemo = ttlMemo<PricePoint[]>(SERIES_TTL_MS, 500)
+
 async function tefasHistory(code: string, from: string): Promise<PricePoint[] | null> {
   const daysBack = Math.ceil((Date.now() - new Date(from + 'T00:00:00Z').getTime()) / 86_400_000)
-  const series = await fetchTefasSeries(code, snapPeriod(daysBack))
+  const period = snapPeriod(daysBack)
+  const series = await tefasMemo(`${code}|${period}`, () => fetchTefasSeries(code, period))
   if (!series) return null
   return series.points.filter(p => p.date >= from)
 }
@@ -143,20 +153,22 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url)
   const asset        = searchParams.get('asset') as AssetGroup | null
-  const from         = searchParams.get('from')
+  const rawFrom      = searchParams.get('from')
   const code         = searchParams.get('code')
 
   // `from` feeds new Date(from) → start.toISOString(); a non-date value makes
   // that throw RangeError and surface as an unhandled 500. Validate the shape
   // up front.
-  if (!asset || !from || !['GOLD', 'USD', 'EUR', 'GBP', 'TEFAS', 'MARKET'].includes(asset) || !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
+  // 2000 öncesi reddedilir, daha eskisi döngüden önce 4000 güne çekilir (denetim #12)
+  const from = rawFrom ? clampHistoryFrom(rawFrom) : null
+  if (!asset || !from || !['GOLD', 'USD', 'EUR', 'GBP', 'TEFAS', 'MARKET'].includes(asset)) {
     return NextResponse.json({ error: 'Invalid params' }, { status: 400 })
   }
 
   if (asset === 'MARKET') {
     const market = code ? parseMarketAsset(code) : null
     if (!market) return NextResponse.json({ error: 'Invalid params' }, { status: 400 })
-    const points = await fetchMarketHistory(market, from)
+    const points = await marketMemo(`${code}|${from}`, () => fetchMarketHistory(market, from))
     if (!points) return NextResponse.json({ error: 'Fiyat verisi alınamadı' }, { status: 502 })
     return NextResponse.json(points, { headers: { 'Cache-Control': 'no-store' } })
   }

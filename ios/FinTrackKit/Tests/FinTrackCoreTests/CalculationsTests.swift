@@ -451,7 +451,8 @@ struct AmountFieldRoundTripTests {
     @Test func yazim() {
         #expect(Fmt.amountInput(5000) == "5000")
         #expect(Fmt.amountInput(1234.5) == "1234,5")
-        #expect(Fmt.normalizeTypedAmount("12.5") == "12,5")
+        #expect(Fmt.normalizeTypedAmount("12.5") == "12.5")   // kısa nokta-ondalık kalır; parseAmount 12,5 okur
+        #expect(Fmt.parseAmount(Fmt.normalizeTypedAmount("12.5")) == 12.5)
         #expect(Fmt.normalizeTypedAmount("1.250.000") == "1.250.000")
         #expect(Fmt.parseAmount(Fmt.normalizeTypedAmount("1.250.000")) == 1_250_000)
         #expect(Fmt.normalizeTypedAmount("1.234,5") == "1.234,5")

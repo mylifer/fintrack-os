@@ -21,7 +21,7 @@ export default function Error({
       <div className="text-4xl">⚠️</div>
       <h2 className="text-lg font-semibold text-foreground">Bir şeyler ters gitti</h2>
       <p className="text-sm text-muted-foreground max-w-xs">
-        Beklenmedik bir hata oluştu. Lütfen tekrar deneyin.
+        Beklenmedik bir hata oluştu. Tekrar dene.
       </p>
       <button
         onClick={reset}

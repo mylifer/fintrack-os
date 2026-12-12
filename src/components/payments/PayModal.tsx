@@ -10,7 +10,7 @@ import { DateStepperInput } from '@/components/ui/DateStepperInput'
 import { SelectField as Select } from '@/components/ui/Select'
 import { formatCurrency, formatNumberForInput, parseCurrencyInput } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
-import { fromBaseTry, toBaseTry } from '@/lib/utils/fx'
+import { fromBaseTry, toBaseTry, rateFor, MissingRateError } from '@/lib/utils/fx'
 import { roundMoney } from '@/lib/utils/money'
 import { payRow } from '@/lib/payments/actions'
 import type { PaymentRow } from '@/lib/payments/schedule'
@@ -55,13 +55,14 @@ function PayForm({ row, accounts, onClose }: { row: PaymentRow; accounts: Accoun
 
   const from = payable.find(a => a.id === fromAccountId)
   const amount = parseCurrencyInput(amountStr)
-  const converted = from && from.currency !== cur && amount > 0
+  // Kur yokken çeviri ham tutara düşer — tahmini tutar gösterilmez (payRow da yazmaz)
+  const converted = from && from.currency !== cur && amount > 0 && rateFor(cur) !== null && rateFor(from.currency) !== null
     ? roundMoney(fromBaseTry(toBaseTry(amount, cur), from.currency))
     : null
 
   async function submit() {
-    if (!amount || amount <= 0) { setError('Ödeme tutarını girin.'); return }
-    if (createTx && !from) { setError('Ödemenin çıkacağı hesabı seçin.'); return }
+    if (!amount || amount <= 0) { setError('Ödeme tutarını gir.'); return }
+    if (createTx && !from) { setError('Ödemenin çıkacağı hesabı seç.'); return }
     setBusy(true)
     setError('')
     try {
@@ -75,7 +76,8 @@ function PayForm({ row, accounts, onClose }: { row: PaymentRow; accounts: Accoun
       onClose()
     } catch (err) {
       console.error('[payments:pay]', err)
-      setError('Ödeme kaydedilemedi. Tekrar deneyin.')
+      // Kur yokken payRow hiçbir şey yazmadan durur; nedeni olduğu gibi göster
+      setError(err instanceof MissingRateError ? err.message : 'Ödeme kaydedilemedi. Tekrar dene.')
     } finally {
       setBusy(false)
     }

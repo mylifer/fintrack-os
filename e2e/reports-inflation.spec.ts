@@ -11,7 +11,8 @@ test('raporlar: KPI kartlarında önceki döneme göre ve gerçek değişim', as
   await expect(dlg).toHaveCount(0)
   const now = new Date()
   const thisMonth = iso(new Date(now.getFullYear(), now.getMonth(), 1))
-  const lastMonth = iso(new Date(now.getFullYear(), now.getMonth() - 1, 15))
+  // Süren ay, önceki ayın aynı geçen günleriyle kıyaslanır (1–10 ↔ 1–10): ayın 1'i
+  const lastMonth = iso(new Date(now.getFullYear(), now.getMonth() - 1, 1))
   const lastYear = iso(new Date(now.getFullYear() - 1, now.getMonth(), 1))
   await page.evaluate(async ([a, b, c]) => {
     const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })

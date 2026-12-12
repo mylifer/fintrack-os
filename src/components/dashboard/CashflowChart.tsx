@@ -7,6 +7,7 @@ import { collapseInstallments } from '@/lib/utils/installments'
 import { isReconciliation } from '@/lib/utils/reconciliation'
 import { buildDashboardCashFlowData } from '@/lib/utils/cashflow'
 import { formatCurrency } from '@/lib/utils/currency'
+import { subMoney, sumBy } from '@/lib/utils/money'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { CashFlowBarChart } from '@/components/reports/CashFlowBarChart'
@@ -60,7 +61,7 @@ export function CashflowChart({ periodType, customRange, periodLabel }: Props) {
     [flowTxs, periodType, customRange],
   )
 
-  const net = useMemo(() => data.reduce((s, d) => s + d.income - d.expense, 0), [data])
+  const net = useMemo(() => subMoney(sumBy(data, d => d.income), sumBy(data, d => d.expense)), [data])
   const rangeFrom = data[0]?.from ?? ''
   const rangeTo   = data[data.length - 1]?.to ?? ''
 
@@ -141,7 +142,7 @@ function LegendDot({ color, label }: { color: string; label: string }) {
   return (
     <div className="flex items-center gap-1.5">
       <span className="w-2 h-2 inline-block" style={{ background: color }} />
-      <span className="text-xs font-medium text-muted-foreground tracking-wide">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
     </div>
   )
 }

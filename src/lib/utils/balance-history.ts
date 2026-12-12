@@ -12,8 +12,9 @@ import { addMoney, subMoney } from './money'
    that had activity, oldest first, ending with today.
 
    Mode semantics are identical to the forecast (shared makeEventDelta):
-   'total' counts income/expense over all accounts and ignores transfers;
-   'cash' counts only movements that cross the liquid boundary.
+   'total' counts income/expense over all accounts, ignores own-account
+   transfers and counts a debt payment (transfer without a target) as an
+   outflow; 'cash' counts only movements that cross the liquid boundary.
 
    Investment ledger rows arrive pre-valued (InvestEvent, at CURRENT prices —
    we don't have historical prices, so like the forward projection the walk

@@ -178,7 +178,7 @@ struct MonthlySummaryView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(t.description.isEmpty ? (cat?.name ?? "Gider") : t.description).lineLimit(1)
                             Text(DateUtil.display(t.date, "d MMMM") + (cat.map { " · \($0.name)" } ?? ""))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                         }
                     } trailing: {
                         RollingText(value: model.fx.baseAmount(t), format: { Fmt.currency($0) })
@@ -207,7 +207,7 @@ struct MonthlySummaryView: View {
                     Text("%\(share.rounded().safeInt)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 Text("\(Fmt.whole(c.prevAmount)) · \(Fmt.whole(c.yearAmount))")
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.footnote.monospacedDigit()).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 2) {

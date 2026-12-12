@@ -44,6 +44,15 @@ export function formatSigned(v: number, currency: CurrencyCode = 'TRY'): string 
   return `${v < 0 ? '−' : '+'}${formatCurrency(Math.abs(v), currency)}`
 }
 
+/** Yüzde sayısı — ondalık ayracı VİRGÜL (tr-TR), para biçimiyle aynı dil.
+ *  Yüzde işaretinin yeri (%12,5 / 12,5%) ve işaret (+/−) çağıranda kalır;
+ *  burada yalnız sayı biçimlenir. `toFixed` İngilizce nokta üretiyordu:
+ *  arayüzde "0.0%" gibi yazılar çıkıyordu (12 Ara 2026 denetimi). */
+export function formatPercentNumber(value: number, digits = 1): string {
+  const v = Number.isFinite(value) ? value : 0
+  return v.toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
 // Tutar inputları için canlı maske: yazarken TR biçimi uygular
 // (binlik = nokta, ondalık = virgül). Kural: virgül ondalık ayracıdır
 // (ilk virgül geçerli, en fazla 2 hane); kullanıcının yazdığı noktalar
@@ -97,6 +106,21 @@ export function formatCurrencyInputLive(raw: string, prev?: string): string {
   const decRaw   = hasComma ? cleaned.slice(commaIdx + 1).replace(/,/g, '').slice(0, 2) : ''
   const grouped  = intRaw.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
   return sign + grouped + (hasComma ? ',' + decRaw : '')
+}
+
+// Ayraçsız ham tutar biçimi ("1234,56": rakam + tek virgül, işaretsiz).
+// İşlem formunun büyük tutar alanı, taksit ve kategori payı alanları bu biçimi
+// tutar; binlik noktalarını ekranda kendileri ekler. Girdi önce
+// formatCurrencyInputLive'dan geçer, böylece CurrencyInput ile AYNI kural
+// uygulanır: uzun nokta-ondalık ("1234.56") virgüle çevrilir, TR binlik
+// noktaları ("1.234", "1.234,56") atılır. Kısa tam kısımlı nokta-ondalık
+// ("12.5", "0.99") CurrencyInput'taki gibi olduğu gibi kalır (parseCurrencyInput
+// 12,5 okur); bir hane daha gelirse ("1.234") binliğe döner — TR usulü noktalı
+// yazım bozulmaz. Eskiden nokta düpedüz siliniyordu: "12.50" 1.250 oluyordu.
+export function toRawAmountInput(typed: string): string {
+  const live = formatCurrencyInputLive(typed).replace(/^-/, '')
+  if (!live.includes(',') && DOT_DECIMAL.test(live) && !TR_GROUPED.test(live)) return live
+  return live.replace(/\./g, '')
 }
 
 // Kayıtlı bir sayıyı düzenleme inputuna TR biçiminde seed etmek için

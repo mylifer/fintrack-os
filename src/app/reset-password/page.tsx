@@ -8,6 +8,7 @@ import { enterApp, needsMfaStep } from '@/lib/auth'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/button'
 import { MfaCodeForm } from '@/components/auth/MfaCodeForm'
+import { clearRecoveryCookie, isValidRecoveryMarker, readRecoveryMarker } from '@/lib/recovery-marker'
 
 type Step = 'checking' | 'invalid' | 'mfa' | 'form'
 
@@ -15,7 +16,12 @@ type Step = 'checking' | 'invalid' | 'mfa' | 'form'
    buraya yönlendirir. Oturum yoksa bağlantı ya hiç açılmamış ya da süresi
    geçmiştir. İki adımlı doğrulama açık hesaplarda kurtarma oturumu aal1'dir;
    şifre değişikliğinden ÖNCE kod istenir — aksi halde yalnız e-postaya erişen
-   biri ikinci adımı atlayarak hesabı ele geçirebilirdi. */
+   biri ikinci adımı atlayarak hesabı ele geçirebilirdi.
+
+   Sayfa yalnız /auth/callback'in bıraktığı kurtarma işaretiyle açılır (proxy
+   de denetler; bu ikinci denetim service worker'ın önbellekten verdiği kopya
+   için). İşaretsiz normal oturum ana sayfaya döner: şifre değişikliği orada
+   Ayarlar → Hesap'tan, mevcut şifre sorularak yapılır. */
 export default function ResetPasswordPage() {
   const router = useRouter()
   const [step, setStep]         = useState<Step>('checking')
@@ -30,11 +36,15 @@ export default function ResetPasswordPage() {
       const { data: { session } } = await supabase.auth.getSession()
       if (!alive) return
       if (!session) { setStep('invalid'); return }
+      if (!isValidRecoveryMarker(readRecoveryMarker(document.cookie), session.user.id)) {
+        router.replace('/dashboard')
+        return
+      }
       const mfa = await needsMfaStep()
       if (alive) setStep(mfa ? 'mfa' : 'form')
     })()
     return () => { alive = false }
-  }, [])
+  }, [router])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -49,11 +59,13 @@ export default function ResetPasswordPage() {
     if (error) {
       setError(error.code === 'same_password'
         ? 'Yeni şifre eskisiyle aynı olamaz.'
-        : 'Şifre güncellenemedi. Bağlantının süresi dolmuş olabilir; yeniden isteyin.')
+        : 'Şifre güncellenemedi. Bağlantının süresi dolmuş olabilir; yeniden iste.')
       setLoading(false)
       return
     }
 
+    // İşaret tek kullanımlık: şifre değişti, form bir daha açılmasın
+    document.cookie = clearRecoveryCookie(window.location.protocol === 'https:')
     await enterApp(data.user?.id, href => router.push(href), 'reset-password')
   }
 
@@ -82,8 +94,8 @@ export default function ResetPasswordPage() {
           <h1 className="text-2xl font-semibold text-foreground">Yeni Şifre Belirle</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {step === 'mfa'
-              ? 'Devam etmek için önce doğrulama kodunu girin'
-              : 'Hesabınız için yeni bir şifre seçin'}
+              ? 'Devam etmek için önce doğrulama kodunu gir'
+              : 'Hesabın için yeni bir şifre seç'}
           </p>
         </div>
 

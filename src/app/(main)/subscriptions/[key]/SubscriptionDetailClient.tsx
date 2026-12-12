@@ -72,7 +72,7 @@ export default function SubscriptionDetailClient({ groupKey }: Props) {
         <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
           <div className="text-base font-semibold text-foreground">Bu abonelik bulunamadı</div>
           <div className="text-sm text-muted-foreground max-w-sm">
-            Aradığınız abonelik artık mevcut değil — muhtemelen işlemler değişti.
+            Aradığın abonelik artık mevcut değil — muhtemelen işlemler değişti.
           </div>
           <button
             onClick={() => router.push('/subscriptions')}

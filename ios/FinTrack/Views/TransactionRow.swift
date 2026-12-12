@@ -29,7 +29,7 @@ struct TransactionRow: View {
                     Text(meta.joined(separator: " · "))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
             }
         } trailing: {

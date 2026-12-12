@@ -1,15 +1,16 @@
 'use client'
 
-import type { Transaction } from '@/types'
+import type { Account, Transaction } from '@/types'
 import { useAccountStore } from '@/store/accounts.store'
 import { useDebtStore } from '@/store/debts.store'
 import { useTransactionStore } from '@/store/transactions.store'
 import { usePaymentsStore, type OccurrencePatch, type OccurrenceWrite } from '@/store/payments.store'
-import { fromBaseTry, toBaseTry } from '@/lib/utils/fx'
+import { assertRates, fromBaseTry, rateFor, toBaseTry, missingRateMessage } from '@/lib/utils/fx'
 import { roundMoney } from '@/lib/utils/money'
-import { today } from '@/lib/utils/date'
+import { localDay, today } from '@/lib/utils/date'
 import { paymentTxIdFor } from './ids'
-import { nominalDueDay } from './bank-rules'
+import { nominalDueDay, resolveCardDays } from './bank-rules'
+import { freezeClosedCycles, type CycleOverride } from './card-cycles'
 import {
   assignCardPayments, buildSchedule, defaultDueDate, monthOf, paymentDescription, shiftMonth,
   type PaymentRow, type PaymentTarget,
@@ -50,6 +51,9 @@ export async function payRow(row: PaymentRow, input: PayInput): Promise<void> {
     // Deterministik kimlik zaten kayıtlıysa (çift tık, ikinci sekme) ikinci
     // transfer ve ikinci borç mutabakatı YAPILMAZ; yalnız ay işaretlenir.
     if (!txStore.transactions.some(t => t.id === id)) {
+      // Kur yokken çeviri ham tutara düşerdi: TL kart borcu kadar $ transfer,
+      // borçtan 500 $ yerine 500 ₺ düşülürdü. HİÇBİR şey yazılmadan uyarılır.
+      assertRates(...ratesNeeded(target, from.currency))
       const amountFrom = from.currency === target.currency
         ? input.amount
         : roundMoney(fromBaseTry(toBaseTry(input.amount, target.currency), from.currency))
@@ -91,12 +95,23 @@ export async function payRow(row: PaymentRow, input: PayInput): Promise<void> {
   })
 }
 
+/** Ödeme yazılırken çevirisi gereken para birimleri: hesap ile hedef farklıysa
+ *  ikisi, borçta ayrıca hesabın birimi (borçlar TL bazlı). */
+function ratesNeeded(target: PaymentTarget, fromCurrency: PaymentTarget['currency']): PaymentTarget['currency'][] {
+  const out = new Set<PaymentTarget['currency']>()
+  if (fromCurrency !== target.currency) { out.add(fromCurrency); out.add(target.currency) }
+  if (target.kind === 'debt') out.add(fromCurrency)
+  return [...out]
+}
+
 /** Bildirim merkezinde tek dokunuşla onaylanabilir mi? Değilse nedeni. */
 export function quickApproveBlocker(row: PaymentRow): string | null {
   if (row.amount === null) return 'Tutar girilmedi'
   if (row.remaining <= 0) return 'Ödenecek tutar yok'
   const from = useAccountStore.getState().accounts.find(a => a.id === row.fromAccountId && !a.isArchived)
   if (!from) return 'Ödeme hesabı seçilmedi'
+  const noRate = ratesNeeded(row.target, from.currency).find(c => rateFor(c) === null)
+  if (noRate) return missingRateMessage(noRate)
   return null
 }
 
@@ -292,4 +307,33 @@ export async function savePlanSettings(target: PaymentTarget, values: PlanSettin
 
 export async function setTracking(target: PaymentTarget, isActive: boolean): Promise<void> {
   await usePaymentsStore.getState().savePlan(target.kind, target.id, { isActive })
+}
+
+/** Kartın kesim günü / farkı / tatil kuralı / son ödeme günü değişmeden ÖNCE
+ *  çağrılır: kapanmış ekstrelerin (kesimi bugünden önce) tarihleri ayın kaydına
+ *  yazılır ki geçmiş ekstreler yeni günle yeniden kurulmasın (ödeme denetimi #4).
+ *  Yalnız yeni kuralla değişecek tarihler yazılır; son 12 aya bakılır. */
+export async function freezeCardHistory(
+  account: Account,
+  next: Pick<Account, 'name' | 'statementDay' | 'dueGapDays' | 'holidayRule'>,
+  nextPlanDay: number | null | undefined,
+): Promise<void> {
+  if (account.type !== 'credit_card') return
+  const store = usePaymentsStore.getState()
+  const plan = store.plans.find(p => p.targetKind === 'card' && p.targetId === account.id) ?? null
+  const oldDays = resolveCardDays(account, plan).days
+  const newDays = resolveCardDays(
+    { ...account, ...next },
+    { dayOfMonth: nextPlanDay === undefined ? plan?.dayOfMonth ?? null : nextPlanDay },
+  ).days
+  const overrides = new Map<string, CycleOverride>()
+  for (const o of store.occurrences) {
+    if (o.targetKind !== 'card' || o.targetId !== account.id) continue
+    overrides.set(o.month, { statementDate: o.statementDate ?? null, dueDate: o.dueDate ?? null })
+  }
+  const todayStr = today()
+  const since = account.createdAt ? localDay(account.createdAt) : undefined
+  const frozen = freezeClosedCycles(oldDays, newDays, overrides, shiftMonth(monthOf(todayStr), -12), todayStr, since)
+  const writes: OccurrenceWrite[] = [...frozen].map(([month, patch]) => ({ kind: 'card', targetId: account.id, month, patch }))
+  if (writes.length) await store.saveOccurrences(writes)
 }

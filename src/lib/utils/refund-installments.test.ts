@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Transaction } from '@/types'
-import { findRefundSignFixes } from './refund-installments'
+import { debtDeltaByCurrency, findRefundSignFixes } from './refund-installments'
 
 const tx = (p: Partial<Transaction> & Pick<Transaction, 'id' | 'amount'>): Transaction => ({
   type: 'expense', currency: 'TRY', accountId: 'card-1', date: '2026-11-24', description: '[İade] Amazon',
@@ -65,5 +65,27 @@ describe('findRefundSignFixes', () => {
     ]
     const { fixes } = findRefundSignFixes([...small, ...brokenGroup()])
     expect(fixes.map(f => [f.groupId, f.debtDelta])).toEqual([['G1', 2970], ['S', 400]])
+  })
+})
+
+describe('debtDeltaByCurrency — önizleme toplamı', () => {
+  it('para birimine göre ayrı ve kuruşla toplanır', () => {
+    const usd = brokenGroup('U').map(t => ({ ...t, currency: 'USD' as const, amount: t.amount / 99 }))
+    const { fixes } = findRefundSignFixes([...brokenGroup('A'), ...brokenGroup('B'), ...usd])
+    const deltas = debtDeltaByCurrency(fixes)
+    expect(deltas.find(d => d.currency === 'TRY')!.amount).toBe(5940)
+    const usdDelta = deltas.find(d => d.currency === 'USD')!.amount
+    expect(usdDelta).toBe(fixes.find(f => f.currency === 'USD')!.debtDelta)
+    expect(deltas).toHaveLength(2)
+  })
+
+  it('ondalık toplama kayması olmaz', () => {
+    const mk = (gid: string, first: number, rest: number) => [
+      tx({ id: `${gid}-1`, amount: first, installGroupId: gid, installIndex: 1, installTotal: 2 }),
+      tx({ id: `${gid}-2`, amount: rest, installGroupId: gid, installIndex: 2, installTotal: 2 }),
+    ]
+    // 0,1 + 0,2 ondalıkla 0,30000000000000004 olurdu
+    const { fixes } = findRefundSignFixes([...mk('X', -0.05, 0.05), ...mk('Y', -0.1, 0.1)])
+    expect(debtDeltaByCurrency(fixes)).toEqual([{ currency: 'TRY', amount: 0.3 }])
   })
 })

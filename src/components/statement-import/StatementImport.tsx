@@ -15,8 +15,9 @@ import { rowInWorkspace } from '@/lib/workspace-context'
 import { localBatch, lastPullWasAuthoritative } from '@/lib/sync/engine'
 import { foldText, recipientCategory } from '@/lib/auto-category'
 import { cn } from '@/lib/utils'
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import { formatCurrency } from '@/lib/utils/currency'
-import { formatDate, today } from '@/lib/utils/date'
+import { formatDate, localDay, today } from '@/lib/utils/date'
 import { readPdfPages } from '@/lib/statement-import/pdf-text'
 import { readImagesText } from '@/lib/statement-import/ocr'
 import { parseScreenshots, parseStatement, UnrecognizedStatementError, type ParsedStatement } from '@/lib/statement-import/statement'
@@ -45,6 +46,12 @@ import { BulkEditBar } from './BulkEditBar'
 import { ColumnMapper } from './ColumnMapper'
 
 type Step = 'upload' | 'reading' | 'mapping' | 'preview' | 'saving' | 'done'
+
+/** Sıraya alınmış belge; PDF'i baştan okunabildiyse ayrıştırılmış hali saklanır */
+interface QueueItem { file: File; parsed?: ParsedStatement }
+
+/** Sıralama: vadesiz hesap dökümü → kart ekstresi → okunamayanlar (sütun eşleme) */
+const queueRank = (it: QueueItem) => (!it.parsed ? 2 : it.parsed.type === 'credit_card' ? 1 : 0)
 
 interface DoneState {
   calendar: number
@@ -89,7 +96,7 @@ function baselineOf(d: Pick<StatementDraft, 'committedAt' | 'createdTxIds' | 'ch
 
 /** Yüklenmiş ekstre açılınca gösterilen bilgi */
 function committedNotice(d: Pick<StatementDraft, 'committedAt'>, st: ParsedStatement): string {
-  const at = d.committedAt ? formatDate(d.committedAt.slice(0, 10), 'd MMM yyyy') : ''
+  const at = d.committedAt ? formatDate(localDay(d.committedAt), 'd MMM yyyy') : ''
   return `${statementKind(st) === 'period' ? 'Bu dönem içi liste' : 'Bu ekstre'} ${at} tarihinde onaylandı. Liste ilk yüklediğin haliyle, verdiğin kararlarla gösteriliyor (“Girme” dediklerin dahil). Bir kararı değiştirip kaydedersen yalnız o satır güncellenir.`
 }
 
@@ -114,6 +121,12 @@ export function StatementImport() {
   /** Okunan asıl dosya(lar): onayda hesabın belge arşivine yüklenir. Taslak
    *  başka cihazda/sonradan açıldıysa boştur (PDF taslağa yazılmaz). */
   const sourceFiles = useRef<File[]>([])
+  // Birden çok belge birlikte yüklenince sıraya alınır: biri onaylanınca sıradakine
+  // geçilir (kullanıcı seçimi B, 12 Ara 2026). Hesap dökümleri önce işlenir ki
+  // karttan yapılan ödeme girilmiş olsun, kart ekstresinde "zaten var" görünsün.
+  const [queue, setQueue] = useState<QueueItem[]>([])
+  const [queueAt, setQueueAt] = useState(0)
+  const [readingNote, setReadingNote] = useState('')
   const [archive, setArchive] = useState<{ state: 'saving' | 'saved' | 'duplicate' | 'failed' | 'none'; text?: string } | null>(null)
   const [step, setStep]             = useState<Step>('upload')
   const [error, setError]           = useState('')
@@ -140,6 +153,9 @@ export function StatementImport() {
   const [closedSections, setClosedSections] = useState<Record<string, boolean>>({ exists: true, info: true })
   const [highlightKey, setHighlightKey] = useState<string | null>(null)
   const [showTodo, setShowTodo]     = useState(false)
+  // "Kalanlar" açılır listesi Radix dışı bir katman → Esc ile kapanır.
+  const todoRef = useRef<HTMLDivElement>(null)
+  useEscapeKey(showTodo, () => setShowTodo(false), todoRef)
   /** Toplu düzenleme: seçim modu, seçili satırlar ve son işlemin sonucu */
   const [selecting, setSelecting]   = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(new Set())
@@ -171,10 +187,13 @@ export function StatementImport() {
     const acc = useAccountStore.getState().accounts.find(a => a.id === accId)
     if (!acc) return null
     const all = useTransactionStore.getState().transactions
+    // Bu hesabın ekstrelerinden girilmiş kayıtlar bankanın tarihini taşır: yalnız aynı günde eşleşir
+    const importedTxIds = new Set(useStatementDraftsStore.getState().drafts
+      .filter(d => d.accountId === accId).flatMap(d => d.createdTxIds ?? []))
     const build = (skipped: ReadonlySet<string>) => sortNewestFirst(withManualOptions((st.type === 'checking' ? buildAccountPlan : buildImportPlan)({
       statement: st, account: acc, accounts: useAccountStore.getState().accounts,
       transactions: base ? transactionsAsOf(all, base) : all, people: usePeopleStore.getState().people, categories: useCategoryStore.getState().categories,
-      todayStr: today(), skipped, rules: useRulesStore.getState().rules,
+      todayStr: today(), skipped, rules: useRulesStore.getState().rules, importedTxIds,
     })))
     const skipped = loadSkipped(accId)
     if (!base) return build(skipped)
@@ -265,18 +284,16 @@ export function StatementImport() {
   }, [statement, accountId, accounts, payPlans, payOccurrences, calendarFor])
 
   // ── Yükleme ──────────────────────────────────────────────────────────────
+  const isImageFile = (f: File) => /^image\/(png|jpeg|webp)$/.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)
+
   async function readFiles(files: File[]) {
     setError('')
     setNotice('')
     if (!files.length) return
-    sourceFiles.current = files
-    const isImageFile = (f: File) => /^image\/(png|jpeg|webp)$/.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)
-    if (files.length > 1) {
+    if (files.length > 1 && files.every(isImageFile)) {
       // Uzun dönem içi listesi: aşağı kaydırarak alınmış ekran görüntüleri birlikte okunur
-      if (!files.every(isImageFile)) {
-        setError('Birden çok dosyayı yalnız ekran görüntüleri (PNG/JPG) için seçebilirsiniz; PDF ya da Excel dökümünü tek başına yükleyin.')
-        return
-      }
+      setQueue([]); setQueueAt(0)
+      sourceFiles.current = files
       setStep('reading')
       try {
         const pages = await readImagesText(files)
@@ -287,19 +304,67 @@ export function StatementImport() {
       }
       return
     }
-    const file = files[0]
+    if (files.length === 1) {
+      setQueue([]); setQueueAt(0)
+      sourceFiles.current = files
+      await openFile(files[0])
+      return
+    }
+    // Çoklu belge: her biri okunup türüne göre sıralanır, sonra tek tek açılır
+    setStep('reading')
+    setReadingNote(`${files.length} belge okunuyor…`)
+    const items: QueueItem[] = []
+    for (const f of files) items.push({ file: f, parsed: await tryParse(f) })
+    items.sort((a, b) => queueRank(a) - queueRank(b))
+    setQueue(items)
+    setReadingNote('')
+    await openQueueItem(items, 0)
+  }
+
+  /** Sıradaki belgeyi açar (onaylandıktan ya da kapatıldıktan sonra) */
+  async function openQueueItem(items: QueueItem[], i: number) {
+    const it = items[i]
+    if (!it) return
+    setQueueAt(i)
+    sourceFiles.current = [it.file]
+    await openFile(it.file, it.parsed)
+  }
+
+  /** Sıraya alırken belgeyi önceden okumayı dener; okunamazsa sıranın sonuna kalır */
+  async function tryParse(file: File): Promise<ParsedStatement | undefined> {
+    try {
+      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return parseStatement(await readPdfPages(await file.arrayBuffer()))
+      if (isImageFile(file)) return parseScreenshots(await readImagesText([file]))
+    } catch { /* tanınmadı: sütun eşleme adımında açılır */ }
+    return undefined
+  }
+
+  /** Tek belgeyi okur ve önizlemeye açar */
+  async function openFile(file: File, parsed?: ParsedStatement) {
+    setError('')
+    setNotice('')
+    if (parsed) {
+      setStep('reading')
+      try {
+        await openStatement(parsed, file.name)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Dosya okunamadı.')
+        setStep('upload')
+      }
+      return
+    }
     const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf'
     const isImage = isImageFile(file)
     const isSheet = /\.(csv|txt|xlsx?)$/i.test(file.name) || file.type === 'text/csv' || file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     if (!isPdf && !isImage && !isSheet) {
-      setError('PDF ekstre, ekran görüntüsü (PNG/JPG) ya da CSV/Excel (.xlsx) döküm yükleyin.')
+      setError('PDF ekstre, ekran görüntüsü (PNG/JPG) ya da CSV/Excel (.xlsx) döküm yükle.')
       return
     }
     setStep('reading')
     try {
       if (isSheet) {
         const bytes = await file.arrayBuffer()
-        if (isLegacyXls(bytes)) throw new Error('Eski Excel (.xls) biçimi okunamıyor. Dosyayı Excel\'de .xlsx ya da CSV olarak kaydedin.')
+        if (isLegacyXls(bytes)) throw new Error('Eski Excel (.xls) biçimi okunamıyor. Dosyayı Excel\'de .xlsx ya da CSV olarak kaydet.')
         openMapping(gridToTable(isZip(bytes) ? readXlsxRows(bytes) : parseCsvRecords(decodeCsvBytes(bytes))), file.name)
         return
       }
@@ -387,13 +452,26 @@ export function StatementImport() {
     setStep('preview')
   }
 
-  function reset() {
+  function clearState() {
     setStep('upload'); setStatement(null); setFileName(''); setAccountId(''); setChoices({}); setEdits({}); setBaseline(null)
     setSelecting(false); setSelectedKeys(new Set()); setBulkMsg('')
     setError(''); setNotice(''); setDone(null); setOpenKey(null); setOfflineOk(false); setDraftId(null); setDraftWs(undefined)
     setTable(null); setMapping(null); setMapLabel(''); setRemembered(null)
     sourceFiles.current = []; setArchive(null)
     if (fileRef.current) fileRef.current.value = ''
+  }
+
+  function reset() {
+    clearState()
+    setQueue([]); setQueueAt(0); setReadingNote('')
+  }
+
+  /** Çoklu yüklemede sıradaki belgeye geçer (sıra korunur) */
+  async function nextInQueue() {
+    const i = queueAt + 1
+    if (!queue[i]) return
+    clearState()
+    await openQueueItem(queue, i)
   }
 
   // ── Yarım kalan ekstre: aç, otomatik kaydet ──────────────────────────────
@@ -409,7 +487,7 @@ export function StatementImport() {
     // Başka alanın taslağı bu alanın hesaplarıyla açılamaz
     const active = useWorkspaceStore.getState().activeId
     if (active && !rowInWorkspace(d, active)) {
-      setError(`Bu yarım kalan ekstre “${wsName(d.workspaceId)}” alanına ait. Devam etmek için o alana geçin.`)
+      setError(`Bu yarım kalan ekstre “${wsName(d.workspaceId)}” alanına ait. Devam etmek için o alana geç.`)
       return
     }
     setError('')
@@ -432,8 +510,8 @@ export function StatementImport() {
     setBaseline(baselineOf(d))
     if (d.committedAt) setNotice(committedNotice(d, d.statement))
     if (!accountOk) setNotice(fallback
-      ? `Bu taslağın kayıtlı hesabı bulunamadı; ekstreye en uygun hesap “${fallback.name}” seçildi. Doğru değilse yukarıdan değiştirin; verdiğin kararlar korunuyor.`
-      : 'Bu taslağın hesabı bulunamadı. Listeyi görmek için yukarıdan hesabı seçin; verdiğin kararlar korunuyor.')
+      ? `Bu taslağın kayıtlı hesabı bulunamadı; ekstreye en uygun hesap “${fallback.name}” seçildi. Doğru değilse yukarıdan değiştir; verdiğin kararlar korunuyor.`
+      : 'Bu taslağın hesabı bulunamadı. Listeyi görmek için yukarıdan hesabı seç; verdiğin kararlar korunuyor.')
     setStep('preview')
   }, [makePlan])
 
@@ -494,7 +572,7 @@ export function StatementImport() {
       await useTransactionStore.getState().load()
       const fresh = makePlan(statement, accountId, baseline)
       if (!fresh || planSignature(fresh) !== planSignature(plan)) {
-        setNotice('Bu arada sistemde değişiklik oldu (başka bir cihazdan kayıt gelmiş olabilir). Önizleme güncellendi; kontrol edip yeniden onaylayın.')
+        setNotice('Bu arada sistemde değişiklik oldu (başka bir cihazdan kayıt gelmiş olabilir). Önizleme güncellendi; kontrol edip yeniden onayla.')
         setStep('preview')
         return
       }
@@ -518,6 +596,9 @@ export function StatementImport() {
       const cal = applyCalendar ? calendarFor(statement, accountId) : null
       // Borç ödemeleri (bu alandaki ya da başka alandaki borç): yamalar kayıtlarla
       // aynı işlemde yazılır; geri alma borcun ÖNCEKİ değerlerini geri koyar.
+      // Yüklenmiş ekstrede (buildHistoryCommit) liste YÖN İŞARETLİ farktır:
+      // eski kararın ödemesi eksiyle geri alınır, yenisi artıyla uygulanır;
+      // değişmeyen ödeme listede yoktur (borç ikinci kez ödenmez).
       const debtOps: BatchOp[] = []
       const debtUndo: BatchOp[] = []
       const debtPatches = await debtPaymentPatches(res.debtPayments, 1)
@@ -557,7 +638,7 @@ export function StatementImport() {
       void archiveSources(statement, accountId, draftId, draftWs !== undefined ? draftWs : workspaceId)
     } catch (err) {
       console.error('[statement-import:commit]', err)
-      setError('Kayıt yazılamadı; hiçbir değişiklik yapılmadı. Tekrar deneyin.')
+      setError('Kayıt yazılamadı; hiçbir değişiklik yapılmadı. Tekrar dene.')
       setStep('preview')
     }
   }
@@ -601,15 +682,30 @@ export function StatementImport() {
   }
 
   // ── Görünüm ──────────────────────────────────────────────────────────────
+  // Çoklu yükleme sırası: kaçıncı belgedeyiz, sırada ne var
+  const nextDoc = queue[queueAt + 1] ?? null
+  const queueLabel = queue.length > 1 ? `${queueAt + 1}/${queue.length}` : ''
+  const nextButton = (cls: string) => nextDoc && (
+    <Button onClick={() => void nextInQueue()} className={cls}>
+      Sıradaki belge ({queueAt + 2}/{queue.length})
+    </Button>
+  )
+
   if (step === 'upload' || step === 'reading') {
     return (
       <div className="max-w-2xl mx-auto w-full flex flex-col gap-4">
         <input ref={fileRef} type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" multiple
           onChange={e => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; void readFiles(fs) }} />
         <p className="text-sm text-muted-foreground leading-relaxed">
-          Kredi kartı ekstresini ya da vadesiz hesap dökümünü (PDF, CSV ya da Excel) yükleyin. Her satır sistemdeki kayıtlarınızla karşılaştırılır; neyin yeni, neyin zaten
-          girilmiş olduğunu ve karar gereken satırları tek ekranda görürsünüz. Onaylamadan hiçbir şey kaydedilmez.
+          Kredi kartı ekstresini ya da vadesiz hesap dökümünü (PDF, CSV ya da Excel) yükle. Her satır sistemdeki kayıtlarınla karşılaştırılır; neyin yeni, neyin zaten
+          girilmiş olduğunu ve karar gereken satırları tek ekranda görürsün. Onaylamadan hiçbir şey kaydedilmez.
         </p>
+        {step === 'upload' && nextDoc && (
+          <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm flex items-center justify-between gap-3">
+            <span className="min-w-0 break-all">Sırada: <span className="font-medium">{nextDoc.file.name}</span></span>
+            {nextButton('rounded-xl shrink-0')}
+          </div>
+        )}
         <div
           role="button" tabIndex={0}
           onClick={() => step === 'upload' && fileRef.current?.click()}
@@ -621,20 +717,20 @@ export function StatementImport() {
             dragging ? 'border-primary bg-accent/40' : 'border-border hover:border-primary/50 hover:bg-accent/30'}`}
         >
           {step === 'reading'
-            ? <><IconLoader2 className="size-8 animate-spin text-muted-foreground" /><div className="text-sm font-medium">Ekstre okunuyor ve kayıtlarınızla karşılaştırılıyor…</div></>
+            ? <><IconLoader2 className="size-8 animate-spin text-muted-foreground" /><div className="text-sm font-medium">{readingNote || 'Ekstre okunuyor ve kayıtlarınla karşılaştırılıyor…'}</div></>
             : <>
                 <IconFileTypePdf className="size-9 text-muted-foreground" stroke={1.5} />
                 <div className="text-center">
-                  <div className="text-sm font-semibold">Ekstre PDF&apos;ini ya da ekran görüntüsünü seçin</div>
-                  <div className="text-xs text-muted-foreground mt-1">veya buraya sürükleyin</div>
+                  <div className="text-sm font-semibold">Ekstre PDF&apos;ini ya da ekran görüntüsünü seç</div>
+                  <div className="text-xs text-muted-foreground mt-1">veya buraya sürükle · birden çok belgeyi birlikte seçebilirsin</div>
                 </div>
               </>}
         </div>
         <div className="rounded-xl bg-muted/40 px-4 py-3 text-xs text-muted-foreground leading-relaxed">
           <span className="font-semibold text-foreground">Desteklenen:</span> Garanti BBVA, QNB, Burgan (ON), Yapı Kredi, Odeabank ve Kuveyt Türk kredi kartı ekstresi;
           Garanti BBVA, QNB ve Odeabank dönem içi işlemler (PDF); Kuveyt Türk &quot;Dönem İçi Harcamalar&quot; ve Burgan (ON) &quot;Kart Hareketleri → Dönem İçi&quot; ekran görüntüsü
-          (uzun listede aşağı kaydırarak aldığınız ekran görüntülerini birlikte seçin); Odeabank vadesiz hesap dökümü.
-          Tanınmayan PDF ve CSV/Excel dökümlerinde sütunları bir kez eşlersiniz; aynı bankanın sonraki ekstresinde eşleme hatırlanır.
+          (uzun listede aşağı kaydırarak aldığın ekran görüntülerini birlikte seç); Odeabank vadesiz hesap dökümü.
+          Tanınmayan PDF ve CSV/Excel dökümlerinde sütunları bir kez eşlersin; aynı bankanın sonraki ekstresinde eşleme hatırlanır.
           Dosya yalnız bu tarayıcıda okunur, hiçbir sunucuya gönderilmez. Diğer bankalar örnekleri geldikçe eklenecek.
         </div>
         {draftCount > 0 && step === 'upload' && (
@@ -685,7 +781,11 @@ export function StatementImport() {
           <div className="text-base font-semibold">{done.undone ? 'Yükleme geri alındı' : 'Ekstre işlendi'}</div>
           <div className="text-sm text-muted-foreground mt-1 tabular-nums">
             {done.undone
-              ? 'Bütün değişiklikler geri alındı.'
+              ? (archive?.state === 'saved'
+                  // Belge arşivi geri alınmaz: belge buluttadır ve aynı ekstrenin daha önce
+                  // arşivlenmiş belgesi olabilir; kendiliğinden silmek güvenli değil
+                  ? 'Kayıtlar, borçlar ve kartın ekstre tarihleri geri alındı. Ekstrenin aslı hesabın belge arşivinde kaldı; istemiyorsan hesabın Belgeler bölümünden silebilirsin.'
+                  : 'Bütün değişiklikler geri alındı.')
               : <>{done.created} kayıt eklendi{done.people ? `, ${done.people} yeni alıcı` : ''}{done.deleted ? `, ${done.deleted} kayıt silindi` : ''}{done.patched ? `, ${done.patched} kayıt güncellendi (onay / karşı taraf adı)` : ''}{done.calendar ? '; kartın ekstre tarihleri güncellendi' : ''}.</>}
           </div>
         </div>
@@ -708,6 +808,7 @@ export function StatementImport() {
         )}
         <div className="flex gap-2 flex-wrap justify-center">
           {!done.undone && <Button variant="secondary" onClick={handleUndo} loading={undoing} className="rounded-xl">Geri al</Button>}
+          {nextButton('rounded-xl')}
           <Button variant="outline" onClick={reset} className="rounded-xl">Başka ekstre yükle</Button>
           {!done.undone && done.draftId && (
             <Link href={`/ekstre-yukle/yuklenenler?ekstre=${done.draftId}`} className={buttonVariants({ variant: 'outline', className: 'rounded-xl' })}>Ekstrenin işlemleri</Link>
@@ -780,13 +881,13 @@ export function StatementImport() {
     const typeChanged = typeOf(prevIdx !== null ? row.options[prevIdx] : undefined) !== typeOf(opt)
     setEdits(e => {
       const cur = e[key]
-      if (!cur || (cur.recipientId === undefined && cur.newRecipient === undefined && !(typeChanged && cur.categoryId !== undefined) && !cur.linkFill && cur.amount === undefined)) return e
+      if (!cur || (cur.recipientId === undefined && cur.newRecipient === undefined && !(typeChanged && (cur.categoryId !== undefined || cur.categorySplits !== undefined)) && !cur.linkFill && cur.amount === undefined)) return e
       const rest = { ...cur }
       // Tutar seçeneğe göredir (taksit ↔ toplam): elle düzeltilen tutar karar değişince sıfırlanır
       delete rest.amount
       delete rest.recipientId
       delete rest.newRecipient
-      if (typeChanged) { delete rest.categoryId; delete rest.categoryAuto }
+      if (typeChanged) { delete rest.categoryId; delete rest.categoryAuto; delete rest.categorySplits }
       // "İade, alıma bağla"dan çıkınca seçilen alımın doldurdukları da geri alınır
       if (cur.linkFill) {
         for (const k of ['refundOfId', 'description', 'categoryId', 'familyMemberId', 'tags', 'linkFill'] as const) delete rest[k]
@@ -817,7 +918,7 @@ export function StatementImport() {
 
   function bulkCategory(categoryId: string, scope: 'expense' | 'income') {
     const t = categoryTargets(selectedRows, decisions, scope)
-    for (const row of t.apply) editRow(row, { categoryId, categoryAuto: false })
+    for (const row of t.apply) editRow(row, { categoryId, categoryAuto: false, categorySplits: null })
     bulkReport(t.apply.length, t.skip.length, scope === 'income' ? 'gelir olarak girmiyor' : 'gider olarak girmiyor')
   }
 
@@ -856,6 +957,7 @@ export function StatementImport() {
           <div className="text-sm text-muted-foreground mt-0.5 tabular-nums">
             {plan ? formatDate(plan.periodStart, 'd MMM') : statement.account ? formatDate(statement.account.periodStart, 'd MMM') : '…'} – {formatDate(statement.statementDate, 'd MMM yyyy')}
             {statement.dueDate && <> · son ödeme {formatDate(statement.dueDate, 'd MMM')}</>} · <span className="break-all">{fileName}</span>
+            {queueLabel && <> · <span className="font-medium text-foreground">belge {queueLabel}</span></>}
           </div>
           </div>
         </div>
@@ -863,7 +965,7 @@ export function StatementImport() {
         {table && mapping && step === 'preview' && (
           <Button variant="outline" size="sm" onClick={() => { setError(''); setStep('mapping') }} className="rounded-lg">Eşlemeyi düzenle</Button>
         )}
-        <Button variant="outline" size="sm" onClick={reset} className="rounded-lg" title="Kararların kaybolmaz; ekstre Yarım Kalanlar'da saklanır">Kapat</Button>
+        <Button variant="outline" size="sm" onClick={() => (nextDoc ? clearState() : reset())} className="rounded-lg" title="Kararların kaybolmaz; ekstre Yarım Kalanlar'da saklanır">Kapat</Button>
         </div>
       </div>
 
@@ -879,7 +981,7 @@ export function StatementImport() {
             if (!repairing) { setChoices({}); setEdits({}); setBaseline(null) }
           }}
           options={candidates.map(a => ({ value: a.id, label: a.name }))}
-          placeholder={statement.type === 'checking' ? 'Hesap seçin' : 'Kart seçin'}
+          placeholder={statement.type === 'checking' ? 'Hesap seç' : 'Kart seç'}
           className="w-56 bg-background"
         />
         {suggested && suggested.id === accountId && (
@@ -950,7 +1052,7 @@ export function StatementImport() {
       {!authoritative && (
         <label className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs">
           <input type="checkbox" checked={offlineOk} onChange={e => setOfflineOk(e.target.checked)} className="mt-0.5 accent-amber-600" />
-          <span>Buluttaki en güncel kayıtlar alınamadı (çevrimdışı olabilirsiniz). Başka bir cihazdan girilen kayıtlar mükerrer kontrolünde görünmeyebilir. Yine de devam etmek için işaretleyin.</span>
+          <span>Buluttaki en güncel kayıtlar alınamadı (çevrimdışı olabilirsin). Başka bir cihazdan girilen kayıtlar mükerrer kontrolünde görünmeyebilir. Yine de devam etmek için işaretle.</span>
         </label>
       )}
       {notice && <div className="text-xs font-medium px-4 py-2.5 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400">{notice}</div>}
@@ -958,7 +1060,7 @@ export function StatementImport() {
 
       {!plan && step === 'preview' && (
         <div className="rounded-xl border border-dashed border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
-          İşlemleri görmek için yukarıdan ekstrenin <span className="font-medium text-foreground">hesabını seçin</span>.
+          İşlemleri görmek için yukarıdan ekstrenin <span className="font-medium text-foreground">hesabını seç</span>.
         </div>
       )}
 
@@ -1024,7 +1126,7 @@ export function StatementImport() {
           >
             {baseline
               ? changedCount ? `Değişiklikleri kaydet · ${changedCount} satır` : 'Değişiklik yok'
-              : pending > 0 ? 'Önce kararları verin' : `Onayla ve gir · ${preview?.createdTxIds.length ?? 0} kayıt`}
+              : pending > 0 ? 'Önce kararları ver' : `Onayla ve gir · ${preview?.createdTxIds.length ?? 0} kayıt`}
           </Button>
           {todo.length > 0 && (
             <div className="relative flex items-center gap-2.5">
@@ -1046,7 +1148,7 @@ export function StatementImport() {
                 <Button size="sm" variant="outline" className="rounded-lg" onClick={jumpNext}>Sıradaki →</Button>
               )}
               {showTodo && remaining.length > 0 && (
-                <div className="absolute bottom-full left-0 mb-2 w-[min(22rem,calc(100vw-2rem))] max-h-72 overflow-y-auto rounded-xl border border-border bg-popover shadow-lg p-1.5">
+                <div ref={todoRef} className="absolute bottom-full left-0 mb-2 w-[min(22rem,calc(100vw-2rem))] max-h-72 overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-popover shadow-lg p-1.5">
                   <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">Kalanlar</div>
                   {remaining.map(t => (
                     <button
@@ -1070,7 +1172,7 @@ export function StatementImport() {
             </div>
           )}
           {pending === 0 && !problems.length && needsOfflineAck && (
-            <span className="text-xs font-semibold text-amber-600">Çevrimdışı uyarısını onaylayın</span>
+            <span className="text-xs font-semibold text-amber-600">Çevrimdışı uyarısını onayla</span>
           )}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground flex-1 tabular-nums">
             <span><b className="text-foreground">{preview?.createdTxIds.length ?? 0}</b> kayıt girilecek</span>

@@ -57,9 +57,24 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("\(lock.biometryName) kilidi", isOn: $lock.isEnabled)
+                    // Kilidi kapatmak ve süreyi uzatmak korumayı zayıflatır: önce kimlik sorulur
+                    Toggle("\(lock.biometryName) kilidi", isOn: Binding(
+                        get: { self.lock.isEnabled },
+                        set: { on in
+                            if on { self.lock.isEnabled = true; return }
+                            Task {
+                                if await self.lock.confirmWeakening("Kilidi kapatmak için") { self.lock.isEnabled = false }
+                            }
+                        }))
                     if lock.isEnabled {
-                        Picker("Kilitle", selection: $lock.graceSeconds) {
+                        Picker("Kilitle", selection: Binding(
+                            get: { self.lock.graceSeconds },
+                            set: { secs in
+                                if secs <= self.lock.graceSeconds { self.lock.graceSeconds = secs; return }
+                                Task {
+                                    if await self.lock.confirmWeakening("Kilitlenme süresini uzatmak için") { self.lock.graceSeconds = secs }
+                                }
+                            })) {
                             ForEach(AppLock.graceOptions, id: \.seconds) { Text($0.label).tag($0.seconds) }
                         }
                     }
@@ -88,7 +103,7 @@ struct SettingsView: View {
                     Text("Bildirimler")
                 } footer: {
                     Text(remindersDenied
-                         ? "Bildirim izni verilmedi. iPhone Ayarlar → Orbit → Bildirimler'den açabilirsiniz."
+                         ? "Bildirim izni verilmedi. iPhone Ayarlar → Orbit → Bildirimler'den açabilirsin."
                          : "Kart son ödeme günü (bir gün önce ve günü), tekrarlayan ve planlı işlemler için sabah 9'da hatırlatır; vadeli mevduatın vade gününde de hatırlatır; bütçe uyarı eşiğini geçince ya da aşılınca haber verir. \"Tutarları gizle\" açıksa tutar yazılmaz.")
                 }
 
@@ -171,9 +186,9 @@ struct SettingsView: View {
                 }
             } message: {
                 if model.pendingWrites > 0 {
-                    Text("\(model.pendingWrites) değişiklik henüz buluta gönderilmedi ve çıkışta kaybolur. Önce internete bağlanıp \"Şimdi güncelle\"ye dokunun.")
+                    Text("\(model.pendingWrites) değişiklik henüz buluta gönderilmedi ve çıkışta kaybolur. Önce internete bağlanıp \"Şimdi güncelle\"ye dokun.")
                 } else {
-                    Text("Bu cihazdaki önbellek silinir. Verileriniz bulutta kalır.")
+                    Text("Bu cihazdaki önbellek silinir. Verilerin bulutta kalır.")
                 }
             }
         }

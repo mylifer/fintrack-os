@@ -251,6 +251,17 @@ describe('txCategorySlices', () => {
     expect(txCategorySlices(t).every(s => s.amountTry === undefined)).toBe(true)
   })
 
+  it('snapshot null ise (Dexie/Supabase/iOS) dilimler 0 ₺ değil, damgasız kalır', () => {
+    const t = tx({
+      amount: 100, currency: 'USD',
+      amountTry: null as unknown as number,
+      categorySplits: [{ categoryId: 'a', amount: 60 }, { categoryId: 'b', amount: 40 }],
+    })
+    const slices = txCategorySlices(t)
+    expect(slices.map(s => s.amountTry)).toEqual([undefined, undefined])
+    expect(slices.map(s => s.amount)).toEqual([60, 40])
+  })
+
   it('dilimler yeniden açılmasın diye categorySplits taşımaz', () => {
     const t = tx({ categorySplits: equalSplit(1000, ['a', 'b']) })
     expect(txCategorySlices(t).every(s => s.categorySplits === undefined)).toBe(true)

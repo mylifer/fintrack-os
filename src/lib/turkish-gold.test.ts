@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { PriceData } from '@/types'
-import { applyTurkishGold, fetchTurkishGoldClient, parseTurkishGold } from './turkish-gold'
+import { applyTurkishGold, fetchTurkishGoldClient, fetchTurkishGoldQuote, parseTurkishGold, pickTurkishGold } from './turkish-gold'
 
 const truncgil = {
   GRA:         { Buying: 6739.97, Change: 0.33 },
@@ -80,5 +80,27 @@ describe('fetchTurkishGoldClient', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('network') }))
     expect((await fetchTurkishGoldClient(23 * 3600_000))?.gram?.current).toBe(6739.97)
     expect(await fetchTurkishGoldClient(25 * 3600_000)).toBeNull()
+  })
+
+  it('önbellekten gelen kotasyon yaşıyla döner (#6)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(truncgil), { status: 200 })))
+    expect(await fetchTurkishGoldQuote(0)).toMatchObject({ fresh: true, at: 0 })
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('network') }))
+    expect(await fetchTurkishGoldQuote(23 * 3600_000)).toMatchObject({ fresh: false, at: 0 })
+  })
+})
+
+describe('pickTurkishGold (#6): eski önbellek taze sunucu fiyatını ezmez', () => {
+  const gold = parseTurkishGold(truncgil)!
+  it('sunucu Kapalıçarşı getirdiyse eski önbellek uygulanmaz', () => {
+    expect(pickTurkishGold({ gold, at: 5, fresh: false }, 'kapalicarsi')).toEqual({ gold: null, staleAt: null })
+  })
+  it('sunucu spota düştüyse eski önbellek yaşıyla uygulanır', () => {
+    expect(pickTurkishGold({ gold, at: 5, fresh: false }, 'spot')).toEqual({ gold, staleAt: 5 })
+    expect(pickTurkishGold({ gold, at: 5, fresh: false }, null)).toEqual({ gold, staleAt: 5 })
+  })
+  it('taze kotasyon her zaman uygulanır', () => {
+    expect(pickTurkishGold({ gold, at: 5, fresh: true }, 'kapalicarsi')).toEqual({ gold, staleAt: null })
+    expect(pickTurkishGold(null, 'spot')).toEqual({ gold: null, staleAt: null })
   })
 })

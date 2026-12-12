@@ -12,7 +12,7 @@ import { MfaCodeForm } from '@/components/auth/MfaCodeForm'
 
 // /auth/callback bir e-posta bağlantısını çözemezse buraya ?error= ile döner
 const CALLBACK_ERRORS: Record<string, string> = {
-  link: 'Bağlantı geçersiz ya da süresi dolmuş. Bağlantıyı isteğin yapıldığı tarayıcıda açın veya yeniden isteyin.',
+  link: 'Bağlantı geçersiz ya da süresi dolmuş. Bağlantıyı isteğin yapıldığı tarayıcıda aç veya yeniden iste.',
 }
 
 export default function LoginPage() {
@@ -87,7 +87,7 @@ function LoginForm() {
         <div className="w-full max-w-sm">
           <div className="mb-8">
             <h1 className="text-2xl font-semibold text-foreground">İki Adımlı Doğrulama</h1>
-            <p className="text-sm text-muted-foreground mt-1">Girişi tamamlamak için doğrulama kodunu girin</p>
+            <p className="text-sm text-muted-foreground mt-1">Girişi tamamlamak için doğrulama kodunu gir</p>
           </div>
           <MfaCodeForm onVerified={handleMfaVerified} onCancel={handleMfaCancel} submitLabel="Giriş Yap" />
         </div>
@@ -100,7 +100,7 @@ function LoginForm() {
       <div className="w-full max-w-sm">
         <div className="mb-8">
           <h1 className="text-2xl font-semibold text-foreground">Giriş Yap</h1>
-          <p className="text-sm text-muted-foreground mt-1">FinTrack OS hesabınıza girin</p>
+          <p className="text-sm text-muted-foreground mt-1">FinTrack OS hesabına gir</p>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -138,7 +138,7 @@ function LoginForm() {
         </form>
 
         <p className="text-sm text-muted-foreground text-center mt-6">
-          Hesabınız yok mu?{' '}
+          Hesabın yok mu?{' '}
           <Link href="/register" className="text-foreground font-medium hover:underline">
             Kayıt Ol
           </Link>

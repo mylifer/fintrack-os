@@ -232,8 +232,8 @@ public struct BudgetDraft: Equatable, Sendable {
     public var amount: Double { Fmt.parseAmount(amountText) }
 
     public func validationError() -> String? {
-        if categoryIds.isEmpty { return "En az bir kategori seçin." }
-        if amount <= 0 { return "Tutar girin." }
+        if categoryIds.isEmpty { return "En az bir kategori seç." }
+        if amount <= 0 { return "Tutar gir." }
         return nil
     }
 

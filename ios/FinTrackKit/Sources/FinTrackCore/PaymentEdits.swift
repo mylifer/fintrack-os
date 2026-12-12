@@ -186,11 +186,27 @@ public enum PaymentEdits {
                                         plans: [PaymentPlan], transactions: [Transaction], accounts: [Account], fx: FX,
                                         workspaceId: String?, now: String, today: String = DateUtil.today()) -> Writes {
         var w = Writes()
-        w.occurrences = freezeBefore(target, PaymentSchedule.monthOf(today),
+        // Kartın son ödeme günü değişiyorsa kapanmış ekstrelerin kesim / son ödeme
+        // tarihleri önce ayın kaydına yazılır (web freezeCardHistory, ödeme denetimi #4).
+        var frozen: [PaymentOccurrence] = []
+        var current = occurrences
+        if target.kind == .card, values.dayOfMonth != target.dayOfMonth,
+           let acc = accounts.first(where: { $0.id == target.id }) ?? target.account {
+            let gapCleared = syncCardDueDay(target, values.dayOfMonth, accounts: accounts, now: now) != nil
+            frozen = freezeCardHistory(acc, statementDay: acc.statementDay,
+                                       dueGapDays: gapCleared ? nil : acc.dueGapDays,
+                                       holidayRule: acc.holidayRule, planDay: values.dayOfMonth,
+                                       plans: plans, occurrences: occurrences, workspaceId: workspaceId,
+                                       now: now, today: today)
+            for o in frozen {
+                if let i = current.firstIndex(where: { $0.id == o.id }) { current[i] = o } else { current.append(o) }
+            }
+        }
+        w.occurrences = frozen + freezeBefore(target, PaymentSchedule.monthOf(today),
                                      Changes(amount: values.amount != target.defaultAmount,
                                              day: values.dayOfMonth != target.dayOfMonth,
                                              from: values.fromAccountId != target.defaultFromAccountId),
-                                     occurrences: occurrences, transactions: transactions, accounts: accounts, fx: fx,
+                                     occurrences: current, transactions: transactions, accounts: accounts, fx: fx,
                                      workspaceId: workspaceId, now: now, today: today)
         let notes = values.notes?.trimmingCharacters(in: .whitespacesAndNewlines)
         w.plan = plan(target, [
@@ -226,6 +242,50 @@ public enum PaymentEdits {
         raw["dueGapDays"] = .null
         raw["updatedAt"] = .string(now)
         return Account(raw: raw)
+    }
+
+    /// Zaman damgasının YEREL günü (createdAt UTC tutulur: yerel 1 Aralık 01:30,
+    /// UTC'de 30 Kasım'dır). Yalnız gün olan değer olduğu gibi alınır (web localDay).
+    static func localDay(_ stamp: String) -> String {
+        if stamp.count == 10 { return stamp }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: stamp) { return DateUtil.day(d) }
+        f.formatOptions = [.withInternetDateTime]
+        if let d = f.date(from: stamp) { return DateUtil.day(d) }
+        return String(stamp.prefix(10))
+    }
+
+    /// Kartın kesim günü / farkı / tatil kuralı / son ödeme günü değişmeden ÖNCE
+    /// çağrılır (web freezeCardHistory, ödeme denetimi #4): kapanmış ekstrelerin
+    /// (kesimi bugünden önce) tarihleri ayın kaydına yazılır ki geçmiş ekstreler
+    /// yeni günle yeniden kurulmasın. Yalnız yeni kuralla değişecek tarihler
+    /// yazılır; son 12 aya bakılır; kart uygulamaya eklenmeden önceki dönemler
+    /// dondurulmaz. Yeni değerler: `statementDay`, `dueGapDays`, `holidayRule`
+    /// (hesap) ve `planDay` (planın son ödeme günü — değişmiyorsa bugünkü değer).
+    public static func freezeCardHistory(_ account: Account, statementDay: Int?, dueGapDays: Int?,
+                                         holidayRule: String?, planDay: Int?,
+                                         plans: [PaymentPlan], occurrences: [PaymentOccurrence],
+                                         workspaceId: String?, now: String,
+                                         today: String = DateUtil.today()) -> [PaymentOccurrence] {
+        guard account.type == .credit_card else { return [] }
+        let plan = CardStatements.plan(for: account, in: plans)
+        let oldDays = BankRules.resolveCardDays(account: account, plan: plan).days
+        let newDays = BankRules.resolveCardDays(name: account.name, statementDay: statementDay, dueGapDays: dueGapDays,
+                                                holidayRule: holidayRule, planDayOfMonth: planDay).days
+        let overrides = CardStatements.overrides(for: account, in: occurrences)
+        let since: String? = account.createdAt.isEmpty ? nil : localDay(account.createdAt)
+        let frozen = CardCycles.freezeClosedCycles(
+            oldDays, newDays, overrides: overrides,
+            fromMonth: PaymentSchedule.shiftMonth(PaymentSchedule.monthOf(today), -12),
+            beforeClosing: today, sinceDate: since)
+        return frozen.map { f in
+            var patch: [String: JSONValue] = [:]
+            if let s = f.patch.statementDate { patch["statementDate"] = .string(s) }
+            if let d = f.patch.dueDate { patch["dueDate"] = .string(d) }
+            return patched(.card, account.id, f.month, patch, existing: occurrences,
+                           workspaceId: account.workspaceId ?? workspaceId, now: now)
+        }
     }
 
     /// Takibi aç / kapat (web setTracking)

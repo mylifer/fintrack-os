@@ -4,6 +4,7 @@ import { isReconciliation } from './reconciliation'
 import { toMinor, toMajor, sumBy, subMoney } from './money'
 import { baseAmount, fromBaseTry } from './fx'
 import { expandByCategory } from './categorySplits'
+import { accountTryRate } from './valuation'
 
 // A transaction is "posted" once its date has arrived AND it is not waiting for
 // user approval. approvalStatus null/undefined = legacy row: auto-posts on its
@@ -92,17 +93,16 @@ export function txTouchesAccount(
   return t.accountId === accountId || t.toAccountId === accountId
 }
 
+// Kuru HİÇ bilinmeyen (ne verilen fiyat setinde ne fx'te canlı/son bilinen)
+// döviz hesabı ham sayıyla TOPLANMAZ — eskiden 10.000 $ net varlığa 10.000 ₺
+// diye giriyordu. Dışarıda kalır; ekran bunu unvaluedCurrencies ile belirtir.
 export function calcNetWorth(accounts: Account[], prices?: PriceData | null): number {
   let minor = 0
   for (const a of accounts) {
     if (a.isArchived) continue
-    let balance = a.balance
-    if (prices && a.currency !== 'TRY') {
-      if (a.currency === 'USD') balance *= prices.usdTry
-      else if (a.currency === 'EUR') balance *= prices.eurTry
-      else if (a.currency === 'GBP') balance *= prices.gbpTry
-    }
-    minor += toMinor(balance)
+    const rate = accountTryRate(a.currency, prices)
+    if (rate === null) continue
+    minor += toMinor(a.currency === 'TRY' ? a.balance : a.balance * rate)
   }
   return toMajor(minor)
 }
@@ -113,12 +113,9 @@ export function calcTotalAssets(accounts: Account[], prices?: PriceData | null):
   let minor = 0
   for (const a of accounts) {
     if (a.isArchived) continue
-    let balance = a.balance
-    if (prices && a.currency !== 'TRY') {
-      if (a.currency === 'USD') balance *= prices.usdTry
-      else if (a.currency === 'EUR') balance *= prices.eurTry
-      else if (a.currency === 'GBP') balance *= prices.gbpTry
-    }
+    const rate = accountTryRate(a.currency, prices)   // calcNetWorth ile aynı kural
+    if (rate === null) continue
+    const balance = a.currency === 'TRY' ? a.balance : a.balance * rate
     if (balance > 0) minor += toMinor(balance)
   }
   return toMajor(minor)
@@ -170,7 +167,7 @@ export function calcAvailableCredit(account: Account, transactions: Transaction[
 }
 
 // categoryId can hold a plain UUID or a JSON-encoded string[] for multi-category budgets
-export function getBudgetCategoryIds(budget: Budget): string[] {
+export function getBudgetCategoryIds(budget: Pick<Budget, 'categoryId'>): string[] {
   const raw = budget.categoryId
   if (raw && raw.trimStart().startsWith('[')) {
     try {
@@ -228,6 +225,32 @@ export function expandCategoryIds(ids: string[], categories: Category[]): Set<st
     if (children) stack.push(...children)
   }
   return result
+}
+
+/** İç içe bütçelerden yalnız EN ÜSTTEKİLER. Üst kategori bütçesi alt
+ *  kategorilerin harcamasını zaten kapsar (calcBudgetSpent → expandCategoryIds);
+ *  "Yemek" ve "Restoran" bütçelerini özet toplamında yan yana toplamak
+ *  Restoran'daki 1.000 ₺'yi 2.000 ₺ harcanmış gösteriyordu. Bir bütçenin TÜM
+ *  kategorileri başka bir bütçenin (alt kategorileriyle) kapsamındaysa o bütçe
+ *  özete girmez; aynı kategoriye iki bütçe varsa biri kalır. Kısmi örtüşme
+ *  (çok kategorili bütçe) olduğu gibi bırakılır. */
+export function topLevelBudgets<T extends Pick<Budget, 'id' | 'categoryId'>>(
+  budgets: T[],
+  categories: Category[],
+): T[] {
+  const scopes = budgets.map(b => {
+    const own = getBudgetCategoryIds(b)
+    return { b, own, all: expandCategoryIds(own, categories) }
+  })
+  const within = (inner: typeof scopes[number], outer: typeof scopes[number]) =>
+    inner.own.length > 0 && inner.own.every(id => outer.all.has(id))
+  return scopes
+    .filter((x, i) => !scopes.some((y, j) => {
+      if (i === j || !within(x, y)) return false
+      // Karşılıklı kapsama (aynı kategori kümesi): listede önce gelen kalır
+      return !within(y, x) || j < i
+    }))
+    .map(x => x.b)
 }
 
 export function calcBudgetSpent(
@@ -395,6 +418,7 @@ export function summarizeTotalBudget(
   my: MonthYear,
   budgets: Budget[],
   asOf: string = today(),
+  categories: Category[] = [],
 ): TotalBudgetSummary {
   const e = enrichTotalBudget(total, ledger, my)
   const { from, to } = monthRange(my)
@@ -403,7 +427,12 @@ export function summarizeTotalBudget(
   const daysLeft = day > to ? 0
     : day < from ? daysInMonth
     : daysInMonth - Number(day.slice(8, 10)) + 1
-  const categoryBudgetsTotal = sumBy(budgets.filter(b => isMonthlyCategoryBudget(b) && !b.deleted_at), b => b.amount)
+  // İç içe bütçenin limiti üst bütçenin içindedir: iki kez toplanırsa "kategori
+  // bütçeleri toplam limiti aşıyor" uyarısı yanlış tetikleniyordu.
+  const categoryBudgetsTotal = sumBy(
+    topLevelBudgets(budgets.filter(b => isMonthlyCategoryBudget(b) && !b.deleted_at), categories),
+    b => b.amount,
+  )
   return {
     spent: e.spent,
     limit: e.limit,
@@ -425,12 +454,12 @@ export function summarizeTotalBudget(
 // "… Satış Zararı") gelir/gider sayılır — kullanıcının satıştan gerçek kazancı/
 // kaybı budur.
 //
-// DİKKAT: net-varlık HAM yürüyüşü (calcNetRaw / buildTrendData / NetWorthChart)
+// DİKKAT: net-varlık HAM yürüyüşü (calcNetWorthDelta / buildTrendData / NetWorthChart)
 // bu satırları YİNE toplamak ZORUNDA — hesap bakiyelerini gerçekten oynatırlar
 // (alış nakiti düşürür, satış nakiti artırır) ve portföy değeriyle çift-taraflı
 // olarak netleşip net değeri sabit tutarlar. Bu yüzden dışlama yalnızca akış
-// fonksiyonlarında (calcPeriodFlow/calcMonthlyFlow) yapılır, sumFlow'un kendisinde
-// değil — calcNetRaw da sumFlow'u paylaşır.
+// fonksiyonlarında (calcPeriodFlow/calcMonthlyFlow) yapılır; yürüyüşün kuralı
+// (netWorthDelta) satır tipine bakar, akış yüklemine değil.
 export function isInvestmentPrincipalTx(t: Pick<Transaction, 'icon' | 'description'>): boolean {
   // Satış satırı sonunda açıklayıcı parantez taşıyabilir: "… Satışı (maliyet; satış bedeli ₺…)"
   return !!t.icon && (t.description.endsWith('Alımı') || /Satışı( \([^()]*\))?$/.test(t.description))
@@ -453,6 +482,37 @@ export function isDebtPrincipalTx(t: Pick<Transaction, 'icon' | 'description'>):
     t.description.endsWith(DEBT_PRINCIPAL_IN_SUFFIX) ||
     t.description.endsWith(DEBT_PRINCIPAL_OUT_SUFFIX)
   )
+}
+
+/* Borç ANAPARASI satırının borcuyla eşleştirilmesi (debt-links.ts buradan
+   yeniden dışa aktarır; yükümlülük yürüyüşü de borcun doğum tarihi için
+   kullandığından burada durur — döngüsel içe aktarma olmasın diye).
+     1. ID bağı — `debtPrincipalId` borcun id'sini taşıyorsa yalnız o satır.
+     2. Alan eklenmeden ÖNCE yazılmış satırlar → icon + açıklama eşleşmesi;
+        yalnız TEK aday varsa döner (yanlış satırı seçmektense hiç seçmemek). */
+type PrincipalTxCandidate = Pick<Transaction, 'icon' | 'description' | 'debtPrincipalId'>
+
+/** Anapara satırının açıklaması — akış toplamlarından dışlanmayı sağlayan
+ *  son ek (isDebtPrincipalTx) buradan gelir, tek kaynak. */
+export function debtPrincipalDescription(debt: Pick<Debt, 'name' | 'direction'>): string {
+  const suffix = debt.direction === 'owe' ? DEBT_PRINCIPAL_IN_SUFFIX : DEBT_PRINCIPAL_OUT_SUFFIX
+  return `${debt.name} — ${suffix}`
+}
+
+export function findDebtPrincipalTx<T extends PrincipalTxCandidate>(
+  debt: Pick<Debt, 'id' | 'name' | 'direction'>,
+  transactions: readonly T[],
+): T | undefined {
+  const linked = transactions.find(t => t.debtPrincipalId === debt.id)
+  if (linked) return linked
+
+  const description = debtPrincipalDescription(debt)
+  const matches = transactions.filter(t =>
+    !t.debtPrincipalId &&          // başka bir borca bağlanmış satır aday değil
+    isDebtPrincipalTx(t) &&
+    t.description === description,
+  )
+  return matches.length === 1 ? matches[0] : undefined
 }
 
 // Çalışma alanları arası transferin bacağı — kaynak alandaki 'expense' ve hedef
@@ -534,7 +594,7 @@ export function isFlowTx(t: Transaction, asOf: string = today()): boolean {
 
 // Flow metrics (income/expense/net) exclude balance-reconciliation ("ghost")
 // entries everywhere — they correct raw balances only and must never inflate
-// any income/expense total or average. Net-worth math uses calcMonthlyNetRaw.
+// any income/expense total or average. Net-worth math uses calcNetWorthDelta.
 export function calcPeriodFlow(
   transactions: Transaction[],
   from: string,
@@ -560,11 +620,52 @@ export function calcMonthlyFlow(
   return sumFlow(inRange)
 }
 
-// Ham net (mutabakat DAHİL) — tarih kapsamı çağıran tarafından belirlenmiş bir
-// dilim için. Net varlık geri yürüyüşü gün gün yapılırken kullanılır; mutabakat
-// kayıtları ham bakiyeyi gerçekten oynattığı için burada sayılmak zorundadır.
-export function calcNetRaw(transactions: Transaction[]): number {
-  return sumFlow(transactions).net
+/* ── Net varlık yürüyüşü: bir satırın hesap bakiyelerine etkisi ──────────────
+   Net varlık grafikleri (ana sayfa, Raporlar trendi, İstatistikler, Tahmin
+   "Tüm Zamanlar" geçmişi) bugünkü bakiyeden GERİYE yürür ve her günün bu
+   deltasını geri alır. Kural hesap bakiyesinin kendisiyle aynıdır
+   (computeTransactionEffect): gelir +, gider −; transferde kaynak −, hedef +.
+   İki bacağı da kapsamda olan transfer netleşir (0).
+
+   Hedefi OLMAYAN transfer — borç ödemesi (debtId'li, toAccountId'siz) — paranın
+   kapsamdan ÇIKIŞIDIR: kaynak hesabın bakiyesi gerçekten düşer, karşılığı
+   yükümlülüğün azalmasıdır (buildDebtBurdenSeries ödemeyi geri ekler). Eskiden
+   yürüyüş transferleri toptan atlıyordu: ödeme gününde sahte bir sıçrama
+   oluşuyor, geçmiş noktalar ödenen taksitler kadar düşük çıkıyordu.
+
+   Mutabakat ve anapara satırları DAHİLDİR — ham bakiyeyi gerçekten oynatırlar.
+   Tutar TRY-normalize (baseAmount). `inScope` verilmezse tüm hesaplar kapsamdadır
+   (toplam görünüm); tek hesap / likit havuz gibi alt kümelerde çağıran verir. */
+export type AccountScope = (accountId: string) => boolean
+const ALL_ACCOUNTS: AccountScope = () => true
+
+/** Tek hareketin kapsamdaki hesapların TOPLAM bakiyesine işaretli etkisi; kapsamı
+ *  hiç oynatmıyorsa (dışarıda kalan hesap ya da kapsam içi transfer) null. */
+export function scopeDelta(
+  type: Transaction['type'],
+  amountTry: number,
+  accountId: string,
+  toAccountId: string | undefined,
+  inScope: AccountScope = ALL_ACCOUNTS,
+): number | null {
+  const fromIn = inScope(accountId)
+  if (type === 'income')  return fromIn ? amountTry : null
+  if (type === 'expense') return fromIn ? -amountTry : null
+  const toIn = !!toAccountId && inScope(toAccountId)
+  if (fromIn === toIn) return null
+  return fromIn ? -amountTry : amountTry
+}
+
+/** Bir defter satırının net varlığa (kapsamdaki bakiyelere) etkisi, TRY. */
+export function netWorthDelta(t: Transaction, inScope: AccountScope = ALL_ACCOUNTS): number {
+  return scopeDelta(t.type, baseAmount(t), t.accountId, t.toAccountId, inScope) ?? 0
+}
+
+/** Çağıranın zaten kapsamladığı (tarih) dilimin net varlık deltası — kuruş-exact. */
+export function calcNetWorthDelta(transactions: Transaction[], inScope: AccountScope = ALL_ACCOUNTS): number {
+  let minor = 0
+  for (const t of transactions) minor += toMinor(netWorthDelta(t, inScope))
+  return toMajor(minor)
 }
 
 // Bir (çağıran tarafından zaten kapsamlanmış: tarih/hesap/etiket/kişi) dilimi
@@ -643,8 +744,9 @@ export function enrichDebt(debt: Debt): DebtWithRemaining {
 
    GEÇMİŞ DEĞERLER: bugünkü kalan KESİNDİR (totalAmount − paidAmount). Geçmiş bir
    tarihin yükümlülüğü bugünden GERİYE yürünerek bulunur: o tarihten SONRA yapılan
-   ödemeler geri eklenir (o gün borç daha yüksekti) ve borç kendi startDate'inden
-   önce hiç sayılmaz. Bu, net-varlık grafiklerinin nakdi bugünkü bakiyeden geriye
+   ödemeler geri eklenir (o gün borç daha yüksekti) ve borç DOĞMADAN önce hiç
+   sayılmaz (debtBirthDate: paranın hesaba girdiği gün — ilk taksit değil).
+   Bu, net-varlık grafiklerinin nakdi bugünkü bakiyeden geriye
    yürütmesiyle AYNI çıpa mantığıdır — böylece grafik ile başlık aynı değeri verir.
    Sapma kaynağı: işlem karşılığı olmayan elle "Ödenen" düzeltmeleri yalnızca
    GEÇMİŞ noktaları etkiler; bugünkü değer her koşulda kesindir. */
@@ -655,6 +757,20 @@ export function enrichDebt(debt: Debt): DebtWithRemaining {
  *  doğru şekilde büyütür). */
 function debtRemainingNow(d: Debt): number {
   return d.isSettled ? 0 : Math.max(0, subMoney(d.totalAmount, d.paidAmount))
+}
+
+/** Borcun DOĞDUĞU gün: `borrowDate` (paranın el değiştirdiği gün) ?? anapara
+ *  satırının tarihi (alan eklenmeden önceki borçlar) ?? `startDate`. startDate
+ *  "ilk taksit" tarihidir; kredide genelde paradan ~1 ay sonradır. Onu doğum
+ *  sayınca anapara hesaba girdiği halde yükümlülük bir ay sayılmıyor, grafiğin
+ *  bugünkü noktası başlıktan kredi kadar yüksek çıkıyordu. */
+export function debtBirthDate(
+  debt: Pick<Debt, 'id' | 'name' | 'direction' | 'borrowDate' | 'startDate'>,
+  transactions: readonly (PrincipalTxCandidate & Pick<Transaction, 'date'>)[],
+): string {
+  if (debt.borrowDate) return debt.borrowDate.slice(0, 10)
+  const principal = findDebtPrincipalTx(debt, transactions)
+  return (principal?.date ?? debt.startDate).slice(0, 10)
 }
 
 /** Bugünkü yükümlülük — kapanmamış 'owe' borçların kalan toplamı (TRY). */
@@ -693,14 +809,14 @@ export function buildDebtBurdenSeries(
   for (const d of owe) {
     const pays       = paysByDebt.get(d.id) ?? []
     const totalMinor = toMinor(d.totalAmount)
-    const start      = d.startDate.slice(0, 10)
+    const start      = debtBirthDate(d, transactions)
     let remMinor     = toMinor(debtRemainingNow(d))
     let p = 0
     for (let i = dates.length - 1; i >= 0; i--) {
       const day = dates[i]
       // O günden SONRA yapılmış ödemeleri geri ekle (borç o gün daha yüksekti)
       while (p < pays.length && pays[p].date > day) { remMinor += toMinor(pays[p].amount); p++ }
-      // Borç o tarihte henüz doğmamışsa hiç sayılmaz
+      // Borç o tarihte henüz doğmamışsa (para hesaba girmemişse) hiç sayılmaz
       if (start <= day) outMinor[i] += Math.min(totalMinor, Math.max(0, remMinor))
     }
   }

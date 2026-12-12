@@ -111,7 +111,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
     try {
       const bytes = await file.arrayBuffer()
       if (isLegacyXls(bytes)) {
-        throw new Error('Eski Excel (.xls) biçimi okunamıyor. Dosyayı Excel\'de açıp "Farklı Kaydet → Excel Çalışma Kitabı (.xlsx)" ya da CSV olarak kaydedin.')
+        throw new Error('Eski Excel (.xls) biçimi okunamıyor. Dosyayı Excel\'de açıp "Farklı Kaydet → Excel Çalışma Kitabı (.xlsx)" ya da CSV olarak kaydet.')
       }
       // xlsx bir ZIP'tir; değilse metin (CSV) — kodlama ve ayraç dosyadan tespit edilir
       const result = isZip(bytes)
@@ -148,7 +148,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
 
     const mapErr = mappingError(mapping)
     if (mapErr) { setError(mapErr); return }
-    if (!accountId) { setError('Lütfen bir hesap seçin.'); return }
+    if (!accountId) { setError('Bir hesap seç.'); return }
 
     const history = useTransactionStore.getState().transactions
     const result = validateImportRows(parsed.rows, mapping, categories, parsed.rowLines, {
@@ -221,7 +221,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
       setImportedIds(txs.map(t => t.id))
       setStep('done')
     } catch (err) {
-      setError('İçe aktarma başarısız oldu. Lütfen tekrar deneyin.')
+      setError('İçe aktarma başarısız oldu. Tekrar dene.')
       console.error(err)
     } finally {
       setImporting(false)
@@ -259,8 +259,8 @@ export function TransactionImportModal({ open, onClose }: Props) {
       {step === 'upload' && (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Bankanızdan indirdiğiniz hesap dökümünü ya da kredi kartı ekstresini yükleyin (CSV ya da Excel .xlsx).
-            Sonraki adımda sütunları eşleştirip satırları tek tek gözden geçireceksiniz.
+            Bankandan indirdiğin hesap dökümünü ya da kredi kartı ekstresini yükle (CSV ya da Excel .xlsx).
+            Sonraki adımda sütunları eşleştirip satırları tek tek gözden geçireceksin.
           </p>
 
           <div
@@ -279,8 +279,8 @@ export function TransactionImportModal({ open, onClose }: Props) {
               📂
             </div>
             <div className="text-center">
-              <div className="text-sm font-semibold">Dosya seçin</div>
-              <div className="text-xs text-muted-foreground mt-1">veya buraya sürükleyin · CSV, Excel (.xlsx)</div>
+              <div className="text-sm font-semibold">Dosya seç</div>
+              <div className="text-xs text-muted-foreground mt-1">veya buraya sürükle · CSV, Excel (.xlsx)</div>
             </div>
           </div>
 
@@ -322,7 +322,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
             <SelectField
               value={accountId}
               onChange={e => chooseAccount(e.target.value)}
-              placeholder="Hesap seçin…"
+              placeholder="Hesap seç…"
               options={activeAccounts.map(a => ({ value: a.id, label: a.name }))}
               className="h-10 bg-background"
             />
@@ -345,7 +345,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
                     value={mapping[field] ?? ''}
                     onChange={e => setMapping(m => ({ ...m, [field]: e.target.value || undefined }))}
                     options={[
-                      { value: '', label: isRequired ? 'Sütun seçin…' : 'Yok (atla)' },
+                      { value: '', label: isRequired ? 'Sütun seç…' : 'Yok (atla)' },
                       ...parsed.headers.map(h => ({ value: h, label: h })),
                     ]}
                     className="flex-1 bg-background text-xs"
@@ -354,7 +354,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
               )
             })}
             <div className="text-xs text-muted-foreground">
-              Tutar için ya &quot;Tutar&quot; sütununu ya da &quot;Borç/Alacak&quot; sütunlarını seçin.
+              Tutar için ya &quot;Tutar&quot; sütununu ya da &quot;Borç/Alacak&quot; sütunlarını seç.
               Borç/Alacak seçiliyse Tutar yok sayılır.
             </div>
           </div>
@@ -424,12 +424,12 @@ export function TransactionImportModal({ open, onClose }: Props) {
 
           {account?.type === 'credit_card' && (
             <div className="text-xs text-muted-foreground rounded-xl bg-muted/40 px-3 py-2">
-              Karta yapılan ödemeleri banka hesabından transfer olarak zaten giriyorsanız o satırların işaretini kaldırın.
+              Karta yapılan ödemeleri banka hesabından transfer olarak zaten giriyorsan o satırların işaretini kaldır.
             </div>
           )}
 
           {showErrors && rowErrors.length > 0 && (
-            <div className="flex flex-col gap-1 max-h-32 overflow-y-auto rounded-xl border border-destructive/20 bg-destructive/5 p-3">
+            <div className="flex flex-col gap-1 max-h-32 overflow-y-auto overflow-x-hidden rounded-xl border border-destructive/20 bg-destructive/5 p-3">
               {rowErrors.map(e => (
                 <div key={e.row} className="text-xs text-muted-foreground leading-relaxed">
                   <span className="font-semibold text-foreground">Satır {e.row}:</span> {e.message}
@@ -440,7 +440,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
 
           {valid.length === 0 ? (
             <div className="text-sm text-center text-muted-foreground py-4">
-              İçe aktarılacak geçerli satır yok. Eşleştirmeyi düzeltin.
+              İçe aktarılacak geçerli satır yok. Eşleştirmeyi düzelt.
             </div>
           ) : (
             <div className="max-h-80 overflow-auto rounded-xl border border-border">

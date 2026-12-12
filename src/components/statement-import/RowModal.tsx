@@ -7,6 +7,10 @@ import { Input } from '@/components/ui/Input'
 import { DateStepperInput } from '@/components/ui/DateStepperInput'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { CategoryCascadeSelect } from '@/components/categories/CategoryCascadeSelect'
+import { CategoryIcon } from '@/components/categories/CategoryIcon'
+import { CategorySplitField } from '@/components/transactions/CategorySplitField'
+import { distributeSplits, equalSplit, primarySplitCategoryId, rescaleSplits, unpinSplits, type DraftSplit } from '@/lib/utils/categorySplits'
+import { toMajor, toMinor } from '@/lib/utils/money'
 import { PersonSelect } from '@/components/people/PersonSelect'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { TagInput } from '@/components/transactions/TagInput'
@@ -208,6 +212,26 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
   const refund = heroType === 'expense' && (draft ? draft.amount < 0 : !outflow)
   const sign = heroType === 'transfer' ? '' : heroType === 'income' || refund ? '+' : '−'
 
+  // ── Çoklu kategori: İşlem Ekle'deki "Böl" ile aynı. Paylar büyüklüktür; taksitli
+  // alımda satın almanın toplamı üzerinden (kayıtta taksitlere dağıtılır).
+  const splitTotal = draft?.installments
+    ? toMajor(draft.installments.amounts.reduce((a, x) => a + toMinor(x), 0))
+    : absAmount
+  const storedSplits = edit?.categorySplits !== undefined ? edit.categorySplits : draft?.categorySplits
+  const splits: DraftSplit[] | null = storedSplits && storedSplits.length > 1
+    ? (Math.round(storedSplits.reduce((a, x) => a + x.amount, 0) * 100) === Math.round(splitTotal * 100)
+        ? storedSplits
+        : rescaleSplits(storedSplits, splitTotal))
+    : null
+  const setSplits = (next: DraftSplit[] | null) => {
+    if (!next || next.length < 2) {
+      onEdit({ categorySplits: null, categoryId: next?.[0]?.categoryId || primarySplitCategoryId(splits ?? undefined) || categoryId, categoryAuto: false })
+      return
+    }
+    onEdit({ categorySplits: next, categoryAuto: false })
+  }
+  const canSplit = editable && splitTotal > 0
+
   const lockedAccount = account ? [{ value: account.id, label: account.name, icon: <AccountAvatar account={account} size="xs" /> }] : []
 
   return (
@@ -264,13 +288,13 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
             </div>
             <span className="absolute bottom-1.5 text-xs text-muted-foreground">
               {Math.round(absAmount * 100) === Math.round(bankAbs * 100)
-                ? (amountEditable ? 'Bankanın tutarı · düzeltmek için tıklayın' : 'Tutar bankanın satırından gelir')
+                ? (amountEditable ? 'Bankanın tutarı · düzeltmek için tıkla' : 'Tutar bankanın satırından gelir')
                 : <>Bankada {fmt(bankAbs)} ₺{edit?.amount !== undefined && <> · <button type="button" className="text-primary hover:underline" onClick={() => onEdit({ amount: undefined })}>geri al</button></>}</>}
             </span>
           </div>
         )}
 
-        <div className="max-h-[min(62vh,620px)] overflow-y-auto px-6 py-5 flex flex-col gap-4">
+        <div className="max-h-[min(62vh,620px)] overflow-y-auto overflow-x-hidden px-6 py-5 flex flex-col gap-4">
           {!draft && row.status !== 'exists' && (
             <div className="rounded-xl border border-dashed px-3.5 py-3 text-sm text-muted-foreground">
               {selOpt ? 'Bu karar kayıt girmiyor.' : 'Bu satırın nasıl girileceğini seç:'} Yukarıdan bir tür seçebilir ya da aşağıdaki Ek bilgi bölümünden kararı değiştirebilirsin.
@@ -280,7 +304,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
           {draft && (
             <>
               {/* Açıklama */}
-              <Field label="Açıklama" error={!description.trim() ? 'Açıklama girin' : undefined}>
+              <Field label="Açıklama" error={!description.trim() ? 'Açıklama gir' : undefined}>
                 <DescriptionAutocomplete
                   autoFocus={false}
                   value={description}
@@ -297,7 +321,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
               <div className="grid grid-cols-2 gap-3">
                 {draft.type === 'transfer' && !outflow ? (
                   <>
-                    <Field label="Hesap"><TransferSourceSelect draft={draft} edit={edit} accountId={accountId} onEdit={onEdit} onOpenChange={onSelectOpen} /></Field>
+                    <TransferSourceSelect draft={draft} edit={edit} accountId={accountId} onEdit={onEdit} onOpenChange={onSelectOpen} />
                     <Field label="Hedef Hesap"><AppSelect value={accountId} onChange={() => {}} options={lockedAccount} disabled /></Field>
                   </>
                 ) : (
@@ -307,17 +331,57 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
                       <TransferTargetFields draft={draft} edit={edit} accountId={accountId} outgoing onEdit={onEdit}
                         onUseManual={useManualTransfer} onOpenChange={onSelectOpen} />
                     ) : (
-                      <Field label="Kategori" error={editable && !categoryId ? 'Kategori seçin' : undefined}>
-                        {editable
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className={cn('text-sm font-medium', editable && !categoryId && !splits && 'text-destructive')}>Kategori</span>
+                          {canSplit && (splits
+                            ? <button type="button" onClick={() => setSplits(null)} className="text-xs font-medium text-primary hover:underline">Bölmeyi kaldır</button>
+                            : <button type="button" onClick={() => setSplits(equalSplit(splitTotal, [categoryId, '']))} className="text-xs font-medium text-primary hover:underline">Böl</button>)}
+                        </div>
+                        {splits ? (
+                          <div className="flex h-8 w-full items-center gap-1.5 rounded-md border border-input py-2 pr-2 pl-2.5 text-sm select-none">
+                            <span className="flex items-center">
+                              {splits.slice(0, 3).map((x, i) => {
+                                const c = categories.find(k => k.id === x.categoryId)
+                                return (
+                                  <span key={`${x.categoryId}-${i}`} className={cn('flex items-center', i > 0 && '-ml-1.5')}>
+                                    {c ? <CategoryIcon icon={c.icon} color={c.color} size={13} /> : <span className="size-3.5 rounded-full bg-muted" />}
+                                  </span>
+                                )
+                              })}
+                            </span>
+                            <span className="truncate text-muted-foreground">{splits.length} kategori</span>
+                          </div>
+                        ) : editable
                           ? <CategoryCascadeSelect categories={draft.type === 'income' ? incomeCats : expenseCats} value={categoryId}
                               onChange={id => onEdit({ categoryId: id, categoryAuto: false })} error={!categoryId} onCreate={createCategory} />
                           : <AppSelect value={categoryId} onChange={() => {}} disabled
                               options={categories.filter(c => c.id === categoryId).map(c => ({ value: c.id, label: c.name }))} placeholder="—" />}
-                      </Field>
+                        {editable && !categoryId && !splits && <span className="text-xs text-destructive">Kategori seç</span>}
+                      </div>
                     )}
                   </>
                 )}
               </div>
+
+              {/* Kategori payları — tam genişlik, ızgaranın altında (İşlem Ekle ile aynı) */}
+              {splits && canSplit && (
+                <CategorySplitField
+                  splits={splits}
+                  onChange={setSplits}
+                  total={splitTotal}
+                  currency="TRY"
+                  categories={draft.type === 'income' ? incomeCats : expenseCats}
+                  onCreateCategory={createCategory}
+                  onAdd={() => setSplits(distributeSplits([...splits, { categoryId: '', amount: 0 }], splitTotal))}
+                  onRemove={i => setSplits(distributeSplits(splits.filter((_, j) => j !== i), splitTotal))}
+                  onReset={() => setSplits(unpinSplits(splits, splitTotal))}
+                  error={splits.some(x => !x.categoryId) ? 'Her pay için kategori seç' : undefined}
+                />
+              )}
+              {draft.installments && splits && (
+                <span className="-mt-2 text-xs text-muted-foreground">Paylar alımın toplamı üzerinden; kayıtta her taksite aynı oranla dağıtılır.</span>
+              )}
 
               {/* Tarih */}
               <Field label="Tarih">
@@ -371,7 +435,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
                     ? <PersonField role="family_member" value={familyMemberId} onChange={id => onEdit({ familyMemberId: id ?? null })} />
                     : <Field label="Aile Üyesi" optional><AppSelect value="" onChange={() => {}} disabled options={[]} placeholder="—" /></Field>}
                   <Field label="Alıcı" optional={!draft.needsRecipient}
-                    error={draft.needsRecipient && newRecipientName === undefined && !recipientId ? 'Alıcı seçin' : undefined}>
+                    error={draft.needsRecipient && newRecipientName === undefined && !recipientId ? 'Alıcı seç' : undefined}>
                     {/* Aramada yoksa "… ekle": yeni alıcı onayda oluşturulur */}
                     <PersonSelect
                       people={newRecipientName !== undefined ? [...recipients, pendingPerson(newRecipientName)] : recipients}
@@ -383,7 +447,7 @@ export function RowModal({ row, statement, accountId, choice, edit, onChoose, on
                       }}
                       onCreate={editable ? async name => { setNewRecipient(name); return PENDING_ID } : undefined}
                       createAlongsideResults
-                      placeholder="Alıcı seçin"
+                      placeholder="Alıcı seç"
                     />
                     {newRecipientName !== undefined && editable && (
                       <input

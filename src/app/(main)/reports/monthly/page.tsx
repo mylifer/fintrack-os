@@ -7,9 +7,10 @@ import { Header } from '@/components/layout/Header'
 import { PrintButton } from '@/components/layout/PrintSupport'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { ProgressBar } from '@/components/ui/ProgressBar'
-import { useTransactionStore, useCategoryStore, useBudgetStore, useSettingsStore, useAccountStore, useUIStore } from '@/store'
+import { useTransactionStore, useCategoryStore, useBudgetStore, useSettingsStore, useAccountStore } from '@/store'
 import { Modal } from '@/components/ui/Modal'
 import { AccountAvatar } from '@/components/accounts/AccountAvatar'
+import { TransactionList } from '@/components/transactions/TransactionList'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate, formatMonthYear, prevMonth, nextMonth, currentMonthYear, today } from '@/lib/utils/date'
 import { enrichBudget, resolveBudgetCategories, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
@@ -106,7 +107,6 @@ export default function MonthlySummaryPage() {
   const catById = useMemo(() => new Map(categories.map(c => [c.id, c])), [categories])
   const accById = useMemo(() => new Map(accounts.map(a => [a.id, a])), [accounts])
   const accTotal = summary.accounts.reduce((s, a) => s + a.amount, 0)
-  const openModal = useUIStore(s => s.openModal)
 
   // Kategori detayı: satıra tıklayınca o ayın o kategorideki harcamaları.
   const [openCat, setOpenCat] = useState<CategoryRow | null>(null)
@@ -289,32 +289,14 @@ export default function MonthlySummaryPage() {
         )}
 
         {summary.largestExpenses.length > 0 && (
-          <Section title="En büyük giderler" aside={<span className="text-xs text-muted-foreground hidden sm:inline">Hesap · tutar</span>}>
-            <ul className="flex flex-col">
-              {summary.largestExpenses.map(t => {
-                const cat = t.categoryId ? catById.get(t.categoryId) : undefined
-                const acc = accById.get(t.accountId)
-                return (
-                  <li key={t.id} className="flex items-center gap-3 py-2 border-t border-border/50 first:border-t-0 text-sm">
-                    <CatMark icon={cat?.icon} color={cat?.color} />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate">{t.description || cat?.name || 'Gider'}</div>
-                      <div className="text-xs text-muted-foreground truncate">
-                        {formatDate(t.date.slice(0, 10), 'd MMMM')}{cat ? ` · ${cat.name}` : ''}
-                        {/* Telefonda hesap sütunu yok: hesap alt satırda */}
-                        {acc && <span className="sm:hidden print:hidden"> · {acc.name}</span>}
-                      </div>
-                    </div>
-                    {/* Hesap sütunu: harcama hangi hesaptan yapıldı */}
-                    <div className="hidden sm:flex print:flex items-center gap-2 w-44 min-w-0 flex-shrink-0 text-muted-foreground">
-                      {acc ? <AccountAvatar account={acc} size="xs" /> : null}
-                      <span className="truncate">{acc?.name ?? 'Silinmiş hesap'}</span>
-                    </div>
-                    <span className="sm:w-28 text-right font-semibold tabular-nums whitespace-nowrap">{formatCurrency(baseAmount(t))}</span>
-                  </li>
-                )
-              })}
-            </ul>
+          <Section title="En büyük giderler">
+            {/* Ortak işlem listesi, varsayılanlarıyla; tutara göre sıralı */}
+            <TransactionList
+              transactions={summary.largestExpenses}
+              sort="amount-desc"
+              showAccount
+              heightClass="max-h-[24rem]"
+            />
           </Section>
         )}
       </div>
@@ -330,32 +312,16 @@ export default function MonthlySummaryPage() {
                 </div>
               </div>
             </div>
-            <ul className="flex flex-col -mx-2">
-              {catItems.map((t, i) => {
-                const acc = accById.get(t.accountId)
-                const amt = baseAmount(t)
-                return (
-                  <li key={`${t.id}:${i}`}>
-                    <button
-                      type="button"
-                      onClick={() => { setOpenCat(null); openModal('edit-transaction', { id: t.id }) }}
-                      className="w-full flex items-center gap-3 px-2 py-2.5 rounded-lg text-left text-sm hover:bg-secondary/60 transition-colors"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate">{t.description || openCat.name}</div>
-                        <div className="text-xs text-muted-foreground truncate flex items-center gap-1.5">
-                          <span>{formatDate(t.date.slice(0, 10), 'd MMMM')}</span>
-                          {acc && <><span aria-hidden>·</span><AccountAvatar account={acc} size="xs" /><span className="truncate">{acc.name}</span></>}
-                        </div>
-                      </div>
-                      <span className={`font-semibold tabular-nums whitespace-nowrap ${amt < 0 ? 'text-green-600' : ''}`}>
-                        {amt < 0 ? `+${formatCurrency(-amt)}` : formatCurrency(amt)}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+            {/* Kategorinin harcamaları: ortak işlem listesi, tutara göre sıralı.
+                Bölünmüş işlemde satır bu kategorinin payıdır (expandByCategory). */}
+            <TransactionList
+              transactions={catItems}
+              sort="amount-desc"
+              showAccount
+              heightClass="max-h-[60vh]"
+              emptyTitle="Harcama yok"
+              emptyDescription="Bu ay bu kategoride harcama yok."
+            />
             {catItems.some(t => baseAmount(t) < 0) && (
               <p className="text-xs text-muted-foreground">Yeşil tutarlar iadedir; toplamdan düşülür.</p>
             )}

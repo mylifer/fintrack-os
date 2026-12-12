@@ -80,12 +80,43 @@ describe('yardımcılar', () => {
 })
 
 describe('eşleştirme', () => {
-  it('aynı tutar ±4 gün → zaten var; bekleyen kayıt onaylanır, işyeri adı öğrenilir', () => {
-    const t = tx({ id: 't1', amount: 500, date: '2026-10-12', approvalStatus: 'pending', recipientId: 'p-itc', categoryId: 'c-hgs', description: 'HGS' })
+  it('aynı tutar aynı gün → zaten var; bekleyen kayıt onaylanır, işyeri adı öğrenilir', () => {
+    const t = tx({ id: 't1', amount: 500, date: '2026-10-10', approvalStatus: 'pending', recipientId: 'p-itc', categoryId: 'c-hgs', description: 'HGS' })
     const p = plan([line({ description: 'HGS-34ABC', amount: 500 })], [t])
     const r = p.rows[0]
     expect(r.status).toBe('exists')
     expect(r.sideEffects).toEqual([{ type: 'patch', txId: 't1', patch: { approvalStatus: 'approved', merchant: 'HGS-34ABC' } }])
+  })
+
+  it('elle girilmiş kayıt 2 gün farklı → kendiliğinden eşleşmez, sorulur; "aynı kayıt" tarihi ekstredeki güne çeker', () => {
+    const t = tx({ id: 't1', amount: 500, date: '2026-10-12', approvalStatus: 'pending', recipientId: 'p-itc', categoryId: 'c-hgs', description: 'HGS' })
+    const r = plan([line({ description: 'HGS-34ABC', amount: 500 })], [t]).rows[0]
+    expect([r.status, r.kind, r.match?.txIds, r.recommended, r.defaultOption]).toEqual(['review', 'possible-dup', ['t1'], 0, null])
+    // 'delete': eşleşen sistem kaydı her satırda silinebilir (7. adım)
+    expect(r.options.map(o => o.key)).toEqual(['keep', 'create', 'delete'])
+    expect(r.options[0].actions).toEqual([{ type: 'patch', txId: 't1', patch: { approvalStatus: 'approved', merchant: 'HGS-34ABC', date: '2026-10-10' } }])
+    // Onay ve işyeri öğrenimi yalnız "aynı kayıt" seçilirse
+    expect(r.sideEffects).toEqual([])
+  })
+
+  it('elle girilmiş kayıt 8 gün farklı → sorulur ama "ayrı harcama" önerilir', () => {
+    const t = tx({ id: 't1', amount: 527, date: '2026-10-02', description: 'Uber Eats' })
+    const r = plan([line({ description: 'UBER EATS YEMEK', amount: 527 })], [t]).rows[0]
+    expect([r.kind, r.options[r.recommended!].key]).toEqual(['possible-dup', 'create'])
+  })
+
+  it('bu hesabın ekstresinden girilmiş kayıt 1 gün farklı → ayrı harcama, sorulmaz', () => {
+    const t = tx({ id: 'imp1', amount: 125, date: '2026-10-09', merchant: 'EMAAR AVM', description: 'Emaar' })
+    const r = plan([line({ description: 'EMAAR AVM', amount: 125 })], [t], { importedTxIds: new Set(['imp1']) }).rows[0]
+    expect(r.kind).not.toBe('possible-dup')
+    expect(r.status).not.toBe('exists')
+    expect(r.match).toBeUndefined()
+  })
+
+  it('bu hesabın ekstresinden girilmiş kayıt aynı gün → zaten var', () => {
+    const t = tx({ id: 'imp1', amount: 125, date: '2026-10-10', merchant: 'EMAAR AVM', description: 'Emaar' })
+    const r = plan([line({ description: 'EMAAR AVM', amount: 125 })], [t], { importedTxIds: new Set(['imp1']) }).rows[0]
+    expect([r.status, r.match?.txIds]).toEqual(['exists', ['imp1']])
   })
 
   it('öğrenilmiş işyeri: alıcı ve kategori geçmişten gelir', () => {
@@ -214,6 +245,22 @@ describe('taksitler', () => {
     expect(c.undo).toContainEqual({ kind: 'patchMany', table: 'transactions', ids: expect.arrayContaining(['g1', 'g2', 'g3']), patch: { deleted_at: null } })
   })
 
+  it('kategorilere bölünmüş taksit grubu kendiliğinden silinmeye önerilmez, elle kontrol istenir', () => {
+    const group = [1, 2, 3].map(k => tx({ id: `s${k}`, amount: 550, date: addMonthsIso('2026-09-28', k - 1), isInstallment: true, installIndex: k, installTotal: 3, installGroupId: 'S',
+      categorySplits: [{ categoryId: 'c-ev', amount: 300 }, { categoryId: 'c-food', amount: 250 }] }))
+    const total = { index: 0, count: 3, total: 1650 }
+    const p = plan([
+      line({ description: 'BEYMEN', amount: -550, date: '2026-09-28', installment: { ...total, index: 1 } }),
+      line({ description: 'BEYMEN', amount: 550, date: '2026-10-28', installment: { ...total, index: 2 } }),
+      line({ description: 'BEYMEN', amount: -550, date: '2026-10-28', installment: { ...total, index: 2 } }),
+    ], group)
+    const cancel = p.rows.find(r => r.kind === 'cancel')!
+    expect(cancel.options.some(o => o.actions.some(a => a.type === 'delete'))).toBe(false)
+    expect(cancel.recommended).toBeNull()
+    expect(cancel.issue).toContain('elle kontrol et')
+    expect(cancel.reason).toContain('kategorilere bölünmüş')
+  })
+
   it('iadesi düşülmüş net giriş: alım ve iade dizisi sistemdeki gruba bağlanır', () => {
     const group = [1, 2, 3].map(k => tx({ id: `n${k}`, amount: 700, date: addMonthsIso('2026-08-23', k - 1), isInstallment: true, installIndex: k, installTotal: 3, installGroupId: 'N' }))
     const p = plan([
@@ -222,9 +269,43 @@ describe('taksitler', () => {
     ], group)
     expect(p.rows.map(r => [r.status, r.match?.txIds])).toEqual([['exists', ['n2']], ['exists', ['n2']]])
   })
+
+  it('aynı işyerinden ayrı taksitli alım, başka alımın grubuna "net" diye bağlanmaz', () => {
+    // Sistemde 27 Kas'ta 3 × 774,44 Amazon alımı var; dönem içinde 2. taksiti de
+    // görünüyor (aynı grup). 30 Kas'taki 3 × 949,68 Amazon alımı ayrı bir alımdır.
+    const group = [1, 2, 3].map(k => tx({ id: `a${k}`, amount: 774.44, date: addMonthsIso('2026-09-27', k - 1), merchant: 'IYZICO *AMAZON.COM.T', isInstallment: true, installIndex: k, installTotal: 3, installGroupId: 'A' }))
+    const p = plan([
+      line({ description: 'IYZICO *AMAZON.COM.T', amount: 949.68, date: '2026-09-30', installment: { index: 1, count: 3, total: 2849.04 } }),
+      line({ description: 'IYZICO *AMAZON.COM.T', amount: 774.44, date: '2026-10-27', installment: { index: 2, count: 3, total: 2323.32 } }),
+    ], group)
+    const newBuy = p.rows.find(r => r.lines.includes(0))!
+    expect([newBuy.kind, newBuy.match, newBuy.options[newBuy.recommended!].key]).toEqual(['installment-new', undefined, 'create-new'])
+    expect(p.rows.find(r => r.lines.includes(1))?.match?.txIds).toEqual(['a2'])
+  })
 })
 
 describe('iade, net sıfır, ters kontrol', () => {
+  it('aynı tutarlı ama başka işyerinin kaydı "olası mükerrer" sayılmaz', () => {
+    const other = tx({ id: 'e', amount: 125, date: '2026-10-01', merchant: 'ERENKÖY EKMEK', description: 'Erenköy Ekmek' })
+    const p = plan([line({ description: 'EMAAR AVM', amount: 125, date: '2026-10-08' })], [other])
+    const r = p.rows[0]
+    expect(r.kind).not.toBe('possible-dup')
+    expect(r.match).toBeUndefined()
+    expect(r.options.some(o => o.actions.some(a => a.type === 'create'))).toBe(true)
+  })
+
+  it('aynı tutarlı, işyeri bilinmeyen (elle girilmiş) kayıt hâlâ "olası mükerrer" sorulur', () => {
+    const manual = tx({ id: 'm', amount: 125, date: '2026-10-01', description: 'Ekmek' })
+    const p = plan([line({ description: 'EMAAR AVM', amount: 125, date: '2026-10-08' })], [manual])
+    expect([p.rows[0].kind, p.rows[0].match?.txIds]).toEqual(['possible-dup', ['m']])
+  })
+
+  it('aynı işyerinin yazım farkı (aynı marka) mükerrer olarak sorulur', () => {
+    const t = tx({ id: 'k', amount: 125, date: '2026-10-01', merchant: 'MIGROS 4512 KADIKOY' })
+    const p = plan([line({ description: 'MIGROS SANAL MARKET', amount: 125, date: '2026-10-08' })], [t])
+    expect([p.rows[0].kind, p.rows[0].match?.txIds]).toEqual(['possible-dup', ['k']])
+  })
+
   it('aynı tutarda çekim + iade: ikisini de girmemek önerilir', () => {
     const p = plan([
       line({ description: 'LinkedIn Pre', amount: 2108.33, date: '2026-10-01' }),
@@ -295,18 +376,32 @@ describe('iade, net sıfır, ters kontrol', () => {
       expect(patchOps(c.ops).filter(o => o.id === 'r1')).toEqual([])
     })
 
-    it('±4 gün içindeki iade eskisi gibi doğrudan "zaten var" olur ve onaylanır', () => {
-      const t = pendingRefund('2026-10-17')
+    it('aynı gündeki iade doğrudan "zaten var" olur ve onaylanır', () => {
+      const t = pendingRefund('2026-10-20')
       const r = plan([refundLine()], [t]).rows.find(x => x.lines.includes(0))!
       expect([r.status, r.kind, r.match?.txIds]).toEqual(['exists', 'refund', ['r1']])
       expect(r.sideEffects).toEqual([{ type: 'patch', txId: 'r1', patch: { approvalStatus: 'approved', merchant: 'TRENDYOL IADE' } }])
+    })
+
+    it('3 gün farklı iade (işyeri öğrenilmiş olsa da) sorulur, tarihi ekstredeki güne çekilir', () => {
+      const t = tx({ id: 'r1', amount: -219.9, date: '2026-10-17', merchant: 'TRENDYOL IADE', description: '[İade] Trendyol', tags: ['İade'] })
+      const r = plan([refundLine()], [t]).rows.find(x => x.lines.includes(0))!
+      expect([r.status, r.kind, r.match?.txIds]).toEqual(['review', 'possible-dup', ['r1']])
+      expect(r.options[0].actions).toEqual([{ type: 'patch', txId: 'r1', patch: { date: '2026-10-20' } }])
+    })
+
+    it('bu hesabın ekstresinden girilmiş iade farklı günse sorulmaz', () => {
+      const t = { ...pendingRefund('2026-10-17'), approvalStatus: null }
+      const r = plan([refundLine()], [t], { importedTxIds: new Set(['r1']) }).rows.find(x => x.lines.includes(0))!
+      expect(r.kind).not.toBe('possible-dup')
+      expect(r.match?.txIds ?? []).not.toContain('r1')
     })
 
     it('önceden "girme" denmiş satırda "aynı kayıt" seçeneği onay ve tarih eylemini korur, anahtar tekrarlanmaz', () => {
       const t = pendingRefund('2026-10-08')
       const first = plan([refundLine()], [t]).rows.find(x => x.lines.includes(0))!
       const r = plan([refundLine()], [t], { skipped: new Set([first.stableKey]) }).rows.find(x => x.lines.includes(0))!
-      expect(r.options.map(o => o.key)).toEqual(['keep', 'standalone'])
+      expect(r.options.map(o => o.key)).toEqual(['keep', 'standalone', 'delete'])
       expect(r.options[0].actions).toEqual(first.options[0].actions)
       expect(r.options[0].actions).toEqual([{ type: 'patch', txId: 'r1', patch: { approvalStatus: 'approved', merchant: 'TRENDYOL IADE', date: '2026-10-20' } }])
     })
@@ -325,6 +420,21 @@ describe('iade, net sıfır, ters kontrol', () => {
     const orphan = p.rows.find(r => r.kind === 'orphan')!
     expect(orphan.recommended).toBe(1)
     expect(orphan.options[1].actions).toEqual([{ type: 'delete', txIds: ['eth'] }])
+  })
+
+  it('mükerrer kayıt: ekstrede tek satır, sistemde iki kayıt varsa orphan nedenini söyler', () => {
+    const a = tx({ id: 'sf1', amount: 100, date: '2026-10-11', description: 'Şimşek Fırın' })
+    const b = tx({ id: 'sf2', amount: 100, date: '2026-10-11', description: 'Şimşek Fırın' })
+    const p = plan([line({ description: 'SIMSEK UN VE UNLU MAMUL', amount: 100, date: '2026-10-11' })], [a, b])
+    const orphan = p.rows.find(r => r.kind === 'orphan')!
+    expect(orphan.reason).toContain('ikinci kez girilmiş')
+  })
+
+  it('aynı tutar farklı işyeri adı: orphan neden eşleşmediğini söyler', () => {
+    const t = tx({ id: 'sf1', amount: 100, date: '2026-10-11', description: 'Şimşek Fırın', merchant: 'MIGROS ATASEHIR' })
+    const p = plan([line({ description: 'SIMSEK UN VE UNLU MAMUL', amount: 100, date: '2026-10-11' })], [t])
+    const orphan = p.rows.find(r => r.kind === 'orphan')!
+    expect(orphan.reason).toContain('işyeri adı farklı')
   })
 
   it('"girme" kararı hatırlanır', () => {
@@ -796,7 +906,7 @@ describe('iade adayları: aynı ekstredeki alımlar', () => {
     const made = created(ok.ops)
     expect(made.find(t => t.amount < 0)!.refundOfId).toBe(made.find(t => t.amount > 0)!.id)
     const bad = commit(p, [], { [buy.key]: pick('skip'), [ref.key]: 0 }, { [ref.key]: patch })
-    expect(bad.problems.map(x => x.message)).toEqual(['Bağlanan alım bu onayda girilmiyor; önce o alımı girin ya da başka bir alım seçin'])
+    expect(bad.problems.map(x => x.message)).toEqual(['Bağlanan alım bu onayda girilmiyor; önce o alımı gir ya da başka bir alım seç'])
   })
 })
 

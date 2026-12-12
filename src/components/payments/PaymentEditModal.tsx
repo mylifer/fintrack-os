@@ -144,7 +144,7 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
       onClose()
     } catch (err) {
       console.error('[payments:edit]', err)
-      setError('Kaydedilemedi. Tekrar deneyin.')
+      setError('Kaydedilemedi. Tekrar dene.')
     } finally {
       setBusy(false)
     }
@@ -154,14 +154,14 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
     const raw = amountStr.trim()
     const amount = raw ? parseCurrencyInput(raw) : null
     if (amount !== null && (!Number.isFinite(amount) || amount < 0)) {
-      setError('Geçerli bir tutar girin.')
+      setError('Geçerli bir tutar gir.')
       return
     }
     if (!validDue) {
-      setError('Ödeme tarihini seçin.')
+      setError('Ödeme tarihini seç.')
       return
     }
-    if (cardDays && !validClosing) { setError('Kesim tarihini seçin.'); return }
+    if (cardDays && !validClosing) { setError('Kesim tarihini seç.'); return }
     if (closingAfterDue) { setError('Kesim tarihi son ödeme tarihinden önce olmalı.'); return }
     void run(() => saveRowEdit(row, {
       amount: amount === null ? null : roundMoney(amount),
@@ -186,13 +186,22 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
         <StatusPill row={row} />
       </div>
 
-      {row.paidVia === 'detected' && (
+      {row.paidVia === 'detected' && (target.kind === 'card' ? (
         <p className="text-[12px] text-muted-foreground rounded-lg bg-secondary/40 px-3 py-2">
-          {target.kind === 'card' ? 'Karta' : 'Bu borca'} bu ayın ödeme döneminde{' '}
+          Karta bu ayın ödeme döneminde{' '}
           <span className="font-semibold text-foreground">{formatCurrency(row.paidAmount, cur)}</span> ödeme işlemi bulundu
           {row.paidDate ? ` (son: ${dayMonth(row.paidDate)})` : ''}; ay otomatik olarak {row.state === 'paid' ? 'ödendi' : 'kısmen ödendi'} sayılıyor.
         </p>
-      )}
+      ) : (
+        // Borçta ödemeler aylara en eskiden başlayarak dağıtılır: tutar başka
+        // ayın döneminde yapılmış (geç, erken ya da toplu) ödemeden gelebilir.
+        <p className="text-[12px] text-muted-foreground rounded-lg bg-secondary/40 px-3 py-2">
+          Bu borca yaptığın ödemelerden{' '}
+          <span className="font-semibold text-foreground">{formatCurrency(row.paidAmount, cur)}</span> bu aya sayıldı
+          {row.paidDate ? ` (son: ${dayMonth(row.paidDate)})` : ''}; ay otomatik olarak {row.state === 'paid' ? 'ödendi' : 'kısmen ödendi'} sayılıyor.
+          Ödemeler en eski taksitten başlayarak dağıtılır.
+        </p>
+      ))}
       {row.paidVia === 'prior' && (
         <p className="text-[12px] text-muted-foreground rounded-lg bg-secondary/40 px-3 py-2">
           Borcu eklerken girdiğin ödenmiş tutardan{' '}
@@ -214,7 +223,7 @@ function EditForm({ row, accounts, transactions, onClose, onPay, onSettings }: O
           value={amountStr}
           currency={cur}
           onChange={v => { setAmountStr(v); if (error) setError('') }}
-          placeholder={target.defaultAmount !== null ? formatNumberForInput(target.defaultAmount) : 'Tutar girin'}
+          placeholder={target.defaultAmount !== null ? formatNumberForInput(target.defaultAmount) : 'Tutar gir'}
         />
         <p className="text-xs text-muted-foreground">{amountHint}</p>
         {chips.length > 0 && (
