@@ -19,6 +19,33 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Hesap mutabakatı — tarih damgası, kapsama ve mükerrer ekstre uyarısı
+(12 Ara 2026)** — Kullanıcı muhasebedeki banka mutabakatının karşılığını istedi:
+"21 Kasım'a kadar yükledim" bilgisi uygulamada yazsın. Üç amaç: aynı ekstreyi
+tekrar yüklememek, aylarca işlem girmese de en son ne zaman doğruladığını
+görmek, ve fark analizinde yapay zekâya net bir başlangıç noktası vermek
+("30 Kasım'da mutabakat var, fark sonrasından gelir").
+
+- Üç bilgi birbirine karıştırılmadan tutulur (`src/lib/utils/account-reconcile.ts`,
+  saf modül): **mutabakat** (elle onay, `Account.reconciliations` damgası),
+  **kapsama** (onaylanmış ekstrelerden TÜRETİLİR, yeni alan yazmaz),
+  **son işlem** (hesaptaki en geç kayıt). `verifiedThrough` ikisinden ileri
+  olanıdır; `STALE_DAYS = 45` geçilince durum `stale`.
+- Kapsama DÖNEM SONUNA göre seçilir, yükleme sırasına göre değil: eski bir
+  ekstre sonradan yüklenince kapsama geriye kaymaz. Yarım taslak saymaz.
+- "Bakiye Eşitle" artık mutabakat penceresi: **fark sıfır olsa bile damga
+  düşer** (eskiden hiç iz kalmıyordu) ve mutabakat tarihi girilebilir
+  (geçmişe de). Fark varsa düzeltme kaydı artık bugüne değil MUTABAKAT
+  gününe yazılır.
+- Göstergeler: hesap kartlarında/satırlarında tek satır damga, hesap detayında
+  blok + mutabakat defteri (son 24 damga, `jsonb` sütun, migration 0041),
+  ekstre yükleme ekranında "hangi hesap hangi tarihe kadar yüklü" listesi ve
+  kapsanan dönemi tekrar yüklerken uyarı.
+- Testler: `account-reconcile.test.ts` (32) + `e2e/reconcile.spec.ts` (3).
+- **Not (düzeltilmedi):** yüklenme iskeletinin ışık halkası (`.skel-beam`,
+  `inset:-1px`) kartın 1 px dışına taşıyor; telefonda yüklenirken geçici yatay
+  kayma yaratıyor. Bu işin değil, önceden var.
+
 **Ana sayfa "Durum" kartı — finansal sağlık (12 Ara 2026)** — Kullanıcı bir
 makaleden yola çıkıp "net varlık beni işsiz kaldığımda beslemiyor" diyen üç
 göstergeyi istedi. Yerleşim için 5 HTML alternatifi sunuldu, **E seçildi**:
