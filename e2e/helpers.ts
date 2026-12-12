@@ -88,3 +88,34 @@ export async function pickDecision(page: Page, title: string, label: string) {
 export function decisionCell(page: Page, title: string): Locator {
   return page.getByRole('button', { name: `${title} kararını değiştir`, exact: true }).locator('..')
 }
+
+/** Hesabı (ve istenirse birkaç işlemi) doğrudan IndexedDB'ye yazar; hesabın
+ *  id'sini döner. Arayüzden hesap açmak yavaş; yalnız "bir hesap detay sayfası
+ *  lazım" diyen testler bunu kullanır. Grafik kartları ancak işlem varken
+ *  çizildiği için varsayılan olarak 12 işlem de yazılır. workspaceId yazılmaz:
+ *  hesap varsayılan alana ait sayılır. */
+export async function seedAccount(page: Page, name = 'E2E Iskelet', opts: { opening?: number; txCount?: number } = {}): Promise<string> {
+  const opening = opts.opening ?? 50000
+  const txCount = opts.txCount ?? 12
+  const dates = Array.from({ length: txCount }, (_, i) => iso(addDays(new Date(), -(txCount - i) * 7)))
+  return page.evaluate(async ({ name, opening, dates }) => {
+    const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+    const id = crypto.randomUUID()
+    const ts = new Date().toISOString()
+    await new Promise((res, rej) => {
+      const t = db.transaction(['accounts', 'transactions'], 'readwrite')
+      t.objectStore('accounts').put({
+        id, name, type: 'checking', currency: 'TRY', initialBalance: opening, balance: opening,
+        color: '#1A5CA3', isArchived: false, createdAt: ts, updatedAt: ts, deleted_at: null,
+      })
+      dates.forEach((date, i) => t.objectStore('transactions').put({
+        id: crypto.randomUUID(), type: i % 4 === 0 ? 'income' : 'expense',
+        amount: i % 4 === 0 ? 18000 : 900 + (i % 5) * 400, currency: 'TRY', accountId: id,
+        description: i % 4 === 0 ? `Maaş ${i}` : `Market ${i}`,
+        date, tags: [], createdAt: ts, updatedAt: ts, isInstallment: false,
+      }))
+      t.oncomplete = res; t.onerror = rej
+    })
+    return id
+  }, { name, opening, dates })
+}

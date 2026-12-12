@@ -303,10 +303,17 @@
    veri yüklenirken ana iş parçacığı meşgul olsa da, kart 2560 px genişlikte
    olsa da kare atlamaz. Eski "Kalem" stroke-dashoffset canlandırıyordu — her
    karede yeniden boyama, ultrawide ekranda kesik kesik görünüyordu.
-   Işın, iskeleti taşıyan kartın (konumlu en yakın ata) kenarına oturur. */
-[data-slot="card"]:has(.skel-beam) { position: relative; }
+   Işın, iskeleti taşıyan kartın (konumlu en yakın ata) kenarına oturur.
+   Kart <section> ise de konumlanır: hesap detayındaki bakiye grafiği böyle;
+   konumlu ata bulunamayınca ışın doğrudan ekrana oturuyor, ekranı sarıyor ve
+   telefonu yatay kaydırıyordu.
+   inset: 0 — eskiden -1px'ti (ışın kartın 1 px dışına taşsın diye); kart
+   telefonda ekran genişliğinde olunca belge 1 px büyüyüp sayfa sağa sola
+   kayıyordu ("Pencereler telefonda sağa sola kaymaz", 7 Ara 2026). */
+[data-slot="card"]:has(.skel-beam),
+section:has(.skel-beam) { position: relative; }
 .skel-beam {
-  position: absolute; inset: -1px; z-index: 1; pointer-events: none;
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
   border-radius: var(--radius-xl); overflow: hidden; padding: 1.5px;
   container-type: size;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
