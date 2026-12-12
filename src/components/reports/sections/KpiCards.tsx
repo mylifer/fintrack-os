@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Card, CardContent } from '@/components/ui/card'
-import { formatCurrency, formatCompact } from '@/lib/utils/currency'
+import { formatCurrency, formatCompact, formatPercentNumber } from '@/lib/utils/currency'
 import { isPrincipalMoveTx } from '@/lib/utils/calculations'
 import type { Transaction } from '@/types'
 import type { PeriodChange } from '@/lib/inflation'
@@ -84,12 +84,12 @@ export function KpiCards({
           />
           <KPICard
             label="Tasarruf Oranı"
-            value={`${Math.abs(rateTotal).toFixed(1)}%`}
+            value={`%${formatPercentNumber(Math.abs(rateTotal), 1)}`}
             sub={rateTotal >= 20 ? 'Hedefin üstünde' : rateTotal > 0 ? 'Geliştirilebilir' : 'Gelir eksik'}
             prefix={rateTotal < 0 ? '−' : ''}
             color={rateTotal >= 20 ? 'ok' : rateTotal >= 0 ? 'neutral' : 'danger'}
             change={compare && compare.prevRate !== null
-              ? <span>önceki %{compare.prevRate.toFixed(1)} · oran, enflasyondan etkilenmez</span>
+              ? <span>önceki %{formatPercentNumber(compare.prevRate, 1)} · oran, enflasyondan etkilenmez</span>
               : undefined}
           />
         </>
@@ -98,7 +98,7 @@ export function KpiCards({
   )
 }
 
-const fmtPct = (v: number) => `${v >= 0 ? '+' : '−'}%${Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0)}`
+const fmtPct = (v: number) => `${v >= 0 ? '+' : '−'}%${formatPercentNumber(Math.abs(v), Math.abs(v) < 10 ? 1 : 0)}`
 
 /** "önceki döneme göre +%35 · gerçekte +%2" — gerçek: önceki dönemin tutarı
  *  bu dönemin parasına çevrilmiş haliyle kıyas (bkz. lib/inflation). */

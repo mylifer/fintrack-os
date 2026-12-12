@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { PersonAvatar } from '@/components/people/PersonAvatar'
-import { formatCurrency, formatSigned } from '@/lib/utils/currency'
+import { formatCurrency, formatSigned, formatPercentNumber } from '@/lib/utils/currency'
 import { shortDate } from '../shared'
 import { Highlight, netTone, PendingBadge, RowActions, SortTh } from '@/components/ui/BoardBits'
 import type { PersonViewProps } from './bits'
@@ -94,7 +94,7 @@ export function TableView({ rows, config, query, sort, onSort, onEdit, onArchive
                       {avg > 0 ? formatCurrency(avg) : '—'}
                     </td>
                     <td className="text-right py-2 text-xs tabular-nums text-muted-foreground">
-                      {share > 0 ? `%${(share * 100).toFixed(share < 0.1 ? 1 : 0)}` : '—'}
+                      {share > 0 ? `%${formatPercentNumber(share * 100, share < 0.1 ? 1 : 0)}` : '—'}
                     </td>
                   </>
                 )}

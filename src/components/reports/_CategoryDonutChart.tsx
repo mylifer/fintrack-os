@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import { ChevronLeft } from 'lucide-react'
-import { formatCurrency } from '@/lib/utils/currency'
+import { formatCurrency, formatPercentNumber } from '@/lib/utils/currency'
 import { sumBy } from '@/lib/utils/money'
 import type { ChartTooltipProps } from './chart-tooltip'
 
@@ -32,7 +32,7 @@ function CustomTooltip({ active, payload }: ChartTooltipProps) {
       >
         <div className="font-semibold text-foreground">{slice.name}</div>
         <div className="text-foreground tabular font-semibold mt-0.5">{formatCurrency(slice.amount)}</div>
-        <div className="text-muted-foreground">{slice.percent.toFixed(1)}%</div>
+        <div className="text-muted-foreground">{formatPercentNumber(slice.percent, 1)}%</div>
         {slice.categoryId === OTHER_ID && (
           <div className="text-muted-foreground/70 mt-1">Alt kırılım için tıkla</div>
         )}
@@ -165,7 +165,7 @@ export function CategoryDonutChartInner({ data, activeIndex, onSliceClick, onDri
               {formatCurrency(top[activeIndex].amount)}
             </span>
             <span className="text-[12px] text-muted-foreground tabular">
-              {top[activeIndex].percent.toFixed(1)}%
+              {formatPercentNumber(top[activeIndex].percent, 1)}%
             </span>
           </div>
         ) : (
@@ -202,7 +202,7 @@ export function CategoryDonutChartInner({ data, activeIndex, onSliceClick, onDri
                 {formatCurrency(slice.amount)}
               </span>
               <span className="text-[12px] text-muted-foreground tabular flex-shrink-0 w-12 text-right">
-                {slice.percent.toFixed(1)}%
+                {formatPercentNumber(slice.percent, 1)}%
               </span>
               {/* Her satırda yer ayrılır → tutar/yüzde sütunları "Diğer" satırında kaymaz */}
               <span className="w-2 text-[12px] text-muted-foreground/60 flex-shrink-0 leading-none">

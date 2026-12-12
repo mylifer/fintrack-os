@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatCurrencyInputLive, parseCurrencyInput, toRawAmountInput } from './currency'
+import { formatCurrencyInputLive, formatPercentNumber, parseCurrencyInput, toRawAmountInput } from './currency'
 
 /** Inputa tek tek yazmayı taklit eder: her tuşta maske önceki değerle çalışır. */
 function typeChars(chars: string, start = ''): string {
@@ -114,5 +114,22 @@ describe('toRawAmountInput — ham tutar alanları (AmountHero, taksit, pay)', (
     expect(saved('-12.5')).toBe(12.5)
     expect(toRawAmountInput('')).toBe('')
     expect(toRawAmountInput('abc')).toBe('')
+  })
+})
+
+describe('formatPercentNumber', () => {
+  it('ondalığı virgülle yazar (tr-TR)', () => {
+    expect(formatPercentNumber(0, 1)).toBe('0,0')
+    expect(formatPercentNumber(12.345, 2)).toBe('12,35')
+    expect(formatPercentNumber(-3.5, 1)).toBe('-3,5')
+  })
+
+  it('tam sayı istendiğinde ondalık yazmaz', () => {
+    expect(formatPercentNumber(47.4, 0)).toBe('47')
+  })
+
+  it('geçersiz sayıyı 0 sayar (arayüzde "NaN%" çıkmasın)', () => {
+    expect(formatPercentNumber(Number.NaN, 1)).toBe('0,0')
+    expect(formatPercentNumber(Number.POSITIVE_INFINITY, 1)).toBe('0,0')
   })
 })

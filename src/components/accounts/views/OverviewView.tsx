@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
-import { formatCurrency } from '@/lib/utils/currency'
+import { formatCurrency, formatPercentNumber } from '@/lib/utils/currency'
 import { type AccountRow } from './shared'
 import { AccountLine } from './Line'
 import type { Account } from '@/types'
@@ -40,7 +40,7 @@ export function OverviewView({ rows, onEdit }: { rows: AccountRow[]; onEdit: (a:
                 key={account.id}
                 className="h-full first:rounded-l-full last:rounded-r-full"
                 style={{ width: `${(tryBalance / assetTotal) * 100}%`, background: account.color }}
-                title={`${account.name} · %${((tryBalance / assetTotal) * 100).toFixed(1)}`}
+                title={`${account.name} · %${formatPercentNumber((tryBalance / assetTotal) * 100, 1)}`}
               />
             ))}
           </div>

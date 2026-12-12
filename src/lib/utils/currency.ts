@@ -44,6 +44,15 @@ export function formatSigned(v: number, currency: CurrencyCode = 'TRY'): string 
   return `${v < 0 ? '−' : '+'}${formatCurrency(Math.abs(v), currency)}`
 }
 
+/** Yüzde sayısı — ondalık ayracı VİRGÜL (tr-TR), para biçimiyle aynı dil.
+ *  Yüzde işaretinin yeri (%12,5 / 12,5%) ve işaret (+/−) çağıranda kalır;
+ *  burada yalnız sayı biçimlenir. `toFixed` İngilizce nokta üretiyordu:
+ *  arayüzde "0.0%" gibi yazılar çıkıyordu (12 Ara 2026 denetimi). */
+export function formatPercentNumber(value: number, digits = 1): string {
+  const v = Number.isFinite(value) ? value : 0
+  return v.toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
 // Tutar inputları için canlı maske: yazarken TR biçimi uygular
 // (binlik = nokta, ondalık = virgül). Kural: virgül ondalık ayracıdır
 // (ilk virgül geçerli, en fazla 2 hane); kullanıcının yazdığı noktalar

@@ -9,7 +9,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { calcNetWorth, calcNetWorthDelta, netWorthDelta, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
 import { getAssetPrice, computeHoldings, GOLD_GRAMS, assetLabel, valuePortfolio } from '@/store/investment.store'
 import { summarizeMarketMoves, type AssetMove } from '@/lib/utils/market-moves'
-import { formatCurrency, formatCompact } from '@/lib/utils/currency'
+import { formatCurrency, formatCompact, formatPercentNumber } from '@/lib/utils/currency'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import type { Transaction, InvestmentAsset, InvestmentTransaction } from '@/types'
 import {
@@ -445,14 +445,14 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
                 {up ? '+' : ''}{formatCompact(trend)}
               </p>
               <p className="text-xs opacity-75">
-                {pct >= 0 ? '+' : ''}{pct.toFixed(1)}%
+                {pct >= 0 ? '+' : ''}{formatPercentNumber(pct, 1)}%
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">{trendLabel}</p>
               {realPct !== null && (
                 <p className="text-xs text-muted-foreground" data-testid="nw-real-change">
                   enflasyondan arındırılmış{' '}
                   <span className={`font-medium tabular-nums ${realPct >= 0 ? 'text-green-500' : 'text-destructive'}`}>
-                    {realPct >= 0 ? '+' : ''}{realPct.toFixed(1)}%
+                    {realPct >= 0 ? '+' : ''}{formatPercentNumber(realPct, 1)}%
                   </span>
                 </p>
               )}

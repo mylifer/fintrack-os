@@ -1,6 +1,7 @@
 'use client'
 
 import type { PriceData, TefasFundPrice } from '@/types'
+import { formatPercentNumber } from '@/lib/utils/currency'
 
 /* Canlı fiyat şeridi — sayfanın üstünde, dört görünümde de aynı. */
 
@@ -107,7 +108,7 @@ function Ticker({ label, value, current, previous }: {
             pct > 0 ? 'text-green-600' : pct < 0 ? 'text-destructive' : 'text-muted-foreground',
           ].join(' ')}>
             {pct > 0 ? '▲' : pct < 0 ? '▼' : ''}
-            {Math.abs(pct).toFixed(2)}%
+            {formatPercentNumber(Math.abs(pct), 2)}%
           </span>
         )}
       </div>

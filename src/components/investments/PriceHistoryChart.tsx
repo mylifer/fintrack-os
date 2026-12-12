@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card } from '@/components/ui/card'
-import { formatCompact, formatCurrency } from '@/lib/utils/currency'
+import { formatCompact, formatCurrency, formatPercentNumber } from '@/lib/utils/currency'
 import { today } from '@/lib/utils/date'
 import { AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts'
 import { PortalTooltip } from '@/components/charts/PortalTooltip'
@@ -451,7 +451,7 @@ export function PriceHistoryChart({
           {periodResult && (
             <div className={`text-xs font-bold tabular mt-1 ${up ? 'text-green-600' : 'text-destructive'}`}>
               {up ? '↑ +' : '↓ −'}{formatCurrency(Math.abs(periodResult.pnl))}
-              {periodResult.pct !== null && ` (%${Math.abs(periodResult.pct).toFixed(2)})`}
+              {periodResult.pct !== null && ` (%${formatPercentNumber(Math.abs(periodResult.pct), 2)})`}
               <span className="font-medium text-muted-foreground"> bu dönemde K/Z</span>
             </div>
           )}
@@ -494,7 +494,7 @@ export function PriceHistoryChart({
                   ₺{fmtPrice(lastRaw)}
                   {rawPct !== null && (
                     <span className={rawUp ? ' text-green-600' : ' text-destructive'}>
-                      {' '}{rawUp ? '↑' : '↓'}{Math.abs(rawPct).toFixed(2)}%
+                      {' '}{rawUp ? '↑' : '↓'}{formatPercentNumber(Math.abs(rawPct), 2)}%
                     </span>
                   )}
                 </span>
@@ -612,7 +612,7 @@ export function PriceHistoryChart({
                               {dayVal !== null && dayVal !== 0 && (
                                 <span style={{ marginLeft: 5, fontSize: 12, fontWeight: 700, color: dayVal >= 0 ? 'var(--color-green-600, #16a34a)' : '#dc2626' }}>
                                   {dayVal >= 0 ? '▲' : '▼'}{formatCompact(Math.abs(dayVal))}
-                                  {dayValPct !== null && ` (%${Math.abs(dayValPct).toFixed(2)})`}
+                                  {dayValPct !== null && ` (%${formatPercentNumber(Math.abs(dayValPct), 2)})`}
                                 </span>
                               )}
                             </div>
@@ -626,7 +626,7 @@ export function PriceHistoryChart({
                                 Dönem K/Z:{' '}
                                 <span style={{ fontWeight: 700, color: rowPnl.pnl >= 0 ? 'var(--color-green-600, #16a34a)' : '#dc2626' }}>
                                   {rowPnl.pnl >= 0 ? '+' : '−'}{formatCurrency(Math.abs(rowPnl.pnl))}
-                                  {rowPnl.pct !== null && ` (%${Math.abs(rowPnl.pct).toFixed(2)})`}
+                                  {rowPnl.pct !== null && ` (%${formatPercentNumber(Math.abs(rowPnl.pct), 2)})`}
                                 </span>
                               </div>
                             )}
@@ -641,7 +641,7 @@ export function PriceHistoryChart({
                               ₺{fmtPrice(row.realRawPrice)}
                               {dayPct !== null && dayPct !== 0 && (
                                 <span style={{ marginLeft: 5, fontSize: 12, fontWeight: 700, color: dayPct >= 0 ? 'var(--color-green-600, #16a34a)' : '#dc2626' }}>
-                                  {dayPct >= 0 ? '▲' : '▼'}{Math.abs(dayPct).toFixed(2)}%
+                                  {dayPct >= 0 ? '▲' : '▼'}{formatPercentNumber(Math.abs(dayPct), 2)}%
                                 </span>
                               )}
                             </div>
