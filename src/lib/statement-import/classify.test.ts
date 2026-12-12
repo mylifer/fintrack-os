@@ -422,6 +422,21 @@ describe('iade, net sıfır, ters kontrol', () => {
     expect(orphan.options[1].actions).toEqual([{ type: 'delete', txIds: ['eth'] }])
   })
 
+  it('mükerrer kayıt: ekstrede tek satır, sistemde iki kayıt varsa orphan nedenini söyler', () => {
+    const a = tx({ id: 'sf1', amount: 100, date: '2026-10-11', description: 'Şimşek Fırın' })
+    const b = tx({ id: 'sf2', amount: 100, date: '2026-10-11', description: 'Şimşek Fırın' })
+    const p = plan([line({ description: 'SIMSEK UN VE UNLU MAMUL', amount: 100, date: '2026-10-11' })], [a, b])
+    const orphan = p.rows.find(r => r.kind === 'orphan')!
+    expect(orphan.reason).toContain('ikinci kez girilmiş')
+  })
+
+  it('aynı tutar farklı işyeri adı: orphan neden eşleşmediğini söyler', () => {
+    const t = tx({ id: 'sf1', amount: 100, date: '2026-10-11', description: 'Şimşek Fırın', merchant: 'MIGROS ATASEHIR' })
+    const p = plan([line({ description: 'SIMSEK UN VE UNLU MAMUL', amount: 100, date: '2026-10-11' })], [t])
+    const orphan = p.rows.find(r => r.kind === 'orphan')!
+    expect(orphan.reason).toContain('işyeri adı farklı')
+  })
+
   it('"girme" kararı hatırlanır', () => {
     const lines = [line({ description: 'BİLİNMEYEN YER', amount: 99 })]
     const p1 = plan(lines, [])

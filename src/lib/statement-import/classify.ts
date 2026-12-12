@@ -1381,9 +1381,19 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     const stableKey = r.lines.length ? r.lines.map(i => seedOf.get(i) ?? `i${i}`).join('+') : `orphan:${r.match?.txIds[0] ?? r.key}`
     const row: PlanRow = { ...r, stableKey }
     if (r.kind === 'orphan') {
+      // Kullanıcı "ekstrede var ama okumuyor" diye bildirdi (12 Ara 2026): aslında
+      // satır okunuyor, sistemdeki İKİNCİ (mükerrer) kayda eşleşmiyordu. Hangi
+      // durumda olduğunu arayüzde yazıyoruz.
+      const sameAmount = (x: Omit<PlanRow, 'stableKey'>, gun: number) =>
+        x !== r && x.kind !== 'orphan' && x.amount !== null && r.amount !== null &&
+        minor(x.amount) === minor(r.amount) && dayDiff(x.date, r.date) <= gun
+      const dup = ruledRows.find(x => sameAmount(x, 1) && (x.match?.txIds.length ?? 0) > 0)
       const twin = ruledRows.find(x => x !== r && (x.status === 'new' || x.status === 'review') && x.kind !== 'orphan' && x.amount !== null &&
         x.recipientId && x.recipientId === r.recipientId && dayDiff(x.date, r.date) <= 1)
-      if (twin) row.reason += ` Aynı gün aynı alıcıdan ekstrede ${fmtTr(twin.amount!)} ₺ var (“${twin.raw}”); tutar yanlış girilmiş olabilir.`
+      const other = ruledRows.find(x => sameAmount(x, 3) && (x.status === 'new' || x.status === 'review'))
+      if (dup) row.reason += ` Ekstredeki aynı tutarlı satır (“${dup.title}”) sistemdeki başka bir kayda eşleşti; bu kayıt aynı alışverişin ikinci kez girilmiş hâli olabilir.`
+      else if (twin) row.reason += ` Aynı gün aynı alıcıdan ekstrede ${fmtTr(twin.amount!)} ₺ var (“${twin.raw}”); tutar yanlış girilmiş olabilir.`
+      else if (other) row.reason += ` Ekstrede aynı tutarda “${other.title}” satırı var ama işyeri adı farklı olduğu için kendiliğinden eşleşmedi. Aynı alışverişse bu kaydı sil, o satırı gir.`
     }
     if (input.skipped?.has(stableKey) && (r.status === 'review' || r.status === 'new')) {
       return {

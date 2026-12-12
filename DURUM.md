@@ -19,6 +19,25 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Çoklu belge yükleme ve mükerrer kayıt gerekçesi (12 Ara 2026)** — İki iş:
+
+- **Birden çok belge birlikte yüklenir.** Ekstre Yükle'ye birkaç dosya birden
+  seçilince (ya da sürüklenince) hepsi okunur, **hesap dökümleri önce, kart
+  ekstreleri sonra** olacak şekilde sıraya girer (kart ödemesi transferi önce
+  girilsin, kart ekstresinde "zaten var" görünsün). Her belge kendi
+  önizlemesinde tek tek onaylanır; başlıkta "belge 1/2" yazar, onay ya da
+  "Kapat" sonrası "Sıradaki belge (2/2)" düğmesi çıkar. Okunamayan (sütun
+  eşleme isteyen) belgeler sıranın sonuna kalır. Eski davranış korundu: hepsi
+  ekran görüntüsüyse tek uzun liste olarak birleştirilir.
+  `StatementImport.tsx` (`readFiles` → `tryParse`/`openFile`/`openQueueItem`),
+  `e2e/statement-multi-file.spec.ts`.
+- **"Sistemde var, ekstrede yok" satırı nedenini söylüyor.** Kullanıcı "ekstrede
+  11 Kasım Şimşek Fırın satırını okumuyor" diye bildirdi; ekli PDF ile denendi,
+  **ayrıştırıcı satırı doğru okuyor**. Sorun eşleşmede: aynı alışveriş sistemde
+  iki kez girilmişse ekstredeki tek satır birine eşleşir, öteki kayıt "ekstrede
+  yok" diye kalır. Artık gerekçe bunu yazıyor: mükerrer kayıt, ya da "ekstrede
+  aynı tutarda şu satır var ama işyeri adı farklı". `classify.ts` 5. adım.
+
 **Yüzde biçimi ve ekstrede silme (12 Ara 2026, #240)** — Üç iş:
 
 - **Yüzde işareti her yerde sayının ÖNÜNDE** (`%47`, `+%12,35`). Son ekli
