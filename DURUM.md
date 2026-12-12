@@ -37,6 +37,17 @@ tasarım alternatifi sunuldu (`tasarim/yuklenen-ekstreler.html`), **E seçildi**
   yardımcıları eklendi. Testler: `e2e/statement-history-groups.spec.ts` (yeni),
   `statement-history*.spec.ts` ⋯ menüsüne göre güncellendi.
 
+**Geçmiş fiyat serileri cihazda saklanıyor (12 Ara 2026)** — TEFAS planlı
+bakımdayken (Takasbank bakım sayfası dönüyordu) fon grafikleri "Veri
+alınamadı" diyor, net varlık grafiği düzleşiyor, dönem getirileri boşalıyordu.
+`/api/prices/history` isteyen 8 yer artık `fetchPriceHistory`
+(`src/lib/price-history-cache.ts`) kullanır: başarılı seri varlık+kod
+anahtarıyla localStorage'a birleştirilir (`fintrack:price-hist:*`); kaynak
+düşer ya da boş dönerse saklanan seri `from`dan kırpılıp 200 olarak döner.
+Anlık fiyatlar zaten `last-prices` ile saklanıyordu. Yeni cihazda ilk açılış
+kaynak kapalıyken yine boştur. iOS'a geçmez. Test:
+`price-history-cache.test.ts`, `e2e/price-history-offline.spec.ts`.
+
 **Çoklu belge yükleme ve mükerrer kayıt gerekçesi (12 Ara 2026)** — İki iş:
 
 - **Birden çok belge birlikte yüklenir.** Ekstre Yükle'ye birkaç dosya birden

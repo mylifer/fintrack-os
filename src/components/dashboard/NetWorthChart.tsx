@@ -18,6 +18,7 @@ import {
 import type { NWTxItem } from './_NetWorthChart'
 import { tufeLastLabel } from '@/lib/inflation'
 import { buildChartPoints } from './nw-series'
+import { fetchPriceHistory } from '@/lib/price-history-cache'
 
 const Chart = dynamic(() => import('./_NetWorthChart'), {
   ssr: false,
@@ -167,7 +168,7 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
         const params = new URLSearchParams({ asset: group, from: investEarliest })
         if (code) params.set('code', code)
         try {
-          const res = await fetch(`/api/prices/history?${params}`, { signal: ctrl.signal })
+          const res = await fetchPriceHistory(`/api/prices/history?${params}`, { signal: ctrl.signal })
           if (!res.ok) return
           const data: PricePoint[] = await res.json()
           if (ctrl.signal.aborted || !Array.isArray(data) || !data.length) return

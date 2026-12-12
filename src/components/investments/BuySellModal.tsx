@@ -18,6 +18,7 @@ import { avgCostAt } from '@/lib/utils/investment-returns'
 import { exceedsQty, sellLimitAt } from '@/lib/utils/sell-limit'
 import { rateOn } from '@/lib/utils/investment-ledger-fix'
 import type { InvestmentAsset, InvestmentTransaction, TefasFundPrice } from '@/types'
+import { fetchPriceHistory } from '@/lib/price-history-cache'
 
 // Varlık seçiminde '*_NEW' sentinel'leri: kod girilerek yeni fon / hisse /
 // kripto eklenir. BES fonları da TEFAS'ta kodla listelenir (örn. AZS, GEA).
@@ -286,7 +287,7 @@ export function BuySellModal({ open, defaultType = 'buy', editingTx, onClose }: 
     const params = new URLSearchParams({ asset: group, from: date, buyDates: date })
     if (code) params.set('code', code)
 
-    fetch(`/api/prices/history?${params}`, { signal: ctrl.signal })
+    fetchPriceHistory(`/api/prices/history?${params}`, { signal: ctrl.signal })
       .then(r => r.ok ? r.json() : Promise.reject())
       .then((pts: { date: string; price: number }[]) => {
         // O gün ya da öncesindeki son kapanış; seri o günden sonra başlıyorsa
