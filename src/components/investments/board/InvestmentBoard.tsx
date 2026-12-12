@@ -232,7 +232,7 @@ export function InvestmentBoard() {
         fundPrices={fundPrices}
         wsFundCodes={wsFundCodes}
         loading={pricesLoading}
-        error={pricesError ?? fundPricesError}
+        error={[pricesError, fundPricesError].filter(Boolean).join(' · ') || null}
         onRefresh={fetchPrices}
         goldStaleAt={goldStaleAt}
       />
