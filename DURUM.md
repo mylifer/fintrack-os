@@ -56,8 +56,19 @@ görmek, ve fark analizinde yapay zekâya net bir başlangıç noktası vermek
   ekstre yükleme ekranında "hangi hesap hangi tarihe kadar yüklü" listesi ve
   kapsanan dönemi tekrar yüklerken uyarı.
 - Testler: `account-reconcile.test.ts` (32) + `e2e/reconcile.spec.ts` (3).
+- **Kutunun yeri (kullanıcı talebi, 12 Ara 2026):** önce hesap özetinin altına
+  konmuştu, işlem listesini aşağı itiyordu. `AccountInsights` içgörü sütununa
+  son widget olarak taşındı: ≥1760 px'te sağda, daha dar ekranda ve telefonda
+  listenin altında. Kart biçimi diğer widget'larla aynı (`rounded-3xl`,
+  `border-border/70`, `p-5`); mutabakat defteri kartın İÇİNDE, son 3 damga.
 - **Not:** burada bildirilen iskelet ışığı taşması (`.skel-beam`,
   `inset:-1px`) ayrı bir işte düzeltildi — bir üstteki nota bak.
+- `e2e/skeleton-overflow.spec.ts` bu işte kararlı hale getirildi (test başka
+  bir oturumun eseri, davranışı değişmedi): iskelet penceresi yakalanamayınca
+  CI'de "iskelet hiç görülmedi" diye kırmızı oluyordu. Artık `_next` parça
+  yanıtları 400 ms geciktiriliyor, böylece pencere her koşuda açılıyor;
+  ölçülen şey (yatay taşma) aynı. Koruyuculuğu doğrulandı: #250'nin iki
+  satırlık CSS düzeltmesi geri alınınca test yine kırmızıya düşüyor.
 
 **Ana sayfa "Durum" kartı — finansal sağlık (12 Ara 2026)** — Kullanıcı bir
 makaleden yola çıkıp "net varlık beni işsiz kaldığımda beslemiyor" diyen üç

@@ -63,18 +63,26 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 export function ReconcilePanel({
-  state, currency, onReconcile,
+  state, currency, stamps, onReconcile,
 }: {
   state: ReconcileState | null
   currency: CurrencyCode
+  /** Mutabakat defteri — kartın İÇİNDE gösterilir */
+  stamps?: readonly ReconcileStampLike[]
   onReconcile: () => void
 }) {
   if (!state) return null
   const { stamp, coverage, lastEntry, verifiedThrough, staleDays, status } = state
   return (
-    <div data-testid="reconcile-panel" className="rounded-xl border border-border bg-card p-4">
-      <div className="flex items-center justify-between gap-3 mb-2">
-        <span className="text-sm font-semibold text-foreground">Mutabakat</span>
+    /* Hesap içgörü sütununun widget'ı: geniş ekranda sağda, dar ekranda
+       işlem listesinin altında. Kart biçimi AccountInsights kartlarıyla aynı. */
+    <section
+      data-testid="reconcile-panel"
+      aria-labelledby="ins-recon"
+      className="rounded-3xl border border-border/70 bg-card p-5"
+    >
+      <div className="flex items-center justify-between gap-3 mb-2.5">
+        <h2 id="ins-recon" className="text-base font-bold">Mutabakat</h2>
         <ReconcileLine state={state} />
       </div>
 
@@ -132,28 +140,32 @@ export function ReconcilePanel({
         </p>
       )}
 
+      <ReconcileLog stamps={stamps} currency={currency} limit={3} />
+
       <button
         type="button"
         onClick={onReconcile}
-        className="mt-3 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary transition-colors"
+        className="mt-3 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary transition-colors"
       >
         Mutabakat Yap
       </button>
-    </div>
+    </section>
   )
 }
+
+type ReconcileStampLike = { at: string; through: string; balance: number; diff: number }
 
 /** Mutabakat defteri — son damgalar, en yenisi üstte. */
 export function ReconcileLog({
   stamps, currency, limit = 6,
 }: {
-  stamps: readonly { at: string; through: string; balance: number; diff: number }[] | undefined
+  stamps: readonly ReconcileStampLike[] | undefined
   currency: CurrencyCode
   limit?: number
 }) {
   if (!stamps || stamps.length === 0) return null
   return (
-    <div data-testid="reconcile-log" className="mt-3">
+    <div data-testid="reconcile-log" className="mt-3 pt-3 border-t border-border">
       <div className="text-xs font-medium text-muted-foreground mb-1.5">Mutabakat geçmişi</div>
       <div className="divide-y divide-border">
         {stamps.slice(0, limit).map(s => (
