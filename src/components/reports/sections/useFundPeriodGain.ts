@@ -3,6 +3,7 @@ import { format, parseISO, subDays } from 'date-fns'
 import { calcFundPeriodGain, type FundPricePoint } from '@/lib/utils/fund-period-gain'
 import { tefasCodesIn } from '@/lib/tefas'
 import type { InvestmentTransaction, TefasFundPrice } from '@/types'
+import { fetchPriceHistory } from '@/lib/price-history-cache'
 
 export function useFundPeriodGain({
   accountId, dateRange, isTodayPreset, investTxs, fundPrices, fetchPrices,
@@ -39,7 +40,7 @@ export function useFundPeriodGain({
       const key = `${code}:${dateRange.from}`
       if (histRequested.current.has(key)) continue
       histRequested.current.add(key)
-      fetch(`/api/prices/history?asset=TEFAS&code=${code}&from=${histFrom}`, { cache: 'no-store' })
+      fetchPriceHistory(`/api/prices/history?asset=TEFAS&code=${code}&from=${histFrom}`, { cache: 'no-store' })
         .then(r => (r.ok ? r.json() : null))
         .then((pts: FundPricePoint[] | null) => {
           if (Array.isArray(pts) && pts.length) setFundHistory(h => ({ ...h, [key]: pts }))

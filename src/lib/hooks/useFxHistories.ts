@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { HIST_CACHE_KEY, historiesFromCache, readHistCache, type PricePoint } from '@/lib/utils/price-history'
+import { fetchPriceHistory } from '@/lib/price-history-cache'
 
 /* Yabancı paralı hesapların kur geçmişi. Net varlık grafiği yalnız YATIRIM
    varlıklarının serisini çekiyor; dolar hesabı olup dolar yatırımı olmayan
@@ -24,7 +25,7 @@ export function useFxHistories(currencies: readonly string[], from: string | nul
       if (entry && entry.from <= from && entry.points.length) continue
       ;(async () => {
         try {
-          const res = await fetch(`/api/prices/history?${new URLSearchParams({ asset: cur, from })}`, { signal: ctrl.signal })
+          const res = await fetchPriceHistory(`/api/prices/history?${new URLSearchParams({ asset: cur, from })}`, { signal: ctrl.signal })
           if (!res.ok) return
           const data: PricePoint[] = await res.json()
           if (ctrl.signal.aborted || !Array.isArray(data) || !data.length) return

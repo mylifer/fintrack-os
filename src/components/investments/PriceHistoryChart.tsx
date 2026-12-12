@@ -8,6 +8,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts'
 import { PortalTooltip } from '@/components/charts/PortalTooltip'
 import type { AssetGroup, PricePoint } from '@/app/api/prices/history/route'
 import { periodPnl, type CashFlow } from '@/lib/utils/period-pnl'
+import { fetchPriceHistory } from '@/lib/price-history-cache'
 
 // ── Constants ──────────────────────────────────────────────────────
 
@@ -245,7 +246,7 @@ export function PriceHistoryChart({
     const ctrl = new AbortController()
     const params = new URLSearchParams({ asset, from: fetchFrom })
     if (fundCode) params.set('code', fundCode)
-    fetch(`/api/prices/history?${params}`, { signal: ctrl.signal })
+    fetchPriceHistory(`/api/prices/history?${params}`, { signal: ctrl.signal })
       .then(r => r.ok ? r.json() : Promise.reject())
       .then((d: PricePoint[]) => setResult({ key: requestKey, data: d, error: false }))
       .catch(() => {
