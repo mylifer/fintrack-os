@@ -5,6 +5,8 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/Select'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { ColTh } from '@/components/ui/BoardBits'
+import { useColumnSort } from '@/lib/hooks/useColumnSort'
 import { useAccountStore, useTransactionStore, useCategoryStore } from '@/store'
 import { localBulkUpsert } from '@/lib/sync/engine'
 import { toBaseTry, rateFor } from '@/lib/utils/fx'
@@ -245,6 +247,18 @@ export function TransactionImportModal({ open, onClose }: Props) {
   const selectedCount = selected.size
   const allChecked = valid.length > 0 && selectedCount === valid.length
 
+  /* Önizlemede başlıktan sıralama. Seçim kutuları satırın ÖZGÜN sırasına (i)
+     bağlı olduğundan satırlar indeksiyle birlikte taşınır — sıralama neyin
+     içe aktarılacağını değiştirmez, yalnız gözden geçirmeyi kolaylaştırır. */
+  const previewRows = useMemo(() => valid.map((t, i) => ({ t, i })), [valid])
+  const { sorted: previewSorted, sort: previewSort } = useColumnSort(previewRows, {
+    date:        { value: p => p.t.date },
+    description: { value: p => p.t.description, text: true },
+    category:    { value: p => (p.t.categoryId ? catName.get(p.t.categoryId) ?? null : null), text: true },
+    // İşaretli tutar: gelirler bir uçta, giderler öbüründe toplansın.
+    amount:      { value: p => (p.t.type === 'income' ? 1 : -1) * Math.abs(p.t.amount) },
+  }, { tiebreak: (a, b) => a.i - b.i })
+
   return (
     <Modal open={open} onClose={handleClose} title="İşlemleri İçe Aktar" size="lg">
       <input
@@ -446,7 +460,7 @@ export function TransactionImportModal({ open, onClose }: Props) {
             <div className="max-h-80 overflow-auto rounded-xl border border-border">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-background">
-                  <tr className="border-b border-border text-muted-foreground">
+                  <tr className="group/head border-b border-border text-muted-foreground">
                     <th className="w-8 px-2 py-2">
                       <Checkbox
                         checked={allChecked}
@@ -455,14 +469,14 @@ export function TransactionImportModal({ open, onClose }: Props) {
                         aria-label="Tümünü seç"
                       />
                     </th>
-                    <th className="px-2 py-2 text-left font-medium">Tarih</th>
-                    <th className="px-2 py-2 text-left font-medium">Açıklama</th>
-                    <th className="px-2 py-2 text-left font-medium">Kategori</th>
-                    <th className="px-2 py-2 text-right font-medium">Tutar</th>
+                    <ColTh id="date"        sort={previewSort} className="px-2 text-left font-medium">Tarih</ColTh>
+                    <ColTh id="description" sort={previewSort} className="px-2 text-left font-medium">Açıklama</ColTh>
+                    <ColTh id="category"    sort={previewSort} className="px-2 text-left font-medium">Kategori</ColTh>
+                    <ColTh id="amount"      sort={previewSort} align="right" className="px-2 text-right font-medium">Tutar</ColTh>
                   </tr>
                 </thead>
                 <tbody>
-                  {valid.map((t, i) => (
+                  {previewSorted.map(({ t, i }) => (
                     <tr
                       key={`${t.row}-${i}`}
                       className={`border-b border-border/50 last:border-0 ${selected.has(i) ? '' : 'opacity-50'}`}

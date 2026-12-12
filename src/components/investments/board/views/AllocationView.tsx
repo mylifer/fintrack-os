@@ -1,15 +1,16 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { formatCurrency } from '@/lib/utils/currency'
-import { Highlight, SortTh } from '@/components/ui/BoardBits'
+import { Highlight } from '@/components/ui/BoardBits'
 import { PortfolioValueChart } from '@/components/investments/LazyCharts'
 import { AssetLogo } from '../AssetLogo'
-import { AllocBar, AllocLegend, DayCell, WeightBar, assetSegments, type AllocSegment } from '../bits'
+import { AllocBar, AllocLegend, AssetTableHead, ASSET_COLUMNS, DayCell, WeightBar, assetSegments, type AllocSegment } from '../bits'
 import {
-  CLASS_META, CLASS_ORDER, fmtQty, fmtPct, pctLabel, pnlColor, sortRows,
+  byLabel, CLASS_META, CLASS_ORDER, fmtQty, fmtPct, pctLabel, pnlColor, sortRows,
   type AssetClass, type AssetRow, type SortId,
 } from '../shared'
+import { useColumnSort } from '@/lib/hooks/useColumnSort'
 import type { InvestmentTransaction } from '@/types'
 
 /* ── Dağılım ─────────────────────────────────────────────────────────────────
@@ -19,13 +20,12 @@ import type { InvestmentTransaction } from '@/types'
  * ------------------------------------------------------------------------- */
 
 export function AllocationView({
-  rows, transactions, query, sort, onSort, totalValue,
+  rows, transactions, query, sort, totalValue,
 }: {
   rows:         AssetRow[]
   transactions: InvestmentTransaction[]
   query:        string
   sort:         SortId
-  onSort:       (s: SortId) => void
   totalValue:   number
 }) {
   const [scope, setScope] = useState<AssetClass | null>(null)
@@ -63,7 +63,11 @@ export function AllocationView({
     ? sortedByValue.slice(0, 3).reduce((s, r) => s + r.currentValue, 0) / totalValue
     : 0
 
-  const sorted = useMemo(() => sortRows(scopeRows, sort), [scopeRows, sort])
+  /* Başlıktan sıralama: kolon seçilmedikçe kabuktaki "Sırala:" geçerli. */
+  const fallback = useCallback((rs: AssetRow[]) => sortRows(rs, sort), [sort])
+  const { sorted, sort: colSort } = useColumnSort(scopeRows, ASSET_COLUMNS, {
+    fallback, resetKey: sort, tiebreak: byLabel,
+  })
 
   return (
     <div className="flex flex-col gap-5">
@@ -132,20 +136,7 @@ export function AllocationView({
       <div className="rounded-xl border border-border/60 bg-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-border/60 text-xs text-muted-foreground">
-                <SortTh id="name"   sort={sort} onSort={onSort} className="pl-4 pr-3 text-left">Varlık</SortTh>
-                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Miktar</th>
-                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Ort. Mal.</th>
-                <SortTh id="cost"   sort={sort} onSort={onSort} className="px-3 text-right">Maliyet</SortTh>
-                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Fiyat</th>
-                <SortTh id="day"    sort={sort} onSort={onSort} className="px-3 text-right">Günlük</SortTh>
-                <SortTh id="value"  sort={sort} onSort={onSort} className="px-3 text-right">Değer</SortTh>
-                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Pay</th>
-                <SortTh id="pnl"    sort={sort} onSort={onSort} className="px-3 text-right">K/Z</SortTh>
-                <SortTh id="pnlPct" sort={sort} onSort={onSort} className="pl-3 pr-4 text-right">K/Z %</SortTh>
-              </tr>
-            </thead>
+            <AssetTableHead sort={colSort} />
             <tbody>
               {sorted.map(r => (
                 <tr key={r.asset} className="border-b border-border/40 h-10 hover:bg-accent transition-colors">

@@ -203,6 +203,11 @@ export function sortRows(rows: AssetRow[], sort: SortId): AssetRow[] {
   return out
 }
 
+/** Eşit değerlerde sırayı sabitleyen ayraç — tüm yatırım tabloları paylaşır. */
+export function byLabel(a: AssetRow, b: AssetRow): number {
+  return a.meta.label.localeCompare(b.meta.label, 'tr-TR')
+}
+
 /* ── Biçimlendirme ───────────────────────────────────────────────────────── */
 
 export function fmtQty(qty: number, unit: string) {

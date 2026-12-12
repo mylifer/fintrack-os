@@ -3,6 +3,8 @@
 import { useMemo } from 'react'
 import { CLASS_META, CLASS_ORDER, classShade, fmtPct, pctLabel, pnlColor, type AssetClass, type AssetRow } from './shared'
 import { formatCurrency } from '@/lib/utils/currency'
+import { ColTh } from '@/components/ui/BoardBits'
+import type { ColumnSortHandle, ColumnSpec } from '@/lib/hooks/useColumnSort'
 
 /* ── Yatırım tahtasının küçük parçaları ─────────────────────────────────────
  * Dört görünüm bunları paylaşır — aynı sparkline, aynı pay çubuğu, aynı K/Z
@@ -171,4 +173,53 @@ export function assetSegments(rows: AssetRow[]): AllocSegment[] {
       color: classShade(r.cls, i, perClass.get(r.cls) ?? 1),
     }
   })
+}
+
+/* ── Varlık tablosu başlığı ──────────────────────────────────────────────────
+ * Konsol · Sınıf · Dağılım görünümleri AYNI kolon setini kullanır; başlık ve
+ * sıralama kuralı tek yerde dursun diye burada. Sıralaması anlamlı olan her
+ * kolon tıklanabilir; "30 Gün" eğrisi sayı değil şekil olduğu için düz başlık
+ * kalır.
+ * ------------------------------------------------------------------------- */
+
+export type AssetColId =
+  | 'name' | 'qty' | 'avgCost' | 'cost' | 'price' | 'day' | 'value' | 'weight' | 'pnl' | 'pnlPct'
+
+/** Varlık satırının kolon başına sıralama değeri. Fiyatı çekilemeyen satırlar
+ *  ("—") fiyata bağlı kolonlarda null döner ve yönden bağımsız sona iner. */
+export const ASSET_COLUMNS: Record<AssetColId, ColumnSpec<AssetRow>> = {
+  name:    { value: r => r.meta.label, text: true },
+  qty:     { value: r => r.quantity },
+  avgCost: { value: r => r.avgCostPerUnit },
+  cost:    { value: r => r.totalCost },
+  price:   { value: r => (r.hasPrices ? r.currentPrice : null) },
+  day:     { value: r => r.dayPct },
+  value:   { value: r => (r.hasPrices ? r.currentValue : null) },
+  weight:  { value: r => (r.hasPrices ? r.weight : null) },
+  pnl:     { value: r => (r.hasPrices ? r.pnl : null) },
+  pnlPct:  { value: r => (r.hasPrices ? r.pnlPercent : null) },
+}
+
+export function AssetTableHead({ sort, spark = false }: {
+  sort:   ColumnSortHandle<AssetColId>
+  /** Konsol görünümündeki 30 günlük eğri kolonu. */
+  spark?: boolean
+}) {
+  return (
+    <thead>
+      <tr className="group/head border-b border-border/60 text-xs text-muted-foreground">
+        <ColTh id="name"    sort={sort} className="pl-4 pr-3 text-left">Varlık</ColTh>
+        <ColTh id="qty"     sort={sort} align="right" className="px-3 text-right whitespace-nowrap">Miktar</ColTh>
+        <ColTh id="avgCost" sort={sort} align="right" className="px-3 text-right whitespace-nowrap">Ort. Mal.</ColTh>
+        <ColTh id="cost"    sort={sort} align="right" className="px-3 text-right whitespace-nowrap">Maliyet</ColTh>
+        <ColTh id="price"   sort={sort} align="right" className="px-3 text-right whitespace-nowrap">Fiyat</ColTh>
+        {spark && <th className="px-3 py-2 text-center font-semibold whitespace-nowrap">30 Gün</th>}
+        <ColTh id="day"     sort={sort} align="right" className="px-3 text-right whitespace-nowrap">Günlük</ColTh>
+        <ColTh id="value"   sort={sort} align="right" className="px-3 text-right whitespace-nowrap">Değer</ColTh>
+        <ColTh id="weight"  sort={sort} align="right" className="px-3 text-right whitespace-nowrap">Pay</ColTh>
+        <ColTh id="pnl"     sort={sort} align="right" className="px-3 text-right whitespace-nowrap">K/Z</ColTh>
+        <ColTh id="pnlPct"  sort={sort} align="right" className="pl-3 pr-4 text-right whitespace-nowrap">K/Z %</ColTh>
+      </tr>
+    </thead>
+  )
 }

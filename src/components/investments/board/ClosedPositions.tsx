@@ -11,6 +11,8 @@ import { PriceHistoryChart } from '@/components/investments/LazyCharts'
 import type { BuyPoint } from '@/components/investments/PriceHistoryChart'
 import { TransactionTable } from './TransactionTable'
 import { AssetLogo } from './AssetLogo'
+import { ColTh } from '@/components/ui/BoardBits'
+import { useColumnSort } from '@/lib/hooks/useColumnSort'
 import { fundTitleCase } from '@/lib/assetLogos'
 import { qtyTimelineFor } from './timeline'
 import { assetMeta, chartGroupOf, fmtPct, pnlColor } from './shared'
@@ -71,6 +73,25 @@ export function ClosedPositions({
       })
     : all
 
+  /** "Satıştan beri": son satış fiyatından bugüne birim fiyat değişimi.
+   *  Hem satırda hem sıralamada aynı hesap kullanılsın diye tek yerde. */
+  const sinceOf = (c: typeof list[number]): number | null => {
+    const price = getAssetPrice(c.asset, prices, fundPrices)
+    return price > 0 && c.lastSellPrice > 0 ? ((price - c.lastSellPrice) / c.lastSellPrice) * 100 : null
+  }
+
+  /* Başlıktan sıralama. Varsayılan sıra closedPositions'tan geldiği gibi. */
+  const { sorted, sort } = useColumnSort(list, {
+    asset:    { value: c => assetMeta(c.asset, fundPrices).label, text: true },
+    // "Dönem" hücresi alış–satış aralığını yazar; sıralaması KAPANIŞ gününe göre.
+    period:   { value: c => c.lastSell },
+    bought:   { value: c => c.bought },
+    sold:     { value: c => c.sold },
+    realized: { value: c => c.realized },
+    xirr:     { value: c => c.xirr },
+    since:    { value: c => sinceOf(c) },
+  }, { tiebreak: (a, b) => assetMeta(a.asset, fundPrices).label.localeCompare(assetMeta(b.asset, fundPrices).label, 'tr-TR') })
+
   if (!all.length) return null
 
   const realizedTotal = list.reduce((s, c) => s + c.realized, 0)
@@ -128,22 +149,21 @@ export function ClosedPositions({
         <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-sm min-w-[720px]">
             <thead>
-              <tr className="text-xs font-medium text-muted-foreground">
-                <th className="px-5 py-2 text-left font-medium">Varlık</th>
-                <th className="px-3 py-2 text-left font-medium">Dönem</th>
-                <th className="px-3 py-2 text-right font-medium">Alış</th>
-                <th className="px-3 py-2 text-right font-medium">Satış</th>
-                <th className="px-3 py-2 text-right font-medium">Gerçekleşen K/Z</th>
-                <th className="px-3 py-2 text-right font-medium">Yıllık (XIRR)</th>
-                <th className="px-5 py-2 text-right font-medium" title="Son satış fiyatından bugüne birim fiyat değişimi">Satıştan beri</th>
+              <tr className="group/head text-xs font-medium text-muted-foreground">
+                <ColTh id="asset"    sort={sort} className="px-5 text-left font-medium">Varlık</ColTh>
+                <ColTh id="period"   sort={sort} className="px-3 text-left font-medium" title="Kapanış (son satış) gününe göre sırala">Dönem</ColTh>
+                <ColTh id="bought"   sort={sort} align="right" className="px-3 text-right font-medium">Alış</ColTh>
+                <ColTh id="sold"     sort={sort} align="right" className="px-3 text-right font-medium">Satış</ColTh>
+                <ColTh id="realized" sort={sort} align="right" className="px-3 text-right font-medium">Gerçekleşen K/Z</ColTh>
+                <ColTh id="xirr"     sort={sort} align="right" className="px-3 text-right font-medium">Yıllık (XIRR)</ColTh>
+                <ColTh id="since"    sort={sort} align="right" className="px-5 text-right font-medium" title="Son satış fiyatından bugüne birim fiyat değişimi — bu sütuna göre sırala">Satıştan beri</ColTh>
               </tr>
             </thead>
             <tbody>
-              {list.map(c => {
+              {sorted.map(c => {
                 const meta = assetMeta(c.asset, fundPrices)
                 const isOpen = open === c.asset
-                const price = getAssetPrice(c.asset, prices, fundPrices)
-                const since = price > 0 && c.lastSellPrice > 0 ? ((price - c.lastSellPrice) / c.lastSellPrice) * 100 : null
+                const since = sinceOf(c)
                 return (
                   <Fragment key={c.asset}>
                     <tr
