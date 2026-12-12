@@ -133,23 +133,38 @@ struct PaymentsView: View {
                 StatBox(label: "Ödenen", value: Fmt.currency(s.paidTry), color: Theme.income, raw: s.paidTry)
                 StatBox(label: "Kalan", value: Fmt.currency(s.remainingTry), raw: s.remainingTry)
             }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 if s.overdueCount + carryOverdue > 0 {
-                    Text("Gecikmiş \(s.overdueCount + carryOverdue) · \(Fmt.currency(Money.add(s.overdueTry, carryTry)))")
-                        .foregroundStyle(Theme.expense)
+                    note("exclamationmark.circle.fill",
+                         "Gecikmiş \(s.overdueCount + carryOverdue) · \(Fmt.currency(Money.add(s.overdueTry, carryTry)))",
+                         Theme.expense)
                 }
                 if s.unknownCount > 0 {
-                    Text("\(s.unknownCount) ödemenin tutarı girilmedi (satıra basılı tutup Düzenle).")
-                        .foregroundStyle(Theme.warning)
+                    note("questionmark.circle.fill",
+                         "\(s.unknownCount) ödemenin tutarı girilmedi. Satıra basılı tutup Düzenle'ye dokun.",
+                         Theme.warning)
                 }
                 if let next = s.next {
-                    Text("Sıradaki: \(next.target.name) · \(DateUtil.display(next.dueDate, "d MMM"))\(next.amount.map { " · " + Fmt.currency($0, next.target.currency) } ?? "")")
-                        .foregroundStyle(.secondary)
+                    note("calendar", "Sıradaki: \(next.target.name) · \(DateUtil.display(next.dueDate, "d MMM"))\(next.amount.map { " · " + Fmt.currency($0, next.target.currency) } ?? "")",
+                         Theme.planned)
                 }
             }
-            .font(.caption.monospacedDigit())
-            .padding(.horizontal, 4)
         }
+    }
+
+    /// Özetin altındaki kısa not: ikon + yazı, rengin soluk zemininde (eşitleme bandıyla aynı dil)
+    private func note(_ icon: String, _ text: String, _ color: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: icon).foregroundStyle(color)
+            Text(text).foregroundStyle(.primary)
+            Spacer(minLength: 0)
+        }
+        .font(.caption.monospacedDigit())
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
