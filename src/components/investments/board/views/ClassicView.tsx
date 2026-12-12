@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { useCountUp } from '@/lib/hooks/useCountUp'
@@ -31,6 +31,49 @@ import type {
 const GOLD_ASSETS: InvestmentAsset[] = [
   'GOLD_GRAM', 'GOLD_QUARTER', 'GOLD_HALF', 'GOLD_FULL', 'GOLD_OZ', 'GOLD_BRACELET',
 ]
+
+/* ── Tablo kolonları ─────────────────────────────────────────────────────────
+ * Başlıklar tıklanabilir: ilk tık sayısal kolonlarda büyükten küçüğe, metin
+ * kolonunda (Varlık) A→Z; ikinci tık yönü çevirir; üçüncü tık kolon sıralamasını
+ * bırakıp kabuktaki sıralama seçicisine geri döner. Fiyatı olmayan satırlar
+ * ("—") fiyata bağlı kolonlarda yönden bağımsız olarak en sona iner.
+ * ------------------------------------------------------------------------- */
+
+type ColId = 'name' | 'qty' | 'avgCost' | 'cost' | 'price' | 'value' | 'pnl' | 'pnlPct'
+type Dir   = 'asc' | 'desc'
+
+interface Column {
+  id: ColId
+  label: string
+  /** Metin kolonu ilk tıkta A→Z, sayısal kolonlar büyükten küçüğe başlar. */
+  text?: boolean
+  /** Fiyat verisi yoksa değer anlamsız — bu kolonlarda o satırlar sona iner. */
+  needsPrice?: boolean
+  get: (r: AssetRow) => number
+}
+
+const COLUMNS: Column[] = [
+  { id: 'name',    label: 'Varlık',         text: true, get: () => 0 },
+  { id: 'qty',     label: 'Miktar',         get: r => r.quantity },
+  { id: 'avgCost', label: 'Ort. Maliyet',   get: r => r.avgCostPerUnit },
+  { id: 'cost',    label: 'Toplam Maliyet', get: r => r.totalCost },
+  { id: 'price',   label: 'Güncel Fiyat',   needsPrice: true, get: r => r.currentPrice },
+  { id: 'value',   label: 'Değer',          needsPrice: true, get: r => r.currentValue },
+  { id: 'pnl',     label: 'K/Z',            needsPrice: true, get: r => r.pnl },
+  { id: 'pnlPct',  label: 'K/Z%',           needsPrice: true, get: r => r.pnlPercent },
+]
+
+function sortByColumn(rows: AssetRow[], col: Column, dir: Dir): AssetRow[] {
+  const sign = dir === 'asc' ? 1 : -1
+  return [...rows].sort((a, b) => {
+    if (col.needsPrice && a.hasPrices !== b.hasPrices) return a.hasPrices ? -1 : 1
+    const d = col.text
+      ? a.meta.label.localeCompare(b.meta.label, 'tr-TR')
+      : col.get(a) - col.get(b)
+    // Eşitlikte isim: sıralama her render'da aynı kalsın.
+    return d !== 0 ? d * sign : a.meta.label.localeCompare(b.meta.label, 'tr-TR')
+  })
+}
 
 interface ChartGroup {
   key: string; asset: AssetGroup; fundCode?: string; label: string
@@ -70,7 +113,26 @@ export function ClassicView({
   const animTotalCost  = useCountUp(totalCost)
   const animTotalPnl   = useCountUp(Math.abs(totalPnl))
 
-  const sorted = useMemo(() => sortRows(rows, sort), [rows, sort])
+  /** Kolon başlığından sıralama; null ise kabuktaki sıralama seçicisi geçerli.
+   *  `under`, seçimin hangi kabuk sıralamasında yapıldığını tutar: kabuktan
+   *  sıralama değiştirilince kolon seçimi düşer, iki seçici aynı anda "açık"
+   *  görünmesin. (Effect yerine türetme — setState-in-effect kuralı.) */
+  const [pick, setPick] = useState<{ id: ColId; dir: Dir; under: SortId } | null>(null)
+  const colSort = pick && pick.under === sort ? pick : null
+
+  const toggleCol = (c: Column) => {
+    const first: Dir = c.text ? 'asc' : 'desc'
+    if (colSort?.id !== c.id) { setPick({ id: c.id, dir: first, under: sort }); return }
+    setPick(colSort.dir === first
+      ? { id: c.id, dir: first === 'asc' ? 'desc' : 'asc', under: sort }
+      : null)
+  }
+
+  const sorted = useMemo(() => {
+    if (!colSort) return sortRows(rows, sort)
+    const col = COLUMNS.find(c => c.id === colSort.id)!
+    return sortByColumn(rows, col, colSort.dir)
+  }, [rows, sort, colSort])
 
   // Arama satırları süzdüğünde grafik ızgarası da süzülen varlıkları izler.
   const scopedTxs = useMemo(() => {
@@ -277,10 +339,30 @@ export function ClassicView({
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-border/50">
-                    {['Varlık', 'Miktar', 'Ort. Maliyet', 'Toplam Maliyet', 'Güncel Fiyat', 'Değer', 'K/Z', 'K/Z%'].map(h => (
-                      <th key={h} className="px-4 py-4 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
-                    ))}
+                  <tr className="group border-b border-border/50">
+                    {COLUMNS.map(c => {
+                      const active = colSort?.id === c.id
+                      return (
+                        <th
+                          key={c.id}
+                          scope="col"
+                          aria-sort={active ? (colSort!.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                          className="px-4 py-4 text-left font-medium text-muted-foreground whitespace-nowrap"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleCol(c)}
+                            title={`${c.label} sütununa göre sırala`}
+                            className={`inline-flex items-center gap-1 rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'text-foreground' : ''}`}
+                          >
+                            <span>{c.label}</span>
+                            <span aria-hidden className={`text-[9px] leading-none ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}>
+                              {active ? (colSort!.dir === 'asc' ? '▲' : '▼') : '▾'}
+                            </span>
+                          </button>
+                        </th>
+                      )
+                    })}
                   </tr>
                 </thead>
                 <tbody>
