@@ -261,8 +261,11 @@ export function PreviewList(props: ListProps) {
   }
 
   // ── Karar: seçili karar + "Değiştir"; seçenekler satırın altında düğme olarak ──
+  // "Zaten var" / "Bilgi" satırlarında da gösterilir: oralarda da bir karar
+  // (ör. "Sistemden sil") seçilebilir, ama seçili karar kullanıcının değil
+  // sistemin varsayılanı olabilir → selectedOption (kullanıcı talebi, 12 Ara 2026).
   const decision = (r: PlanRow) => {
-    const sel = chosenIndex(r, choices)
+    const sel = r.status === 'review' ? chosenIndex(r, choices) : selectedOption(r, choices)
     if (sel === null) {
       return <span className="text-xs font-medium text-orange-700 dark:text-orange-400" title={r.issue}>Karar bekliyor</span>
     }
@@ -286,9 +289,13 @@ export function PreviewList(props: ListProps) {
 
   /** Kararın seçenekleri: önerisi olmayan satırda baştan, ötekilerde "Değiştir"le açık */
   const decisionOptions = (r: PlanRow) => {
-    if (r.status !== 'review') return null
-    const sel = chosenIndex(r, choices)
+    const sel = r.status === 'review' ? chosenIndex(r, choices) : selectedOption(r, choices)
+    if (r.status !== 'review') return changing === r.key ? optionButtons(r, sel) : null
     if (sel !== null && changing !== r.key) return null
+    return optionButtons(r, sel)
+  }
+
+  const optionButtons = (r: PlanRow, sel: number | null) => {
     return (
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${r.title} için karar`}>
         {optionDisplayOrder(r.options).map(i => {
@@ -372,7 +379,7 @@ export function PreviewList(props: ListProps) {
         <div className="hidden md:flex text-xs text-muted-foreground min-w-0">{recipientCell(r)}</div>
         <div className="hidden md:flex text-xs text-muted-foreground min-w-0">{categoryCell(r)}</div>
         <div className={cn('col-start-2 col-span-2 row-start-2 md:row-start-auto md:col-start-auto md:col-span-1 min-w-0', selecting && 'pointer-events-none')} onClick={e => { if (!selecting) e.stopPropagation() }}>
-          {r.status === 'review' ? decision(r) : null}
+          {r.status === 'review' || r.options.length > 1 ? decision(r) : null}
         </div>
         <div className="row-start-1 col-start-3 md:row-start-auto md:col-start-auto"><Amount row={r} quiet={quiet} recorded={recordedAmount(r, selOpt, edit)} /></div>
         <button
@@ -383,7 +390,15 @@ export function PreviewList(props: ListProps) {
           <IconDots className="size-4" />
         </button>
         {opts && !selecting && (
-          <div className="col-start-2 col-span-2 md:col-start-2 md:col-span-6 mt-1.5 min-w-0" onClick={e => e.stopPropagation()}>{opts}</div>
+          <div className="col-start-2 col-span-2 md:col-start-2 md:col-span-6 mt-1.5 min-w-0 flex flex-col gap-1.5" onClick={e => e.stopPropagation()}>
+            {/* Neden karar isteniyor: eskiden yalnız "Karar bekliyor"un üstüne
+                gelince çıkan ipuçtaydı, kullanıcı satıra bakıp nedenini
+                anlayamadığını söyledi (12 Ara 2026). */}
+            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              {r.issue && <span className="font-medium text-foreground">{r.issue}. </span>}{r.reason}
+            </p>
+            {opts}
+          </div>
         )}
         {linking && !selecting && (
           <div className="col-start-2 col-span-2 md:col-start-2 md:col-span-6 mt-1.5 min-w-0">

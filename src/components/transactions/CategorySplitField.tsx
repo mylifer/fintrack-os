@@ -141,7 +141,7 @@ export function CategorySplitField({
               style={{ flex: `0 0 ${share}%`, background: c?.color ?? 'var(--muted-foreground)' }}
             >
               {share > 11 && (
-                <span style={{ textShadow: '0 1px 2px rgba(0,0,0,.35)' }}>{Math.round(share)}%</span>
+                <span style={{ textShadow: '0 1px 2px rgba(0,0,0,.35)' }}>%{Math.round(share)}</span>
               )}
               {i < splits.length - 1 && (
                 <button
@@ -182,7 +182,7 @@ export function CategorySplitField({
               disabledIds={usedIds}
             />
             <span className="text-right text-xs tabular-nums text-muted-foreground">
-              {Math.round(pct(s.amount))}%
+              %{Math.round(pct(s.amount))}
             </span>
             <input
               type="text"

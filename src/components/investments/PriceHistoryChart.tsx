@@ -494,7 +494,7 @@ export function PriceHistoryChart({
                   ₺{fmtPrice(lastRaw)}
                   {rawPct !== null && (
                     <span className={rawUp ? ' text-green-600' : ' text-destructive'}>
-                      {' '}{rawUp ? '↑' : '↓'}{formatPercentNumber(Math.abs(rawPct), 2)}%
+                      {' '}{rawUp ? '↑' : '↓'}%{formatPercentNumber(Math.abs(rawPct), 2)}
                     </span>
                   )}
                 </span>
@@ -641,7 +641,7 @@ export function PriceHistoryChart({
                               ₺{fmtPrice(row.realRawPrice)}
                               {dayPct !== null && dayPct !== 0 && (
                                 <span style={{ marginLeft: 5, fontSize: 12, fontWeight: 700, color: dayPct >= 0 ? 'var(--color-green-600, #16a34a)' : '#dc2626' }}>
-                                  {dayPct >= 0 ? '▲' : '▼'}{formatPercentNumber(Math.abs(dayPct), 2)}%
+                                  {dayPct >= 0 ? '▲' : '▼'}%{formatPercentNumber(Math.abs(dayPct), 2)}
                                 </span>
                               )}
                             </div>

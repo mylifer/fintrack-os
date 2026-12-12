@@ -19,6 +19,28 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Yüzde biçimi ve ekstrede silme (12 Ara 2026, #240)** — Üç iş:
+
+- **Yüzde işareti her yerde sayının ÖNÜNDE** (`%47`, `+%12,35`). Son ekli
+  biçim (`12,35%`) kalmadı: `fmtPct` (yatırım panosu), `DetailedStats`,
+  ilerleme çubuğu, kategori payları, rapor kartları, net varlık, hesap bakiye
+  grafiği, fiyat geçmişi. Sayı biçimi tr-TR (virgüllü) olarak kalıyor.
+- **"Sistemden sil" artık her satırda.** Ekstre önizlemesinde silme yalnız
+  "ekstrede karşılığı yok" satırında, orada da yalnız borçsuz/taksitsiz/iadesiz
+  kayıtta çıkıyordu; "zaten var" diyen satırda hiç yoktu. Artık sistemdeki bir
+  kayda denk gelen her satırda var (`classify.ts` 7. adım). Riskli durumlar
+  etiketin sonunda yazar ("borç ödemesi geri alınır", "kategori payları da
+  silinir", "bağlı iade açıkta kalır", "alımın öteki taksitleri kalır").
+  `commit.ts` silinen kaydın **borç ödemesini de geri alıyor** (eksi işaretli
+  `debtPayments`); eskiden yalnız tombstone yazılıyor, borcun "ödenen" tutarı
+  silinen ödemeyi saymaya devam ediyordu.
+- **Karar gerekçesi satırda görünüyor.** Eskiden yalnız "Karar bekliyor"un
+  üstüne gelince ipucu olarak çıkıyordu; kullanıcı satıra bakıp nedenini
+  anlayamadığını bildirdi. Artık seçenek düğmelerinin üstünde tam cümle yazar.
+  "Zaten sistemde" satırlarında da karar hücresi ve "Değiştir" var.
+- Test: `e2e/statement-delete-option.spec.ts` (bilgisayar + telefon),
+  `commit.test.ts`'e iki birim testi.
+
 **iOS denetimi: güvenlik, tasarım, dil (12 Ara 2026, #237)** — iPhone
 uygulamasının baştan sona denetimi; rapor `audit/ios-audit-2026-12-12.md`.
 Çıkan ve düzeltilenler:

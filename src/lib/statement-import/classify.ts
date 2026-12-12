@@ -1365,7 +1365,9 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       reason: bonusPaid
         ? `Bu kayıt kartta duruyor ama ekstrede karşılığı yok. Aynı gün ${fmtTr(t.amount)} ₺ tamamen bonusla ödenmiş görünüyor; kuralına göre bonusla ödenen alışveriş girilmez.`
         : 'Bu kayıt kartta, ekstre dönemi içinde duruyor ama ekstrede karşılığı yok. Tutarı ya da kartı yanlış girilmiş olabilir.',
-      options: safeDelete ? [keep, { key: 'delete', label: 'Sistemden sil', actions: [{ type: 'delete', txIds: [t.id] }] }] : [keep],
+      // Silme seçeneği 7. adımda her satıra eklenir; burada yalnız ÖNERİ
+      // güvenli kayda (borçsuz, taksitsiz, iadesiz) bağlı kalır.
+      options: [keep],
       recommended: bonusPaid && safeDelete ? 1 : null,
       defaultOption: null, sideEffects: [],
     })
@@ -1478,6 +1480,39 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     return dropUnusedSlot(out)
   }
 
+  // ── 7) Her satırda "Sistemden sil" ──
+  // Ekstreyle eşleşen ya da ekstrede karşılığı olmayan sistem kaydı yanlış
+  // girilmişse buradan silinebilir (kullanıcı talebi, 12 Ara 2026). Eskiden
+  // silme yalnız "ters kontrol" (orphan) satırında, orada da yalnız borçsuz /
+  // taksitsiz / iadesiz kayıtta vardı; "zaten var" diyen satırda hiç yoktu, o
+  // yüzden bazı satırlarda seçenek hiç çıkmıyordu. Silme artık borç ödemesini
+  // de geri alıyor (commit.ts), bu yüzden borca bağlı kayıt da silinebilir;
+  // dikkat edilmesi gereken durumlar etiketin sonunda yazılır. Satırda zaten
+  // bir silme eylemi varsa (taksit grubu iptali, tek iade) ikinci seçenek
+  // eklenmez.
+  const deleteOptionFor = (r: PlanRow): RowOption | null => {
+    const ids = (r.match?.txIds ?? []).filter(id => byId.has(id))
+    if (!ids.length) return null
+    if (r.options.some(o => o.actions.some(a => a.type === 'delete'))) return null
+    const txs = ids.map(id => byId.get(id)!)
+    const idSet = new Set(ids)
+    const warn: string[] = []
+    if (txs.some(t => t.debtId)) warn.push('borç ödemesi geri alınır')
+    if (txs.some(t => t.categorySplits?.length)) warn.push('kategori payları da silinir')
+    if (txs.some(t => live.some(x => x.refundOfId === t.id && !idSet.has(x.id)))) warn.push('bağlı iade açıkta kalır')
+    if (txs.some(t => t.installGroupId && live.some(x => x.installGroupId === t.installGroupId && !idSet.has(x.id)))) warn.push('alımın öteki taksitleri kalır')
+    const label = ids.length > 1 ? `Sistemdeki ${ids.length} kaydı sil` : 'Sistemden sil'
+    return {
+      key: 'delete',
+      label: warn.length ? `${label} · ${warn.join(', ')}` : label,
+      actions: [{ type: 'delete', txIds: ids }],
+    }
+  }
+  const deletableRows = linkedRows.map(r => {
+    const opt = deleteOptionFor(r)
+    return opt ? { ...r, options: [...r.options, opt] } : r
+  })
+
   const totalLines = lines.filter(l => l.amount !== null).length
-  return { rows: linkedRows, blockers, periodStart, openingDate, matchedLines: matchOf.size, totalLines }
+  return { rows: deletableRows, blockers, periodStart, openingDate, matchedLines: matchOf.size, totalLines }
 }
