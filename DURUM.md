@@ -63,6 +63,12 @@ görmek, ve fark analizinde yapay zekâya net bir başlangıç noktası vermek
   `border-border/70`, `p-5`); mutabakat defteri kartın İÇİNDE, son 3 damga.
 - **Not:** burada bildirilen iskelet ışığı taşması (`.skel-beam`,
   `inset:-1px`) ayrı bir işte düzeltildi — bir üstteki nota bak.
+- `e2e/skeleton-overflow.spec.ts` bu işte kararlı hale getirildi (test başka
+  bir oturumun eseri, davranışı değişmedi): iskelet penceresi yakalanamayınca
+  CI'de "iskelet hiç görülmedi" diye kırmızı oluyordu. Artık `_next` parça
+  yanıtları 400 ms geciktiriliyor, böylece pencere her koşuda açılıyor;
+  ölçülen şey (yatay taşma) aynı. Koruyuculuğu doğrulandı: #250'nin iki
+  satırlık CSS düzeltmesi geri alınınca test yine kırmızıya düşüyor.
 
 **Ana sayfa "Durum" kartı — finansal sağlık (12 Ara 2026)** — Kullanıcı bir
 makaleden yola çıkıp "net varlık beni işsiz kaldığımda beslemiyor" diyen üç

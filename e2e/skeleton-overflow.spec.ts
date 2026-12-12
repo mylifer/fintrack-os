@@ -32,6 +32,16 @@ test('telefonda iskeletler görünürken de sayfa yatay kaymıyor', async ({ pag
   await openApp(page)
   const accountId = await seedAccount(page)
 
+  /* İskeletin GÖRÜNDÜĞÜNDEN emin ol: iskelet yalnız grafik parçası
+     (next/dynamic) ve veri yüklenirken durur. Parça bir kez indirildikten
+     sonra ikinci sayfada anında gelir, ölçüm penceresi kapanır ve test
+     "iskelet hiç görülmedi" diye düşer (CI'de 12 Ara 2026). Parça yanıtları
+     geciktirilince pencere her koşuda açık kalır; ÖLÇÜLEN ŞEY (taşma) aynı. */
+  await page.route('**/_next/static/chunks/**', async r => {
+    await new Promise(ok => setTimeout(ok, 400))
+    await r.continue().catch(() => {})
+  })
+
   for (const route of ['/dashboard', `/accounts/${accountId}`]) {
     const { samples, worst } = await overflowWhileSkeleton(page, route)
     expect(samples, `${route}: iskelet hiç görülmedi (ölçüm geçersiz)`).toBeGreaterThan(0)
