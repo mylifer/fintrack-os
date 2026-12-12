@@ -56,6 +56,11 @@ görmek, ve fark analizinde yapay zekâya net bir başlangıç noktası vermek
   ekstre yükleme ekranında "hangi hesap hangi tarihe kadar yüklü" listesi ve
   kapsanan dönemi tekrar yüklerken uyarı.
 - Testler: `account-reconcile.test.ts` (32) + `e2e/reconcile.spec.ts` (3).
+- **Kutunun yeri (kullanıcı talebi, 12 Ara 2026):** önce hesap özetinin altına
+  konmuştu, işlem listesini aşağı itiyordu. `AccountInsights` içgörü sütununa
+  son widget olarak taşındı: ≥1760 px'te sağda, daha dar ekranda ve telefonda
+  listenin altında. Kart biçimi diğer widget'larla aynı (`rounded-3xl`,
+  `border-border/70`, `p-5`); mutabakat defteri kartın İÇİNDE, son 3 damga.
 - **Not:** burada bildirilen iskelet ışığı taşması (`.skel-beam`,
   `inset:-1px`) ayrı bir işte düzeltildi — bir üstteki nota bak.
 
