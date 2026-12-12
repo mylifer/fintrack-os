@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { IconArrowBackUp, IconArrowLeft, IconSearch, IconTrash } from '@tabler/icons-react'
+import { DropdownMenu } from 'radix-ui'
+import { IconArrowBackUp, IconArrowLeft, IconDots, IconSearch, IconTrash } from '@tabler/icons-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { TransactionList } from '@/components/transactions/TransactionList'
@@ -14,12 +15,13 @@ import { useAccountStore, useInvestmentStore, usePeopleStore, useTransactionStor
 import { isCommitted, statementKind, useStatementDraftsStore, type StatementDraft, type StatementKind } from '@/store/statement-drafts.store'
 import { rowInWorkspace } from '@/lib/workspace-context'
 import { foldText } from '@/lib/auto-category'
+import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate, localDay } from '@/lib/utils/date'
 import { cn } from '@/lib/utils'
 import { StatementDocumentsButton } from '@/components/accounts/AccountDocuments'
 import { statementDocMeta } from '@/lib/account-documents'
 import { touchingChoiceCount } from '@/lib/statement-import/history'
-import { StatementBankIcon, StatementCardHeader, statementRange, statementTitle } from './StatementCardHeader'
+import { StatementBankIcon, statementAmount, statementKindLabel, statementRange, statementTitle } from './StatementCardHeader'
 
 export { statementRange }
 import type { Transaction } from '@/types'
@@ -116,17 +118,21 @@ function StatementIndex({ list: all, kind, missing }: { list: StatementDraft[]; 
       setConfirm(null)
     }
   }
-  const [accountFilter, setAccountFilter] = useState('')
   const counts = {
     statement: all.filter(d => statementKind(d.statement) === 'statement').length,
     period: all.filter(d => statementKind(d.statement) === 'period').length,
   }
   const list = all.filter(d => statementKind(d.statement) === kind)
 
-  const usedAccounts = [...new Set(list.map(d => d.accountId))]
-    .map(id => accounts.find(a => a.id === id))
-    .filter((a): a is NonNullable<typeof a> => !!a)
-  const shown = accountFilter ? list.filter(d => d.accountId === accountFilter) : list
+  // Hesaba göre grupla (kullanıcı seçimi E, 12 Ara 2026): bir kartın ekstre
+  // geçmişi üst üste görünür, eksik ay fark edilir. Liste zaten kesim tarihine
+  // göre sıralı olduğu için en yeni ekstresi olan hesap en üstte çıkar.
+  const groups: { accountId: string; name: string; drafts: StatementDraft[] }[] = []
+  for (const d of list) {
+    const g = groups.find(x => x.accountId === d.accountId)
+    if (g) g.drafts.push(d)
+    else groups.push({ accountId: d.accountId, name: accounts.find(a => a.id === d.accountId)?.name ?? 'Hesap bulunamadı', drafts: [d] })
+  }
 
   const undoBanner = undoNotice && (
     <div role="status" className="text-xs font-medium px-4 py-2.5 rounded-xl bg-muted text-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -167,69 +173,112 @@ function StatementIndex({ list: all, kind, missing }: { list: StatementDraft[]; 
           {kind === 'period' ? 'Onaylanmış dönem içi işlem listesi yok.' : 'Onaylanmış ekstre yok.'}
         </div>
       )}
-      {usedAccounts.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
-          {[{ id: '', name: 'Tümü' }, ...usedAccounts].map(a => (
-            <button key={a.id} type="button" onClick={() => setAccountFilter(a.id)}
-              className={cn('rounded-lg border px-2.5 py-1 text-xs transition-colors',
-                accountFilter === a.id ? 'border-primary bg-primary/10 text-foreground font-medium' : 'border-border text-muted-foreground hover:bg-muted/50')}>
-              {a.name}
-            </button>
-          ))}
-        </div>
-      )}
-      {shown.map(d => {
-        const st = d.statement
-        const account = accounts.find(a => a.id === d.accountId)
-        const created = d.createdTxIds?.length ?? 0
-        const stillLive = (d.createdTxIds ?? []).filter(id => liveIds.has(id)).length
-        const touched = touchingChoiceCount(d.choices)
+      {groups.map(g => {
+        const head = g.drafts[0]
+        const headAmount = statementAmount(head.statement)
+        const account = accounts.find(a => a.id === g.accountId)
         return (
-          <div key={d.id} className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3">
-            <Link href={`/ekstre-yukle/yuklenenler?ekstre=${d.id}`} className="block group">
-              <StatementCardHeader draft={d} account={account} lines={
-                <>
-                  <div className="text-xs text-muted-foreground mt-0.5 truncate">{account?.name ?? 'Hesap bulunamadı'} · {d.fileName}</div>
-                  <div className="text-xs text-muted-foreground tabular-nums mt-0.5">
-                    {st.lines.length} satır · {created} kayıt girildi · onay {stamp(d.committedAt!)}
-                  </div>
-                </>
-              } />
-            </Link>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link href={`/ekstre-yukle/yuklenenler?ekstre=${d.id}`} className={buttonVariants({ size: 'sm', className: 'rounded-lg' })}>İşlemleri aç</Link>
-              <Link href={`/ekstre-yukle?taslak=${d.id}`} className={buttonVariants({ size: 'sm', variant: 'outline', className: 'rounded-lg' })} title="Ekstre ilk yüklediğin haliyle, verdiğin kararlarla (“Girme” dediklerin dahil) açılır">Satırlar ve kararlar</Link>
-              <span className="flex-1" />
-              {confirm?.id === d.id && confirm.kind === 'undo' && (
-                <div className="w-full flex flex-wrap items-center gap-2 rounded-lg bg-destructive/5 px-3 py-2">
-                  <span className="text-xs text-muted-foreground flex-1 min-w-[12rem]">
-                    {stillLive
-                      ? <>Bu ekstreden girilen <span className="font-semibold text-foreground tabular-nums">{stillLive}</span> kayıt silinecek; ekstre kararlarıyla yarım kalan taslağa döner, hesabı değiştirip yeniden onaylayabilirsin. Mevcut kayıtlarda yaptığı güncellemeler (onay, karşı taraf adı) ve kartın ekstre tarihlerinde yaptığı değişiklikler geri alınmaz.</>
-                      : 'Bu ekstreden girilen kayıtların hepsi zaten silinmiş. Ekstre yarım kalan taslağa döner.'}
-                    {touched > 0 && <> <span className="font-semibold text-foreground">Dikkat:</span> bu ekstre <span className="font-semibold text-foreground tabular-nums">{touched}</span> satırda sistemdeki kayıtları sildi ya da değiştirdi (taksitli alımı iptal, tek iade, sistemden sil, tutar ya da tarih düzeltme). Geri alınca o kayıtlar geri gelmez; gerekirse İşlemler’den elle yeniden gir.</>}
-                  </span>
-                  <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => setConfirm(null)} disabled={undoing === d.id}>Vazgeç</Button>
-                  <Button size="sm" variant="danger" className="rounded-lg" onClick={() => void undoStatement(d)} loading={undoing === d.id}>Geri al</Button>
+          <div key={g.accountId} className="rounded-xl border border-border bg-card overflow-hidden">
+            {/* Hesap başlığı: ad, banka, kaç belge, en son tutar */}
+            <div className="flex items-center gap-3 px-4 py-3 bg-muted/40 border-b border-border">
+              <StatementBankIcon statement={head.statement} account={account} size="sm" />
+              <div className="min-w-0">
+                <div className="text-sm font-semibold truncate">{g.name}</div>
+                <div className="text-xs text-muted-foreground truncate">
+                  {head.statement.bankLabel} · <span className="tabular-nums">{g.drafts.length}</span> belge
+                </div>
+              </div>
+              {headAmount && (
+                <div className="ml-auto text-right flex-shrink-0">
+                  <div className="text-sm font-semibold tabular-nums">{formatCurrency(headAmount.value)}</div>
+                  <div className="text-xs text-muted-foreground">son {headAmount.label}</div>
                 </div>
               )}
-              {confirm?.id === d.id && confirm.kind === 'remove' && (
-                <>
-                  <span className="text-xs text-muted-foreground">Listeden kaldırılsın mı? İşlemlerine dokunulmaz.</span>
-                  <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => setConfirm(null)}>Vazgeç</Button>
-                  <Button size="sm" variant="danger" className="rounded-lg" onClick={() => { remove(d.id); setConfirm(null) }}>Kaldır</Button>
-                </>
-              )}
-              {confirm?.id !== d.id && (
-                <>
-                  <Button size="sm" variant="ghost" className="rounded-lg text-muted-foreground" onClick={() => setConfirm({ id: d.id, kind: 'undo' })} title="Ekstreden girilen kayıtları sil, ekstreyi taslağa döndür (ör. yanlış hesaba yüklendiyse)">
-                    <IconArrowBackUp className="size-4" />Geri al
-                  </Button>
-                  <Button size="sm" variant="ghost" className="rounded-lg text-muted-foreground" onClick={() => setConfirm({ id: d.id, kind: 'remove' })} aria-label="Listeden kaldır">
-                    <IconTrash className="size-4" />Kaldır
-                  </Button>
-                </>
-              )}
             </div>
+            {g.drafts.map(d => {
+              const st = d.statement
+              const { start: from, end: to } = statementRange(d)
+              const created = d.createdTxIds?.length ?? 0
+              const stillLive = (d.createdTxIds ?? []).filter(id => liveIds.has(id)).length
+              const touched = touchingChoiceCount(d.choices)
+              const amount = statementAmount(st)
+              return (
+                <div key={d.id} className="border-b border-border last:border-b-0">
+                  {/* Telefonda tutar kendi satırına iner, ⋯ sağ üste sabitlenir */}
+                  <div className="relative flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 pr-14 sm:pr-4 hover:bg-muted/30 transition-colors">
+                    <Link href={`/ekstre-yukle/yuklenenler?ekstre=${d.id}`} className="min-w-0 flex-1 group">
+                      <div className="text-sm font-semibold tabular-nums group-hover:underline underline-offset-2">
+                        {formatDate(from, 'd MMM')} – {formatDate(to, 'd MMM yyyy')}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-0.5 [overflow-wrap:anywhere]">
+                        {statementKindLabel(st)} · {d.fileName} · <span className="tabular-nums">{st.lines.length}</span> satır
+                        {' · '}{created ? <><span className="tabular-nums">{created}</span> kayıt girildi</> : 'kayıt girilmedi'}
+                        {' · '}onay <span className="tabular-nums">{stamp(d.committedAt!)}</span>
+                      </div>
+                    </Link>
+                    {amount && (
+                      <div className="w-full flex items-baseline justify-between gap-3 border-t border-border pt-2
+                                      sm:w-auto sm:block sm:text-right sm:border-0 sm:pt-0 sm:flex-shrink-0">
+                        <div className="text-sm font-semibold tabular-nums">{formatCurrency(amount.value)}</div>
+                        <div className="text-xs text-muted-foreground whitespace-nowrap">
+                          {st.dueDate ? <>son ödeme <span className="tabular-nums">{formatDate(st.dueDate, 'd MMM')}</span></> : 'kapanış'}
+                        </div>
+                      </div>
+                    )}
+                    {/* İkincil işlemler menüde: her satırda dört düğme durmuyor */}
+                    <DropdownMenu.Root>
+                      <DropdownMenu.Trigger asChild>
+                        <button type="button" aria-label="Ekstre işlemleri"
+                          className="absolute right-3 top-2.5 sm:static size-8 flex-shrink-0 rounded-lg border border-border text-muted-foreground flex items-center justify-center hover:bg-muted transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                          <IconDots className="size-4" />
+                        </button>
+                      </DropdownMenu.Trigger>
+                      <DropdownMenu.Portal>
+                        <DropdownMenu.Content align="end" sideOffset={6}
+                          className="z-50 min-w-[14rem] rounded-xl border border-border bg-popover p-1 shadow-lg">
+                          <DropdownMenu.Item asChild>
+                            <Link href={`/ekstre-yukle/yuklenenler?ekstre=${d.id}`}
+                              className="flex rounded-lg px-3 py-2 text-sm outline-none data-highlighted:bg-muted cursor-pointer">İşlemleri aç</Link>
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item asChild>
+                            <Link href={`/ekstre-yukle?taslak=${d.id}`}
+                              className="flex rounded-lg px-3 py-2 text-sm outline-none data-highlighted:bg-muted cursor-pointer">Satırlar ve kararlar</Link>
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                          <DropdownMenu.Item onSelect={() => setConfirm({ id: d.id, kind: 'undo' })}
+                            className="flex rounded-lg px-3 py-2 text-sm text-destructive outline-none data-highlighted:bg-destructive/10 cursor-pointer">Geri al</DropdownMenu.Item>
+                          <DropdownMenu.Item onSelect={() => setConfirm({ id: d.id, kind: 'remove' })}
+                            className="flex rounded-lg px-3 py-2 text-sm text-destructive outline-none data-highlighted:bg-destructive/10 cursor-pointer">Listeden kaldır</DropdownMenu.Item>
+                        </DropdownMenu.Content>
+                      </DropdownMenu.Portal>
+                    </DropdownMenu.Root>
+                  </div>
+                  {confirm?.id === d.id && confirm.kind === 'undo' && (
+                    <div className="flex flex-wrap items-center gap-2 bg-destructive/5 px-4 py-2.5">
+                      <span className="text-xs text-muted-foreground flex-1 min-w-[12rem]">
+                        {stillLive
+                          ? <>Bu ekstreden girilen <span className="font-semibold text-foreground tabular-nums">{stillLive}</span> kayıt silinecek; ekstre kararlarıyla yarım kalan taslağa döner, hesabı değiştirip yeniden onaylayabilirsin. Mevcut kayıtlarda yaptığı güncellemeler (onay, karşı taraf adı) ve kartın ekstre tarihlerinde yaptığı değişiklikler geri alınmaz.</>
+                          : 'Bu ekstreden girilen kayıtların hepsi zaten silinmiş. Ekstre yarım kalan taslağa döner.'}
+                        {touched > 0 && <> <span className="font-semibold text-foreground">Dikkat:</span> bu ekstre <span className="font-semibold text-foreground tabular-nums">{touched}</span> satırda sistemdeki kayıtları sildi ya da değiştirdi (taksitli alımı iptal, tek iade, sistemden sil, tutar ya da tarih düzeltme). Geri alınca o kayıtlar geri gelmez; gerekirse İşlemler&rsquo;den elle yeniden gir.</>}
+                      </span>
+                      <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => setConfirm(null)} disabled={undoing === d.id}>Vazgeç</Button>
+                      <Button size="sm" variant="danger" className="rounded-lg" onClick={() => void undoStatement(d)} loading={undoing === d.id}>
+                        <IconArrowBackUp className="size-4" />Geri al
+                      </Button>
+                    </div>
+                  )}
+                  {confirm?.id === d.id && confirm.kind === 'remove' && (
+                    <div className="flex flex-wrap items-center gap-2 bg-destructive/5 px-4 py-2.5">
+                      <span className="text-xs text-muted-foreground flex-1 min-w-[12rem]">Listeden kaldırılsın mı? İşlemlerine dokunulmaz.</span>
+                      <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => setConfirm(null)}>Vazgeç</Button>
+                      <Button size="sm" variant="danger" className="rounded-lg" onClick={() => { remove(d.id); setConfirm(null) }}>
+                        <IconTrash className="size-4" />Kaldır
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
         )
       })}

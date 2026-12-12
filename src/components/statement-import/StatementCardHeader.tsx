@@ -28,9 +28,23 @@ export function statementRange(d: Pick<StatementDraft, 'statement'>): { start: s
   return { start, end }
 }
 
+/** Belgenin türü: "kredi kartı ekstresi", "vadesiz hesap dökümü", … */
+export function statementKindLabel(st: Pick<ParsedStatement, 'mapped' | 'type' | 'provisional'>): string {
+  return st.mapped
+    ? (st.type === 'checking' ? 'hesap dökümü' : 'kart işlemleri')
+    : st.type === 'checking' ? 'vadesiz hesap dökümü' : st.provisional ? 'dönem içi işlemler' : 'kredi kartı ekstresi'
+}
+
 export function statementTitle(d: Pick<StatementDraft, 'statement'>): string {
   const st = d.statement
-  return `${st.bankLabel} ${st.mapped ? (st.type === 'checking' ? '· hesap dökümü' : '· kart işlemleri') : st.type === 'checking' ? 'vadesiz hesap dökümü' : st.provisional ? 'dönem içi işlemler' : 'kredi kartı ekstresi'}`
+  return `${st.bankLabel} ${st.mapped ? '· ' : ''}${statementKindLabel(st)}`
+}
+
+/** Ekstrenin tutarı ve ne olduğu; elle eşlenen, bakiye sütunsuz dökümde yok */
+export function statementAmount(st: ParsedStatement): { value: number; label: string } | null {
+  if (st.summary) return { value: st.summary.debt, label: 'dönem borcu' }
+  if (st.account && (!st.mapped || st.mapped.hasBalance)) return { value: st.account.closingBalance, label: 'kapanış bakiyesi' }
+  return null
 }
 
 type AvatarAccount = Pick<Account, 'name' | 'color' | 'icon'>
