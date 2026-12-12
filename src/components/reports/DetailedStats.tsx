@@ -27,14 +27,14 @@ import { expandByCategory } from '@/lib/utils/categorySplits'
 import { toMinor, toMajor, sumBy } from '@/lib/utils/money'
 import type { Account, Category, Debt, Transaction, InvestmentTransaction, PriceData, TefasFundPrice } from '@/types'
 
-/* Percentages: TR formatting with a decimal comma, e.g. 41.58 → "41,58%". */
+/* Percentages: TR formatting with a decimal comma and a LEADING "%", e.g. 41.58 → "%41,58". */
 const PCT_FMT = new Intl.NumberFormat('tr-TR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
 function formatPct(value: number): string {
   if (!Number.isFinite(value)) return '—'
-  return `${PCT_FMT.format(value)}%`
+  return `%${PCT_FMT.format(value)}`
 }
 
 /* Resolve a full category path ("Ulaşım > Kiralama/Kredi") by walking
@@ -376,7 +376,14 @@ export function DetailedStats({
             <Panel title="Dönem">
               <StatLine label="Başlangıç Tarihi" value={formatDate(dateRange.from)} />
               <StatLine label="Bitiş Tarihi"     value={formatDate(dateRange.to)} />
-              <StatLine label="Gün Sayısı"       value={`${period.days} gün`} strong />
+              {/* Gün sayısı bugüne kırpılır (ortalamalar yaşanmamış güne bölünmesin);
+                  bitiş ileri bir tarihse bunu yazıyoruz — "12 Mar 2027 / 61 gün"
+                  birlikte okununca yanlış görünüyordu (12 Ara 2026 denetimi). */}
+              <StatLine
+                label="Gün Sayısı"
+                value={`${period.days} gün${dateRange.to.slice(0, 10) > today() ? ' (bugüne kadar)' : ''}`}
+                strong
+              />
             </Panel>
           </TwoCol>
 

@@ -1365,7 +1365,9 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       reason: bonusPaid
         ? `Bu kayıt kartta duruyor ama ekstrede karşılığı yok. Aynı gün ${fmtTr(t.amount)} ₺ tamamen bonusla ödenmiş görünüyor; kuralına göre bonusla ödenen alışveriş girilmez.`
         : 'Bu kayıt kartta, ekstre dönemi içinde duruyor ama ekstrede karşılığı yok. Tutarı ya da kartı yanlış girilmiş olabilir.',
-      options: safeDelete ? [keep, { key: 'delete', label: 'Sistemden sil', actions: [{ type: 'delete', txIds: [t.id] }] }] : [keep],
+      // Silme seçeneği 7. adımda her satıra eklenir; burada yalnız ÖNERİ
+      // güvenli kayda (borçsuz, taksitsiz, iadesiz) bağlı kalır.
+      options: [keep],
       recommended: bonusPaid && safeDelete ? 1 : null,
       defaultOption: null, sideEffects: [],
     })
@@ -1379,9 +1381,19 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     const stableKey = r.lines.length ? r.lines.map(i => seedOf.get(i) ?? `i${i}`).join('+') : `orphan:${r.match?.txIds[0] ?? r.key}`
     const row: PlanRow = { ...r, stableKey }
     if (r.kind === 'orphan') {
+      // Kullanıcı "ekstrede var ama okumuyor" diye bildirdi (12 Ara 2026): aslında
+      // satır okunuyor, sistemdeki İKİNCİ (mükerrer) kayda eşleşmiyordu. Hangi
+      // durumda olduğunu arayüzde yazıyoruz.
+      const sameAmount = (x: Omit<PlanRow, 'stableKey'>, gun: number) =>
+        x !== r && x.kind !== 'orphan' && x.amount !== null && r.amount !== null &&
+        minor(x.amount) === minor(r.amount) && dayDiff(x.date, r.date) <= gun
+      const dup = ruledRows.find(x => sameAmount(x, 1) && (x.match?.txIds.length ?? 0) > 0)
       const twin = ruledRows.find(x => x !== r && (x.status === 'new' || x.status === 'review') && x.kind !== 'orphan' && x.amount !== null &&
         x.recipientId && x.recipientId === r.recipientId && dayDiff(x.date, r.date) <= 1)
-      if (twin) row.reason += ` Aynı gün aynı alıcıdan ekstrede ${fmtTr(twin.amount!)} ₺ var (“${twin.raw}”); tutar yanlış girilmiş olabilir.`
+      const other = ruledRows.find(x => sameAmount(x, 3) && (x.status === 'new' || x.status === 'review'))
+      if (dup) row.reason += ` Ekstredeki aynı tutarlı satır (“${dup.title}”) sistemdeki başka bir kayda eşleşti; bu kayıt aynı alışverişin ikinci kez girilmiş hâli olabilir.`
+      else if (twin) row.reason += ` Aynı gün aynı alıcıdan ekstrede ${fmtTr(twin.amount!)} ₺ var (“${twin.raw}”); tutar yanlış girilmiş olabilir.`
+      else if (other) row.reason += ` Ekstrede aynı tutarda “${other.title}” satırı var ama işyeri adı farklı olduğu için kendiliğinden eşleşmedi. Aynı alışverişse bu kaydı sil, o satırı gir.`
     }
     if (input.skipped?.has(stableKey) && (r.status === 'review' || r.status === 'new')) {
       return {
@@ -1478,6 +1490,39 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     return dropUnusedSlot(out)
   }
 
+  // ── 7) Her satırda "Sistemden sil" ──
+  // Ekstreyle eşleşen ya da ekstrede karşılığı olmayan sistem kaydı yanlış
+  // girilmişse buradan silinebilir (kullanıcı talebi, 12 Ara 2026). Eskiden
+  // silme yalnız "ters kontrol" (orphan) satırında, orada da yalnız borçsuz /
+  // taksitsiz / iadesiz kayıtta vardı; "zaten var" diyen satırda hiç yoktu, o
+  // yüzden bazı satırlarda seçenek hiç çıkmıyordu. Silme artık borç ödemesini
+  // de geri alıyor (commit.ts), bu yüzden borca bağlı kayıt da silinebilir;
+  // dikkat edilmesi gereken durumlar etiketin sonunda yazılır. Satırda zaten
+  // bir silme eylemi varsa (taksit grubu iptali, tek iade) ikinci seçenek
+  // eklenmez.
+  const deleteOptionFor = (r: PlanRow): RowOption | null => {
+    const ids = (r.match?.txIds ?? []).filter(id => byId.has(id))
+    if (!ids.length) return null
+    if (r.options.some(o => o.actions.some(a => a.type === 'delete'))) return null
+    const txs = ids.map(id => byId.get(id)!)
+    const idSet = new Set(ids)
+    const warn: string[] = []
+    if (txs.some(t => t.debtId)) warn.push('borç ödemesi geri alınır')
+    if (txs.some(t => t.categorySplits?.length)) warn.push('kategori payları da silinir')
+    if (txs.some(t => live.some(x => x.refundOfId === t.id && !idSet.has(x.id)))) warn.push('bağlı iade açıkta kalır')
+    if (txs.some(t => t.installGroupId && live.some(x => x.installGroupId === t.installGroupId && !idSet.has(x.id)))) warn.push('alımın öteki taksitleri kalır')
+    const label = ids.length > 1 ? `Sistemdeki ${ids.length} kaydı sil` : 'Sistemden sil'
+    return {
+      key: 'delete',
+      label: warn.length ? `${label} · ${warn.join(', ')}` : label,
+      actions: [{ type: 'delete', txIds: ids }],
+    }
+  }
+  const deletableRows = linkedRows.map(r => {
+    const opt = deleteOptionFor(r)
+    return opt ? { ...r, options: [...r.options, opt] } : r
+  })
+
   const totalLines = lines.filter(l => l.amount !== null).length
-  return { rows: linkedRows, blockers, periodStart, openingDate, matchedLines: matchOf.size, totalLines }
+  return { rows: deletableRows, blockers, periodStart, openingDate, matchedLines: matchOf.size, totalLines }
 }

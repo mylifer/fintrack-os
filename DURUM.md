@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 10 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 12 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -18,6 +18,114 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 ## 2. Nerede kaldık
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
+
+**Çoklu belge yükleme ve mükerrer kayıt gerekçesi (12 Ara 2026)** — İki iş:
+
+- **Birden çok belge birlikte yüklenir.** Ekstre Yükle'ye birkaç dosya birden
+  seçilince (ya da sürüklenince) hepsi okunur, **hesap dökümleri önce, kart
+  ekstreleri sonra** olacak şekilde sıraya girer (kart ödemesi transferi önce
+  girilsin, kart ekstresinde "zaten var" görünsün). Her belge kendi
+  önizlemesinde tek tek onaylanır; başlıkta "belge 1/2" yazar, onay ya da
+  "Kapat" sonrası "Sıradaki belge (2/2)" düğmesi çıkar. Okunamayan (sütun
+  eşleme isteyen) belgeler sıranın sonuna kalır. Eski davranış korundu: hepsi
+  ekran görüntüsüyse tek uzun liste olarak birleştirilir.
+  `StatementImport.tsx` (`readFiles` → `tryParse`/`openFile`/`openQueueItem`),
+  `e2e/statement-multi-file.spec.ts`.
+- **"Sistemde var, ekstrede yok" satırı nedenini söylüyor.** Kullanıcı "ekstrede
+  11 Kasım Şimşek Fırın satırını okumuyor" diye bildirdi; ekli PDF ile denendi,
+  **ayrıştırıcı satırı doğru okuyor**. Sorun eşleşmede: aynı alışveriş sistemde
+  iki kez girilmişse ekstredeki tek satır birine eşleşir, öteki kayıt "ekstrede
+  yok" diye kalır. Artık gerekçe bunu yazıyor: mükerrer kayıt, ya da "ekstrede
+  aynı tutarda şu satır var ama işyeri adı farklı". `classify.ts` 5. adım.
+
+**Yüzde biçimi ve ekstrede silme (12 Ara 2026, #240)** — Üç iş:
+
+- **Yüzde işareti her yerde sayının ÖNÜNDE** (`%47`, `+%12,35`). Son ekli
+  biçim (`12,35%`) kalmadı: `fmtPct` (yatırım panosu), `DetailedStats`,
+  ilerleme çubuğu, kategori payları, rapor kartları, net varlık, hesap bakiye
+  grafiği, fiyat geçmişi. Sayı biçimi tr-TR (virgüllü) olarak kalıyor.
+- **"Sistemden sil" artık her satırda.** Ekstre önizlemesinde silme yalnız
+  "ekstrede karşılığı yok" satırında, orada da yalnız borçsuz/taksitsiz/iadesiz
+  kayıtta çıkıyordu; "zaten var" diyen satırda hiç yoktu. Artık sistemdeki bir
+  kayda denk gelen her satırda var (`classify.ts` 7. adım). Riskli durumlar
+  etiketin sonunda yazar ("borç ödemesi geri alınır", "kategori payları da
+  silinir", "bağlı iade açıkta kalır", "alımın öteki taksitleri kalır").
+  `commit.ts` silinen kaydın **borç ödemesini de geri alıyor** (eksi işaretli
+  `debtPayments`); eskiden yalnız tombstone yazılıyor, borcun "ödenen" tutarı
+  silinen ödemeyi saymaya devam ediyordu.
+- **Karar gerekçesi satırda görünüyor.** Eskiden yalnız "Karar bekliyor"un
+  üstüne gelince ipucu olarak çıkıyordu; kullanıcı satıra bakıp nedenini
+  anlayamadığını bildirdi. Artık seçenek düğmelerinin üstünde tam cümle yazar.
+  "Zaten sistemde" satırlarında da karar hücresi ve "Değiştir" var.
+- Test: `e2e/statement-delete-option.spec.ts` (bilgisayar + telefon),
+  `commit.test.ts`'e iki birim testi.
+
+**iOS denetimi: güvenlik, tasarım, dil (12 Ara 2026, #237)** — iPhone
+uygulamasının baştan sona denetimi; rapor `audit/ios-audit-2026-12-12.md`.
+Çıkan ve düzeltilenler:
+
+- **Güvenlik:** Ayarlar → Gizlilik'teki "Face ID kilidi" anahtarı ve "Kilitle"
+  süresi doğrulama sormadan değiştirilebiliyordu. Artık kilidi **kapatmak** ve
+  süreyi **uzatmak** Face ID (yoksa cihaz parolası) ister; açmak ve kısaltmak
+  serbest (`AppLock.confirmWeakening`, `SettingsView`). Anahtar zinciri, yerel
+  önbellek, çıkış temizliği, widget gizliliği, derin bağlantılar ve ağ tarafında
+  düzeltme gerekmedi (ayrıntı raporda).
+- **Tasarım:** Ödemeler özetindeki üç not (gecikmiş / tutarı girilmemiş /
+  sıradaki) ikonlu, renk zeminli uyarı satırlarına döndü (`PaymentsView.note`).
+  İstatistikler → Dönem toplamı'nda "Net" soluk gri yerine işaretine göre
+  yeşil/kırmızı ve kalın.
+- **Dil:** "siz" kalmış dört cümle "sen" diline çevrildi. Dikkat:
+  `SupabaseService` içindeki `msg.contains("kendi alanınıza")` **sunucunun**
+  ürettiği hata metnini arar, arayüz yazısı değildir; çevrilmez.
+- **CI ekran görüntüleri artık güvenilir:** iş akışı uygulamayı açtıktan sonra
+  sabit 6 sn bekliyordu; yavaş turlarda 56 görüntünün 9-11'i MainTabView'ın ön
+  kurulum perdesinde (SplashView) çekiliyordu, yani değişiklikler görsel olarak
+  doğrulanamıyordu. Uygulama örnek veri modunda perde kalkınca
+  (`MainTabView.markReadyForScreenshots`) `Documents/hazir.txt` yazıyor; iş akışı
+  bu dosyayı en çok 30 sn bekleyip 4 sn oturma payı bırakıyor. Düzeltmeden sonra
+  56/56 görüntü gerçek arayüzü gösterdi.
+
+**iOS: veri denetimi düzeltmeleri web ile eşitlendi (11 Ara 2026, #230, #231)** —
+`audit/bug-audit-2026-12-10.md`'deki web düzeltmeleri `ios/` uygulamasına
+taşındı: taksitli iadede grup toplamı (`Refund.swift`), "12.50" yazımı
+(`Fmt.normalizeTypedAmount`), transferde aynı hesap engeli
+(`TransactionDraft.sameAccountError`), tekrarlayanda başlangıç değişince ve
+sürdürünce sıradaki tarih (`Recurrence.rescheduledNextDue/resumedNextDue`), borç
+ödemesi en eski aydan dağıtım ve silinen ödeme işlemi (`PaymentSchedule.swift`),
+kesim günü değişince geçmiş ekstre tarihlerinin dondurulması
+(`CardCycles.freezeClosedCycles`, `PaymentEdits.freezeCardHistory`), net
+varlıkta borç ödemesi çıkış ve fiyatsız varlık hariç + not, bayat altın fiyatı
+ortak kayda yazılmaz (`PricesService`), sunucunun reddettiği eski yazmada
+buluttaki sürüm cihaza (`SupabaseService.upsertRow` → `adoptCloudRow`), borç
+ödemesi ve hesap silme tek birim (`AppModel.writeUnit` + `Outbox.enqueueAll`),
+iç içe bütçe bir kez, satış K/Z kuruşla ve satış sınırı satış günündeki miktar,
+arayüz metinleri "sen" dili. #231: alım değişince/silinince sonraki satış
+aşıma düşüyorsa kayıt engellenir (`InvestmentTrade.findNewOversell`), sonraki
+satışların defter satırları yeni maliyetle yeniden yazılır
+(`SellResync.swift`, web `planSellResync`). Madde 13 (şifre değiştirmede
+yeniden doğrulama) ve 14 (ekstre eşleştirme) iOS'ta yok: iPhone'da şifre
+değiştirme ekranı ve ekstre içe aktarma bulunmuyor.
+
+**TP2/THF logosu (11 Ara 2026)** — Kullanıcı: "TP2 Tera Portföy fonu, Tacirler
+logosu olmamalı." iPhone eski adı ("Tacirler…") önbellekten okuyup yanlış logo
+gösteriyordu. Artık bilinen fon kodu addan önce bakılır (web
+`FUND_CODE_DOMAINS`, iOS `AssetLogos.fundCodeDomains`). Tera logosu iOS'ta
+uygulamayla gelir (`fund-teraportfoy` görseli, `AssetLogos.localAssets`).
+
+**iOS yatırım grafikleri (11 Ara 2026, #234, #235; yalnız iOS, web'e taşınmayacak)** —
+Kullanıcı seçimi A (HTML örnekleriyle): yatırımlarda grubun toplam sayfası.
+- Yatırımlar listesinde birden çok türü olan grubun ilk satırı "Tüm altın ·
+  2 tür · 24,82 gr" (`GroupTotalRow`); değer dışı sıralamada "Gruplar" bölümünde.
+  Bölüm başlığındaki bağlantı fark edilmiyordu, kaldırıldı.
+- Grup sayfası (`InvestmentGroupView`): toplam değer, K/Z, altında gram
+  karşılığı ve gram başına ortalama maliyet, türler listesi.
+- Her varlığın detayında (fonlar ve kapanan pozisyonlar dahil) ana sayfadaki
+  net varlık grafiğiyle aynı görünümde tek çizgi (`InvestmentHistoryCard`):
+  Değer (o günkü değer, yanında K/Z) / Fiyat (alım yeşil, satış kırmızı nokta);
+  1A/3A/1Y/Tümü. Kapanan pozisyon Fiyat ile açılır. Hesap:
+  `FinTrackCore/InvestmentGroup.swift`.
+- Kullanıcı üst üste katmanlı (çeyrek/gram ayrı renk) grafiği "anlaşılmıyor"
+  diye reddetti; tek çizgi kullanılır.
 
 **Ana sayfa "Son İşlemler" eski listesine döndü (11 Ara 2026, kullanıcı talebi)** —
 #224 bilgisayardaki kartı ortak `TransactionList` tablosuna çevirmişti (iç
@@ -655,8 +763,11 @@ içgörü sütunu ve widget'lar (#108 – #110).
   fon adı gelmezse koddan bulunur (`FUND_CODE_DOMAINS`: TP2, THF). iOS'a
   kendiliğinden geçmez.
 
-- **TestFlight konusu:** kullanıcı "sonra geleceğiz" dedi. iOS uygulaması bu
-  depoda değil (bkz. `docs/ios-native-plan.md`).
+- **iOS uygulaması bu depoda, `ios/` klasöründe.** Dal gönderiminde "iOS"
+  iş akışı derler, testleri koşar ve `ios/scripts/screens.txt`'teki ekran
+  görüntülerini günlüğe yazar (SHOT-BEGIN/SHOT-END arası base64). `master`'a
+  girince "iOS TestFlight" iş akışı TestFlight'a yükler; Mac makinesi
+  bulunamazsa iptal olur, `rerun-failed-jobs` ile yeniden çalıştırılır.
 - **iOS'a mobil tasarım (yön B): bitti.** Kullanıcı 8 Ara 2026'da iPhone
   uygulamasındaki tasarımın tamamlandığını bildirdi (Mac'teki oturumda
   yapıldı; bu oturumdan görülmedi). Devir notu `docs/ios-mobil-tasarim.md`
@@ -704,8 +815,9 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ## 3. Sıradaki adım
 
-Açık iş yok. TestFlight konusu kullanıcı isteyince açılır; kullanıcının
-belge arşivini gerçek ekstreyle denemesi beklenir.
+Açık iş yok (11 Ara 2026). Kullanıcının belge arşivini gerçek ekstreyle
+denemesi beklenir. Kullanıcı bu çalışmayı başka bir Claude hesabından
+sürdürecek; yeni oturum önce `AGENTS.md`, bu dosya ve `README.md`'yi okur.
 
 ## 4. Kararlar ve nedenleri
 
@@ -868,6 +980,11 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
   beyanı; rakam görülmedi.
 
 **Bilinen sınırlar**
+
+- CI'da hata ayıklama sürümünde açılış perdesi (sekmelerin ön kurulumu) yüklü
+  makinede 10 saniyeyi aşabiliyor. Gerçek telefonda böyle bir yavaşlık
+  bildirilmedi; ekran görüntüleri artık perdenin kalkmasını beklediği için iş
+  akışını bozmuyor.
 
 - Onarım, işaretleri karışık grupları yakalar. Hepsi aynı yönde ama **tutarı**
   yanlış olan bir grup varsa yakalamaz.

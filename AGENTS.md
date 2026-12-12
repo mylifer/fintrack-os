@@ -85,8 +85,9 @@ başlamadan önce o dosya ve `README.md` okunur.
   Bir sayfa değişince telefon görünümü de aynı işte güncellenir (ayrı telefon
   bileşeni varsa o da, ör. `MobileDashboard`) ve 390 px ekran görüntüsüyle
   kontrol edilir. Telefondaki açık uygulama yeni sürümü `UpdateWatcher` ile
-  kendiliğinden alır (öne gelince yenilenir). iOS (SwiftUI) uygulaması bu
-  depoda değil; web değişikliği oraya kendiliğinden geçmez, kullanıcıya söylenir.
+  kendiliğinden alır (öne gelince yenilenir). iOS (SwiftUI) uygulaması
+  `ios/` klasöründe ayrı bir uygulamadır; web değişikliği oraya kendiliğinden
+  geçmez, kullanıcıya söylenir.
 
 - **Pencereler telefonda sağa sola kaymaz** (kullanıcı talebi, 7 Ara 2026).
   Telefonda yazı alanları 16 px (globals.css; iOS daha küçük yazıda odaklanınca

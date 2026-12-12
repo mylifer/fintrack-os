@@ -64,6 +64,16 @@ final class AppLock {
         if elapsed < 0 || elapsed >= Double(graceSeconds) { isLocked = true }
     }
 
+    /// Kilidi zayıflatan ayar değişikliğinde (kapatma, süreyi uzatma) kimlik sorar:
+    /// telefonu açıkken eline geçen biri kilidi sessizce kapatamasın.
+    /// Cihazda parola bile yoksa doğrulama yapılamaz, değişiklik serbesttir.
+    func confirmWeakening(_ reason: String) async -> Bool {
+        let ctx = LAContext()
+        ctx.localizedCancelTitle = "Vazgeç"
+        guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return true }
+        return (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
+    }
+
     func unlock() async {
         // Arka plandayken Face ID istenemez (başarısız olur, "açılamadı" kalırdı);
         // öne dönüşte willBecomeActive sonrası yeniden denenir

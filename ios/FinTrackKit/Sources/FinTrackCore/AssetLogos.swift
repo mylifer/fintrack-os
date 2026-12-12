@@ -80,6 +80,11 @@ public enum AssetLogos {
     /// düz bir "T"; Tera Portföy fonlarının (TP2, THF…) logosu asset katalogunda.
     public static let localAssets: [String: String] = ["teraportfoy.com": "fund-teraportfoy"]
 
+    /// Kodu bilinen fonların portföy şirketi; addan ÖNCE bakılır (web
+    /// FUND_CODE_DOMAINS). TP2 ve THF Tera Portföy'ün — eski önbellekteki ya da
+    /// TEFAS'taki eski ad ("Tacirler…") yanlış logo getirmesin (kullanıcı, 11 Ara 2026).
+    public static let fundCodeDomains: [String: String] = ["TP2": "teraportfoy.com", "THF": "teraportfoy.com"]
+
     public static let currencyFlags: [String: String] = ["USD": "🇺🇸", "EUR": "🇪🇺", "GBP": "🇬🇧"]
 
     public static func fundManagerDomain(_ name: String?) -> String? {
@@ -95,7 +100,7 @@ public enum AssetLogos {
         let prefix = String(asset[..<i])
         let code = String(asset[asset.index(after: i)...]).uppercased()
         switch prefix {
-        case "TEFAS": return fundManagerDomain(name)
+        case "TEFAS": return fundCodeDomains[code] ?? fundManagerDomain(name)
         case "BIST": return stockDomains[code]
         case "CRYPTO":
             let base = code.replacingOccurrences(of: "[-/]?(USDT|USD|TRY)$", with: "", options: .regularExpression)

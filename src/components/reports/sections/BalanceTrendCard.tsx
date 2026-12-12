@@ -4,7 +4,7 @@ import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { BalanceTrendChart }   from '@/components/reports/BalanceTrendChart'
 import type { TrendPoint }     from '@/components/reports/_BalanceTrendChart'
-import { formatCurrency, formatCompact } from '@/lib/utils/currency'
+import { formatCurrency, formatCompact, formatPercentNumber } from '@/lib/utils/currency'
 import { BarSkeleton } from './skeletons'
 
 /* ── Balance / Net Worth Trend ─────────────────────────────────────── */
@@ -32,7 +32,7 @@ export function BalanceTrendCard({
             {trendData.length >= 2 && trendDelta !== 0 && (
               <span className={trendDelta >= 0 ? 'text-green-600' : 'text-destructive'}>
                 {trendDelta >= 0 ? '+' : ''}{formatCompact(trendDelta)}
-                {' '}({trendPct >= 0 ? '+' : ''}{trendPct.toFixed(1)}%)
+                {' '}({trendPct >= 0 ? '+' : '−'}%{formatPercentNumber(Math.abs(trendPct), 1)})
               </span>
             )}
             <span className={trendLast >= 0 ? 'text-green-600' : 'text-destructive'}>

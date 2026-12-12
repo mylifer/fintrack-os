@@ -3,7 +3,7 @@
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { CategoryTrendChart }  from '@/components/reports/CategoryTrendChart'
 import type { CategoryTrendPoint }  from '@/components/reports/_CategoryTrendChart'
-import { formatCompact } from '@/lib/utils/currency'
+import { formatCompact, formatPercentNumber } from '@/lib/utils/currency'
 import type { CompareMode } from '@/lib/utils/period-compare'
 import type { ComparisonRow } from '@/lib/reports/report-data'
 import { AdvancedSkeleton } from './skeletons'
@@ -132,7 +132,7 @@ function PctBadge({ pct }: { pct: number }) {
   const up = pct > 0
   return (
     <span className={['text-xs font-semibold tabular-nums w-12 text-right', up ? 'text-destructive' : 'text-green-600'].join(' ')}>
-      {up ? '+' : ''}{pct.toFixed(0)}%
+      {up ? '+' : '−'}%{formatPercentNumber(Math.abs(pct), 0)}
     </span>
   )
 }

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { formatCurrency } from '@/lib/utils/currency'
+import { formatCurrency, formatPercentNumber } from '@/lib/utils/currency'
 import { PendingBadge, RowActions, SortTh } from '@/components/ui/BoardBits'
 import { buildTree, shortDate, type CategoryNode, type CategoryRow } from '../shared'
 import { CategoryLabel, amountTone, type CategoryViewProps } from './bits'
@@ -212,7 +212,7 @@ function Row({
         className="text-right py-2 text-xs tabular-nums text-muted-foreground"
         title={flat || depth === 0 ? 'Kapsam toplamı içindeki payı' : 'Üst kategorisi içindeki payı'}
       >
-        {shown > 0 ? `%${(shown * 100).toFixed(shown < 0.1 ? 1 : 0)}` : '—'}
+        {shown > 0 ? `%${formatPercentNumber(shown * 100, shown < 0.1 ? 1 : 0)}` : '—'}
       </td>
       <td className="text-right py-2 text-xs tabular-nums text-muted-foreground whitespace-nowrap">
         {shortDate(row.lastDate)}
@@ -258,7 +258,7 @@ function OwnRow({ row, depth }: { row: CategoryRow; depth: number }) {
         {avg > 0 ? formatCurrency(avg) : '—'}
       </td>
       <td className="text-right py-2 text-xs tabular-nums text-muted-foreground" title="Üst kategorisi içindeki payı">
-        {share > 0 ? `%${(share * 100).toFixed(share < 0.1 ? 1 : 0)}` : '—'}
+        {share > 0 ? `%${formatPercentNumber(share * 100, share < 0.1 ? 1 : 0)}` : '—'}
       </td>
       <td colSpan={2} />
     </tr>

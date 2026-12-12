@@ -64,8 +64,8 @@ export const FUND_MANAGERS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\ballianz\b/, 'allianz.com.tr'],
 ]
 
-/** Fon adı gelmediğinde (TEFAS yanıt vermedi ya da ad beklenen biçimde değil)
- *  koddan bilinen portföy şirketi. Kullanıcının fonları: TP2 ve THF Tera
+/** Kodu bilinen fonların portföy şirketi; addan ÖNCE bakılır: eski önbellekteki
+ *  ya da TEFAS'taki eski ad ("Tacirler…") yanlış logo getirmesin. Kullanıcının fonları: TP2 ve THF Tera
  *  Portföy'ün (kullanıcı, 11 Ara 2026). */
 export const FUND_CODE_DOMAINS: Readonly<Record<string, string>> = {
   TP2: 'teraportfoy.com',
@@ -113,7 +113,7 @@ export function assetLogoDomain(asset: string, name?: string | null): string | n
   if (i < 0) return null
   const prefix = asset.slice(0, i)
   const code = asset.slice(i + 1).toUpperCase()
-  if (prefix === 'TEFAS') return fundManagerDomain(name) ?? FUND_CODE_DOMAINS[code] ?? null
+  if (prefix === 'TEFAS') return FUND_CODE_DOMAINS[code] ?? fundManagerDomain(name)
   if (prefix === 'BIST') return STOCK_DOMAINS[code] ?? null
   if (prefix === 'CRYPTO') {
     const base = code.replace(/[-/]?(USDT|USD|TRY)$/, '') || code

@@ -13,9 +13,9 @@ import { ROLE_LABELS } from '@/lib/workspace-permissions'
 import { ReadOnlyBadge } from './ReadOnlyBadge'
 import type { Workspace } from '@/types'
 
-/* Aile paylaşımı (0021): varsayılan olmayan bir alanı eşinizle paylaşın —
-   eşiniz kendi hesabıyla davet bağlantısını açar, ikiniz de aynı hesapları,
-   işlemleri ve bütçeleri görürsünüz. Rol davette seçilir (0028): düzenleyebilir
+/* Aile paylaşımı (0021): varsayılan olmayan bir alan eşle paylaşılır —
+   eşin kendi hesabıyla davet bağlantısını açar, ikiniz de aynı hesapları,
+   işlemleri ve bütçeleri görür. Rol davette seçilir (0028): düzenleyebilir
    ya da salt okuma; sahip sonradan değiştirebilir. */
 
 const ROLE_OPTIONS: AssignableRole[] = ['editor', 'viewer']
@@ -61,7 +61,7 @@ export function SharingSettings() {
         <Title />
         <p className="text-xs text-muted-foreground mb-4">
           Bir çalışma alanını eşinle paylaş: davet bağlantısını kendi hesabıyla açtığında ikiniz de o alandaki
-          hesapları, işlemleri, bütçeleri görürsünüz. Davette rol seç: <strong>düzenleyebilir</strong> ya da
+          hesapları, işlemleri, bütçeleri görürsün. Davette rol seç: <strong>düzenleyebilir</strong> ya da
           yalnız görebilen <strong>salt okuma</strong>. Varsayılan &quot;Genel&quot; alan paylaşılamaz —
           aile için ayrı bir alan kullan.
         </p>

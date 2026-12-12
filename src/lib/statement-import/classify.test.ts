@@ -92,7 +92,8 @@ describe('eşleştirme', () => {
     const t = tx({ id: 't1', amount: 500, date: '2026-10-12', approvalStatus: 'pending', recipientId: 'p-itc', categoryId: 'c-hgs', description: 'HGS' })
     const r = plan([line({ description: 'HGS-34ABC', amount: 500 })], [t]).rows[0]
     expect([r.status, r.kind, r.match?.txIds, r.recommended, r.defaultOption]).toEqual(['review', 'possible-dup', ['t1'], 0, null])
-    expect(r.options.map(o => o.key)).toEqual(['keep', 'create'])
+    // 'delete': eşleşen sistem kaydı her satırda silinebilir (7. adım)
+    expect(r.options.map(o => o.key)).toEqual(['keep', 'create', 'delete'])
     expect(r.options[0].actions).toEqual([{ type: 'patch', txId: 't1', patch: { approvalStatus: 'approved', merchant: 'HGS-34ABC', date: '2026-10-10' } }])
     // Onay ve işyeri öğrenimi yalnız "aynı kayıt" seçilirse
     expect(r.sideEffects).toEqual([])
@@ -400,7 +401,7 @@ describe('iade, net sıfır, ters kontrol', () => {
       const t = pendingRefund('2026-10-08')
       const first = plan([refundLine()], [t]).rows.find(x => x.lines.includes(0))!
       const r = plan([refundLine()], [t], { skipped: new Set([first.stableKey]) }).rows.find(x => x.lines.includes(0))!
-      expect(r.options.map(o => o.key)).toEqual(['keep', 'standalone'])
+      expect(r.options.map(o => o.key)).toEqual(['keep', 'standalone', 'delete'])
       expect(r.options[0].actions).toEqual(first.options[0].actions)
       expect(r.options[0].actions).toEqual([{ type: 'patch', txId: 'r1', patch: { approvalStatus: 'approved', merchant: 'TRENDYOL IADE', date: '2026-10-20' } }])
     })
@@ -419,6 +420,21 @@ describe('iade, net sıfır, ters kontrol', () => {
     const orphan = p.rows.find(r => r.kind === 'orphan')!
     expect(orphan.recommended).toBe(1)
     expect(orphan.options[1].actions).toEqual([{ type: 'delete', txIds: ['eth'] }])
+  })
+
+  it('mükerrer kayıt: ekstrede tek satır, sistemde iki kayıt varsa orphan nedenini söyler', () => {
+    const a = tx({ id: 'sf1', amount: 100, date: '2026-10-11', description: 'Şimşek Fırın' })
+    const b = tx({ id: 'sf2', amount: 100, date: '2026-10-11', description: 'Şimşek Fırın' })
+    const p = plan([line({ description: 'SIMSEK UN VE UNLU MAMUL', amount: 100, date: '2026-10-11' })], [a, b])
+    const orphan = p.rows.find(r => r.kind === 'orphan')!
+    expect(orphan.reason).toContain('ikinci kez girilmiş')
+  })
+
+  it('aynı tutar farklı işyeri adı: orphan neden eşleşmediğini söyler', () => {
+    const t = tx({ id: 'sf1', amount: 100, date: '2026-10-11', description: 'Şimşek Fırın', merchant: 'MIGROS ATASEHIR' })
+    const p = plan([line({ description: 'SIMSEK UN VE UNLU MAMUL', amount: 100, date: '2026-10-11' })], [t])
+    const orphan = p.rows.find(r => r.kind === 'orphan')!
+    expect(orphan.reason).toContain('işyeri adı farklı')
   })
 
   it('"girme" kararı hatırlanır', () => {

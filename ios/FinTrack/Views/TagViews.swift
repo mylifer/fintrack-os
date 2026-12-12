@@ -182,7 +182,7 @@ struct TagsView: View {
             } else if list.isEmpty {
                 if q.isEmpty {
                     ContentUnavailableView("Henüz etiket yok", systemImage: "number",
-                                           description: Text("İşlem eklerken etiket atadığınızda burada görünür."))
+                                           description: Text("İşlem eklerken etiket atadığında burada görünür."))
                 } else {
                     ContentUnavailableView.search(text: query)
                 }
