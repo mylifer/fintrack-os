@@ -45,7 +45,7 @@ export function readLastPrices(): LastPrices | null {
     const fundPrices: Record<string, TefasFundPrice> = {}
     if (parsed.fundPrices && typeof parsed.fundPrices === 'object') {
       for (const [k, v] of Object.entries(parsed.fundPrices)) {
-        if (v && isNum(v.price) && v.price > 0) fundPrices[k] = v
+        if (v && isNum(v.price) && v.price > 0 && v.source !== 'trade') fundPrices[k] = v
       }
     }
     return {
@@ -67,7 +67,11 @@ export function writeLastPrices(next: { prices?: PriceData | null; fundPrices?: 
     const prev = readLastPrices()
     const value: LastPrices = {
       prices: next.prices ?? prev?.prices ?? null,
-      fundPrices: { ...(prev?.fundPrices ?? {}), ...(next.fundPrices ?? {}) },
+      fundPrices: {
+        ...(prev?.fundPrices ?? {}),
+        // İşlem fiyatından türetilen tahmin saklanmaz (gerçek fiyatı ezmesin)
+        ...Object.fromEntries(Object.entries(next.fundPrices ?? {}).filter(([, v]) => v.source !== 'trade')),
+      },
       savedAt: Date.now(),
     }
     ls.setItem(LAST_PRICES_KEY, JSON.stringify(value))
