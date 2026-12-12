@@ -47,6 +47,7 @@ import type { PeriodType } from '@/types'
 import { everyMinute } from '@/lib/price-snapshot'
 import { recentTransactions } from '@/lib/utils/recent'
 import { RecentFutureToggle } from '@/components/dashboard/RecentFutureToggle'
+import { fetchPriceHistory } from '@/lib/price-history-cache'
 
 /* Grafik kartı kodu gelene kadar: gerçek kartın iskeleti (aynı başlık düzeni,
    aynı grafik yüksekliği), böylece kart yerine geçerken boyu değişmez. */
@@ -263,7 +264,7 @@ function DesktopDashboard() {
       const key = `${code}:${from}`
       if (histRequested.current.has(key)) continue
       histRequested.current.add(key)
-      fetch(`/api/prices/history?asset=TEFAS&code=${code}&from=${histFrom}`, { cache: 'no-store' })
+      fetchPriceHistory(`/api/prices/history?asset=TEFAS&code=${code}&from=${histFrom}`, { cache: 'no-store' })
         .then(r => (r.ok ? r.json() : null))
         .then((pts: FundPricePoint[] | null) => {
           if (Array.isArray(pts) && pts.length) setFundHistory(h => ({ ...h, [key]: pts }))

@@ -10,6 +10,7 @@ import {
   findMislabeledInvestmentRows, planLedgerFixes, type LedgerFix, type PricePoint,
 } from '@/lib/utils/investment-ledger-fix'
 import type { CurrencyCode, Transaction } from '@/types'
+import { fetchPriceHistory } from '@/lib/price-history-cache'
 
 /* Döviz hesabına 'TRY' etiketiyle yazılmış ESKİ yatırım defter satırlarını
    işlem gününün kuruyla düzeltir (ayrıntı: lib/utils/investment-ledger-fix.ts).
@@ -19,7 +20,7 @@ import type { CurrencyCode, Transaction } from '@/types'
 
 async function historyFor(currency: CurrencyCode, from: string): Promise<PricePoint[]> {
   try {
-    const res = await fetch(`/api/prices/history?asset=${currency}&from=${from}`, { cache: 'no-store' })
+    const res = await fetchPriceHistory(`/api/prices/history?asset=${currency}&from=${from}`, { cache: 'no-store' })
     if (!res.ok) return []
     const data: unknown = await res.json()
     return Array.isArray(data) ? (data as PricePoint[]) : []

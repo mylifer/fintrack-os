@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { AssetGroup, PricePoint } from '@/app/api/prices/history/route'
+import { fetchPriceHistory } from '@/lib/price-history-cache'
 
 /* ── Paylaşılan fiyat-geçmişi önbelleği ──────────────────────────────────────
  * Sparkline'lar, birleşik portföy grafiği ve varlık detayı aynı seriyi ister.
@@ -26,7 +27,7 @@ export function fetchHistory(spec: HistorySpec): Promise<PricePoint[]> {
 
   const params = new URLSearchParams({ asset: spec.group, from: spec.from })
   if (spec.fundCode) params.set('code', spec.fundCode)
-  const promise = fetch(`/api/prices/history?${params}`)
+  const promise = fetchPriceHistory(`/api/prices/history?${params}`)
     .then(r => (r.ok ? r.json() : Promise.reject(new Error('history'))))
     .then((d: PricePoint[]) => d)
     .catch(err => { cache.delete(key); throw err })   // hata önbellekte kalmasın
