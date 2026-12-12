@@ -384,6 +384,9 @@ export interface TefasFundPrice {
   price: number       // birim pay değeri (TRY)
   prevPrice?: number  // bir önceki işlem günü kapanışı
   date: string        // fiyatın ait olduğu gün (ISO)
+  /** 'trade': kaynak ve bulut cevap vermedi, son alım/satım fiyatından
+   *  türetildi (bkz. lib/fund-price-fallback). Saklanmaz, ekranda belirtilir. */
+  source?: 'trade'
 }
 
 export interface InvestmentHolding {

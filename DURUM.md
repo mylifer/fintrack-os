@@ -37,6 +37,21 @@ tasarım alternatifi sunuldu (`tasarim/yuklenen-ekstreler.html`), **E seçildi**
   yardımcıları eklendi. Testler: `e2e/statement-history-groups.spec.ts` (yeni),
   `statement-history*.spec.ts` ⋯ menüsüne göre güncellendi.
 
+**Son fon fiyatı bulutta + son işlem fiyatı yedeği (12 Ara 2026)** — TEFAS
+bakımdayken kullanıcının ekranında fonlar 0 / "fiyat bekleniyor" görünüyordu:
+son fiyat yalnız cihazda (`last-prices`) saklıydı, o cihazda yoksa hiçbir
+yedek yoktu. İki katman eklendi:
+1. `fund_prices` tablosu (migration 0040, canlıya elle uygulandı): başarıyla
+   gelen her fon/hisse fiyatı `put_fund_prices` ile kullanıcıya bağlı yazılır
+   (eski tarih yeniyi ezmez). Fiyatı olmayan varlık önce buradan doldurulur
+   (`src/lib/fund-price-cloud.ts`).
+2. Bulutta da yoksa son alım/satım işleminin birim fiyatı kullanılır
+   (`src/lib/fund-price-fallback.ts`, `source: 'trade'`); saklanmaz, gerçek
+   fiyat gelince ezilir. Yatırımlar fiyat şeridinde "ZBJ güncel fiyatı
+   alınamadı; son işlem fiyatı (8 Eki) kullanılıyor" yazar. Akış:
+   `investment.store.ts` → `fillPriceGaps`. iOS'a geçmez. Test:
+   `fund-price-*.test.ts`, `e2e/fund-price-fallback.spec.ts`.
+
 **Geçmiş fiyat serileri cihazda saklanıyor (12 Ara 2026)** — TEFAS planlı
 bakımdayken (Takasbank bakım sayfası dönüyordu) fon grafikleri "Veri
 alınamadı" diyor, net varlık grafiği düzleşiyor, dönem getirileri boşalıyordu.
