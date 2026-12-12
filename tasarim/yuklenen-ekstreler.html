@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yüklenen Ekstreler — 5 tasarım önerisi</title>
+<style>
+:root{
+  --bg:#ffffff; --fg:#09090b; --muted:#71717a; --muted2:#a1a1aa;
+  --card:#ffffff; --border:#e4e4e7; --soft:#f4f4f5; --soft2:#fafafa;
+  --primary:#18181b; --danger:#dc2626; --ok:#16a34a; --accent:#2563eb;
+  --r:12px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#f1f1f3;color:var(--fg);
+  font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:19px;margin:0 0 6px}
+a{color:inherit}
+.page{max-width:1240px;margin:0 auto;padding:24px 20px 80px}
+.top{background:#fff;border:1px solid var(--border);border-radius:16px;padding:18px 20px;margin-bottom:22px}
+.top p{margin:8px 0 0;color:var(--muted);font-size:14px;max-width:70ch}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.nav a{border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:13px;
+  text-decoration:none;background:#fff}
+.nav a:hover{background:var(--soft)}
+section.opt{background:#fff;border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:22px}
+.why{margin:8px 0 18px;padding:0 0 0 18px;color:var(--muted);font-size:13.5px}
+.why li{margin:3px 0}
+.why b{color:var(--fg);font-weight:600}
+.frames{display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+.framewrap{width:100%;min-width:0}
+.framewrap.tel{width:auto}
+.flabel{font-size:12px;font-weight:500;color:var(--muted);margin-bottom:6px}
+.frame{background:var(--bg);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.frame.pc{padding:18px}
+.frame.tel{width:390px;padding:14px}
+
+/* ---------- ortak parçalar ---------- */
+.avatar{width:36px;height:36px;border-radius:10px;flex:0 0 auto;display:flex;align-items:center;
+  justify-content:center;color:#fff;font-size:12px;font-weight:700;letter-spacing:.2px}
+.avatar.sm{width:28px;height:28px;border-radius:8px;font-size:12px}
+.avatar.xs{width:22px;height:22px;border-radius:6px;font-size:12px}
+.tabs{display:inline-grid;grid-auto-flow:column;gap:4px;background:var(--soft);padding:4px;border-radius:10px;margin-bottom:12px}
+.tabs span{padding:6px 12px;border-radius:8px;font-size:14px;font-weight:500;color:var(--muted)}
+.tabs span.on{background:#fff;color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.07)}
+.tabs i{font-style:normal;color:var(--muted2);font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{border:1px solid var(--border);border-radius:9px;padding:4px 10px;font-size:12px;color:var(--muted);background:#fff}
+.chip.on{border-color:var(--fg);background:var(--soft);color:var(--fg);font-weight:500}
+.btn{display:inline-flex;align-items:center;gap:6px;border-radius:9px;padding:6px 12px;font-size:13px;
+  font-weight:500;border:1px solid transparent;background:var(--primary);color:#fff;cursor:default;white-space:nowrap}
+.btn.out{background:#fff;border-color:var(--border);color:var(--fg)}
+.btn.ghost{background:transparent;color:var(--muted)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.kbd{font-size:12px;color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+.money{font-variant-numeric:tabular-nums;font-weight:600}
+.dot{color:var(--muted2);padding:0 5px}
+.lbl{font-size:12px;font-weight:500;color:var(--muted)}
+.val{font-size:14px;color:var(--fg)}
+.more{width:28px;height:28px;border-radius:8px;border:1px solid var(--border);background:#fff;
+  color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:14px;flex:0 0 auto}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;border-radius:7px;
+  padding:2px 7px;background:var(--soft);color:var(--muted)}
+.tag.ok{background:#ecfdf5;color:#15803d}
+.tag.warn{background:#fffbeb;color:#b45309}
+.menu{position:absolute;right:0;top:34px;background:#fff;border:1px solid var(--border);border-radius:10px;
+  box-shadow:0 8px 24px rgba(0,0,0,.1);padding:4px;width:200px;z-index:5}
+.menu div{padding:7px 10px;border-radius:7px;font-size:13px;color:var(--fg)}
+.menu div.dgr{color:var(--danger)}
+.menu div:hover{background:var(--soft)}
+.rel{position:relative}
+.sep{height:1px;background:var(--border)}
+
+/* ---------- A: tablo ---------- */
+.tbl{border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:#fff}
+.tbl .hd,.tbl .rw{display:grid;grid-template-columns:146px minmax(0,1fr) 62px 70px 118px 124px 32px;
+  align-items:center;gap:12px;padding:0 14px}
+.tbl .hd{height:36px;background:var(--soft2);border-bottom:1px solid var(--border)}
+.tbl .hd span{font-size:12px;font-weight:500;color:var(--muted)}
+.tbl .rw{height:52px;border-bottom:1px solid var(--border)}
+.tbl .rw:last-child{border-bottom:0}
+.tbl .rw:hover{background:var(--soft2)}
+.tbl .r{text-align:right}
+.tbl .name{display:flex;align-items:center;gap:9px;min-width:0}
+.tbl .name b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbl .name small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tel .tbl .hd{display:none}
+.tel .tbl .rw{display:block;height:auto;padding:10px 12px}
+.tel .trow2{display:flex;justify-content:space-between;gap:10px;margin-top:4px;font-size:12px;color:var(--muted)}
+.tel .ttitle{font-size:14px;font-weight:600;line-height:1.3}
+.tel .tmoney{font-size:14px}
+
+/* ---------- B: ay grupları ---------- */
+.gh{display:flex;align-items:baseline;gap:8px;margin:18px 0 8px}
+.gh:first-child{margin-top:0}
+.gh b{font-size:14px;font-weight:600}
+.gh span{font-size:12px;color:var(--muted)}
+.gh .line{flex:1;height:1px;background:var(--border)}
+.brow{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--border);
+  border-radius:var(--r);padding:11px 14px;margin-bottom:8px;position:relative}
+.brow .bar{position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0}
+.brow .mid{min-width:0;flex:1}
+.brow .t{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow .m{font-size:12px;color:var(--muted);margin-top:2px}
+.brow .rgt{text-align:right;flex:0 0 auto}
+.brow .rgt .money{font-size:16px}
+.brow .rgt .sub{font-size:12px;color:var(--muted);margin-top:2px}
+.tel .brow{flex-wrap:wrap}
+.tel .brow .rgt{text-align:left;width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  border-top:1px solid var(--border);margin-top:9px;padding-top:9px}
+.tel .brow .rgt .sub{margin:0;text-align:right;flex:0 0 auto}
+.tel .brow .m{white-space:normal;overflow:visible;text-overflow:clip}
+.tel .brow .t{white-space:normal}
+
+/* ---------- C: etiketli ızgara kart ---------- */
+.ccard{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.ctop{display:flex;align-items:flex-start;gap:11px}
+.ctop .t{font-size:15px;font-weight:600;line-height:1.3}
+.ctop .s{font-size:12px;color:var(--muted);margin-top:2px}
+.ctop .amt{margin-left:auto;text-align:right}
+.ctop .amt .money{font-size:18px}
+.ctop .amt .lbl{display:block;margin-bottom:1px}
+.cgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px;
+  padding-top:11px;border-top:1px solid var(--border)}
+.cgrid .lbl{display:block;margin-bottom:1px}
+.cfoot{display:flex;align-items:center;gap:8px;margin-top:12px}
+.cfoot .sp{flex:1}
+.tel .cgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.tel .ctop .amt .money{font-size:16px}
+.tel .cfoot{flex-wrap:wrap}
+.tel .cfoot .sp{display:none}
+
+/* ---------- D: zaman çizgisi ---------- */
+.tl{position:relative;padding-left:118px}
+.tl:before{content:"";position:absolute;left:92px;top:6px;bottom:6px;width:1px;background:var(--border)}
+.tli{position:relative;margin-bottom:10px}
+.tli .when{position:absolute;left:-118px;width:84px;text-align:right;top:12px}
+.tli .when b{display:block;font-size:13px;font-weight:600}
+.tli .when span{font-size:12px;color:var(--muted)}
+.tli:after{content:"";position:absolute;left:-30px;top:19px;width:9px;height:9px;border-radius:50%;
+  background:#fff;border:2px solid var(--muted2)}
+.tli .box{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;
+  display:flex;align-items:center;gap:11px}
+.tli .box .mid{min-width:0;flex:1}
+.tli .box .t{font-size:14px;font-weight:600}
+.tli .box .m{font-size:12px;color:var(--muted);margin-top:2px}
+.tel .tli .box{flex-wrap:wrap}
+.tel .tli .box>div:nth-child(3){width:100%;text-align:left !important;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);margin-top:9px;padding-top:9px}
+.tel .tl{padding-left:0}
+.tel .tl:before{display:none}
+.tel .tli .when{position:static;width:auto;text-align:left;margin-bottom:4px;display:flex;gap:6px;align-items:baseline}
+.tel .tli:after{display:none}
+
+/* ---------- E: hesaba göre ---------- */
+.acc{border:1px solid var(--border);border-radius:var(--r);background:#fff;margin-bottom:10px;overflow:hidden}
+.acch{display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--soft2);
+  border-bottom:1px solid var(--border)}
+.acch .t{font-size:14px;font-weight:600}
+.acch .s{font-size:12px;color:var(--muted)}
+.acch .rgt{margin-left:auto;text-align:right}
+.erow{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border)}
+.erow:last-child{border-bottom:0}
+.erow:hover{background:var(--soft2)}
+.erow .mid{flex:1;min-width:0}
+.erow .per{font-size:14px;font-weight:600;white-space:nowrap}
+.erow .m{font-size:12px;color:var(--muted);margin-top:2px}
+.tel .erow{flex-wrap:wrap;position:relative;padding-right:46px}
+.tel .brow{position:relative;padding-right:46px}
+.tel .tli .box{position:relative;padding-right:46px}
+.tel .brow>.more,.tel .erow>.more,.tel .tli .box>.more{position:absolute;right:12px;top:12px}
+.tel .erow .rgt{width:100%;display:flex;justify-content:space-between;align-items:center;margin-top:7px}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="top">
+  <h1>Yüklenen Ekstreler — 5 tasarım önerisi</h1>
+  <p>Hiçbir bilgi atılmadı: dönem, hesap, dosya adı, satır sayısı, girilen kayıt sayısı, onay zamanı,
+     tutar ve dört işlem (İşlemleri aç · Satırlar ve kararlar · Geri al · Kaldır) her seçenekte duruyor.
+     Değişen şey hiyerarşi: neyin büyük, neyin etiketli, neyin gizli olduğu.
+     Her seçeneğin altında bilgisayar (geniş) ve telefon (390&nbsp;px) hâli yan yana.</p>
+  <div class="nav">
+    <a href="#a">A · Tablo</a>
+    <a href="#b">B · Ay grupları</a>
+    <a href="#c">C · Etiketli kart</a>
+    <a href="#d">D · Zaman çizgisi</a>
+    <a href="#e">E · Hesaba göre</a>
+    <a href="#simdi">Şu anki hâli</a>
+  </div>
+</div>
+
+<section class="opt" id="simdi">
+  <h2>Şu anki hâlinin sorunu</h2>
+  <ul class="why">
+    <li><b>En büyük yazı en az işe yarayan bilgi.</b> “24 Kas” 20&nbsp;px, başlıktan ve tutardan daha baskın.</li>
+    <li><b>Tutarın ne olduğu yazmıyor</b> ve soluk gri: dönem borcu mu, bakiye mi belli değil.</li>
+    <li><b>“48 satır · 12 kayıt girildi · onay 25 Kas 2026 14:32”</b> tek nefeslik gri bir cümle; üç ayrı bilgi tek blok gibi okunuyor.</li>
+    <li><b>Dört düğme her kartta aynı ağırlıkta.</b> Nadir ve tehlikeli olan “Geri al / Kaldır”, her gün kullanılan “İşlemleri aç” ile yarışıyor.</li>
+    <li><b>Kartlar birbirinin aynı.</b> Ne tarihe, ne hesaba göre gruplanıyor; göz nereye bakacağını bulamıyor.</li>
+  </ul>
+  <p style="margin:14px 0 8px;font-size:13.5px;color:var(--muted)">
+    A, B, D ve E seçeneklerinde satır sağındaki <b style="color:var(--fg)">⋯</b> düğmesi şu menüyü açar —
+    yani hiçbir işlem kaybolmuyor, yalnız her kartta yan yana durmuyor:</p>
+  <div id="menu-demo" style="min-height:232px"></div>
+  <p style="margin:0;font-size:13.5px;color:var(--muted)">Satırın kendisine tıklamak her seçenekte “İşlemleri aç” demek.</p>
+</section>
+
+<section class="opt" id="a">
+  <h2>A · Tablo</h2>
+  <ul class="why">
+    <li>Sütun başlıkları var: hangi sayının ne olduğu bir kez yazılıyor, her satırda tekrarlanmıyor.</li>
+    <li>Satır 52&nbsp;px, göz tek sütunda aşağı kayıyor. Beş ekstre bir ekrana sığıyor.</li>
+    <li>Satıra tıklamak “İşlemleri aç” demek; öteki üç işlem sağdaki <b>⋯</b> menüsünde.</li>
+    <li>En yoğun seçenek. Çok ekstre biriktiğinde en rahat okunan budur.</li>
+  </ul>
+  <div class="frames">
+    <div class="framewrap"><div class="flabel">Bilgisayar</div><div class="frame pc" id="a-pc"></div></div>
+    <div class="framewrap tel"><div class="flabel">Telefon · 390 px</div><div class="frame tel" id="a-tel"></div></div>
+  </div>
+</section>
+
+<section class="opt" id="b">
+  <h2>B · Ay grupları</h2>
+  <ul class="why">
+    <li>Ekstreler <b>ait oldukları aya</b> göre gruplanıyor; başlık “Kasım 2026 · 2 ekstre · ₺23.191,64”.</li>
+    <li>Sağdaki tutar artık satırın en büyük sayısı ve altında ne olduğu yazıyor (dönem borcu / bakiye).</li>
+    <li>Soldaki ince renk şeridi bankayı ayırıyor; logo küçülüyor, yer açılıyor.</li>
+    <li>Satır tek; ikincil işlemler <b>⋯</b> menüsünde. Orta yoğunluk, tanıdık görünüm.</li>
+  </ul>
+  <div class="frames">
+    <div class="framewrap"><div class="flabel">Bilgisayar</div><div class="frame pc" id="b-pc"></div></div>
+    <div class="framewrap tel"><div class="flabel">Telefon · 390 px</div><div class="frame tel" id="b-tel"></div></div>
+  </div>
+</section>
+
+<section class="opt" id="c">
+  <h2>C · Etiketli kart</h2>
+  <ul class="why">
+    <li>Gri cümle bitti: <b>Dönem · Satır · Girilen kayıt · Onay</b> etiketli dört kutuya ayrıldı.</li>
+    <li>Etiket 12&nbsp;px soluk, değer 14&nbsp;px koyu — iki kademe, karışmıyor.</li>
+    <li>Tutar sağ üstte, üzerinde “Dönem borcu” ya da “Kapanış bakiyesi” yazıyor.</li>
+    <li>Kart büyük ama <b>hiçbir bilgi saklı değil</b>; az sayıda ekstreyle en açıklayıcı seçenek.</li>
+  </ul>
+  <div class="frames">
+    <div class="framewrap"><div class="flabel">Bilgisayar</div><div class="frame pc" id="c-pc"></div></div>
+    <div class="framewrap tel"><div class="flabel">Telefon · 390 px</div><div class="frame tel" id="c-tel"></div></div>
+  </div>
+</section>
+
+<section class="opt" id="d">
+  <h2>D · Zaman çizgisi</h2>
+  <ul class="why">
+    <li>Soldaki raydaki tarih <b>ekstrenin kapanış günü</b>; sıralama gözle takip ediliyor.</li>
+    <li>“Ne zaman neyi yükledim” sorusuna en hızlı cevap veren düzen.</li>
+    <li>Kutular kısa: banka, hesap, dosya, sayılar tek satırda; tutar sağda.</li>
+    <li>Telefonda ray kalkıyor, tarih satırın üstüne geçiyor.</li>
+  </ul>
+  <div class="frames">
+    <div class="framewrap"><div class="flabel">Bilgisayar</div><div class="frame pc" id="d-pc"></div></div>
+    <div class="framewrap tel"><div class="flabel">Telefon · 390 px</div><div class="frame tel" id="d-tel"></div></div>
+  </div>
+</section>
+
+<section class="opt" id="e">
+  <h2>E · Hesaba göre</h2>
+  <ul class="why">
+    <li>Her hesap kendi kutusunda: başlıkta hesap adı, kaç ekstre ve toplam.</li>
+    <li>İçeride satırlar sade: <b>dönem</b> öne çıkıyor, çünkü hesap zaten başlıkta yazıyor.</li>
+    <li>Bir kartın ekstre geçmişini üst üste görmek en kolay burada (eksik ay hemen fark edilir).</li>
+    <li>Hesap filtresi çipleri gereksizleşiyor; sayfa kendi kendini filtreliyor.</li>
+  </ul>
+  <div class="frames">
+    <div class="framewrap"><div class="flabel">Bilgisayar</div><div class="frame pc" id="e-pc"></div></div>
+    <div class="framewrap tel"><div class="flabel">Telefon · 390 px</div><div class="frame tel" id="e-tel"></div></div>
+  </div>
+</section>
+
+</div>
+
+<script>
+const D = [
+ {bank:'Odeabank', kind:'kredi kartı ekstresi', col:'#111827', ini:'ODE', acc:'Odeabank Kart',
+  file:'odeabank-kasim.pdf', from:'25 Eki', to:'24 Kas', yr:'2026', due:'4 Ara', lines:48, made:12,
+  amount:'₺4.251,14', num:4251.14, kindShort:'borç', amountLbl:'Dönem borcu', at:'25 Kas 2026 14:32', atShort:'25 Kas 2026', month:'Kasım 2026'},
+ {bank:'Garanti BBVA', kind:'kredi kartı ekstresi', col:'#16a34a', ini:'GAR', acc:'Garanti Bonus',
+  file:'garanti_ekstre_2026_11.pdf', from:'19 Eki', to:'18 Kas', yr:'2026', due:'28 Kas', lines:73, made:31,
+  amount:'₺18.940,50', num:18940.50, kindShort:'borç', amountLbl:'Dönem borcu', at:'20 Kas 2026 09:05', atShort:'20 Kas 2026', month:'Kasım 2026'},
+ {bank:'Odeabank', kind:'vadesiz hesap dökümü', col:'#111827', ini:'ODE', acc:'Vadesiz TL',
+  file:'hesap-dokumu-ekim.pdf', from:'1 Eki', to:'31 Eki', yr:'2026', due:null, lines:120, made:54,
+  amount:'₺32.150,40', num:32150.40, kindShort:'bakiye', amountLbl:'Kapanış bakiyesi', at:'2 Kas 2026 18:41', atShort:'2 Kas 2026', month:'Ekim 2026'},
+ {bank:'Odeabank', kind:'kredi kartı ekstresi', col:'#111827', ini:'ODE', acc:'Odeabank Kart',
+  file:'odeabank-ekim.pdf', from:'25 Eyl', to:'24 Eki', yr:'2026', due:'4 Kas', lines:52, made:17,
+  amount:'₺6.740,90', num:6740.90, kindShort:'borç', amountLbl:'Dönem borcu', at:'26 Eki 2026 20:15', atShort:'26 Eki 2026', month:'Ekim 2026'},
+ {bank:'QNB', kind:'kredi kartı ekstresi', col:'#7c3aed', ini:'QNB', acc:'QNB Kart',
+  file:'qnb-ekim.pdf', from:'27 Eyl', to:'26 Eki', yr:'2026', due:'5 Kas', lines:22, made:0,
+  amount:'₺2.310,00', num:2310, kindShort:'borç', amountLbl:'Dönem borcu', at:'28 Eki 2026 11:12', atShort:'28 Eki 2026', month:'Ekim 2026'},
+ {bank:'Garanti BBVA', kind:'kredi kartı ekstresi', col:'#16a34a', ini:'GAR', acc:'Garanti Bonus',
+  file:'garanti_ekstre_2026_10.pdf', from:'19 Eyl', to:'18 Eki', yr:'2026', due:'28 Eki', lines:64, made:28,
+  amount:'₺12.420,00', num:12420, kindShort:'borç', amountLbl:'Dönem borcu', at:'19 Eki 2026 08:40', atShort:'19 Eki 2026', month:'Ekim 2026'},
+ {bank:'Odeabank', kind:'kredi kartı ekstresi', col:'#111827', ini:'ODE', acc:'Odeabank Kart',
+  file:'odeabank-eylul.pdf', from:'25 Ağu', to:'24 Eyl', yr:'2026', due:'4 Eki', lines:39, made:9,
+  amount:'₺3.108,70', num:3108.70, kindShort:'borç', amountLbl:'Dönem borcu', at:'25 Eyl 2026 12:02', atShort:'25 Eyl 2026', month:'Eylül 2026'},
+ {bank:'Yapı Kredi', kind:'kredi kartı ekstresi', col:'#1d4ed8', ini:'YKB', acc:'Worldcard',
+  file:'worldcard-eylul.pdf', from:'29 Ağu', to:'28 Eyl', yr:'2026', due:'8 Eki', lines:61, made:19,
+  amount:'₺9.875,25', num:9875.25, kindShort:'borç', amountLbl:'Dönem borcu', at:'1 Eki 2026 08:00', atShort:'1 Eki 2026', month:'Eylül 2026'},
+];
+const tl = n => '₺' + n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const av = (d,cls='') => `<div class="avatar ${cls}" style="background:${d.col}">${d.ini}</div>`;
+const madeTxt = d => d.made ? `${d.made} kayıt girildi` : 'kayıt girilmedi';
+const madeShort = d => d.made ? `${d.made} kayıt` : 'yok';
+const tabs = `<div class="tabs"><span class="on">Ekstreler <i>8</i></span><span>Dönem içi işlemler <i>0</i></span></div>`;
+const accNames = [...new Set(D.map(d=>d.acc))];
+const chips = `<div class="chips"><span class="chip on">Tümü</span>${accNames.map(a=>`<span class="chip">${a}</span>`).join('')}</div>`;
+const dots = `<div class="more">⋯</div>`;
+
+/* ---- A: tablo ---- */
+function A(tel){
+  const rows = D.map(d=>`
+    <div class="rw">
+      <div><b class="num" style="display:block;font-size:14px;font-weight:600">${d.from} – ${d.to}</b>
+           <small style="display:block;font-size:12px;color:var(--muted)">${d.yr}${d.due?' · son öd. '+d.due:''}</small></div>
+      <div class="name">${av(d,'sm')}<div style="min-width:0"><b>${d.bank} · ${d.acc}</b><small>${d.kind} · ${d.file}</small></div></div>
+      <div class="r num val">${d.lines}</div>
+      <div class="r num val">${d.made||'—'}</div>
+      <div class="r"><div class="money">${d.amount}</div><div class="lbl">${d.kindShort}</div></div>
+      <div class="r lbl num">${d.at}</div>
+      <div style="display:flex;justify-content:flex-end">${dots}</div>
+    </div>`).join('');
+  const telRows = D.map(d=>`
+    <div class="rw">
+      <div style="display:flex;align-items:flex-start;gap:9px">
+        ${av(d,'sm')}
+        <div style="min-width:0;flex:1">
+          <div class="ttitle">${d.acc}</div>
+          <div class="lbl">${d.bank} · ${d.kind}</div>
+          <div class="lbl num">${d.from} – ${d.to} ${d.yr}</div>
+        </div>
+        <div style="text-align:right"><div class="money tmoney">${d.amount}</div><div class="lbl">${d.kindShort}</div></div>
+        ${dots}
+      </div>
+      <div class="trow2"><span class="num">${d.lines} satır · ${madeTxt(d)}</span><span class="num">onay ${d.atShort}</span></div>
+    </div>`).join('');
+  return tabs + chips + `<div class="tbl">
+    ${tel?'':`<div class="hd"><span>Dönem</span><span>Ekstre</span><span class="r">Satır</span><span class="r">Girilen</span><span class="r">Tutar</span><span class="r">Onay</span><span></span></div>`}
+    ${tel?telRows:rows}</div>`;
+}
+
+/* ---- B: ay grupları ---- */
+function B(){
+  let html = tabs + chips, cur = null;
+  const months = [...new Set(D.map(d=>d.month))];
+  const sum = m => tl(D.filter(d=>d.month===m).reduce((a,b)=>a+b.num,0));
+  const cnt = m => D.filter(d=>d.month===m).length;
+  D.forEach(d=>{
+    if(d.month!==cur){cur=d.month;
+      html += `<div class="gh"><b>${cur}</b><span>${cnt(cur)} belge</span><div class="line"></div><span class="num">${sum(cur)}</span></div>`}
+    html += `<div class="brow"><div class="bar" style="background:${d.col}"></div>
+      ${av(d,'sm')}
+      <div class="mid">
+        <div class="t">${d.bank} · ${d.acc}</div>
+        <div class="m"><span class="num">${d.from} – ${d.to}</span>${d.due?`<span class="dot">·</span>son ödeme <span class="num">${d.due}</span>`:''}<span class="dot">·</span><span class="num">${d.lines}</span> satır<span class="dot">·</span><span class="num">${madeTxt(d)}</span></div>
+      </div>
+      <div class="rgt">
+        <div class="money">${d.amount}</div>
+        <div class="sub">${d.amountLbl.toLowerCase()} <span class="dot">·</span> onay <span class="num">${d.atShort}</span></div>
+      </div>
+      ${dots}
+    </div>`;
+  });
+  return html;
+}
+
+/* ---- C: etiketli kart ---- */
+function C(){
+  return tabs + chips + D.map(d=>`
+   <div class="ccard">
+     <div class="ctop">
+       ${av(d)}
+       <div style="min-width:0">
+         <div class="t">${d.bank} · ${d.acc}</div>
+         <div class="s">${d.kind} <span class="dot">·</span> ${d.file}</div>
+       </div>
+       <div class="amt"><span class="lbl">${d.amountLbl}</span><span class="money">${d.amount}</span></div>
+     </div>
+     <div class="cgrid">
+       <div><span class="lbl">Dönem</span><span class="val num">${d.from} – ${d.to} ${d.yr}</span></div>
+       <div><span class="lbl">Son ödeme</span><span class="val num">${d.due? d.due+' '+d.yr : '—'}</span></div>
+       <div><span class="lbl">Satır / girilen</span><span class="val num">${d.lines} / ${d.made}</span></div>
+       <div><span class="lbl">Onaylandı</span><span class="val num">${d.at}</span></div>
+     </div>
+     <div class="cfoot">
+       <span class="btn">İşlemleri aç</span>
+       <span class="btn out">Satırlar ve kararlar</span>
+       <span class="sp"></span>
+       <span class="btn ghost sm">↩ Geri al</span>
+       <span class="btn ghost sm">🗑 Kaldır</span>
+     </div>
+   </div>`).join('');
+}
+
+/* ---- D: zaman çizgisi ---- */
+function D_(){
+  return tabs + chips + `<div class="tl">` + D.map(d=>`
+    <div class="tli">
+      <div class="when"><b class="num">${d.to}</b><span class="num">${d.yr}</span></div>
+      <div class="box">
+        ${av(d,'sm')}
+        <div class="mid">
+          <div class="t">${d.bank} · ${d.acc}</div>
+          <div class="m"><span class="num">${d.from} – ${d.to}</span><span class="dot">·</span><span class="num">${d.lines}</span> satır<span class="dot">·</span><span class="num">${madeTxt(d)}</span><span class="dot">·</span>onay <span class="num">${d.atShort}</span></div>
+        </div>
+        <div style="text-align:right">
+          <div class="money">${d.amount}</div>
+          <div class="lbl">${d.amountLbl.toLowerCase()}</div>
+        </div>
+        ${dots}
+      </div>
+    </div>`).join('') + `</div>`;
+}
+
+/* ---- E: hesaba göre ---- */
+function E(){
+  const groups = {};
+  D.forEach(d=>{(groups[d.acc] ||= []).push(d)});
+  return tabs + Object.entries(groups).map(([acc,items])=>`
+    <div class="acc">
+      <div class="acch">
+        ${av(items[0],'sm')}
+        <div><div class="t">${acc}</div><div class="s">${items[0].bank} · ${items.length} belge</div></div>
+        <div class="rgt"><div class="money">${items[0].amount}</div><div class="lbl">son ${items[0].amountLbl.toLowerCase()}</div></div>
+      </div>
+      ${items.map(d=>`
+        <div class="erow">
+          <div class="mid">
+            <div class="per num">${d.from} – ${d.to} ${d.yr}</div>
+            <div class="m">${d.kind}<span class="dot">·</span>${d.file}<span class="dot">·</span><span class="num">${d.lines}</span> satır<span class="dot">·</span><span class="num">${madeTxt(d)}</span><span class="dot">·</span>onay <span class="num">${d.atShort}</span></div>
+          </div>
+          <div class="rgt" style="text-align:right">
+            <div class="money">${d.amount}</div>
+            ${d.due?`<div class="lbl">son ödeme <span class="num">${d.due}</span></div>`:`<div class="lbl">kapanış</div>`}
+          </div>
+          ${dots}
+        </div>`).join('')}
+    </div>`).join('');
+}
+
+document.getElementById('a-pc').innerHTML  = A(false);
+document.getElementById('a-tel').innerHTML = A(true);
+document.getElementById('b-pc').innerHTML  = B();
+document.getElementById('b-tel').innerHTML = B();
+document.getElementById('c-pc').innerHTML  = C();
+document.getElementById('c-tel').innerHTML = C();
+document.getElementById('d-pc').innerHTML  = D_();
+document.getElementById('d-tel').innerHTML = D_();
+document.getElementById('e-pc').innerHTML  = E();
+document.getElementById('e-tel').innerHTML = E();
+document.getElementById('menu-demo').innerHTML =
+  `<div style="position:relative;display:inline-block;padding-right:210px"><div class="more">⋯</div>
+   <div class="menu" style="position:absolute;left:38px;top:0"><div>İşlemleri aç</div><div>Satırlar ve kararlar</div><div>Asıl belge</div><div class="sep"></div><div class="dgr">Geri al</div><div class="dgr">Listeden kaldır</div></div></div>`;
+</script>
+</body>
+</html>
