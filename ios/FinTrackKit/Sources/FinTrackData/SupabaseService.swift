@@ -334,6 +334,37 @@ public final class SupabaseService: Sendable {
         } catch { return nil }
     }
 
+    // MARK: Son fon / hisse fiyatları (0040, web fund-price-cloud.ts)
+
+    private struct FundPriceRow: Decodable {
+        let code: String
+        let data: JSONValue
+    }
+
+    /// Verilen kodların buluttaki son fiyatı; hata ya da tablo yoksa boş.
+    func readFundPrices(_ codes: [String]) async -> [String: PriceBook.Quote] {
+        let valid = Array(Set(codes)).filter { $0.range(of: "^[A-Z0-9:._-]{1,40}$", options: .regularExpression) != nil }
+        guard !valid.isEmpty else { return [:] }
+        do {
+            let rows: [FundPriceRow] = try await client.from("fund_prices")
+                .select("code, data").in("code", values: valid).execute().value
+            var out: [String: PriceBook.Quote] = [:]
+            for r in rows { if let q = FundPriceFallback.parseCloud(code: r.code, data: r.data) { out[r.code] = q } }
+            return out
+        } catch { return [:] }
+    }
+
+    /// Taze fiyatları yazar (sunucu eski tarihli kaydın yenisini ezmesine izin vermez).
+    func writeFundPrices(_ rows: JSONObject) async {
+        guard !rows.isEmpty else { return }
+        do { try await client.rpc("put_fund_prices", params: ["p_rows": JSONValue.object(rows)]).execute() } catch {}
+    }
+
+    public var fundPriceCloud: FundPriceCloud {
+        FundPriceCloud(read: { [self] in await readFundPrices($0) },
+                       write: { [self] in await writeFundPrices($0) })
+    }
+
     public var sharedPrices: SharedPriceStore {
         SharedPriceStore(read: { [self] in await readPriceSnapshot() },
                          write: { [self] in await writePriceSnapshot($0) })

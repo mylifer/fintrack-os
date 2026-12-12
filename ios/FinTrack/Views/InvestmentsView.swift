@@ -360,10 +360,16 @@ struct InvestmentsView: View {
     }
 
     @ViewBuilder private var pricesFooter: some View {
-        if let at = model.prices.updatedAt {
-            Text("Fiyatlar \(at.formatted(.relative(presentation: .named).locale(Locale(identifier: "tr_TR")))) güncellendi. Değerler stopaj öncesi (brüt).")
-        } else {
-            Text("Fiyatlar henüz alınamadı.")
+        VStack(alignment: .leading, spacing: 4) {
+            if let at = model.prices.updatedAt {
+                Text("Fiyatlar \(at.formatted(.relative(presentation: .named).locale(Locale(identifier: "tr_TR")))) güncellendi. Değerler stopaj öncesi (brüt).")
+            } else {
+                Text("Fiyatlar henüz alınamadı.")
+            }
+            // Kaynak ve buluttan fiyat gelmeyince son işlem fiyatı kullanılır (web #245)
+            if let note = model.tradePriceNote {
+                Label(note, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
         }
     }
 }
