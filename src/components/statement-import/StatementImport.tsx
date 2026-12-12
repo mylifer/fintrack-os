@@ -47,6 +47,12 @@ import { ColumnMapper } from './ColumnMapper'
 
 type Step = 'upload' | 'reading' | 'mapping' | 'preview' | 'saving' | 'done'
 
+/** Sıraya alınmış belge; PDF'i baştan okunabildiyse ayrıştırılmış hali saklanır */
+interface QueueItem { file: File; parsed?: ParsedStatement }
+
+/** Sıralama: vadesiz hesap dökümü → kart ekstresi → okunamayanlar (sütun eşleme) */
+const queueRank = (it: QueueItem) => (!it.parsed ? 2 : it.parsed.type === 'credit_card' ? 1 : 0)
+
 interface DoneState {
   calendar: number
   created: number
@@ -115,6 +121,12 @@ export function StatementImport() {
   /** Okunan asıl dosya(lar): onayda hesabın belge arşivine yüklenir. Taslak
    *  başka cihazda/sonradan açıldıysa boştur (PDF taslağa yazılmaz). */
   const sourceFiles = useRef<File[]>([])
+  // Birden çok belge birlikte yüklenince sıraya alınır: biri onaylanınca sıradakine
+  // geçilir (kullanıcı seçimi B, 12 Ara 2026). Hesap dökümleri önce işlenir ki
+  // karttan yapılan ödeme girilmiş olsun, kart ekstresinde "zaten var" görünsün.
+  const [queue, setQueue] = useState<QueueItem[]>([])
+  const [queueAt, setQueueAt] = useState(0)
+  const [readingNote, setReadingNote] = useState('')
   const [archive, setArchive] = useState<{ state: 'saving' | 'saved' | 'duplicate' | 'failed' | 'none'; text?: string } | null>(null)
   const [step, setStep]             = useState<Step>('upload')
   const [error, setError]           = useState('')
@@ -272,18 +284,16 @@ export function StatementImport() {
   }, [statement, accountId, accounts, payPlans, payOccurrences, calendarFor])
 
   // ── Yükleme ──────────────────────────────────────────────────────────────
+  const isImageFile = (f: File) => /^image\/(png|jpeg|webp)$/.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)
+
   async function readFiles(files: File[]) {
     setError('')
     setNotice('')
     if (!files.length) return
-    sourceFiles.current = files
-    const isImageFile = (f: File) => /^image\/(png|jpeg|webp)$/.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)
-    if (files.length > 1) {
+    if (files.length > 1 && files.every(isImageFile)) {
       // Uzun dönem içi listesi: aşağı kaydırarak alınmış ekran görüntüleri birlikte okunur
-      if (!files.every(isImageFile)) {
-        setError('Birden çok dosyayı yalnız ekran görüntüleri (PNG/JPG) için seçebilirsin; PDF ya da Excel dökümünü tek başına yükle.')
-        return
-      }
+      setQueue([]); setQueueAt(0)
+      sourceFiles.current = files
       setStep('reading')
       try {
         const pages = await readImagesText(files)
@@ -294,7 +304,55 @@ export function StatementImport() {
       }
       return
     }
-    const file = files[0]
+    if (files.length === 1) {
+      setQueue([]); setQueueAt(0)
+      sourceFiles.current = files
+      await openFile(files[0])
+      return
+    }
+    // Çoklu belge: her biri okunup türüne göre sıralanır, sonra tek tek açılır
+    setStep('reading')
+    setReadingNote(`${files.length} belge okunuyor…`)
+    const items: QueueItem[] = []
+    for (const f of files) items.push({ file: f, parsed: await tryParse(f) })
+    items.sort((a, b) => queueRank(a) - queueRank(b))
+    setQueue(items)
+    setReadingNote('')
+    await openQueueItem(items, 0)
+  }
+
+  /** Sıradaki belgeyi açar (onaylandıktan ya da kapatıldıktan sonra) */
+  async function openQueueItem(items: QueueItem[], i: number) {
+    const it = items[i]
+    if (!it) return
+    setQueueAt(i)
+    sourceFiles.current = [it.file]
+    await openFile(it.file, it.parsed)
+  }
+
+  /** Sıraya alırken belgeyi önceden okumayı dener; okunamazsa sıranın sonuna kalır */
+  async function tryParse(file: File): Promise<ParsedStatement | undefined> {
+    try {
+      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return parseStatement(await readPdfPages(await file.arrayBuffer()))
+      if (isImageFile(file)) return parseScreenshots(await readImagesText([file]))
+    } catch { /* tanınmadı: sütun eşleme adımında açılır */ }
+    return undefined
+  }
+
+  /** Tek belgeyi okur ve önizlemeye açar */
+  async function openFile(file: File, parsed?: ParsedStatement) {
+    setError('')
+    setNotice('')
+    if (parsed) {
+      setStep('reading')
+      try {
+        await openStatement(parsed, file.name)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Dosya okunamadı.')
+        setStep('upload')
+      }
+      return
+    }
     const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf'
     const isImage = isImageFile(file)
     const isSheet = /\.(csv|txt|xlsx?)$/i.test(file.name) || file.type === 'text/csv' || file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -394,13 +452,26 @@ export function StatementImport() {
     setStep('preview')
   }
 
-  function reset() {
+  function clearState() {
     setStep('upload'); setStatement(null); setFileName(''); setAccountId(''); setChoices({}); setEdits({}); setBaseline(null)
     setSelecting(false); setSelectedKeys(new Set()); setBulkMsg('')
     setError(''); setNotice(''); setDone(null); setOpenKey(null); setOfflineOk(false); setDraftId(null); setDraftWs(undefined)
     setTable(null); setMapping(null); setMapLabel(''); setRemembered(null)
     sourceFiles.current = []; setArchive(null)
     if (fileRef.current) fileRef.current.value = ''
+  }
+
+  function reset() {
+    clearState()
+    setQueue([]); setQueueAt(0); setReadingNote('')
+  }
+
+  /** Çoklu yüklemede sıradaki belgeye geçer (sıra korunur) */
+  async function nextInQueue() {
+    const i = queueAt + 1
+    if (!queue[i]) return
+    clearState()
+    await openQueueItem(queue, i)
   }
 
   // ── Yarım kalan ekstre: aç, otomatik kaydet ──────────────────────────────
@@ -611,6 +682,15 @@ export function StatementImport() {
   }
 
   // ── Görünüm ──────────────────────────────────────────────────────────────
+  // Çoklu yükleme sırası: kaçıncı belgedeyiz, sırada ne var
+  const nextDoc = queue[queueAt + 1] ?? null
+  const queueLabel = queue.length > 1 ? `${queueAt + 1}/${queue.length}` : ''
+  const nextButton = (cls: string) => nextDoc && (
+    <Button onClick={() => void nextInQueue()} className={cls}>
+      Sıradaki belge ({queueAt + 2}/{queue.length})
+    </Button>
+  )
+
   if (step === 'upload' || step === 'reading') {
     return (
       <div className="max-w-2xl mx-auto w-full flex flex-col gap-4">
@@ -620,6 +700,12 @@ export function StatementImport() {
           Kredi kartı ekstresini ya da vadesiz hesap dökümünü (PDF, CSV ya da Excel) yükle. Her satır sistemdeki kayıtlarınla karşılaştırılır; neyin yeni, neyin zaten
           girilmiş olduğunu ve karar gereken satırları tek ekranda görürsün. Onaylamadan hiçbir şey kaydedilmez.
         </p>
+        {step === 'upload' && nextDoc && (
+          <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm flex items-center justify-between gap-3">
+            <span className="min-w-0 break-all">Sırada: <span className="font-medium">{nextDoc.file.name}</span></span>
+            {nextButton('rounded-xl shrink-0')}
+          </div>
+        )}
         <div
           role="button" tabIndex={0}
           onClick={() => step === 'upload' && fileRef.current?.click()}
@@ -631,12 +717,12 @@ export function StatementImport() {
             dragging ? 'border-primary bg-accent/40' : 'border-border hover:border-primary/50 hover:bg-accent/30'}`}
         >
           {step === 'reading'
-            ? <><IconLoader2 className="size-8 animate-spin text-muted-foreground" /><div className="text-sm font-medium">Ekstre okunuyor ve kayıtlarınla karşılaştırılıyor…</div></>
+            ? <><IconLoader2 className="size-8 animate-spin text-muted-foreground" /><div className="text-sm font-medium">{readingNote || 'Ekstre okunuyor ve kayıtlarınla karşılaştırılıyor…'}</div></>
             : <>
                 <IconFileTypePdf className="size-9 text-muted-foreground" stroke={1.5} />
                 <div className="text-center">
                   <div className="text-sm font-semibold">Ekstre PDF&apos;ini ya da ekran görüntüsünü seç</div>
-                  <div className="text-xs text-muted-foreground mt-1">veya buraya sürükle</div>
+                  <div className="text-xs text-muted-foreground mt-1">veya buraya sürükle · birden çok belgeyi birlikte seçebilirsin</div>
                 </div>
               </>}
         </div>
@@ -722,6 +808,7 @@ export function StatementImport() {
         )}
         <div className="flex gap-2 flex-wrap justify-center">
           {!done.undone && <Button variant="secondary" onClick={handleUndo} loading={undoing} className="rounded-xl">Geri al</Button>}
+          {nextButton('rounded-xl')}
           <Button variant="outline" onClick={reset} className="rounded-xl">Başka ekstre yükle</Button>
           {!done.undone && done.draftId && (
             <Link href={`/ekstre-yukle/yuklenenler?ekstre=${done.draftId}`} className={buttonVariants({ variant: 'outline', className: 'rounded-xl' })}>Ekstrenin işlemleri</Link>
@@ -870,6 +957,7 @@ export function StatementImport() {
           <div className="text-sm text-muted-foreground mt-0.5 tabular-nums">
             {plan ? formatDate(plan.periodStart, 'd MMM') : statement.account ? formatDate(statement.account.periodStart, 'd MMM') : '…'} – {formatDate(statement.statementDate, 'd MMM yyyy')}
             {statement.dueDate && <> · son ödeme {formatDate(statement.dueDate, 'd MMM')}</>} · <span className="break-all">{fileName}</span>
+            {queueLabel && <> · <span className="font-medium text-foreground">belge {queueLabel}</span></>}
           </div>
           </div>
         </div>
@@ -877,7 +965,7 @@ export function StatementImport() {
         {table && mapping && step === 'preview' && (
           <Button variant="outline" size="sm" onClick={() => { setError(''); setStep('mapping') }} className="rounded-lg">Eşlemeyi düzenle</Button>
         )}
-        <Button variant="outline" size="sm" onClick={reset} className="rounded-lg" title="Kararların kaybolmaz; ekstre Yarım Kalanlar'da saklanır">Kapat</Button>
+        <Button variant="outline" size="sm" onClick={() => (nextDoc ? clearState() : reset())} className="rounded-lg" title="Kararların kaybolmaz; ekstre Yarım Kalanlar'da saklanır">Kapat</Button>
         </div>
       </div>
 
