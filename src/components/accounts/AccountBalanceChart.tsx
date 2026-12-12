@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic'
 import { useMemo, useState } from 'react'
 import { ChartSkeleton } from '@/components/ui/ChartSkeleton'
 import { useChartsReady } from '@/lib/hooks/useChartsReady'
-import { formatCompact, formatCurrency } from '@/lib/utils/currency'
+import { formatCompact, formatCurrency, formatPercentNumber } from '@/lib/utils/currency'
 import { today } from '@/lib/utils/date'
 import { tufeLastLabel } from '@/lib/inflation'
 import { accountDailyBalance } from '@/lib/reports/account-balance'
@@ -81,7 +81,7 @@ export function AccountBalanceChart({ account, accountTxs }: { account: Account;
           <div className="text-right shrink-0">
             <p className={`text-sm font-semibold tabular-nums ${tone(trend)}`}>
               {trend >= 0 ? '+' : ''}{formatCompact(trend, account.currency)}
-              {pct !== null && <span className="ml-1 text-xs opacity-75">{pct >= 0 ? '+' : ''}{pct.toFixed(1)}%</span>}
+              {pct !== null && <span className="ml-1 text-xs opacity-75">{pct >= 0 ? '+' : ''}{formatPercentNumber(pct, 1)}%</span>}
             </p>
             <p className="text-xs text-muted-foreground">{r.trend}</p>
           </div>
@@ -89,7 +89,7 @@ export function AccountBalanceChart({ account, accountTxs }: { account: Account;
       </div>
       {realPct !== null && trend !== 0 && (
         <p className="px-5 mt-1 text-right text-xs text-muted-foreground" data-testid="account-real-change">
-          enflasyondan arındırılmış <span className={`font-medium tabular-nums ${tone(realPct)}`}>{realPct >= 0 ? '+' : ''}{realPct.toFixed(1)}%</span>
+          enflasyondan arındırılmış <span className={`font-medium tabular-nums ${tone(realPct)}`}>{realPct >= 0 ? '+' : ''}{formatPercentNumber(realPct, 1)}%</span>
         </p>
       )}
       <div className="mt-2 -mx-2">

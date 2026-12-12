@@ -376,7 +376,14 @@ export function DetailedStats({
             <Panel title="Dönem">
               <StatLine label="Başlangıç Tarihi" value={formatDate(dateRange.from)} />
               <StatLine label="Bitiş Tarihi"     value={formatDate(dateRange.to)} />
-              <StatLine label="Gün Sayısı"       value={`${period.days} gün`} strong />
+              {/* Gün sayısı bugüne kırpılır (ortalamalar yaşanmamış güne bölünmesin);
+                  bitiş ileri bir tarihse bunu yazıyoruz — "12 Mar 2027 / 61 gün"
+                  birlikte okununca yanlış görünüyordu (12 Ara 2026 denetimi). */}
+              <StatLine
+                label="Gün Sayısı"
+                value={`${period.days} gün${dateRange.to.slice(0, 10) > today() ? ' (bugüne kadar)' : ''}`}
+                strong
+              />
             </Panel>
           </TwoCol>
 

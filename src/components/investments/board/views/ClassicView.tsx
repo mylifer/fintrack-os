@@ -9,7 +9,7 @@ import type { BuyPoint, ChartRange } from '@/components/investments/PriceHistory
 import { GOLD_GRAMS } from '@/store/investment.store'
 import { tefasAsset, tefasCodesIn } from '@/lib/tefas'
 import { marketAssetsIn, marketSymbol } from '@/lib/market'
-import { assetMeta, fmtQty, pnlColor, sortRows, type AssetRow, type SortId } from '../shared'
+import { assetMeta, fmtPct, fmtQty, pnlColor, sortRows, type AssetRow, type SortId } from '../shared'
 import { AssetLogo } from '../AssetLogo'
 import type { QtyPoint } from '../timeline'
 import { cashFlowsOf, type CashFlow } from '@/lib/utils/period-pnl'
@@ -212,7 +212,7 @@ export function ClassicView({
           />
           <SumCard
             label={pnlPctLabel}
-            value={(totalPnlPct >= 0 ? '+' : '') + totalPnlPct.toFixed(2) + '%'}
+            value={fmtPct(totalPnlPct)}
             color={totalPnlPct > 0 ? 'ok' : totalPnlPct < 0 ? 'danger' : 'neutral'}
           />
         </div>
@@ -335,7 +335,7 @@ function HoldingRow({ r }: { r: AssetRow }) {
         {has ? ((r.pnl >= 0 ? '+' : '−') + formatCurrency(animPnl)) : '—'}
       </td>
       <td className={`px-4 py-4 tabular-nums text-sm font-medium ${has ? pnlColor(r.pnl) : 'text-muted-foreground'}`}>
-        {has ? ((r.pnlPercent >= 0 ? '+' : '') + r.pnlPercent.toFixed(2) + '%') : '—'}
+        {has ? fmtPct(r.pnlPercent) : '—'}
       </td>
     </tr>
   )
