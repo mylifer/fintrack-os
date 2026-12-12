@@ -7,6 +7,8 @@ import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
+import { ReconcileLine } from '@/components/accounts/ReconcileBadge'
+import { useReconcileStates } from '@/lib/hooks/useReconcileState'
 import { TYPE_LABELS, barColor, type AccountRow } from './shared'
 import type { Account } from '@/types'
 
@@ -20,6 +22,8 @@ import type { Account } from '@/types'
  * "Detay" butonu ve Düzenle z-20 ile bağlantının üstünde kalır.
  */
 export function GridView({ rows, onEdit }: { rows: AccountRow[]; onEdit: (a: Account) => void }) {
+  // Mutabakat satırı: "bu hesap hangi tarihe kadar doğrulanmış"
+  const recon = useReconcileStates()
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
       {rows.map(({ account, available, usedPct, income, expense, hasActivity }, i) => {
@@ -105,6 +109,11 @@ export function GridView({ rows, onEdit }: { rows: AccountRow[]; onEdit: (a: Acc
                   )}
                 </div>
               )}
+
+              {/* Mutabakat damgası — tarih ve tazelik; eskiyince sarıya döner */}
+              <div className="mt-3 pt-3 border-t border-border/70">
+                <ReconcileLine state={recon.get(account.id) ?? null} />
+              </div>
             </div>
           </div>
         )

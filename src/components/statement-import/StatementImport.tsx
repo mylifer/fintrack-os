@@ -11,6 +11,7 @@ import { useAccountStore, useCategoryStore, usePaymentsStore, usePeopleStore, us
 import { planIdFor } from '@/lib/payments/ids'
 import { cardCalendarUpdate, type CalendarUpdate } from '@/lib/statement-import/card-calendar'
 import { draftIdCandidates, draftIdFor, isCommitted, statementKind, useStatementDraftsStore, type StatementDraft } from '@/store/statement-drafts.store'
+import { alreadyCovered, statementCoverage } from '@/lib/utils/account-reconcile'
 import { rowInWorkspace } from '@/lib/workspace-context'
 import { localBatch, lastPullWasAuthoritative } from '@/lib/sync/engine'
 import { foldText, recipientCategory } from '@/lib/auto-category'
@@ -179,6 +180,29 @@ export function StatementImport() {
 
   const candidates = useMemo(() => accounts.filter(a => accountFits(a, statement)), [accounts, statement])
   const account = accounts.find(a => a.id === accountId)
+
+  /* Mükerrer yükleme uyarısı: seçilen hesap bu dönemi KAPSIYORSA söylenir.
+     Kapsama onaylanmış ekstrelerin en geç dönem sonundan türetilir; bu
+     taslağın kendisi hariç tutulur, yoksa yüklenmiş bir ekstreyi yeniden
+     açmak kendi kendini "zaten kapsanıyor" diye uyarır. */
+  /* Yükleme ekranındaki kapsama listesi: "hangi hesap hangi tarihe kadar
+     yüklü". Mükerrer yüklemeyi dosyayı seçmeden ÖNCE engeller. */
+  const coverageList = useMemo(() => {
+    const out: { id: string; name: string; through: string }[] = []
+    for (const a of accounts) {
+      if (a.isArchived) continue
+      const cov = statementCoverage(drafts, a.id)
+      if (cov) out.push({ id: a.id, name: a.name, through: cov.through })
+    }
+    return out.sort((x, y) => y.through.localeCompare(x.through))
+  }, [accounts, drafts])
+
+  const covered = useMemo(() => {
+    if (!statement || !accountId) return null
+    const others = drafts.filter(d => d.id !== draftId)
+    const cov = statementCoverage(others, accountId)
+    return alreadyCovered(cov, statement.statementDate) ? cov : null
+  }, [statement, accountId, drafts, draftId])
 
   /** Ekstrenin planı. `base` verilirse (yüklenmiş ekstre) onay anındaki kayıtlarla:
    *  bu ekstrenin girdikleri ve sonradan girilenler eşleşmez, bu ekstrede verilen
@@ -745,6 +769,23 @@ export function StatementImport() {
             <span className="text-primary font-medium">İşlemleri gör →</span>
           </Link>
         )}
+        {coverageList.length > 0 && step === 'upload' && (
+          <div data-testid="coverage-list" className="rounded-xl border border-border bg-card px-4 py-3">
+            <div className="text-xs font-medium text-muted-foreground mb-2">
+              Hangi hesap hangi tarihe kadar yüklü
+            </div>
+            <div className="divide-y divide-border">
+              {coverageList.map(c => (
+                <div key={c.id} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+                  <span className="text-foreground truncate">{c.name}</span>
+                  <span className="tabular-nums text-muted-foreground shrink-0">
+                    {formatDate(c.through, 'd MMM yyyy')}&apos;a kadar
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {notice && <div className="text-xs font-medium px-4 py-2.5 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400">{notice}</div>}
         {error && <div className="text-xs text-destructive font-medium px-4 py-2.5 bg-destructive/10 rounded-xl">{error}</div>}
       </div>
@@ -1054,6 +1095,17 @@ export function StatementImport() {
           <input type="checkbox" checked={offlineOk} onChange={e => setOfflineOk(e.target.checked)} className="mt-0.5 accent-amber-600" />
           <span>Buluttaki en güncel kayıtlar alınamadı (çevrimdışı olabilirsin). Başka bir cihazdan girilen kayıtlar mükerrer kontrolünde görünmeyebilir. Yine de devam etmek için işaretle.</span>
         </label>
+      )}
+      {covered && (
+        <div
+          data-testid="statement-covered"
+          className="text-xs font-medium px-4 py-2.5 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400"
+        >
+          Bu hesap <span className="tabular-nums">{formatDate(covered.through, 'd MMM yyyy')}</span> tarihine kadar
+          zaten kapsanıyor ({covered.fileName}). Bu ekstrenin dönemi o tarihin içinde kalıyor — muhtemelen daha önce
+          yüklediğin bir dönemi tekrar yüklüyorsun. Yine de devam edebilirsin; girilmiş satırlar “zaten sistemde”
+          görünür.
+        </div>
       )}
       {notice && <div className="text-xs font-medium px-4 py-2.5 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400">{notice}</div>}
       {error && <div className="text-xs text-destructive font-medium px-4 py-2.5 bg-destructive/10 rounded-xl">{error}</div>}
