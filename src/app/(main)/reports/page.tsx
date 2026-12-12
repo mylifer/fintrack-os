@@ -238,6 +238,9 @@ export default function ReportsPage() {
     const prevNet = prev.income - prev.expense
     return {
       label:   compareMode === 'year' ? 'geçen yıla göre' : 'önceki döneme göre',
+      // Telefonda kart dar: uzun etiket iki satıra sarıyor, dört kartı da
+      // gereksiz yükseltiyordu (kullanıcı bildirimi, 12 Ara 2026)
+      shortLabel: compareMode === 'year' ? 'geçen yıl' : 'önceki',
       income:  periodChange(kpi.income, prev.income, dateRange, prevRange),
       expense: periodChange(kpi.expense, prev.expense, dateRange, prevRange),
       net:     periodChange(kpi.net, prevNet, dateRange, prevRange),

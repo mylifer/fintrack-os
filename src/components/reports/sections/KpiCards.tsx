@@ -10,6 +10,8 @@ import type { PeriodChange } from '@/lib/inflation'
 
 export interface KpiCompare {
   label: string
+  /** Telefonda kullanılan kısa hali ("önceki" / "geçen yıl") */
+  shortLabel: string
   income: PeriodChange
   expense: PeriodChange
   net: PeriodChange
@@ -34,11 +36,11 @@ export function KpiCards({
   compare?: KpiCompare | null
 }) {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
       {isLoading ? (
         [...Array(4)].map((_, i) => (
           <Card key={i}>
-            <CardContent className="px-5 py-4">
+            <CardContent className="px-4 py-3 sm:px-5 sm:py-4">
               <div className="h-2.5 w-20 bg-muted rounded animate-pulse mb-3" />
               <div className="h-7 w-32 bg-muted rounded animate-pulse" />
               <div className="h-2 w-16 bg-muted rounded animate-pulse mt-2" />
@@ -65,14 +67,14 @@ export function KpiCards({
               return `${n} işlem`
             })()}
             color="ok"
-            change={compare ? <ChangeLine label={compare.label} change={compare.income} /> : undefined}
+            change={compare ? <ChangeLine label={compare.label} shortLabel={compare.shortLabel} change={compare.income} /> : undefined}
           />
           <KPICard
             label="Toplam Gider"
             value={<AnimatedNumber value={kpi.expense} format={formatCurrency} />}
             sub={`${filteredTxs.filter(t => t.type === 'expense' && !isPrincipalMoveTx(t)).length} işlem`}
             color="danger"
-            change={compare ? <ChangeLine label={compare.label} change={compare.expense} upIsBad /> : undefined}
+            change={compare ? <ChangeLine label={compare.label} shortLabel={compare.shortLabel} change={compare.expense} upIsBad /> : undefined}
           />
           <KPICard
             label="Net Tasarruf"
@@ -80,7 +82,7 @@ export function KpiCards({
             sub={netTotal >= 0 ? 'Pozitif birikim' : 'Açık var'}
             prefix={netTotal >= 0 ? '+' : '−'}
             color={netTotal >= 0 ? 'ok' : 'danger'}
-            change={compare ? <ChangeLine label={compare.label} change={compare.net} /> : undefined}
+            change={compare ? <ChangeLine label={compare.label} shortLabel={compare.shortLabel} change={compare.net} /> : undefined}
           />
           <KPICard
             label="Tasarruf Oranı"
@@ -89,7 +91,7 @@ export function KpiCards({
             prefix={rateTotal < 0 ? '−' : ''}
             color={rateTotal >= 20 ? 'ok' : rateTotal >= 0 ? 'neutral' : 'danger'}
             change={compare && compare.prevRate !== null
-              ? <span>önceki %{formatPercentNumber(compare.prevRate, 1)} · oran, enflasyondan etkilenmez</span>
+              ? <span>önceki %{formatPercentNumber(compare.prevRate, 1)}<span className="hidden sm:inline"> · oran, enflasyondan etkilenmez</span></span>
               : undefined}
           />
         </>
@@ -102,12 +104,15 @@ const fmtPct = (v: number) => `${v >= 0 ? '+' : '−'}%${formatPercentNumber(Mat
 
 /** "önceki döneme göre +%35 · gerçekte +%2" — gerçek: önceki dönemin tutarı
  *  bu dönemin parasına çevrilmiş haliyle kıyas (bkz. lib/inflation). */
-function ChangeLine({ label, change, upIsBad = false }: { label: string; change: PeriodChange; upIsBad?: boolean }) {
+function ChangeLine({ label, shortLabel, change, upIsBad = false }: { label: string; shortLabel: string; change: PeriodChange; upIsBad?: boolean }) {
   if (change.nominal === null) return null
   const tone = (v: number) => ((v > 0) !== upIsBad ? 'text-green-600' : 'text-destructive')
   return (
     <span data-testid="kpi-change">
-      {label} <span className={`tabular-nums ${tone(change.nominal)}`}>{fmtPct(change.nominal)}</span>
+      {/* Telefonda kısa etiket: "önceki döneme göre" iki satıra sarıp kartı
+          yükseltiyordu; bilgi aynı, yer kaplamıyor. */}
+      <span className="sm:hidden">{shortLabel}</span><span className="hidden sm:inline">{label}</span>
+      {' '}<span className={`tabular-nums ${tone(change.nominal)}`}>{fmtPct(change.nominal)}</span>
       {change.real !== null && (
         <> · gerçekte <span className={`tabular-nums ${tone(change.real)}`}>{fmtPct(change.real)}</span></>
       )}
@@ -128,7 +133,7 @@ function KPICard({
   const cls = color === 'ok' ? 'text-green-600' : color === 'danger' ? 'text-destructive' : 'text-foreground'
   return (
     <Card>
-      <CardContent className="@container px-4 sm:px-5 py-4">
+      <CardContent className="@container px-4 sm:px-5 py-3 sm:py-4">
         <div className="text-xs font-medium text-muted-foreground mb-2">{label}</div>
         <div className={`kpi-value font-normal tabular-nums ${cls}`}>
           {prefix}{value}
