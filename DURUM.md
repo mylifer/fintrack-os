@@ -19,6 +19,20 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Yüklenme iskeleti telefonu yatay kaydırmıyor (12 Ara 2026)** — Hesap detay
+sayfası (`/accounts/<id>`) 390 px'te yüklenirken sayfa 1 px sağa sola
+kayıyordu. Sebep: iskeletin kenar ışığı (`.skel-beam`) `inset: -1px` ile
+taşıyıcının 1 px dışına çıkıyordu; üstelik o sayfadaki taşıyıcı `<section>`
+olduğu için `position: relative` almıyor, ışın karta değil doğrudan ekrana
+oturuyordu (x = −1, genişlik = ekran + 2). İki satırlık düzeltme
+(`src/app/globals.css`): ışın `inset: 0`, ve `section:has(.skel-beam)` de
+konumlanıyor. Görünüm korundu (1440/390, açık ve koyu tema ekran
+görüntüsüyle karşılaştırıldı); ışın artık hesap detayında da kartın kenarında
+dönüyor. Testler: `e2e/skeleton-overflow.spec.ts` (yeni; taşmayı iskeletler
+**görünürken** ölçer) ve `e2e/mobile-shell.spec.ts` ROUTES listesine hesap
+detayı eklendi. Hesabı doğrudan IndexedDB'ye yazan `seedAccount` yardımcısı
+`e2e/helpers.ts`'e eklendi.
+
 **Ana sayfa "Durum" kartı — finansal sağlık (12 Ara 2026)** — Kullanıcı bir
 makaleden yola çıkıp "net varlık beni işsiz kaldığımda beslemiyor" diyen üç
 göstergeyi istedi. Yerleşim için 5 HTML alternatifi sunuldu, **E seçildi**:

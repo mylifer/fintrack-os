@@ -1,4 +1,4 @@
-import { test, expect, openApp } from './helpers'
+import { test, expect, openApp, seedAccount } from './helpers'
 
 /* Telefon kabuğu: üst çubuk. Genel arama eskiden yalnız alt menüdeki "Diğer" (bugün "Menü")
    sayfasının içinden açılabiliyordu; bildirim zili ve gizlilik düğmesi ise
@@ -33,7 +33,9 @@ test('telefonda üst çubuk: arama, bildirim ve gizlilik her sayfada birer kez',
    (Raporlar 209px, Tahmin 93px, İstatistikler 69px) — hepsi tek satıra sığmayan
    seçenek şeritlerindendi. Yeni bir şerit/tablo eklenince burası kırmızıya
    düşer. İçinde kendi yatay kaydırması olan kutular (dönem sekmeleri) sayfanın
-   kaydırmasına girmez; ölçülen yalnız belgenin kendisidir. */
+   kaydırmasına girmez; ölçülen yalnız belgenin kendisidir.
+   Hesap detayı (/accounts/<id>) listede yoktu; yüklenme iskeletinin kenar
+   ışını orada sayfayı 1 px kaydırıyordu ve kimse yakalamıyordu (Ara 2026). */
 const ROUTES = [
   '/dashboard', '/transactions', '/accounts', '/categories', '/tags', '/investments',
   '/reports', '/statistics', '/forecast', '/budgets', '/goals', '/debts', '/payments',
@@ -44,8 +46,9 @@ const ROUTES = [
 test('telefonda hiçbir sayfa yatay kaymıyor', async ({ page }) => {
   test.setTimeout(180_000)
   await openApp(page)
+  const accountId = await seedAccount(page)
   const overflowing: string[] = []
-  for (const route of ROUTES) {
+  for (const route of [...ROUTES, `/accounts/${accountId}`]) {
     await page.goto(route)
     await page.waitForTimeout(700)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
