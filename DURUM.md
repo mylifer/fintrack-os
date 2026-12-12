@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 11 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 12 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -18,6 +18,31 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 ## 2. Nerede kaldık
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
+
+**iOS denetimi: güvenlik, tasarım, dil (12 Ara 2026, #237)** — iPhone
+uygulamasının baştan sona denetimi; rapor `audit/ios-audit-2026-12-12.md`.
+Çıkan ve düzeltilenler:
+
+- **Güvenlik:** Ayarlar → Gizlilik'teki "Face ID kilidi" anahtarı ve "Kilitle"
+  süresi doğrulama sormadan değiştirilebiliyordu. Artık kilidi **kapatmak** ve
+  süreyi **uzatmak** Face ID (yoksa cihaz parolası) ister; açmak ve kısaltmak
+  serbest (`AppLock.confirmWeakening`, `SettingsView`). Anahtar zinciri, yerel
+  önbellek, çıkış temizliği, widget gizliliği, derin bağlantılar ve ağ tarafında
+  düzeltme gerekmedi (ayrıntı raporda).
+- **Tasarım:** Ödemeler özetindeki üç not (gecikmiş / tutarı girilmemiş /
+  sıradaki) ikonlu, renk zeminli uyarı satırlarına döndü (`PaymentsView.note`).
+  İstatistikler → Dönem toplamı'nda "Net" soluk gri yerine işaretine göre
+  yeşil/kırmızı ve kalın.
+- **Dil:** "siz" kalmış dört cümle "sen" diline çevrildi. Dikkat:
+  `SupabaseService` içindeki `msg.contains("kendi alanınıza")` **sunucunun**
+  ürettiği hata metnini arar, arayüz yazısı değildir; çevrilmez.
+- **CI ekran görüntüleri artık güvenilir:** iş akışı uygulamayı açtıktan sonra
+  sabit 6 sn bekliyordu; yavaş turlarda 56 görüntünün 9-11'i MainTabView'ın ön
+  kurulum perdesinde (SplashView) çekiliyordu, yani değişiklikler görsel olarak
+  doğrulanamıyordu. Uygulama örnek veri modunda perde kalkınca
+  (`MainTabView.markReadyForScreenshots`) `Documents/hazir.txt` yazıyor; iş akışı
+  bu dosyayı en çok 30 sn bekleyip 4 sn oturma payı bırakıyor. Düzeltmeden sonra
+  56/56 görüntü gerçek arayüzü gösterdi.
 
 **iOS: veri denetimi düzeltmeleri web ile eşitlendi (11 Ara 2026, #230, #231)** —
 `audit/bug-audit-2026-12-10.md`'deki web düzeltmeleri `ios/` uygulamasına
@@ -914,6 +939,11 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
   beyanı; rakam görülmedi.
 
 **Bilinen sınırlar**
+
+- CI'da hata ayıklama sürümünde açılış perdesi (sekmelerin ön kurulumu) yüklü
+  makinede 10 saniyeyi aşabiliyor. Gerçek telefonda böyle bir yavaşlık
+  bildirilmedi; ekran görüntüleri artık perdenin kalkmasını beklediği için iş
+  akışını bozmuyor.
 
 - Onarım, işaretleri karışık grupları yakalar. Hepsi aynı yönde ama **tutarı**
   yanlış olan bir grup varsa yakalamaz.
