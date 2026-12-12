@@ -7,6 +7,8 @@ import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
+import { ReconcileLine } from '@/components/accounts/ReconcileBadge'
+import { useReconcileState } from '@/lib/hooks/useReconcileState'
 import { TYPE_LABELS, type AccountRow } from './shared'
 import type { Account } from '@/types'
 
@@ -19,6 +21,7 @@ export function AccountLine({ row, onEdit }: { row: AccountRow; onEdit: (a: Acco
   const { account, available, income, expense } = row
   const periodNet = income - expense
   const isCredit = account.type === 'credit_card' && !!account.creditLimit
+  const recon = useReconcileState(account.id)
 
   return (
     <div className="group relative flex items-center gap-3.5 px-4 h-[68px] transition-colors hover:bg-secondary/40">
@@ -35,11 +38,18 @@ export function AccountLine({ row, onEdit }: { row: AccountRow; onEdit: (a: Acco
         <span className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors truncate block">
           {account.name}
         </span>
-        <div className="text-xs text-muted-foreground truncate">
-          {TYPE_LABELS[account.type]}
-          {isCredit && available !== null && (
-            <> · <AnimatedNumber value={available} format={v => formatCompact(v, account.currency)} /> kullanılabilir</>
-          )}
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="text-xs text-muted-foreground truncate">
+            {TYPE_LABELS[account.type]}
+            {isCredit && available !== null && (
+              <> · <AnimatedNumber value={available} format={v => formatCompact(v, account.currency)} /> kullanılabilir</>
+            )}
+          </div>
+          {/* Mutabakat damgası — satırda yalnız eskidiğinde ya da hiç yokken
+              göze girer; tazeyse sessizce tarihi yazar. */}
+          <span className="hidden sm:inline-flex min-w-0 shrink">
+            <ReconcileLine state={recon} />
+          </span>
         </div>
       </div>
 
