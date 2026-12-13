@@ -1085,13 +1085,13 @@ içgörü sütunu ve widget'lar (#108 – #110).
   Bildirimler bölümü silindi; tablolar `0038_drop_web_push.sql` ile düştü;
   Vercel'deki VAPID / CRON_SECRET / SUPABASE_SERVICE_ROLE_KEY ayarları
   silindi. Bildirimle ilgili yeni istek iOS uygulamasında yapılır.
-- **Belge arşivi (0032) — gerçek ekstreyle denenmedi.** Migration 7 Ara 2026'da
+- **Belge arşivi (0032) — ÇALIŞIYOR (13 Ara 2026).** Migration 7 Ara 2026'da
   Claude tarafından Supabase Management API ile (ortamdaki "Supabase erişim
   anahtarı", api.supabase.com, proje `fintrack-os`) uygulandı ve doğrulandı:
   kova özel/20 MB, 4 Storage + 5 tablo politikası, RLS (başka kullanıcı adına
-  ekleme reddediliyor; deneme geri alındı). Gerçek giriş yapmış kullanıcıyla
-  dosya yükleme/açma denenmedi — kullanıcı bir ekstre onaylayıp "Belgeler"de
-  görünce bu madde silinir. Kurulumdan önce onaylanan ekstrelerin asılları
+  ekleme reddediliyor; deneme geri alındı). Kullanıcı 13 Ara 2026'da yüklediği
+  ekstrelerin "Belgeler"de göründüğünü bildirdi; gerçek kullanıcıyla uçtan uca
+  akış artık doğrulanmış sayılır. Kurulumdan önce onaylanan ekstrelerin asılları
   arşivde yok; "Asıl belge" ile eklenir.
 - **TÜFE verisi kendiliğinden güncellenir (8 Ara 2026):** gömülü taban
   `src/lib/inflation/tufe-data.ts` (Kasım 2026'ya kadar). Açılışta, açıklanmış
