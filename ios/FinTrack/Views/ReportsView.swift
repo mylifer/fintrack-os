@@ -12,21 +12,33 @@ import FinTrackData
 struct ReportsView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
-    @State private var month = MonthYear.current()
+    @State private var period = ReportPeriod(.thisMonth)
     @State private var netWorth: [(date: String, value: Double)] = []
     @State private var netWorthKey: Int?
 
     var body: some View {
-        let txs = monthTxs(month)
-        let flow = Calc.monthlyFlow(model.reportTransactions, month, fx: model.fx)
-        let prev = Calc.monthlyFlow(model.reportTransactions, month.previous, fx: model.fx)
+        let today = DateUtil.today()
+        let range = period.range(today: today)
+        // "Tümü"de aralık yoktur: tüm defteri kapsayan sınırlar
+        let from = range?.from ?? "0000-01-01"
+        let to = range?.to ?? "9999-12-31"
+        let txs = model.reportTransactions.filter { Calc.isFlow($0) && DateUtil.isInRange($0.date, from, to) }
+        let flow = Calc.periodFlow(model.reportTransactions, from: from, to: to, fx: model.fx)
+        // Kıyas dönemi: hemen önceki aynı uzunlukta aralık. Dönem sürüyorsa
+        // (ör. ayın 10'u) kıyas da aynı kesite kırpılır — bkz. PeriodCompare.
+        let prev: Calc.Flow? = range.map { r in
+            let p = PeriodCompare.previous(r, asOf: today)
+            return Calc.periodFlow(model.reportTransactions, from: p.from, to: p.to, fx: model.fx)
+        }
         let expenseSlices = Self.slices(Calc.amountByCategory(txs, type: .expense, fx: model.fx), model: model)
         let incomeSlices = Self.slices(Calc.amountByCategory(txs, type: .income, fx: model.fx), model: model)
-        let series = Calc.monthlySeries(model.reportTransactions, endingAt: month, count: 6, fx: model.fx)
+        let series = period.months(today: today).map {
+            (month: $0, flow: Calc.monthlyFlow(model.reportTransactions, $0, fx: model.fx))
+        }
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                monthBar
+                ReportPeriodBar(period: $period)
                 summaryCard(flow, prev: prev)
                     .revealOnScroll(replay: true)
 
@@ -118,6 +130,11 @@ struct ReportsView: View {
             #if DEBUG
             // `-reportsscroll trend|bottom`: simülatör ekran görüntüsü için aşağı kaydır
             let args = ProcessInfo.processInfo.arguments
+            // `-reportperiod allTime|thisYear|…`: ekran görüntüsü için dönem seç
+            if let i = args.firstIndex(of: "-reportperiod"), i + 1 < args.count,
+               let p = ReportPeriod.Preset(rawValue: args[i + 1]) {
+                period = ReportPeriod(p)
+            }
             if let i = args.firstIndex(of: "-reportsscroll"), i + 1 < args.count {
                 let target = args[i + 1]
                 Task {
@@ -136,38 +153,7 @@ struct ReportsView: View {
 
     // MARK: - Bölümler
 
-    private var monthBar: some View {
-        HStack(spacing: 10) {
-            circleButton("chevron.left", label: "Önceki ay") { month = month.previous }
-            Spacer()
-            Text(DateUtil.monthTitle(month))
-                .font(.headline)
-                .contentTransition(.numericText())
-            Spacer()
-            circleButton("chevron.right", label: "Sonraki ay") { month = month.next }
-                .disabled(month == .current())
-                .opacity(month == .current() ? 0.35 : 1)
-        }
-        .padding(8)
-        .homeCard(radius: 30)
-        .sensoryFeedback(.selection, trigger: month)
-    }
-
-    private func circleButton(_ symbol: String, label: String, _ action: @escaping () -> Void) -> some View {
-        Button {
-            withAnimation(.snappy) { action() }
-        } label: {
-            Image(systemName: symbol)
-                .font(.subheadline.weight(.bold))
-                .frame(width: 36, height: 36)
-                .background(Color(.tertiarySystemFill), in: Circle())
-        }
-        .buttonStyle(PressStyle(scale: 0.9))
-        .foregroundStyle(.primary)
-        .accessibilityLabel(label)
-    }
-
-    private func summaryCard(_ flow: Calc.Flow, prev: Calc.Flow) -> some View {
+    private func summaryCard(_ flow: Calc.Flow, prev: Calc.Flow?) -> some View {
         let rate: Double? = flow.income > 0 ? (flow.net / flow.income) * 100 : nil
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
@@ -176,16 +162,12 @@ struct ReportsView: View {
                     .font(.largeTitle.weight(.bold).monospacedDigit())
                     .foregroundStyle(flow.net >= 0 ? Color.primary : Theme.expense)
                     .lineLimit(1).minimumScaleFactor(0.6)
-                // Bu ay: geçen ayın aynı dönemiyle (1…bugün); geçmiş ay: geçen ayın tamamıyla
-                let isCurrent = month == .current()
-                let mtd = isCurrent ? Calc.monthToDateExpense(model.reportTransactions, fx: model.fx) : nil
-                let cur = mtd?.current ?? flow.expense
-                let base = mtd?.previous ?? prev.expense
-                if base > 0 {
-                    let change = (cur - base) / base * 100
+                // Kıyas: önceki dönem (süren dönemde aynı kesite kırpılmış).
+                // "Tümü"de kıyaslanacak önceki dönem yoktur.
+                if let base = prev?.expense, base > 0, let change = PeriodCompare.pctChange(flow.expense, base) {
                     HStack(spacing: 4) {
                         Image(systemName: change <= 0 ? "arrow.down.right" : "arrow.up.right")
-                        Text("Gider \(isCurrent ? "geçen ayın aynı dönemine" : "geçen aya") göre %\(Int(abs(change).rounded()))\(change <= 0 ? " az" : " fazla")")
+                        Text("Gider önceki döneme göre %\(Int(abs(change).rounded()))\(change <= 0 ? " az" : " fazla")")
                     }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(change <= 0 ? Theme.income : Theme.expense)
@@ -369,9 +351,14 @@ struct CategoryTrendChart: View {
     @State private var drawn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Birden fazla yıl varsa etikete yıl eklenir: eksen değeri AD olduğu için
+    /// "Ara 2025" ile "Ara 2026" aynı noktada birleşirdi.
+    private var multiYear: Bool { Set(points.map(\.month.year)).count > 1 }
+
     private func label(_ my: MonthYear) -> String {
         let names = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
-        return names[max(0, min(11, my.month - 1))]
+        let short = names[max(0, min(11, my.month - 1))]
+        return multiYear ? "\(short) \(my.year % 100)" : short
     }
 
     var body: some View {

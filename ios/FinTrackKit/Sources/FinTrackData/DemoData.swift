@@ -33,6 +33,7 @@ enum DemoData {
             ]) { $1 }),
         ]
 
+
         func cat(_ id: String, _ name: String, _ icon: String, _ color: String, _ order: Double,
                  _ scope: String = "expense", parent: String? = nil) -> Category {
             Category(raw: ["id": .string(id), "name": .string(name), "icon": .string(icon), "color": .string(color),
@@ -106,6 +107,21 @@ enum DemoData {
         }
         // Bugünkü demo bakiyeleri değişmesin: geçmişin etkisi açılış bakiyesinden düşülür
         accounts[0] = account("acc-bank", "Garanti Vadesiz", "checking", "TRY", 42_500 - bankNet, "#14B8A6")
+        // Mutabakat defteri (web #248): taze mutabakat + geçmiş, ve kartta
+        // tazeliğini yitirmiş mutabakat (uyarı ekranda görünsün)
+        if let i = accounts.firstIndex(where: { $0.id == "acc-bank" }) {
+            accounts[i] = accounts[i].withReconciliations([
+                ReconcileStamp(at: day(-3) + "T09:12:00Z", through: day(-3), balance: 42_500, diff: 0),
+                ReconcileStamp(at: day(-34) + "T18:40:00Z", through: day(-34), balance: 38_120.40, diff: -240.75),
+                ReconcileStamp(at: day(-63) + "T08:05:00Z", through: day(-63), balance: 51_900, diff: 0),
+                ReconcileStamp(at: day(-94) + "T20:30:00Z", through: day(-94), balance: 29_450.10, diff: 132.60),
+            ])
+        }
+        if let i = accounts.firstIndex(where: { $0.id == "acc-card" }) {
+            accounts[i] = accounts[i].withReconciliations([
+                ReconcileStamp(at: day(-60) + "T11:00:00Z", through: day(-60), balance: -18_740.25, diff: -95.50),
+            ])
+        }
         // `-stress`: 20 bin ek işlem (performans denemesi)
         var stress: [Transaction] = []
         if ProcessInfo.processInfo.arguments.contains("-stress") {

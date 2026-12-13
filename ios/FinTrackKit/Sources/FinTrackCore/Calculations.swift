@@ -176,6 +176,13 @@ public enum Calc {
         t.workspaceTransferId != nil
     }
 
+    /// Listedeki tür süzgeci için tür: çalışma alanları arası transferin bacağı
+    /// defterde gelir/gider tiplidir ama kullanıcı için transferdir — "Transfer"
+    /// süzgecinde görünür, "Gelir"/"Gider"de görünmez (web listTypeOf, 13 Ara 2026).
+    public static func listType(_ t: Transaction) -> TransactionType {
+        isWorkspaceTransfer(t) ? .transfer : t.type
+    }
+
     /// Alacak tahsilatı satırının ikonu: `icon == nil` ile süzen dağılımlar da dışlasın.
     public static let debtCollectionIcon = "🤝"
 

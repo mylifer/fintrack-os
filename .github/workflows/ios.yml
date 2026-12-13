@@ -85,7 +85,10 @@ jobs:
             fi
             sleep 4
             case "$name" in *detay*|*raporlar*) sleep 3 ;; esac
-            to 30 xcrun simctl io "$udid" screenshot "shots/$name.png" >/dev/null 2>&1 && echo "✓ $name"
+            # Yavaş turlarda tek bir görüntü zaman aşımına uğrayınca adımın tamamı
+            # ölmesin (bash -e): başarısızlık yazılır, sıradaki ekrana geçilir.
+            to 60 xcrun simctl io "$udid" screenshot "shots/$name.png" >/dev/null 2>&1 \
+              && echo "✓ $name" || echo "görüntü alınamadı: $name"
           }
           grep -v "^#" scripts/screens.txt | while IFS="|" read -r name args; do
             [ -z "$name" ] && continue

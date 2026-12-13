@@ -160,6 +160,16 @@ struct FlowTests {
     @Test func legacyReconcileTag() {
         #expect(Calc.isReconciliation(tx(["tags": .array(["#bakiyeeşitleme"])])))
     }
+
+    /// Çalışma alanları arası transferin bacağı listede "Transfer" sayılır
+    /// (web listTypeOf; iOS'ta süzgeç gelir/gider tipine bakıyordu, 13 Ara 2026)
+    @Test func listTypeOfWorkspaceTransfer() {
+        #expect(Calc.listType(tx(["type": "expense", "workspaceTransferId": "w1"])) == .transfer)
+        #expect(Calc.listType(tx(["type": "income", "workspaceTransferId": "w1"])) == .transfer)
+        #expect(Calc.listType(tx(["type": "expense"])) == .expense)
+        #expect(Calc.listType(tx(["type": "income"])) == .income)
+        #expect(Calc.listType(tx(["type": "transfer"])) == .transfer)
+    }
 }
 
 @Suite("bütçe")

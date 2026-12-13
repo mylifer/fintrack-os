@@ -133,9 +133,13 @@ struct TrendChart: View {
 
     private var points: [Point] {
         let now = MonthYear.current()
+        // Birden fazla yıl varsa etikete yıl eklenir: eksen değeri AD olduğu
+        // için "Ara 2025" ile "Ara 2026" aynı çubukta birleşirdi.
+        let multiYear = Set(series.map(\.month.year)).count > 1
         return series.flatMap { item -> [Point] in
             let key = String(format: "%04d-%02d", item.month.year, item.month.month)
-            let label = String(DateUtil.monthTitle(item.month).prefix(3))
+            let short = String(DateUtil.monthTitle(item.month).prefix(3))
+            let label = multiYear ? "\(short) \(item.month.year % 100)" : short
             let cur = item.month == now
             return [Point(key: key, label: label, kind: "Gelir", value: item.flow.income, isCurrent: cur),
                     Point(key: key, label: label, kind: "Gider", value: item.flow.expense, isCurrent: cur)]

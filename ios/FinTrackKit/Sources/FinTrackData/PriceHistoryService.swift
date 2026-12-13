@@ -33,6 +33,10 @@ public enum PriceHistoryService {
         let needFx = assets.contains { Asset.kind($0) == .crypto }
         let usdTry = needFx ? await PricesService.yahooChart("TRY=X", query: query)?.points : nil
 
+        // Önbelleğe alınan seriler: fon ve piyasa (kur/altın gün gün ayrı
+        // önbellekte, usdByDate)
+        let marketKeys = keys.filter { $0.hasPrefix("TEFAS:") || $0.hasPrefix("MARKET:") }
+
         await withTaskGroup(of: (String, [PricePoint]?).self) { group in
             for k in keys where k.hasPrefix("TEFAS:") {
                 let code = String(k.dropFirst(6))
@@ -50,6 +54,18 @@ public enum PriceHistoryService {
                 }
             }
             for await (k, pts) in group { if let pts, !pts.isEmpty { out[k] = pts } }
+        }
+
+        // Taze seri geldiyse diske yazılır; gelmediyse (kaynak kapalı, boş
+        // yanıt) daha önce saklanan seri kullanılır — grafik boşalmasın
+        // (web #243). Disk işi görev grubunun DIŞINDA yapılır.
+        for k in marketKeys {
+            if let pts = out[k] {
+                PriceSeriesCache.merge(k, pts)
+            } else {
+                let saved = PriceSeriesCache.fallback(k, from: from)
+                if !saved.isEmpty { out[k] = saved }
+            }
         }
         return out
     }
