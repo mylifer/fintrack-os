@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { groupLines, type PdfItem } from './pdf-text'
-import { parseBurganCard } from './burgan-card'
+import { parseBurganCard, BURGAN_UNLISTED_LABEL } from './burgan-card'
 import { parseStatement } from './statement'
-import { UNLISTED_FEE_LABEL } from './garanti-card'
 import { expectSameAcrossPageBreak } from './test-helpers'
 
 const left = (x: number, s: string, y: number): PdfItem => ({ x, right: x + s.length * 4, y, str: s })
@@ -49,7 +48,7 @@ describe('Burgan (ON) ekstresi', () => {
     expect(parseStatement([page]).bank).toBe('burgan')
   })
 
-  it('borca katılıp satırı basılmayan faiz ücret satırı olarak tamamlanır', () => {
+  it('borca katılıp satırı basılmayan tutar tarihsiz satırla tamamlanır', () => {
     // Gerçek Aralık ekstresi: satırlar kart toplamını tutuyor, dönem borcu 566,67 fazla
     const gap = {
       lines: groupLines([
@@ -68,13 +67,48 @@ describe('Burgan (ON) ekstresi', () => {
     }
     const st = parseBurganCard([gap])!
     expect(st.check).toMatchObject({ ok: true, computed: 7660.88, expected: 7660.88 })
-    expect(st.lines.at(-1)).toMatchObject({ description: UNLISTED_FEE_LABEL, amount: 566.67, kind: 'fee', date: null })
+    expect(st.lines.at(-1)).toMatchObject({ description: BURGAN_UNLISTED_LABEL, amount: 566.67, kind: 'fee', date: null })
 
     // Kart toplamı tutmuyorsa (satır okunamamış olabilir) tamamlanmaz, sorun kalır
     const broken = { lines: gap.lines.filter(l => !l.text.includes('ORNEK FATURA')) }
     const b = parseBurganCard([broken])!
     expect(b.check.ok).toBe(false)
-    expect(b.lines.some(l => l.description === UNLISTED_FEE_LABEL)).toBe(false)
+    expect(b.lines.some(l => l.description === BURGAN_UNLISTED_LABEL)).toBe(false)
+  })
+
+  it('taksitli alım taksit olarak okunur (gerçek Kasım ekstresi: ZARA HOME 1/3)', () => {
+    const inst = {
+      lines: groupLines([
+        left(401, 'Kredi Kartı Hesap Özeti', 775),
+        left(39, 'Hesap Kesim Tarihi', 686), left(167, ':', 686), right(288, '07/11/2026', 686),
+        left(39, 'Dönem Borcu (TL)', 674), left(167, ':', 674), right(288, '566.66', 674),
+        left(41, '5418 75** **** 8010 NOLU KARTIN HARCAMALARI', 484),
+        left(41, 'İşlem Tarihi', 462), left(109, 'İşlem Açıklama', 462), left(324, 'Kalan Tutar/Taksit:', 462), left(434, 'MaxiPuan', 462), left(536, 'Tutar:', 462),
+        [left(41, '29/10/2026', 426), left(109, 'ZARA HOME EMAAR SQUARE ISTANBUL TR', 426), left(324, '1,133.34 (1/3)', 426), right(560, '566.66', 426)],
+        // Sonraki taksit alım tarihiyle basılırsa taksidin ayına taşınır
+        [left(41, '15/08/2026', 415), left(109, 'ORNEK MOBILYA', 415), left(324, '1,000.00 (3/4)', 415), right(560, '500.00', 415)],
+        ...row(404, '01/11/2026', 'ORNEK IADE', '+500.00'),
+        [left(41, 'BU KARTINIZLA YAPILAN İŞLEM TOPLAMI :', 380), right(560, '566.66', 380)],
+        left(365, 'Toplam Tutar:', 300), left(448, '566.66', 300),
+        left(32, 'Burgan Bank A.Ş. Maslak Mah.', 30),
+      ].flat()),
+    }
+    const st = parseBurganCard([inst])!
+    expect(st.check.ok).toBe(true)
+    expect(st.lines.map(l => [l.description, l.date, l.amount, l.installment])).toEqual([
+      ['ZARA HOME EMAAR SQUARE ISTANBUL TR', '2026-10-29', 566.66, { index: 1, count: 3, total: 1700 }],
+      ['ORNEK MOBILYA', '2026-10-15', 500, { index: 3, count: 4, total: 2500 }],
+      ['ORNEK IADE', '2026-11-01', -500, null],
+    ])
+  })
+
+  it('kart toplamı devri de içerse tutar (gerçek Kasım ekstresi)', () => {
+    const withCarry = { lines: page.lines.map(l => l.text.includes('KARTINIZLA')
+      ? groupLines([left(41, 'BU KARTINIZLA YAPILAN İŞLEM TOPLAMI :', 380), right(560, '1,747.90', 380)])[0] : l) }
+    expect(parseBurganCard([withCarry])!.check).toMatchObject({ ok: true, issues: [] })
+    const wrong = { lines: page.lines.map(l => l.text.includes('KARTINIZLA')
+      ? groupLines([left(41, 'BU KARTINIZLA YAPILAN İŞLEM TOPLAMI :', 380), right(560, '1,700.00', 380)])[0] : l) }
+    expect(parseBurganCard([wrong])!.check.ok).toBe(false)
   })
 
   it('tablo başlıksız bir sonraki sayfaya taşsa da aynı okunur', () => {

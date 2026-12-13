@@ -171,11 +171,16 @@ tasarım alternatifi sunuldu (`tasarim/yuklenen-ekstreler.html`), **E seçildi**
 ödenince "Dönem Borcu" alacak bakiyedir ama ekstrede işaretsiz basılıyor;
 satırlar −1.386,25 tutarken kontrol +1.386,25 bekleyip kaydı engelliyordu.
 Özet (önceki − ödemeler + harcamalar) alacağı gösteriyorsa borç eksiye
-çevrilir (`yapikredi-card.ts`). Burgan Aralık ekstresinde banka 566,67 TL
-faiz/vergiyi dönem borcuna katıp satır basmamıştı (kart toplamı satırlarla
-tutuyordu). Kart toplamları ve "Toplam Tutar" tutuyorsa fark Garanti'deki gibi
-tarihsiz "Faiz ve ücret farkı (ekstrede satırı yok)" satırıyla tamamlanır
-(`burgan-card.ts`). Gerçek PDF'le uygulamada denendi.
+çevrilir (`yapikredi-card.ts`).
+Burgan (`burgan-card.ts`) üç düzeltme: (1) Taksitli satırlar taksit olarak
+okunur ("1,133.34 (1/3)" → toplam = kalan + ödenen); eskiden açıklamaya
+"(1/3)" eklenip tek çekim sayılıyordu, sonraki taksitler takip edilmiyordu.
+(2) Kart toplamı devri içerse de (Kasım) içermese de (Aralık) kabul edilir.
+(3) Aralık ekstresi ZARA HOME 2/3 taksidini (566,67) borca katıp satır
+basmadı: kart toplamları ve "Toplam Tutar" tutuyorsa fark tarihsiz "Ekstrede
+satırı olmayan tutar (taksit ya da faiz)" satırı olur; `classify.ts` bunu
+dönem içindeki aynı tutarlı sistem taksidiyle eşler, yoksa ücret olarak girer.
+Kullanıcının Kasım ve Aralık PDF'leriyle uygulamada denendi.
 
 **Son fon fiyatı bulutta + son işlem fiyatı yedeği (12 Ara 2026)** — TEFAS
 bakımdayken kullanıcının ekranında fonlar 0 / "fiyat bekleniyor" görünüyordu:
