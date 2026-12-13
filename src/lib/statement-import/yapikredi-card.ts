@@ -80,10 +80,16 @@ export function parseYapiKrediCard(pages: PdfPage[]): ParsedStatement | null {
   const nextStatementDate = parseTrDate(valueOf(all, 'Bir Sonraki Ay Hesap Kesim Tarihi') ?? '')
   const nextDueDate = parseTrDate(valueOf(all, 'Bir Sonraki Ay Son Ödeme Tarihi') ?? '')
   const num = (label: string) => { const v = valueOf(all, label)?.match(/[+-]?[\d.]*\d,\d{2}/)?.[0]; return v ? Math.abs(amountOf(v)) : null }
-  const debt = num('Dönem Borcu')
   const previous = num('Önceki Dönem Hesap Özeti Borcu')
   const spending = num('Dönem İçi Harcamalar')
   const payments = num('Dönem İçi Ödemeler')
+  // Fazla ödenen kartta "Dönem Borcu" alacak bakiyedir ama işaretsiz basılır
+  // (13 Ara 2026: önceki 2.171,75 − ödeme 3.612,76 + harcama 54,76 = −1.386,25,
+  // ekstrede "1.386,25"). Özet tutarları alacağı gösteriyorsa borç eksiye çevrilir.
+  const debtAbs = num('Dönem Borcu')
+  const credit = debtAbs != null && debtAbs > 0 && previous != null && spending != null && payments != null
+    && toMinor(previous) - toMinor(payments) + toMinor(spending) === -toMinor(debtAbs)
+  const debt = debtAbs != null && credit ? -debtAbs : debtAbs
   const summary: StatementSummary | null = debt != null && previous != null && spending != null && payments != null
     ? { previous, spending, fees: 0, payments, debt, minPayment: null } : null
 
@@ -135,7 +141,7 @@ export function parseYapiKrediCard(pages: PdfPage[]): ParsedStatement | null {
   if (expected == null) issues.push('Hesap özetinde dönem borcu okunamadı; toplam kontrol edilemedi.')
   const diff = expected == null ? NaN : toMajor(computedMinor - toMinor(expected))
   if (expected != null && diff !== 0) issues.push(`Okunan satırların toplamı (${computed.toFixed(2)}) dönem borcunu (${expected.toFixed(2)}) tutmuyor: fark ${diff.toFixed(2)}.`)
-  if (total != null && debt != null && toMinor(total) !== toMinor(debt)) issues.push('Tablonun TOPLAM satırı dönem borcuyla aynı değil.')
+  if (total != null && debt != null && toMinor(total) !== toMinor(debt) && !(credit && toMinor(total) === toMinor(debtAbs!))) issues.push('Tablonun TOPLAM satırı dönem borcuyla aynı değil.')
   if (!lines.some(l => l.kind !== 'carry')) issues.push('Hesap özetinde işlem satırı bulunamadı.')
 
   return {

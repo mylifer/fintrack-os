@@ -167,6 +167,13 @@ tasarım alternatifi sunuldu (`tasarim/yuklenen-ekstreler.html`), **E seçildi**
   yardımcıları eklendi. Testler: `e2e/statement-history-groups.spec.ts` (yeni),
   `statement-history*.spec.ts` ⋯ menüsüne göre güncellendi.
 
+**Yapı Kredi: fazla ödenmiş kartın ekstresi (13 Ara 2026)** — Kart fazla
+ödenince "Dönem Borcu" alacak bakiyedir ama ekstrede işaretsiz basılıyor;
+satırlar −1.386,25 tutarken kontrol +1.386,25 bekleyip kaydı engelliyordu.
+Özet (önceki − ödemeler + harcamalar) alacağı gösteriyorsa borç eksiye
+çevrilir (`yapikredi-card.ts`). Burgan Aralık ekstresindeki 566,67 TL eksik
+satır için PDF bekleniyor (başarısız ekstre buluta kaydedilmiyor).
+
 **Son fon fiyatı bulutta + son işlem fiyatı yedeği (12 Ara 2026)** — TEFAS
 bakımdayken kullanıcının ekranında fonlar 0 / "fiyat bekleniyor" görünüyordu:
 son fiyat yalnız cihazda (`last-prices`) saklıydı, o cihazda yoksa hiçbir
