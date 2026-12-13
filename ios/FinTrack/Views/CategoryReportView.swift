@@ -117,7 +117,8 @@ struct CategoryReportView: View {
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(node.category?.name ?? (indent ? "Genel" : "Kategorisiz")).lineLimit(1)
-                    if node.previous > 0 || node.amount > 0 {
+                    // "Tümü"de öncesi yok; her satıra "yeni" yazılmasın
+                    if comparable, node.previous > 0 || node.amount > 0 {
                         change(node.amount, node.previous, suffix: nil).font(.caption)
                     }
                 }
@@ -164,6 +165,9 @@ struct CategoryReportView: View {
 
     // MARK: Hesap
 
+    /// "Tümü" dışındaki dönemlerin bir öncekiyle kıyası var
+    private var comparable: Bool { period.range() != nil }
+
     /// Seçili dönemin tarih aralığı ("Tümü" için tüm zamanlar)
     private var range: (from: String, to: String) {
         period.range() ?? (from: "0000-01-01", to: "9999-12-31")
@@ -180,7 +184,7 @@ struct CategoryReportView: View {
         let now = amounts(from: r.from, to: r.to)
         // "Tümü"nün öncesi yok; süren dönem önceki dönemin aynı kesitiyle kıyaslanır
         var prev: [String: Double] = [:]
-        if period.range() != nil {
+        if comparable {
             let p = PeriodCompare.previous(r, asOf: DateUtil.today())
             prev = amounts(from: p.from, to: p.to)
         }
