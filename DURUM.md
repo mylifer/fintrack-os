@@ -167,6 +167,15 @@ tasarım alternatifi sunuldu (`tasarim/yuklenen-ekstreler.html`), **E seçildi**
   yardımcıları eklendi. Testler: `e2e/statement-history-groups.spec.ts` (yeni),
   `statement-history*.spec.ts` ⋯ menüsüne göre güncellendi.
 
+**Çalışma alanları arası transfer "Transfer" filtresinde (13 Ara 2026)** —
+Başka alana aktarım defterde gider/gelir tipli iki bacaktır; tür filtresi
+`t.type`'a baktığı için "Transfer"de görünmüyor, "Gider"/"Gelir"de
+görünüyordu. `listTypeOf` (calculations.ts) bacağı transfer sayar; İşlemler
+(`getFiltered` + planlananlar), hesap, kişi ve kategori detaylarındaki tür
+filtreleri bunu kullanır. İşlemler özetindeki transfer toplamına da eklenir
+(akış toplamlarına girmez). Test: `transactions.store.test.ts`,
+`e2e/tx-ws-transfer-filter.spec.ts`.
+
 **İşlemlerde arama sonucunun toplam satırı (13 Ara 2026)** — Kullanıcı
 talebi: arama yapınca sonucun gelir/gider/net toplamı Excel'deki gibi
 tablonun en altında bir satır olarak görünür. `TransactionList`'e `footer`

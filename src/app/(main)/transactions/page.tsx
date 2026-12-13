@@ -10,7 +10,9 @@ import { ListStyleToggle, TableView } from '@/components/transactions/views/Tabl
 import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
 import { useTransactionStore, useUIStore, usePeopleStore, useCategoryStore, useRecurringStore, useAccountStore, useSettingsStore } from '@/store'
 import { getPeriodRangeAt, formatPeriodLabel, today } from '@/lib/utils/date'
-import { sumByType, isFlowTx, txTouchesAccount } from '@/lib/utils/calculations'
+import { sumByType, isFlowTx, txTouchesAccount, listTypeOf, isWorkspaceTransferTx, isPosted } from '@/lib/utils/calculations'
+import { isReconciliation } from '@/lib/utils/reconciliation'
+import { baseAmount } from '@/lib/utils/fx'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { expandByCategory } from '@/lib/utils/categorySplits'
 import { projectPlannedTransactions } from '@/lib/utils/planned'
@@ -18,7 +20,7 @@ import { isFutureDate } from '@/components/transactions/views/shared'
 import { formatCurrency }  from '@/lib/utils/currency'
 import { transactionsToCsvString, downloadCsv } from '@/lib/utils/csv'
 import { makeTxSearchMatcher } from '@/lib/utils/txSearch'
-import { toMajor, toMinor } from '@/lib/utils/money'
+import { toMajor, toMinor, sumBy } from '@/lib/utils/money'
 import { compareCategoriesByName } from '@/lib/utils/categories'
 import type { TransactionFilters, PersonRole, Transaction, PeriodType } from '@/types'
 
@@ -138,7 +140,7 @@ export default function TransactionsPage() {
     }).filter(t => {
       if (from && t.date < from) return false
       if (to   && t.date > to)   return false
-      if (typeFilter && t.type !== typeFilter) return false
+      if (typeFilter && listTypeOf(t) !== typeFilter) return false
       if (categoryFilter && t.categoryId !== categoryFilter) return false
       // getFiltered ile aynı kural: transferin hedef bacağı da sayılır
       if (accountFilter  && !txTouchesAccount(t, accountFilter))  return false
@@ -181,7 +183,10 @@ export default function TransactionsPage() {
     const scoped = categoryFilter
       ? expandByCategory(reportFiltered).filter(t => t.categoryId === categoryFilter)
       : reportFiltered
-    return sumByType(scoped.filter(t => isFlowTx(t)))
+    const flow = sumByType(scoped.filter(t => isFlowTx(t)))
+    // Çalışma alanları arası transfer akışa girmez ama transfer toplamında görünür
+    const wsMoves = scoped.filter(t => isWorkspaceTransferTx(t) && isPosted(t) && !isReconciliation(t))
+    return { ...flow, transfer: toMajor(toMinor(flow.transfer) + toMinor(sumBy(wsMoves, baseAmount))) }
   }, [reportFiltered, categoryFilter])
   // Özet çubuğundaki oran çubuğu yalnızca akışı (gelir vs gider) resmeder;
   // transfer akış değil (hesaplar arası taşıma) → çubuğa girmez, sadece sayıda durur.
