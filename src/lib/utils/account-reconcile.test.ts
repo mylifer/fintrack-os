@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   STALE_DAYS, STAMP_LIMIT, daysBetween, lastStamp, pushStamp,
   statementCoverage, lastEntryDate, reconcileState, alreadyCovered,
-  removeStamp, stampCorrection,
+  removeStamp, stampCorrection, sinceReview,
   type CoverageSource,
 } from './account-reconcile'
 import type { ReconcileStamp, Transaction } from '@/types'
@@ -293,5 +293,94 @@ describe('stampCorrection', () => {
   it('eski kayıtlarda etiketten de tanır', () => {
     const t = tx('eski', '2026-11-30', 'a1', { amount: 50, tags: ['#BakiyeEşitleme'] })
     expect(stampCorrection([t], 'a1', { through: '2026-11-30', diff: 50 })).toBe(t)
+  })
+})
+
+describe('sinceReview', () => {
+  const acct = (stamps: ReconcileStamp[] | undefined, balance: number) =>
+    ({ id: 'a1', currency: 'TRY' as const, balance, reconciliations: stamps })
+
+  it('doğrulama yoksa liste boş, çapa yok', () => {
+    const r = sinceReview(acct(undefined, 500), [tx('t1', '2026-12-01')], [], '2026-12-12')
+    expect(r.from).toBeNull()
+    expect(r.transactions).toEqual([])
+    expect(r.drift).toBeNull()
+    expect(r.anchored).toBe(false)
+  })
+
+  it('mutabakattan sonraki işlemleri listeler, öncekileri dışarıda bırakır', () => {
+    const txs = [
+      tx('once', '2026-11-25'),               // mutabakattan ÖNCE
+      tx('ayni', '2026-11-30'),               // mutabakat GÜNÜ → dahil değil
+      tx('sonra', '2026-12-05'),
+    ]
+    const r = sinceReview(acct([stamp('2026-11-30', undefined, 0, 1000)], 900), txs, [], '2026-12-12')
+    expect(r.transactions.map(t => t.id)).toEqual(['sonra'])
+  })
+
+  it('çapa + hareket bugünkü bakiyeyi veriyorsa fark sıfırdır', () => {
+    // 1000 ₺ mutabakat, sonra 100 ₺ gider → bugün 900 ₺ olmalı
+    const r = sinceReview(
+      acct([stamp('2026-11-30', undefined, 0, 1000)], 900),
+      [tx('gider', '2026-12-05')], [], '2026-12-12',
+    )
+    expect(r.movement).toBe(-100)
+    expect(r.expected).toBe(900)
+    expect(r.drift).toBe(0)
+    expect(r.outflow).toBe(100)
+    expect(r.inflow).toBe(0)
+  })
+
+  it('geçmiş sonradan değiştiyse açıklanamayan fark çıkar', () => {
+    // Bakiye 850: 50 ₺'si mutabakat ÖNCESİ bir değişiklikten
+    const r = sinceReview(
+      acct([stamp('2026-11-30', undefined, 0, 1000)], 850),
+      [tx('gider', '2026-12-05')], [], '2026-12-12',
+    )
+    expect(r.expected).toBe(900)
+    expect(r.drift).toBe(-50)
+  })
+
+  it('gelecek tarihli kayıt beklenen bakiyeye girmez', () => {
+    const r = sinceReview(
+      acct([stamp('2026-11-30', undefined, 0, 1000)], 1000),
+      [tx('plan', '2026-12-31')], [], '2026-12-12',
+    )
+    expect(r.transactions).toEqual([])
+    expect(r.drift).toBe(0)
+  })
+
+  it('yalnız ekstre kapsaması varken beklenen bakiye hesaplanmaz', () => {
+    const r = sinceReview(
+      acct(undefined, 900),
+      [tx('sonra', '2026-12-05')],
+      [src('a1', '2026-11-30', '2026-12-01T09:00:00.000Z')],
+      '2026-12-12',
+    )
+    expect(r.from).toBe('2026-11-30')
+    expect(r.anchored).toBe(false)
+    expect(r.expected).toBeNull()
+    expect(r.drift).toBeNull()
+    expect(r.transactions.map(t => t.id)).toEqual(['sonra'])
+  })
+
+  it('kapsama damgadan ileriyse çapa kullanılmaz', () => {
+    const r = sinceReview(
+      acct([stamp('2026-10-31', undefined, 0, 1000)], 900),
+      [], [src('a1', '2026-11-30', '2026-12-01T09:00:00.000Z')], '2026-12-12',
+    )
+    expect(r.from).toBe('2026-11-30')
+    expect(r.anchored).toBe(false)
+    expect(r.drift).toBeNull()
+  })
+
+  it('gelen transfer hesabın hareketine girer', () => {
+    const txs = [
+      tx('gelen', '2026-12-05', 'a2', { type: 'transfer', toAccountId: 'a1', amount: 250 }),
+    ]
+    const r = sinceReview(acct([stamp('2026-11-30', undefined, 0, 1000)], 1250), txs, [], '2026-12-12')
+    expect(r.movement).toBe(250)
+    expect(r.inflow).toBe(250)
+    expect(r.drift).toBe(0)
   })
 })

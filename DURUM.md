@@ -118,6 +118,27 @@ dönüyor. Testler: `e2e/skeleton-overflow.spec.ts` (yeni; taşmayı iskeletler
 detayı eklendi. Hesabı doğrudan IndexedDB'ye yazan `seedAccount` yardımcısı
 `e2e/helpers.ts`'e eklendi.
 
+**Mutabakattan bu yana raporu + mutabakat genel görünümü (13 Ara 2026)** —
+Damganın asıl işi: çapa. Kullanıcı istedi.
+
+- **Rapor** (`ReconcileReviewModal`, `reconcile-review` penceresi): hesap
+  içgörü sütunundaki "Mutabakattan bu yana" düğmesiyle açılır (doğrulanmış
+  tarih yoksa düğme çıkmaz). Çapa (damgadaki bakiye) + o tarihten sonraki
+  hareket = olması gereken bakiye; bugünküyle tutmazsa "Açıklanamayan fark"
+  gösterilir ve farkın mutabakat gününden ÖNCEKİ kayıtlardaki bir değişiklikten
+  geldiği yazılır. Aşağıda o tarihten sonraki işlemler (`TransactionList`,
+  `dense`, hesap sütunu kapalı — pencerede tutar sütunu kırpılıyordu).
+- Yalnız ekstre kapsaması varsa (elle damga yok) beklenen bakiye hesaplanmaz;
+  ekstre işlemlerin eksiksizliğini gösterir, bakiyeyi teyit etmez.
+- Hesap: `sinceReview` (`account-reconcile.ts`, saf). Bakiyeyle aynı kümeye
+  bakar (`excludeFuture`), gelen transferi de sayar (`computeTransactionEffect`).
+- **Genel görünüm** (`ReconcileOverview`): Hesaplar sayfasının başında.
+  Varsayılan yalnız bekleyenleri listeler (önce "mutabakat yok", sonra en eski);
+  "tümü (N)" hepsini açar. Her satırdan doğrudan mutabakat penceresi açılır.
+- Bu ikisi UYARI DEĞİL, istenince bakılan ekranlardır: kullanıcı 11 Ara'da
+  kendiliğinden çıkan fark uyarılarını kaldırtmıştı.
+- Testler: `account-reconcile.test.ts` 44 → 52, `e2e/reconcile.spec.ts` 7 test.
+
 **Kredi kartı mutabakatı kalan limit sorar (13 Ara 2026)** — Kullanıcı istedi:
 banka uygulaması ve SMS'i borcu değil kalan limiti gösteriyor, borcu hesaplamak
 kullanıcıya kalıyordu. Limiti girilmiş kartlarda pencere artık "Bankadaki Kalan

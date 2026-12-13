@@ -331,6 +331,7 @@ export function AccountInsights({
         state={recon}
         account={account}
         onReconcile={() => openModal('reconcile-balance', { id: account.id })}
+        onReview={() => openModal('reconcile-review', { id: account.id })}
       />
       </div>
     </aside>
