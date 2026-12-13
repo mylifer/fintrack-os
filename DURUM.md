@@ -19,6 +19,21 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**iOS Raporlar: hazır dönem süzgeçleri (13 Ara 2026, PR #258)** — Kullanıcı
+"ay ay geçebiliyorum ama tüm zamanları ya da son 3 ayı göremiyorum" dedi.
+Raporlar sayfasının üstüne webdekiyle aynı çip şeridi geldi: Bugün, Bu hafta,
+Bu ay, Geçen ay, Son 3 ay, Bu yıl, Tümü. Gezinilebilen dönemlerde altta
+‹ başlık › satırı var (Tümü'de yok). Yeni `FinTrackCore/ReportPeriod.swift`
+(web `src/lib/reports/period.ts` karşılığı) ve `PeriodCompare.swift`
+(web `src/lib/utils/period-compare.ts`, 'previous' kipi): özet kartındaki
+"önceki döneme göre" karşılaştırması artık yalnız bu ay için değil her dönem
+için çalışıyor, süren dönem önceki dönemin aynı kesitine kırpılıyor.
+`TrendChart` birden çok yıla yayılan dönemlerde ay etiketine yılı ekliyor
+(yoksa iki yılın aynı ayı tek çubukta birleşiyordu). Seçili çip görünür alana
+kaydırılıyor. Yan iş: iOS CI'da tek bir yavaş ekran görüntüsü `bash -e`
+yüzünden adımın tamamını öldürüyordu (58 ekranın hiçbiri çekilmiyordu); süre
+60 sn'ye çıkarıldı ve başarısız ekran atlanıyor.
+
 **iOS: hesap mutabakatı, transfer süzgeci, fiyat serisi önbelleği (13 Ara 2026)**
 — Kullanıcı "webde yaptığım değişikliklerden hangileri iOS'a gelmeli" diye
 sordu; gerekli görülen üçü iOS'a taşındı (`ios/`, ayrı uygulama).
