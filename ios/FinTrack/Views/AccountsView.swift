@@ -277,7 +277,7 @@ struct AccountDetailView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button { editingAccount = true } label: { Label("Hesabı düzenle", systemImage: "pencil") }
-                        Button { reconciling = true } label: { Label("Bakiyeyi eşitle", systemImage: "equal.circle") }
+                        Button { reconciling = true } label: { Label("Mutabakat yap", systemImage: "equal.circle") }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
@@ -329,6 +329,12 @@ struct AccountDetailView: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .panel()
+            // Mutabakat kutusu (web #248/#251/#256): hesap kartının altında,
+            // dönem sekmelerinin üstünde
+            ReconcilePanel(account: account) { reconciling = true }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .panel()
             PeriodBar(period: $period).padding(.top, 4)
             FlowSummary(transactions: periodTxs)
         }

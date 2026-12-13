@@ -18,18 +18,27 @@ public enum Reconcile {
 
     /// Fark (hesabın para biriminde, JS Math.round ile iki hane)
     public static func delta(actual: Double, balance: Double) -> Double {
-        Money.jsRound((actual - balance) * 100) / 100
+        AccountReconcile.delta(actual: actual, balance: balance)
     }
 
     public static func make(account: Account, input: Double, balance: Double, fx: FX, workspaceId: String?,
                             now: String, id: String = UUID().uuidString.lowercased(),
                             today: String = DateUtil.today()) throws -> Transaction {
-        let d = delta(actual: actualSigned(input, account: account), balance: balance)
+        try make(account: account, delta: delta(actual: actualSigned(input, account: account), balance: balance),
+                 fx: fx, workspaceId: workspaceId, now: now, id: id, date: today)
+    }
+
+    /// Farkı doğrudan verilen hali. Düzeltme satırının tarihi MUTABAKAT günüdür:
+    /// "21 Kasım itibarıyla tuttu" diyen bir mutabakatın düzeltmesi bugüne
+    /// düşerse aradaki günlerin bakiyesi yanlış kalır (web, 13 Ara 2026).
+    public static func make(account: Account, delta d: Double, fx: FX, workspaceId: String?,
+                            now: String, id: String = UUID().uuidString.lowercased(),
+                            date: String = DateUtil.today()) throws -> Transaction {
         guard d != 0 else { throw ReconcileError.alreadyBalanced }
         let amount = abs(d)
         var raw: JSONObject = [
             "id": .string(id), "type": .string(d > 0 ? TransactionType.income.rawValue : TransactionType.expense.rawValue),
-            "amount": .number(amount), "currency": .string(account.currency.rawValue), "date": .string(today),
+            "amount": .number(amount), "currency": .string(account.currency.rawValue), "date": .string(date),
             "accountId": .string(account.id), "description": "Sistem: Bakiye Eşitleme",
             "systemKind": "reconciliation", "tags": .array(["#BakiyeEşitleme"]),
             "familyMemberId": .null, "recipientId": .null, "isInstallment": .bool(false),

@@ -21,7 +21,7 @@ struct TxFilter: Hashable {
     var isActive: Bool { type != nil || accountId != nil || categoryIds != nil || pendingOnly || tagKey != nil || personId != nil }
 
     func matches(_ t: Transaction) -> Bool {
-        if let type, t.type != type { return false }
+        if let type, Calc.listType(t) != type { return false }
         if let a = accountId, !Calc.touchesAccount(t, a) { return false }
         if pendingOnly && !Calc.awaitsApproval(t) { return false }
         if let k = tagKey, !Tags.has(t, key: k) { return false }
