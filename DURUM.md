@@ -167,6 +167,13 @@ tasarım alternatifi sunuldu (`tasarim/yuklenen-ekstreler.html`), **E seçildi**
   yardımcıları eklendi. Testler: `e2e/statement-history-groups.spec.ts` (yeni),
   `statement-history*.spec.ts` ⋯ menüsüne göre güncellendi.
 
+**İşlemlerde arama sonucunun toplam satırı (13 Ara 2026)** — Kullanıcı
+talebi: arama yapınca sonucun gelir/gider/net toplamı Excel'deki gibi
+tablonun en altında bir satır olarak görünür. `TransactionList`'e `footer`
+eklendi (tabloda kaydırma alanının altında sabit, telefonda listenin sonunda);
+İşlemler sayfası yalnız arama varken doldurur, üstteki özetle aynı kural
+(`isFlowTx`). Test: `e2e/tx-search-footer.spec.ts` (bilgisayar + 390 px).
+
 **Yapı Kredi: fazla ödenmiş kartın ekstresi (13 Ara 2026)** — Kart fazla
 ödenince "Dönem Borcu" alacak bakiyedir ama ekstrede işaretsiz basılıyor;
 satırlar −1.386,25 tutarken kontrol +1.386,25 bekleyip kaydı engelliyordu.
