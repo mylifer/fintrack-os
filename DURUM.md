@@ -1120,9 +1120,23 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ## 3. Sıradaki adım
 
-Açık iş yok (11 Ara 2026). Kullanıcının belge arşivini gerçek ekstreyle
-denemesi beklenir. Kullanıcı bu çalışmayı başka bir Claude hesabından
-sürdürecek; yeni oturum önce `AGENTS.md`, bu dosya ve `README.md`'yi okur.
+Kodlanacak açık iş yok (13 Ara 2026). Mutabakat zinciri tamamlandı: damga →
+kapsama → kayıt silme → kalan limit → "mutabakattan bu yana" raporu → genel
+görünüm. Belge arşivi de gerçek ekstreyle doğrulandı.
+
+Kullanıcıdan bekleyen tek doğrulama: taksitli iade onarımı sonrası kart
+limitinin bankayla tuttuğu. Artık kanıtlanabilir — o kartta kalan limit
+mutabakatı yapılır, fark sıfırsa madde kapanır (bkz. "Doğrulanmamış
+varsayımlar").
+
+Sıradaki iş kullanıcıyla belirlenir. Masada duran adaylar: (1) mutabakat
+özelliklerinin iOS uygulamasına taşınması — web'de var, iOS'ta yok, ayrı
+sohbette yürüyor; (2) "Kart kıyası, açılış bakiyesi gelecek taksitleri içeren
+kartta sahte fark" sınırının gerçek veriyle sınanması; (3) tutarı yanlış ama
+işaretleri tutarlı taksit gruplarını yakalayan bir onarım.
+
+Kullanıcı bu çalışmayı başka bir Claude hesabından sürdürecek; yeni oturum
+önce `AGENTS.md`, bu dosya ve `README.md`'yi okur.
 
 ## 4. Kararlar ve nedenleri
 
