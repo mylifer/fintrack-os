@@ -18,6 +18,7 @@ import { CommandPalette } from '@/components/layout/command-palette/CommandPalet
 const TransactionFormModal  = dynamic(() => import('@/components/transactions/TransactionFormModal').then(m => m.TransactionFormModal), { ssr: false })
 const RefundModal           = dynamic(() => import('@/components/transactions/RefundModal').then(m => m.RefundModal), { ssr: false })
 const ReconcileBalanceModal = dynamic(() => import('@/components/accounts/ReconcileBalanceModal').then(m => m.ReconcileBalanceModal), { ssr: false })
+const ReconcileReviewModal  = dynamic(() => import('@/components/accounts/ReconcileReviewModal').then(m => m.ReconcileReviewModal), { ssr: false })
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   // Atomic selectors — avoid re-rendering the layout on unrelated UI changes
@@ -52,6 +53,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         )}
         {modal === 'reconcile-balance' && (
           <ReconcileBalanceModal key={modalPayload?.id ?? 'new'} />
+        )}
+        {modal === 'reconcile-review' && (
+          <ReconcileReviewModal key={modalPayload?.id ?? 'new'} />
         )}
         <UndoToaster />
         <SyncStatusBanner />

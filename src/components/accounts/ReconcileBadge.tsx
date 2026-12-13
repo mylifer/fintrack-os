@@ -67,12 +67,14 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 export function ReconcilePanel({
-  state, account, onReconcile,
+  state, account, onReconcile, onReview,
 }: {
   state: ReconcileState | null
   /** Defteri göstermek ve bir damgayı silmek için gerekir */
   account: Pick<Account, 'id' | 'currency' | 'reconciliations'>
   onReconcile: () => void
+  /** "Mutabakattan bu yana" raporunu açar */
+  onReview?: () => void
 }) {
   const currency = account.currency
   if (!state) return null
@@ -146,13 +148,26 @@ export function ReconcilePanel({
 
       <ReconcileLog account={account} limit={3} />
 
-      <button
-        type="button"
-        onClick={onReconcile}
-        className="mt-3 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary transition-colors"
-      >
-        Mutabakat Yap
-      </button>
+      <div className="mt-3 flex flex-col gap-2">
+        {/* Rapor yalnız doğrulanmış bir tarih varken anlamlı */}
+        {onReview && verifiedThrough && (
+          <button
+            type="button"
+            onClick={onReview}
+            data-testid="reconcile-review-open"
+            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary transition-colors"
+          >
+            Mutabakattan bu yana
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onReconcile}
+          className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary transition-colors"
+        >
+          Mutabakat Yap
+        </button>
+      </div>
     </section>
   )
 }
