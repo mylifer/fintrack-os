@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { groupLines, type PdfItem } from './pdf-text'
 import { parseBurganCard } from './burgan-card'
 import { parseStatement } from './statement'
+import { UNLISTED_FEE_LABEL } from './garanti-card'
 import { expectSameAcrossPageBreak } from './test-helpers'
 
 const left = (x: number, s: string, y: number): PdfItem => ({ x, right: x + s.length * 4, y, str: s })
@@ -46,6 +47,34 @@ describe('Burgan (ON) ekstresi', () => {
     // MaxiPuan yalnız kuaför satırında yazıyor; borcu etkilemez
     expect(st.lines.map(l => l.bonus)).toEqual([null, null, null, 0.07, null])
     expect(parseStatement([page]).bank).toBe('burgan')
+  })
+
+  it('borca katılıp satırı basılmayan faiz ücret satırı olarak tamamlanır', () => {
+    // Gerçek Aralık ekstresi: satırlar kart toplamını tutuyor, dönem borcu 566,67 fazla
+    const gap = {
+      lines: groupLines([
+        left(401, 'Kredi Kartı Hesap Özeti', 775),
+        left(39, 'Hesap Kesim Tarihi', 686), left(167, ':', 686), right(288, '07/12/2026', 686),
+        left(39, 'Dönem Borcu (TL)', 674), left(167, ':', 674), right(288, '7,660.88', 674),
+        left(41, '5418 75** **** 8010 NOLU KARTIN HARCAMALARI', 484),
+        left(41, 'İşlem Tarihi', 462), left(109, 'İşlem Açıklama', 462), left(324, 'Kalan Tutar/Taksit:', 462), left(434, 'MaxiPuan', 462), left(536, 'Tutar:', 462),
+        ...row(437, null, 'Önceki Dönem Ekstre Borcu', '18,557.44'),
+        ...row(426, '17/11/2026', 'ORNEK FATURA', '6,981.68'),
+        ...row(415, '18/11/2026', 'KREDI KARTI BORC ODEME', '+18,444.91'),
+        [left(41, 'BU KARTINIZLA YAPILAN İŞLEM TOPLAMI :', 380), right(560, '-11,463.23', 380)],
+        left(365, 'Toplam Tutar:', 300), left(448, '7,660.88', 300),
+        left(32, 'Burgan Bank A.Ş. Maslak Mah.', 30),
+      ].flat()),
+    }
+    const st = parseBurganCard([gap])!
+    expect(st.check).toMatchObject({ ok: true, computed: 7660.88, expected: 7660.88 })
+    expect(st.lines.at(-1)).toMatchObject({ description: UNLISTED_FEE_LABEL, amount: 566.67, kind: 'fee', date: null })
+
+    // Kart toplamı tutmuyorsa (satır okunamamış olabilir) tamamlanmaz, sorun kalır
+    const broken = { lines: gap.lines.filter(l => !l.text.includes('ORNEK FATURA')) }
+    const b = parseBurganCard([broken])!
+    expect(b.check.ok).toBe(false)
+    expect(b.lines.some(l => l.description === UNLISTED_FEE_LABEL)).toBe(false)
   })
 
   it('tablo başlıksız bir sonraki sayfaya taşsa da aynı okunur', () => {

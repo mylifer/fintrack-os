@@ -1,6 +1,7 @@
 import { foldText } from '@/lib/auto-category'
 import { toMajor, toMinor } from '@/lib/utils/money'
 import type { PdfLine, PdfPage } from './pdf-text'
+import { UNLISTED_FEE_LABEL } from './garanti-card'
 import type { LineKind, ParsedStatement, StatementLine } from './statement'
 
 /* ── Burgan Bank (ON Dijital) kredi kartı hesap özeti (PDF) ──────────────────
@@ -129,6 +130,25 @@ export function parseBurganCard(pages: PdfPage[]): ParsedStatement | null {
       installment: null, foreign: null, kind: carry ? 'carry' : kindOf(r.desc, r.amount, r.date !== null),
     }
   })
+
+  // Banka faizi/vergisini (ör. geç ya da eksik ödemede) dönem borcuna katıp
+  // tabloya satır basmayabiliyor (13 Ara 2026: Aralık ekstresinde 566,67 TL).
+  // Her kartın satırları kart toplamını kuruşu kuruşuna tutuyor, "Toplam Tutar"
+  // dönem borcuna eşit ve borç satırlardan fazlaysa tablo eksiksiz okunmuştur:
+  // fark tarihsiz bir ücret satırı olarak tamamlanır.
+  const sumMinor = lines.reduce((s, l) => s + toMinor(l.amount ?? 0), 0)
+  const cardsRead = cards.length > 0 && cards.every(k => {
+    const t = cardTotals.get(k)
+    return t != null && raw.filter(r => r.card === k && r.date).reduce((s, r) => s + toMinor(r.amount), 0) === toMinor(t)
+  })
+  const unlisted = debt != null && total != null && toMinor(total) === toMinor(debt) && cardsRead
+    ? toMinor(debt) - sumMinor : 0
+  if (unlisted > 0) {
+    lines.push({
+      index: lines.length, date: null, description: UNLISTED_FEE_LABEL, amount: toMajor(unlisted),
+      bonus: null, installment: null, foreign: null, kind: 'fee',
+    })
+  }
 
   // ── Kontrol ──
   const issues: string[] = []
