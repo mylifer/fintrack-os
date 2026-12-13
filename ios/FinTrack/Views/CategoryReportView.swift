@@ -9,16 +9,17 @@ struct CategoryTxRoute: Hashable {
     var categoryIds: Set<String>
     /// Kategorisiz satırlar (categoryId boş)
     var uncategorized: Bool
-    var month: MonthYear
+    var from: String
+    var to: String
     var type: TransactionType
 }
 
-/// Aylık kategori raporu: üst kategoriler (alt kategorileriyle), tutar, pay ve
+/// Kategori raporu: üst kategoriler (alt kategorileriyle), tutar, pay ve
 /// geçen aya göre değişim. Web raporlarıyla aynı kural: taksitli alım satın alma
 /// ayına tam tutarla, mutabakat ve anapara hareketleri hariç.
 struct CategoryReportView: View {
     @Environment(AppModel.self) private var model
-    @State private var month = MonthYear.current()
+    @State private var period = ReportPeriod(.thisMonth)
     @State private var type: TransactionType = .expense
     @State private var expanded: Set<String> = []
 
@@ -34,57 +35,62 @@ struct CategoryReportView: View {
 
     var body: some View {
         let (nodes, total, prevTotal) = report()
-        List {
-            Section {
-                Picker("Tür", selection: $type) {
-                    Text("Gider").tag(TransactionType.expense)
-                    Text("Gelir").tag(TransactionType.income)
-                }
-                .pickerStyle(.segmented)
-                HStack {
-                    Button { month = month.previous } label: { Image(systemName: "chevron.left") }
-                        .accessibilityLabel("Önceki ay")
-                    Spacer()
-                    Text(DateUtil.monthTitle(month)).font(.headline)
-                    Spacer()
-                    Button { month = month.next } label: { Image(systemName: "chevron.right") }
-                        .accessibilityLabel("Sonraki ay")
-                        .disabled(month == .current())
-                }
-                .buttonStyle(.borderless)
-                VStack(alignment: .leading, spacing: 4) {
-                    RollingText(value: total, format: { Fmt.currency($0) }, alignment: .leading)
-                        .font(.system(size: 30, weight: .bold).monospacedDigit())
-                        .contentTransition(.numericText())
-                    if prevTotal > 0 {
-                        change(total, prevTotal, suffix: isCurrentMonth ? "geçen ayın aynı dönemine göre" : "geçen aya göre")
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-            if nodes.isEmpty {
-                Section { Text("Bu ay \(type == .expense ? "gider" : "gelir") yok.").foregroundStyle(.secondary) }
-            } else {
+        VStack(spacing: 0) {
+            ReportPeriodBar(period: $period)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+            List {
                 Section {
-                    ForEach(nodes) { node in
-                        if node.children.count > 1 {
-                            DisclosureGroup(isExpanded: binding(node.id)) {
-                                ForEach(node.children) { child in
-                                    link(child, total: total, parent: node)
-                                }
-                            } label: {
-                                row(node, total: total)
-                            }
-                        } else {
-                            link(node, total: total, parent: nil)
+                    Picker("Tür", selection: $type) {
+                        Text("Gider").tag(TransactionType.expense)
+                        Text("Gelir").tag(TransactionType.income)
+                    }
+                    .pickerStyle(.segmented)
+                    VStack(alignment: .leading, spacing: 4) {
+                        RollingText(value: total, format: { Fmt.currency($0) }, alignment: .leading)
+                            .font(.system(size: 30, weight: .bold).monospacedDigit())
+                            .contentTransition(.numericText())
+                        if prevTotal > 0 {
+                            change(total, prevTotal, suffix: "önceki döneme göre")
                         }
                     }
-                } footer: {
-                    Text("Taksitli alımlar satın alma ayına tam tutarla yazılır; mutabakat ve yatırım anaparası hariç.")
+                    .padding(.vertical, 2)
+                }
+                if nodes.isEmpty {
+                    Section { Text("Bu dönemde \(type == .expense ? "gider" : "gelir") yok.").foregroundStyle(.secondary) }
+                } else {
+                    Section {
+                        ForEach(nodes) { node in
+                            if node.children.count > 1 {
+                                DisclosureGroup(isExpanded: binding(node.id)) {
+                                    ForEach(node.children) { child in
+                                        link(child, total: total, parent: node)
+                                    }
+                                } label: {
+                                    row(node, total: total)
+                                }
+                            } else {
+                                link(node, total: total, parent: nil)
+                            }
+                        }
+                    } footer: {
+                        Text("Taksitli alımlar satın alma ayına tam tutarla yazılır; mutabakat ve yatırım anaparası hariç.")
+                    }
                 }
             }
+            .homeList()
         }
-        .homeList()
+        .background(Theme.background.ignoresSafeArea())
+        .onAppear {
+            #if DEBUG
+            // `-catperiod allTime|threeMonths|…`: ekran görüntüsü için dönem seç
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-catperiod"), i + 1 < args.count,
+               let p = ReportPeriod.Preset(rawValue: args[i + 1]) {
+                period = ReportPeriod(p)
+            }
+            #endif
+        }
         .navigationTitle("Kategori raporu")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -93,7 +99,7 @@ struct CategoryReportView: View {
         NavigationLink(value: CategoryTxRoute(
             title: node.category?.name ?? (parent?.category.map { "\($0.name) (genel)" } ?? "Kategorisiz"),
             categoryIds: node.ids, uncategorized: node.category == nil && parent == nil,
-            month: month, type: type)) {
+            from: range.from, to: range.to, type: type)) {
             row(node, total: total, indent: parent != nil)
         }
     }
@@ -128,7 +134,7 @@ struct CategoryReportView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Geçen aya göre değişim; giderde artış kırmızı, gelirde yeşil.
+    /// Önceki döneme göre değişim; giderde artış kırmızı, gelirde yeşil.
     @ViewBuilder private func change(_ now: Double, _ before: Double, suffix: String?) -> some View {
         if before <= 0 {
             Text("yeni").font(.caption).foregroundStyle(.secondary)
@@ -158,24 +164,26 @@ struct CategoryReportView: View {
 
     // MARK: Hesap
 
-    /// `capDay`: yalnız ayın 1…capDay günleri (içinde bulunulan ayla adil kıyas)
-    private func amounts(_ my: MonthYear, capDay: Int? = nil) -> [String: Double] {
-        let r = DateUtil.monthRange(my)
-        var to = r.to
-        if let capDay, let last = Int(r.to.suffix(2)) {
-            to = String(r.from.prefix(8)) + String(format: "%02d", min(capDay, last))
-        }
-        let inMonth = model.reportTransactions.filter { Calc.isFlow($0) && DateUtil.isInRange($0.date, r.from, to) }
-        return Calc.amountByCategory(inMonth, type: type, fx: model.fx)
+    /// Seçili dönemin tarih aralığı ("Tümü" için tüm zamanlar)
+    private var range: (from: String, to: String) {
+        period.range() ?? (from: "0000-01-01", to: "9999-12-31")
     }
 
-    /// İçinde bulunulan ayda geçen ayın AYNI dönemiyle kıyaslanır
-    private var isCurrentMonth: Bool { month == .current() }
+    private func amounts(from: String, to: String) -> [String: Double] {
+        let inRange = model.reportTransactions.filter { Calc.isFlow($0) && DateUtil.isInRange($0.date, from, to) }
+        return Calc.amountByCategory(inRange, type: type, fx: model.fx)
+    }
 
     /// Üst kategoriler → doğrudan alt kategoriler (alt ağaçlarıyla); tutara göre ↓.
     private func report() -> ([Node], Double, Double) {
-        let today = DateUtil.calendar.component(.day, from: Date())
-        let now = amounts(month), prev = amounts(month.previous, capDay: isCurrentMonth ? today : nil)
+        let r = range
+        let now = amounts(from: r.from, to: r.to)
+        // "Tümü"nün öncesi yok; süren dönem önceki dönemin aynı kesitiyle kıyaslanır
+        var prev: [String: Double] = [:]
+        if period.range() != nil {
+            let p = PeriodCompare.previous(r, asOf: DateUtil.today())
+            prev = amounts(from: p.from, to: p.to)
+        }
         let cats = model.categories
         let byId = Dictionary(cats.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var children: [String: [String]] = [:]
@@ -230,10 +238,9 @@ struct CategoryTransactionsView: View {
     @State private var errorMessage: String?
 
     private var txs: [Transaction] {
-        let r = DateUtil.monthRange(route.month)
         return model.reportTransactions.filter { t in
             // Tutar kuralıyla aynı (amountByCategory): yatırım bağlı satırlar hariç
-            t.type == route.type && t.icon == nil && Calc.isFlow(t) && DateUtil.isInRange(t.date, r.from, r.to)
+            t.type == route.type && t.icon == nil && Calc.isFlow(t) && DateUtil.isInRange(t.date, route.from, route.to)
                 && Calc.categorySlices(t).contains { s in
                     if let c = s.categoryId, !c.isEmpty { return route.categoryIds.contains(c) }
                     return route.uncategorized

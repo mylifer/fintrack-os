@@ -7,6 +7,8 @@
 03d-raporlar-trend|-tab reports -reportsscroll trend
 03h-raporlar-tumu|-tab reports -reportperiod allTime
 03e-raporlar-alt|-tab reports -reportsscroll bottom
+03i-kategori-raporu|-catreport
+03j-kategori-raporu-tumu|-catreport -catperiod allTime
 03c-butce-detay|-tab budgets -budgetdetail
 04-odemeler|-page payments
 05-menu|-menu
