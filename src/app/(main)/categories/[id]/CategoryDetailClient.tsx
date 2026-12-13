@@ -17,7 +17,7 @@ import { SelectField } from '@/components/ui/Select'
 import { compareCategoriesByName, categorySubtreeHeight } from '@/lib/utils/categories'
 import { suggestCategoryIcon, isPlaceholderIcon } from '@/lib/category-icon-suggest'
 import { DEFAULT_COLOR } from '@/lib/category-palette'
-import { isFlowTx } from '@/lib/utils/calculations'
+import { isFlowTx, listTypeOf } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { expandByCategory, txCategoryIds } from '@/lib/utils/categorySplits'
 
@@ -91,7 +91,7 @@ export default function CategoryDetailClient({ id }: Props) {
     () => transactions
       .filter(t => {
         if (!txCategoryIds(t).some(cid => descendantIds.has(cid))) return false
-        if (typeFilter && t.type !== typeFilter) return false
+        if (typeFilter && listTypeOf(t) !== typeFilter) return false
         if (search && !t.description.toLowerCase().includes(search.toLowerCase())) return false
         return true
       })
@@ -111,7 +111,7 @@ export default function CategoryDetailClient({ id }: Props) {
       existingIds: new Set(transactions.map(t => t.id)),
     }).filter(t => {
       if (!txCategoryIds(t).some(cid => descendantIds.has(cid))) return false
-      if (typeFilter && t.type !== typeFilter) return false
+      if (typeFilter && listTypeOf(t) !== typeFilter) return false
       if (search && !t.description.toLowerCase().includes(search.toLowerCase())) return false
       return true
     })

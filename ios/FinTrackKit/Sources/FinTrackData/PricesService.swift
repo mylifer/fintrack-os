@@ -280,6 +280,12 @@ public enum PricesService {
     }
 
     public static func fetch(assets: Set<String>, previous: PriceBook?, shared: SharedPriceStore? = nil) async -> PriceBook? {
+        await fetchDetailed(assets: assets, previous: previous, shared: shared)?.book
+    }
+
+    /// `fresh`: bu çağrıda kaynaktan başarıyla alınan fon/hisse fiyatları (buluta yazılır).
+    public static func fetchDetailed(assets: Set<String>, previous: PriceBook?,
+                                     shared: SharedPriceStore? = nil) async -> (book: PriceBook, fresh: [String: PriceBook.Quote])? {
         async let baseR = sharedBase(shared)
         let funds = assets.filter { Asset.kind($0) == .fund }.map(Asset.code)
         let markets = assets.filter { [.stock, .crypto].contains(Asset.kind($0)) }
@@ -287,10 +293,11 @@ public enum PricesService {
         let usdTry = needFx ? await yahooChart("TRY=X") : nil
 
         var quotes = previous?.quotes ?? [:]
+        var fresh: [String: PriceBook.Quote] = [:]
         await withTaskGroup(of: (String, PriceBook.Quote?).self) { group in
             for code in funds { group.addTask { (code, await tefasFund(code)) } }
             for a in markets { group.addTask { (a, await marketQuote(a, usdTry: usdTry)) } }
-            for await (key, q) in group { if let q { quotes[key] = q } }
+            for await (key, q) in group { if let q { quotes[key] = q; fresh[key] = q } }
         }
 
         var book: PriceBook
@@ -302,6 +309,6 @@ public enum PricesService {
             return nil
         }
         book.quotes = quotes
-        return book
+        return (book, fresh)
     }
 }

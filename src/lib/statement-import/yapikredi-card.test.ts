@@ -47,6 +47,30 @@ describe('Yapı Kredi hesap özeti', () => {
     expect(parseStatement([page]).bank).toBe('yapikredi')
   })
 
+  it('fazla ödenmiş kart: işaretsiz "Dönem Borcu" alacak olarak okunur', () => {
+    // Gerçek ekstre (13 Ara 2026): 2.171,75 − 3.612,76 + 54,76 = −1.386,25, başlıkta "1.386,25 TL"
+    const credit = {
+      lines: groupLines([
+        left(28, 'HESAP BİLGİLERİ', 749),
+        left(28, 'Hesap Kesim Tarihi', 737), left(198, ': 18 Kasım 2026', 737),
+        left(28, 'Dönem Borcu', 716), left(198, ': 1.386,25 TL', 716),
+        left(28, 'Önceki Dönem Hesap Özeti Borcu', 685), left(198, ': 2.171,75 TL', 685),
+        left(28, 'Dönem İçi Harcamalar', 675), left(198, ': 54,76 TL', 675),
+        left(28, 'Dönem İçi Ödemeler', 662), left(198, ': +3.612,76 TL', 662),
+        left(40, 'İşlem Tarihi', 424), left(104, 'İşlemler', 424), left(387, 'Tutar(TL)', 424), left(442, 'Kalan Tutar/Taksit', 424), left(545, 'Puan', 424),
+        left(104, 'ÖNCEKİ DÖNEM HESAP ÖZETİ BORCU', 415), right(427, '2.171,75', 415),
+        left(40, '29 Ekim 2026', 405), left(105, 'ÖDEME-İNTERNET BANKACILIĞI', 405), right(427, '+3.612,76', 405),
+        left(40, '21 Ekim 2026', 395), left(105, 'ORNEK YEMEK', 395), right(427, '1.474,76', 395),
+        left(40, '17 Kasım 2026', 385), left(105, 'KART ÜYELIK ÜCRET İPTALI', 385), right(427, '+1.420,00', 385),
+        left(40, 'TOPLAM', 351), right(427, '1.386,25', 351),
+        left(12, 'YAPI ve KREDİ BANKASI A.Ş.', 133),
+      ]),
+    }
+    const st = parseYapiKrediCard([credit])!
+    expect(st.summary?.debt).toBe(-1386.25)
+    expect(st.check).toMatchObject({ ok: true, computed: -1386.25, expected: -1386.25 })
+  })
+
   it('tablo başlıksız bir sonraki sayfaya taşsa da aynı okunur', () => {
     expectSameAcrossPageBreak(parseYapiKrediCard, [page], 'ORNEK MAGAZA')
   })

@@ -13,6 +13,8 @@ import { toMajor, toMinor } from '@/lib/utils/money'
 import { useAccountPalette } from '@/lib/hooks/useAccountPalette'
 import { AccountBalanceChart } from './AccountBalanceChart'
 import type { Account, Transaction } from '@/types'
+import { ReconcilePanel } from '@/components/accounts/ReconcileBadge'
+import { useReconcileState } from '@/lib/hooks/useReconcileState'
 
 /* ── Hesap detayının içgörü sütunu ──────────────────────────────────────────
    Hesabın bakiye grafiği (AccountBalanceChart), seçili dönemde para nereye
@@ -68,6 +70,7 @@ export function AccountInsights({
 }) {
   const categories = useCategoryStore(s => s.categories)
   const openModal  = useUIStore(s => s.openModal)
+  const recon      = useReconcileState(account.id)
   const todayStr = today()
   const palette  = useAccountPalette(account)
   const accent   = palette[0]
@@ -321,6 +324,14 @@ export function AccountInsights({
           </ul>
         </section>
       )}
+
+      {/* Mutabakat — "hangi tarihe kadar doğrulanmış". Fark analizinde
+          aramanın başlangıç noktası. */}
+      <ReconcilePanel
+        state={recon}
+        account={account}
+        onReconcile={() => openModal('reconcile-balance', { id: account.id })}
+      />
       </div>
     </aside>
   )

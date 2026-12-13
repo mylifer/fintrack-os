@@ -14,8 +14,8 @@ export interface PersonViewProps {
   query: string
   onEdit: (person: PersonRow['person']) => void
   onArchive: (person: PersonRow['person']) => void
-  /** Aktif sıralama. Araç çubuğundaki seçici ile ortak state; Tablo görünümü
-   *  kolon başlıklarından da değiştirebilsin diye görünümlere de geçiliyor. */
+  /** Araç çubuğundaki seçicinin sıralaması — görünümün VARSAYILAN sırası.
+   *  Tablo görünümünde kolon başlığına tıklanınca onun yerine o kolon geçer;
+   *  buradan sıralama değişince kolon seçimi düşer (useColumnSort). */
   sort: SortId
-  onSort: (sort: SortId) => void
 }

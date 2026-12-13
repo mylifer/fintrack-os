@@ -11,7 +11,7 @@ import { makeTxSearchMatcher } from '@/lib/utils/txSearch'
 import { compareCategoriesByName } from '@/lib/utils/categories'
 import { useShallow }         from 'zustand/react/shallow'
 import { formatCurrency }     from '@/lib/utils/currency'
-import { calcAvailableCredit, calcPeriodFlow } from '@/lib/utils/calculations'
+import { calcAvailableCredit, calcPeriodFlow, listTypeOf } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { txHasCategory } from '@/lib/utils/categorySplits'
 import { useCountUp }         from '@/lib/hooks/useCountUp'
@@ -136,7 +136,7 @@ export default function AccountDetailClient({ id }: { id: string }) {
       if (to   && t.date > to)   return false
       if (familyFilter    && t.familyMemberId !== familyFilter.id)   return false
       if (recipientFilter && t.recipientId    !== recipientFilter.id) return false
-      if (typeFilter && t.type !== typeFilter) return false
+      if (typeFilter && listTypeOf(t) !== typeFilter) return false
       // Bölünmüş işlem ikincil payının kategorisinde de listelenir
       if (categoryFilter && !txHasCategory(t, categoryFilter)) return false
       if (search && !searchMatcher(t)) return false

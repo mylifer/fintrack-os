@@ -1,0 +1,22 @@
+-- ============================================================================
+-- 0041 — Hesap mutabakat damgaları
+--
+-- Muhasebedeki banka mutabakatının karşılığı: "şu tarih itibarıyla bakiye şu
+-- kadardı ve bankayla tuttu". Bakiye Eşitle penceresi her onayda bir damga
+-- yazar; fark sıfır olsa bile (kontrol edildi bilgisi kaybolmasın).
+--
+-- Damga: { at, through, balance, diff }
+--   at      — damganın atıldığı an (ISO 8601, saat dahil)
+--   through — mutabakatın geçerli olduğu tarih (yyyy-MM-dd)
+--   balance — o tarihte mutabık kalınan gerçek bakiye (hesabın para birimi,
+--             uygulamanın işaret kuralı: kredi kartı borcu negatif)
+--   diff    — gerçek − uygulama farkı (0 = fark yok)
+--
+-- En yenisi başta, en çok 24 kayıt (src/lib/utils/account-reconcile.ts).
+-- Fark analizinde aramanın başlangıç noktasıdır: mutabakat 30 Kasım'daysa
+-- uyuşmazlık 30 Kasım sonrasındaki kayıtlardan gelir.
+--
+-- Kod yayına çıkmadan ÖNCE uygulanmalı. Idempotent.
+-- ============================================================================
+
+alter table public.accounts add column if not exists "reconciliations" jsonb;

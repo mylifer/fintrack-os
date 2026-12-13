@@ -232,7 +232,7 @@ export function InvestmentBoard() {
         fundPrices={fundPrices}
         wsFundCodes={wsFundCodes}
         loading={pricesLoading}
-        error={pricesError ?? fundPricesError}
+        error={[pricesError, fundPricesError].filter(Boolean).join(' · ') || null}
         onRefresh={fetchPrices}
         goldStaleAt={goldStaleAt}
       />
@@ -387,15 +387,15 @@ export function InvestmentBoard() {
             onBuy={openBuy} onSell={openSell} chartRange={chartRange}
           />
         ) : view === 'console' ? (
-          <ConsoleView rows={rows} transactions={transactions} query={query} sort={sort} onSort={setSort} chartRange={chartRange} />
+          <ConsoleView rows={rows} transactions={transactions} query={query} sort={sort} chartRange={chartRange} />
         ) : view === 'grouped' ? (
           <GroupedView
-            rows={rows} transactions={transactions} query={query} sort={sort} onSort={setSort}
+            rows={rows} transactions={transactions} query={query} sort={sort}
             totalValue={totalValue}
           />
         ) : view === 'alloc' ? (
           <AllocationView
-            rows={rows} transactions={transactions} query={query} sort={sort} onSort={setSort}
+            rows={rows} transactions={transactions} query={query} sort={sort}
             totalValue={totalValue}
           />
         ) : (

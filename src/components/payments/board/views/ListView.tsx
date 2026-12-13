@@ -5,6 +5,8 @@ import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { isActionable, summarizeRows, type PaymentRow } from '@/lib/payments/schedule'
 import type { Account } from '@/types'
+import { ColTh } from '@/components/ui/BoardBits'
+import { useColumnSort } from '@/lib/hooks/useColumnSort'
 import {
   CustomDot, EditButton, EmptyBox, PayButton, StatusPill, TargetMark,
   amountNote, dueLabel, fmtAmount, kindLabel, monthTitle, rowTone,
@@ -44,6 +46,18 @@ type RowProps = {
 export function ListView({ rows, carryRows, accounts, onEdit, onPay }: Props) {
   const accountById = new Map(accounts.map(a => [a.id, a]))
 
+  /* Başlıktan sıralama. Bölümlerin kendisi (gecikmiş → 7 gün → …) ACİLİYET
+     sırasıdır ve bozulmaz; seçilen ölçüt her bölümün İÇİNDE uygulanır.
+     "Durum" sıralanmaz: bölümler zaten duruma göre ayrılmış durumda. */
+  const { sort } = useColumnSort<PaymentRow, 'name' | 'due' | 'account' | 'amount'>([], {
+    name:    { value: r => r.target.name, text: true },
+    due:     { value: r => r.dueDate },
+    account: { value: r => (r.fromAccountId ? accountById.get(r.fromAccountId)?.name ?? null : null), text: true },
+    amount:  { value: r => r.amount },
+  }, { tiebreak: (a, b) => a.dueDate.localeCompare(b.dueDate) })
+
+  const order = (list: PaymentRow[]) => (sort.compare ? [...list].sort(sort.compare) : list)
+
   const sections: Section[] = ([
     { key: 'carry',   title: 'Önceki aylardan gecikmiş', rows: carryRows, danger: true, showMonth: true },
     { key: 'overdue', title: 'Gecikmiş', rows: rows.filter(r => isActionable(r) && r.timing === 'overdue'), danger: true },
@@ -72,11 +86,13 @@ export function ListView({ rows, carryRows, accounts, onEdit, onPay }: Props) {
       <div className="hidden sm:block relative rounded-xl border border-border/60 bg-card overflow-x-auto">
         <table className="w-full min-w-[800px] text-sm">
           <thead>
-            <tr className="text-xs text-muted-foreground border-b border-border/60">
-              <th className="text-left font-semibold py-2 pl-4">Ödeme</th>
-              <th className="text-left font-semibold py-2">Vade</th>
-              <th className="text-left font-semibold py-2">Ödeme hesabı</th>
-              <th className="text-right font-semibold py-2">Tutar</th>
+            <tr className="group/head text-xs text-muted-foreground border-b border-border/60">
+              <ColTh id="name"    sort={sort} className="text-left pl-4">Ödeme</ColTh>
+              <ColTh id="due"     sort={sort} className="text-left">Vade</ColTh>
+              <ColTh id="account" sort={sort} className="text-left">Ödeme hesabı</ColTh>
+              <ColTh id="amount"  sort={sort} align="right" className="text-right">Tutar</ColTh>
+              {/* Bölümler zaten duruma göre ayrılıyor; bu sütunu sıralamak bir
+                  şey söylemez. */}
               <th className="text-left font-semibold py-2 pl-6">Durum</th>
               <th className="py-2 pr-4 w-[104px]"><span className="sr-only">İşlemler</span></th>
             </tr>
@@ -88,7 +104,7 @@ export function ListView({ rows, carryRows, accounts, onEdit, onPay }: Props) {
                   <SectionHeader section={section} />
                 </td>
               </tr>
-              {section.rows.map(row => {
+              {order(section.rows).map(row => {
                 const { key, ...props } = rowProps(section, row)
                 return <TableRow key={key} {...props} />
               })}
@@ -105,7 +121,7 @@ export function ListView({ rows, carryRows, accounts, onEdit, onPay }: Props) {
               <SectionHeader section={section} />
             </div>
             <ul className="divide-y divide-border/40">
-              {section.rows.map(row => {
+              {order(section.rows).map(row => {
                 const { key, ...props } = rowProps(section, row)
                 return <StackRow key={key} {...props} />
               })}

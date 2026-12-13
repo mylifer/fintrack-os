@@ -15,10 +15,10 @@ export interface CategoryViewProps {
   query: string
   onEdit: (category: Category) => void
   onArchive: (category: Category) => void
-  /** Aktif sıralama. Araç çubuğundaki seçici ile ortak state; Tablo görünümü
-   *  kolon başlıklarından da değiştirebilsin diye görünümlere de geçiliyor. */
+  /** Araç çubuğundaki seçicinin sıralaması — görünümün VARSAYILAN sırası.
+   *  Tablo görünümünde kolon başlığına tıklanınca onun yerine o kolon geçer;
+   *  buradan sıralama değişince kolon seçimi düşer (useColumnSort). */
   sort: SortId
-  onSort: (sort: SortId) => void
 }
 
 /** İkon + (varsa) üst zincir + ad. Ağaç girintisi yerine YOL etiketi: satırlar

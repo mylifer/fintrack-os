@@ -17,7 +17,7 @@ import { localUpsert, localBulkUpsert, localPatch, softDeleteMany, reconcilingPu
 import { rowInActiveWorkspace, rowInWorkspace } from '@/lib/workspace-context'
 import { useWorkspaceStore } from './workspace.store'
 import { toBaseTry, fromBaseTry, baseAmount, baseSnapshot } from '@/lib/utils/fx'
-import { txTouchesAccount } from '@/lib/utils/calculations'
+import { txTouchesAccount, listTypeOf } from '@/lib/utils/calculations'
 import { splitInstallments, mulMoney, toMinor } from '@/lib/utils/money'
 import { findInstallmentRoundingFixes, findInstallmentSplitFixes, groupCategorySplits } from '@/lib/utils/installments'
 import { findRefundSignFixes } from '@/lib/utils/refund-installments'
@@ -1313,7 +1313,8 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
     // txHasCategory: bölünmüş işlem PAYLARINDAN biri eşleşse de listelenir — yalnız
     // categoryId'ye (baskın pay) bakılınca ikincil payın kategorisinde görünmüyordu.
     if (filters.categoryIds?.length) txs = txs.filter(t => filters.categoryIds!.some(id => txHasCategory(t, id)))
-    if (filters.types?.length) txs = txs.filter(t => filters.types!.includes(t.type))
+    // Çalışma alanları arası transferin bacağı (gelir/gider tipli) transfer sayılır
+    if (filters.types?.length) txs = txs.filter(t => filters.types!.includes(listTypeOf(t)))
     if (filters.familyMemberIds?.length) txs = txs.filter(t => t.familyMemberId && filters.familyMemberIds!.includes(t.familyMemberId))
     if (filters.recipientIds?.length) txs = txs.filter(t => t.recipientId && filters.recipientIds!.includes(t.recipientId))
     if (filters.dateFrom && filters.dateTo) txs = txs.filter(t => isInRange(t.date, filters.dateFrom!, filters.dateTo!))

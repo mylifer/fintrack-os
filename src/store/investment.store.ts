@@ -23,6 +23,8 @@ import { useUndoStore } from './undo.store'
 import { formatDate } from '@/lib/utils/date'
 import { applyTurkishGold, fetchTurkishGoldQuote, pickTurkishGold, type ServerGoldSource } from '@/lib/turkish-gold'
 import { readSharedPrices, writeSharedPrices } from '@/lib/price-snapshot'
+import { readCloudFundPrices, writeCloudFundPrices } from '@/lib/fund-price-cloud'
+import { priceKeyOf, tradePriceFallback, tradeFallbackNote } from '@/lib/fund-price-fallback'
 import { isMarketAsset, marketKind, marketSymbol, marketAssetsIn, MARKET_KIND_META } from '@/lib/market'
 import type {
   InvestmentTransaction, InvestmentHolding,
@@ -540,6 +542,41 @@ export function valuePortfolio(holdings: readonly InvestmentHolding[]): Portfoli
    takılıp kayboluyor, yeni alanın fonları bir sonraki 60 sn'lik polling'e
    kadar fiyatsız kalıyordu. Aynı kod kümesi uçuştaysa ona bağlanılır,
    FARKLI bir küme istendiyse isteğin arkasına zincirlenir. */
+/** Fiyatı hiç bilinmeyen (ya da yalnız işlem fiyatından tahmin edilen) fon ve
+ *  hisseleri önce buluttaki son fiyatla, o da yoksa son işlem fiyatıyla doldurur.
+ *  Kaynak (TEFAS vb.) kapalıyken yeni bir cihazda her şey 0 görünmesin. */
+async function fillPriceGaps(
+  get: () => InvestmentState,
+  set: (p: Partial<InvestmentState>) => void,
+): Promise<void> {
+  const s0 = get()
+  const gaps = computeHoldings(s0.transactions, s0.prices, s0.fundPrices)
+    .map(h => ({ asset: h.asset, key: priceKeyOf(h.asset) }))
+    .filter((g): g is { asset: InvestmentAsset; key: string } =>
+      !!g.key && (!s0.fundPrices[g.key] || s0.fundPrices[g.key].source === 'trade'))
+  if (!gaps.length) {
+    // Tahmin notu kaldıysa (ör. hisse fiyatı sonradan geldi) temizle
+    if (s0.fundPricesError?.includes('son işlem fiyat')) set({ fundPricesError: null })
+    return
+  }
+
+  const cloud = await readCloudFundPrices(gaps.map(g => g.key))
+  const merged = { ...get().fundPrices }
+  const stillMissing: InvestmentAsset[] = []
+  for (const g of gaps) {
+    const cur = merged[g.key]
+    if (cur && cur.source !== 'trade') continue // bu arada gerçek fiyat geldi
+    if (cloud[g.key]) merged[g.key] = cloud[g.key]
+    else if (!cur) stillMissing.push(g.asset)
+  }
+  Object.assign(merged, tradePriceFallback(get().transactions, stillMissing))
+
+  writeLastPrices({ fundPrices: merged })
+  const heldKeys = new Set(gaps.map(g => g.key))
+  const note = tradeFallbackNote(Object.entries(merged).filter(([k]) => heldKeys.has(k)).map(([, v]) => v))
+  set({ fundPrices: merged, ...(note ? { fundPricesError: note } : {}) })
+}
+
 let fundFetchTail: Promise<void> | null = null
 let fundFetchPending = 0
 const fundFetchCodes = new Set<string>()
@@ -809,10 +846,11 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
       const missing: string[] = []
       let failed = 0
 
+      const fresh: Record<string, TefasFundPrice> = {}
       for (const r of results) {
         if (r.status !== 'fulfilled') { failed++; continue }
         for (const [code, fp] of Object.entries(r.value)) {
-          if (fp) merged[code] = fp
+          if (fp) { merged[code] = fp; fresh[code] = fp }
           // Eldeki son fiyat korunur; hiç fiyatı olmayan kod raporlanır —
           // eskiden bu tamamen sessizdi ve "fiyat akmıyor" teşhis edilemiyordu.
           else if (!merged[code]) missing.push(code)
@@ -827,6 +865,8 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
           : missing.length         ? `TEFAS verisi yok: ${[...new Set(missing)].sort().join(', ')}`
           : null,
       })
+      void writeCloudFundPrices(fresh)
+      await fillPriceGaps(get, set)
     })()
 
     // Hata istemciye sızmasın (fiyat akışı FX'ten bağımsız, best-effort)
@@ -851,10 +891,11 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
       const results = await Promise.allSettled(chunks.map(fetchMarketChunk))
       const merged  = { ...get().fundPrices }
       const missing: string[] = []
+      const fresh: Record<string, TefasFundPrice> = {}
       for (const r of results) {
         if (r.status !== 'fulfilled') continue
         for (const [asset, q] of Object.entries(r.value)) {
-          if (q) merged[asset] = q
+          if (q) { merged[asset] = q; fresh[asset] = q }
           else if (!merged[asset]) missing.push(asset.split(':')[1] ?? asset)
         }
       }
@@ -866,6 +907,8 @@ export const useInvestmentStore = create<InvestmentState>()((set, get) => ({
           ? { fundPricesError: `Fiyat bulunamadı: ${missing.join(', ')}` }
           : {}),
       })
+      void writeCloudFundPrices(fresh)
+      await fillPriceGaps(get, set)
     })()
       .catch(() => { /* best-effort; eldeki son fiyat korunur */ })
       .finally(() => { marketFetch = null; set({ marketPricesLoading: false }) })
