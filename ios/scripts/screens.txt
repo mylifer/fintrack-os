@@ -12,6 +12,8 @@
 06-hesaplar|-page accounts
 07-hesap-detay|-page accounts -account acc-bank
 08-kart-detay|-page accounts -account acc-card
+07b-mutabakat|-page accounts -account acc-bank -reconcile
+08b-kart-mutabakat|-page accounts -account acc-card -reconcile
 09-yatirimlar|-tab investments
 09b-yatirimlar-buyuk-yazi-koyu|-tab investments -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 09c-kapanan-pozisyonlar|-tab investments -investscroll closed

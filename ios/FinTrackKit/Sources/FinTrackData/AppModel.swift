@@ -838,13 +838,74 @@ public final class AppModel {
         try? await service.removeReceipt(path: r.path)
     }
 
-    /// Bakiye eşitleme (web ReconcileBalanceModal): gerçek bakiyeyle fark tek satır.
-    public func reconcile(_ account: Account, actual input: Double, id: String = UUID().uuidString.lowercased()) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
+    /// Uygulamanın kalan limiti (limiti girilmiş kredi kartında mutabakat bunun
+    /// üzerinden sorulur — banka uygulaması ve SMS'i borcu değil kalan limiti
+    /// gösteriyor, web #256).
+    public func availableCredit(_ account: Account) -> Double {
         let balance = balances[account.id] ?? account.initialBalance
-        let t = try Reconcile.make(account: account, input: input, balance: balance, fx: fx,
-                                   workspaceId: account.workspaceId ?? activeWorkspaceId, now: Self.nowISO(), id: id)
-        try await write(t, in: \.transactions)
+        return Calc.availableCredit(account, balance: balance, all.transactions)
+    }
+
+    /// Mutabakat (web ReconcileBalanceModal): iki iş birlikte yapılır —
+    ///   1. DAMGA her onayda yazılır, fark SIFIR olsa bile: "şu tarih
+    ///      itibarıyla tuttu" bilgisi sonraki fark analizinin başlangıç
+    ///      noktasıdır (web #248).
+    ///   2. Fark varsa mutabakat GÜNÜNE düzeltme satırı.
+    /// İkisi tek birim yazılır: yarıda kalırsa damga var düzeltme yok (ya da
+    /// tersi) bir defter kalmasın.
+    ///
+    /// `byAvailableCredit`: girilen tutar kartın kalan limiti (web #256).
+    /// Kalan = limit + bakiye − bloke taksit olduğu için Δbakiye = Δkalan.
+    public func reconcile(_ account: Account, actual input: Double,
+                          through: String = DateUtil.today(),
+                          byAvailableCredit: Bool = false,
+                          id: String = UUID().uuidString.lowercased()) async throws {
+        guard userId != nil else { throw ServiceError.notSignedIn }
+        let current = all.accounts.first { $0.id == account.id } ?? account
+        let balance = balances[current.id] ?? current.initialBalance
+        let delta: Double
+        let actualSigned: Double
+        if byAvailableCredit {
+            delta = AccountReconcile.delta(actual: input, balance: availableCredit(current))
+            actualSigned = AccountReconcile.round2(balance + delta)
+        } else {
+            actualSigned = Reconcile.actualSigned(input, account: current)
+            delta = AccountReconcile.delta(actual: actualSigned, balance: balance)
+        }
+        let now = Self.nowISO()
+        let stamp = ReconcileStamp(at: now, through: String(through.prefix(10)),
+                                   balance: actualSigned, diff: delta)
+        let stamped = current.withReconciliations(
+            AccountReconcile.pushStamp(current.reconciliations, stamp))
+        var unit: [UnitRow] = []
+        if delta != 0 {
+            let t = try Reconcile.make(account: current, delta: delta, fx: fx,
+                                       workspaceId: current.workspaceId ?? activeWorkspaceId,
+                                       now: now, id: id, date: stamp.through)
+            unit.append(unitRow(t, in: \.transactions))
+        }
+        unit.append(unitRow(stamped, in: \.accounts))
+        try await writeUnit(unit)
+    }
+
+    /// Mutabakat kaydını defterden sil (web #256). `alsoCorrection` ile o
+    /// damganın yazdığı düzeltme satırı da silinir: yanlış bir mutabakatın
+    /// yazdığı düzeltme de yanlıştır, bırakılırsa bakiye sebebi belirsiz
+    /// biçimde kaymış kalır. İkisi tek birim.
+    public func deleteReconcileStamp(_ account: Account, _ stamp: ReconcileStamp,
+                                     alsoCorrection: Bool) async throws {
+        guard userId != nil else { throw ServiceError.notSignedIn }
+        let current = all.accounts.first { $0.id == account.id } ?? account
+        let correction = alsoCorrection
+            ? AccountReconcile.stampCorrection(all.transactions, accountId: current.id, stamp: stamp)
+            : nil
+        let left = current.withReconciliations(
+            AccountReconcile.removeStamp(current.reconciliations, stamp))
+        var unit = [unitRow(left, in: \.accounts)]
+        if let correction {
+            unit.append(unitRow(correction.tombstoned(at: Self.nowISO()), in: \.transactions))
+        }
+        try await writeUnit(unit)
     }
 
     /// Vadesi dolan mevduatın net faizini işle, vadeyi yenile ya da bitir
