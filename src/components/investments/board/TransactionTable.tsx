@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { assetMeta, fmtQty } from './shared'
+import { ColTh } from '@/components/ui/BoardBits'
+import { useColumnSort } from '@/lib/hooks/useColumnSort'
 import { AssetLogo } from './AssetLogo'
 import type { Account, InvestmentTransaction, TefasFundPrice } from '@/types'
 
@@ -25,6 +27,22 @@ export function TransactionTable({
 }) {
   const [confirmId, setConfirmId] = useState<string | null>(null)
 
+  /* Başlıktan sıralama. Varsayılan sıra kabuktan geldiği gibi (en yeni önce);
+     "Not" ve satır aksiyonları sıralanmaz — biri serbest metin, öbürü düğme. */
+  const accountName = (tx: InvestmentTransaction) => {
+    const id = tx.type === 'buy' ? tx.sourceAccountId : tx.targetAccountId
+    return id ? (accounts.find(a => a.id === id)?.name ?? null) : null
+  }
+  const { sorted, sort } = useColumnSort(transactions, {
+    date:    { value: tx => tx.date },
+    asset:   { value: tx => assetMeta(tx.asset, fundPrices).label, text: true },
+    type:    { value: tx => (tx.type === 'buy' ? 'Alış' : 'Satış'), text: true },
+    qty:     { value: tx => tx.quantity },
+    price:   { value: tx => tx.pricePerUnit },
+    total:   { value: tx => tx.quantity * tx.pricePerUnit },
+    account: { value: accountName, text: true },
+  }, { tiebreak: (a, b) => b.date.localeCompare(a.date) })
+
   if (!transactions.length) {
     return (
       <div className="px-5 py-10 text-center text-sm text-muted-foreground">Henüz işlem yok.</div>
@@ -35,20 +53,21 @@ export function TransactionTable({
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
-          <tr className="border-b border-border/60 text-xs text-muted-foreground">
-            <th className="pl-4 pr-3 py-2 text-left  font-semibold whitespace-nowrap">Tarih</th>
-            {showAsset && <th className="px-3 py-2 text-left font-semibold whitespace-nowrap">Varlık</th>}
-            <th className="px-3 py-2 text-left  font-semibold whitespace-nowrap">Tür</th>
-            <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Miktar</th>
-            <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Birim Fiyat</th>
-            <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Tutar</th>
-            <th className="px-3 py-2 text-left  font-semibold whitespace-nowrap">Hesap</th>
+          <tr className="group/head border-b border-border/60 text-xs text-muted-foreground">
+            <ColTh id="date"  sort={sort} className="pl-4 pr-3 text-left whitespace-nowrap">Tarih</ColTh>
+            {showAsset && <ColTh id="asset" sort={sort} className="px-3 text-left whitespace-nowrap">Varlık</ColTh>}
+            <ColTh id="type"    sort={sort} className="px-3 text-left whitespace-nowrap">Tür</ColTh>
+            <ColTh id="qty"     sort={sort} align="right" className="px-3 text-right whitespace-nowrap">Miktar</ColTh>
+            <ColTh id="price"   sort={sort} align="right" className="px-3 text-right whitespace-nowrap">Birim Fiyat</ColTh>
+            <ColTh id="total"   sort={sort} align="right" className="px-3 text-right whitespace-nowrap">Tutar</ColTh>
+            <ColTh id="account" sort={sort} className="px-3 text-left whitespace-nowrap">Hesap</ColTh>
+            {/* Not serbest metin: alfabetik sırası kullanıcıya bir şey söylemez. */}
             <th className="px-3 py-2 text-left  font-semibold whitespace-nowrap">Not</th>
             <th className="pl-3 pr-4 py-2 w-[74px]" />
           </tr>
         </thead>
         <tbody>
-          {transactions.map(tx => {
+          {sorted.map(tx => {
             const meta  = assetMeta(tx.asset, fundPrices)
             const isBuy = tx.type === 'buy'
             const total = tx.quantity * tx.pricePerUnit

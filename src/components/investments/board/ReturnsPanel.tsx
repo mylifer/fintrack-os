@@ -5,6 +5,8 @@ import { formatCurrency } from '@/lib/utils/currency'
 import { today } from '@/lib/utils/date'
 import { investmentXirr, realizedSales, XIRR_MIN_DAYS } from '@/lib/utils/investment-returns'
 import { assetMeta, fmtPct, pnlColor, type AssetRow } from './shared'
+import { ColTh } from '@/components/ui/BoardBits'
+import { useColumnSort } from '@/lib/hooks/useColumnSort'
 import type { AssetPeriodStats } from './period'
 import type { InvestmentAsset, InvestmentTransaction, TefasFundPrice } from '@/types'
 
@@ -92,6 +94,16 @@ export function ReturnsPanel({ rows, transactions, fundPrices, period }: {
     }
   }, [rows, transactions, fundPrices, todayStr, period])
 
+  /* Başlıktan sıralama: varsayılan sıra toplam K/Z'ye göre (yukarıda kuruldu),
+     kolon seçilince o ölçüt geçerli olur. */
+  const { sorted, sort } = useColumnSort(lines, {
+    asset:      { value: l => l.label, text: true },
+    realized:   { value: l => (l.realized ? l.realized : null) },
+    unrealized: { value: l => l.unrealized },
+    total:      { value: l => l.realized + (l.unrealized ?? 0) },
+    xirr:       { value: l => l.xirr },
+  }, { tiebreak: (a, b) => a.label.localeCompare(b.label, 'tr-TR') })
+
   if (!transactions.length) return null
   const hasSales = period
     ? transactions.some(t => t.type === 'sell' && t.date >= period.from && t.date <= period.to)
@@ -125,16 +137,16 @@ export function ReturnsPanel({ rows, transactions, fundPrices, period }: {
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[560px]">
           <thead>
-            <tr className="text-xs font-medium text-muted-foreground">
-              <th className="px-5 py-2 text-left font-medium">Varlık</th>
-              <th className="px-3 py-2 text-right font-medium">Gerçekleşen</th>
-              <th className="px-3 py-2 text-right font-medium">{period ? 'Fiyat etkisi' : 'Gerçekleşmemiş'}</th>
-              <th className="px-3 py-2 text-right font-medium">Toplam</th>
-              <th className="px-5 py-2 text-right font-medium">Yıllık (XIRR)</th>
+            <tr className="group/head text-xs font-medium text-muted-foreground">
+              <ColTh id="asset"      sort={sort} className="px-5 text-left font-medium">Varlık</ColTh>
+              <ColTh id="realized"   sort={sort} align="right" className="px-3 text-right font-medium">Gerçekleşen</ColTh>
+              <ColTh id="unrealized" sort={sort} align="right" className="px-3 text-right font-medium">{period ? 'Fiyat etkisi' : 'Gerçekleşmemiş'}</ColTh>
+              <ColTh id="total"      sort={sort} align="right" className="px-3 text-right font-medium">Toplam</ColTh>
+              <ColTh id="xirr"       sort={sort} align="right" className="px-5 text-right font-medium">Yıllık (XIRR)</ColTh>
             </tr>
           </thead>
           <tbody>
-            {lines.map(l => {
+            {sorted.map(l => {
               const total = l.realized + (l.unrealized ?? 0)
               return (
                 <tr key={l.asset} className="border-t border-border/40">

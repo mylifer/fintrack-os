@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { formatCurrency, formatPercentNumber } from '@/lib/utils/currency'
-import { PendingBadge, RowActions, SortTh } from '@/components/ui/BoardBits'
+import { ColTh, PendingBadge, RowActions, SortButton } from '@/components/ui/BoardBits'
+import { useColumnSort } from '@/lib/hooks/useColumnSort'
 import { buildTree, shortDate, type CategoryNode, type CategoryRow } from '../shared'
 import { CategoryLabel, amountTone, type CategoryViewProps } from './bits'
 
@@ -24,9 +25,28 @@ import { CategoryLabel, amountTone, type CategoryViewProps } from './bits'
  *
  * Kolonlar: Kategori · İşlem · Toplam · Ortalama · Pay · Son İşlem
  */
-export function TableView({ rows, query, sort, onSort, onEdit, onArchive }: CategoryViewProps) {
+export function TableView({ rows, query, sort, onEdit, onArchive }: CategoryViewProps) {
   const flat = query.trim() !== ''
-  const tree = useMemo(() => buildTree(rows, sort), [rows, sort])
+
+  /* Başlıktan sıralama. Ağaç bozulmaz: seçilen ölçüt HER SEVİYEDE kardeşlere
+     uygulanır, kolon seçili değilken kabuktaki "Sırala:" geçerli kalır.
+     "Pay" sıralanmaz — kırılımda üst kategorisine göre hesaplandığı için
+     seviyeler arası karşılaştırması anlamsız. */
+  const { sort: colSort } = useColumnSort(rows, {
+    name:   { value: r => r.category.name, text: true },
+    count:  { value: r => r.flowCount },
+    total:  { value: r => r.magnitude },
+    avg:    { value: r => (r.flowCount > 0 ? r.magnitude / r.flowCount : null) },
+    recent: { value: r => r.lastDate },
+  }, {
+    resetKey: sort,
+    tiebreak: (a, b) => a.category.name.localeCompare(b.category.name, 'tr'),
+  })
+
+  const tree = useMemo(
+    () => buildTree(rows, sort, colSort.compare),
+    [rows, sort, colSort.compare],
+  )
 
   // Varsayılan: tüm kırılımlar AÇIK (kapalı olanlar burada tutulur).
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
@@ -90,8 +110,14 @@ export function TableView({ rows, query, sort, onSort, onEdit, onArchive }: Cate
       <div className="overflow-x-auto">
         <table className="w-full min-w-[660px]">
           <thead className="sticky top-0 z-10 bg-card">
-            <tr className="border-b border-border text-xs font-semibold text-muted-foreground">
-              <th className="text-left pl-2 py-2 font-semibold">
+            <tr className="group/head border-b border-border text-xs font-semibold text-muted-foreground">
+              <th
+                scope="col"
+                aria-sort={colSort.active?.id === 'name'
+                  ? (colSort.active.dir === 'asc' ? 'ascending' : 'descending')
+                  : 'none'}
+                className="text-left pl-2 py-2 font-semibold"
+              >
                 <div className="flex items-center gap-1">
                   {!flat && hasGroups ? (
                     <button
@@ -106,26 +132,16 @@ export function TableView({ rows, query, sort, onSort, onEdit, onArchive }: Cate
                   ) : (
                     <span className="size-5" />
                   )}
-                  <button
-                    type="button"
-                    onClick={() => onSort('name')}
-                    aria-pressed={sort === 'name'}
-                    className={`inline-flex items-center gap-1 transition-colors ${
-                      sort === 'name' ? 'text-foreground' : 'hover:text-foreground'
-                    }`}
-                  >
-                    Kategori
-                    <span className={`text-[8px] leading-none ${sort === 'name' ? 'opacity-100' : 'opacity-0'}`}>▼</span>
-                  </button>
+                  <SortButton id="name" sort={colSort}>Kategori</SortButton>
                 </div>
               </th>
-              <SortTh id="count"  sort={sort} onSort={onSort} className="text-right w-20">İşlem</SortTh>
-              <SortTh id="total"  sort={sort} onSort={onSort} className="text-right w-36">Toplam</SortTh>
-              <th className="text-right w-28 py-2 font-semibold">Ortalama</th>
+              <ColTh id="count" sort={colSort} align="right" className="text-right w-20">İşlem</ColTh>
+              <ColTh id="total" sort={colSort} align="right" className="text-right w-36">Toplam</ColTh>
+              <ColTh id="avg"   sort={colSort} align="right" className="text-right w-28">Ortalama</ColTh>
               <th className="text-right w-16 py-2 font-semibold" title={flat ? 'Kapsam toplamı içindeki payı' : 'Kök: kapsam toplamı içindeki payı · Alt: üst kategorisi içindeki payı'}>
                 Pay
               </th>
-              <SortTh id="recent" sort={sort} onSort={onSort} className="text-right w-24">Son İşlem</SortTh>
+              <ColTh id="recent" sort={colSort} align="right" className="text-right w-24">Son İşlem</ColTh>
               <th className="w-20 py-2" />
             </tr>
           </thead>

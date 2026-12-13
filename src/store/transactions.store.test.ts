@@ -60,6 +60,25 @@ async function withNoRates(fn: () => Promise<void>) {
   await fn()
 }
 
+/* ── Çalışma alanları arası transfer: tür filtresi ─────────────────────────
+   Bacaklar defterde gider/gelir tiplidir; "Transfer" filtresinde görünmüyor,
+   "Gider"/"Gelir"de görünüyordu (13 Ara 2026). */
+describe('çalışma alanları arası transfer — tür filtresi', () => {
+  const base = { currency: 'TRY' as const, date: '2026-12-10', accountId: 'a', isInstallment: false, createdAt: '', updatedAt: '' }
+  const txs: Transaction[] = [
+    { ...base, id: 'ws-out', type: 'expense', amount: 500, description: 'İş alanına', workspaceTransferId: 'L1' },
+    { ...base, id: 'gider', type: 'expense', amount: 80, description: 'Market' },
+    { ...base, id: 'tr', type: 'transfer', amount: 100, description: 'Hesaplar arası', toAccountId: 'b' },
+  ]
+  const ids = (types: ('expense' | 'income' | 'transfer')[]) =>
+    useTransactionStore.getState().getFiltered({ types }, txs).map(t => t.id)
+
+  it('Transfer filtresinde görünür, Gider filtresinde görünmez', () => {
+    expect(ids(['transfer'])).toEqual(['ws-out', 'tr'])
+    expect(ids(['expense'])).toEqual(['gider'])
+  })
+})
+
 /* ── Bölünmüş işlem: kategori filtresi ve iade payları ──────────────────────
    getFiltered yalnız categoryId'ye (baskın pay) bakıyordu: ikincil payın
    kategorisinde işlem listelenmiyordu. RefundModal da iadeyi yalnız ana

@@ -19,6 +19,51 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Tüm kolonlu tablolarda başlıktan sıralama (13 Ara 2026, #249 + #252)** —
+Kullanıcı önce Yatırımlar'daki Portföy tablosunun başlıklarını sıralanabilir
+istedi (#249), ardından "mantıklı olan her sütun" için aynısını (#252).
+Davranış TEK YERDE: `src/lib/hooks/useColumnSort.ts`. Başlık bileşenleri
+`ColTh` / `SortButton` (`src/components/ui/BoardBits.tsx`); eski tek yönlü
+`SortTh` kaldırıldı, onunla gelen `onSort` bağlantıları da.
+
+- Döngü: 1. tık sıralar (sayısal sütunlarda büyükten küçüğe, metin sütunlarında
+  A→Z), 2. tık yönü çevirir, 3. tık varsayılan sıraya döner.
+- Değeri olmayan satır (`null`/`''` → "—") YÖNDEN BAĞIMSIZ sona iner; 0 gibi
+  sıralanıp listeye karışmaz. Metin `Intl.Collator('tr-TR')` ile. Eşitlikte
+  `tiebreak` sırayı sabitler.
+- Kabuktaki "Sırala:" seçicisi artık tablonun VARSAYILAN sırası (`fallback`).
+  Kolon seçilince o geçerli olur; seçiciden sıralama değişince kolon seçimi
+  düşer. Bu, effect ile DEĞİL türeterek yapılır (seçim, yapıldığı andaki
+  kabuk sırasıyla `under` alanında saklanır) — `react-hooks/set-state-in-effect`
+  kuralı effect'li çözümü reddediyor.
+- Ağaç/gruplu tablolar `sorted` yerine `sort.compare`'i kullanır: ölçüt her
+  seviyede kardeşlere uygulanır, yapı bozulmaz (`buildTree`'ye üçüncü parametre
+  olarak geçer; Ödeme Takibi'nde her bölümün içinde).
+- Etkin sütunda yön oku ve `aria-sort`. Ok karakteri 12 px alt sınırının
+  izinli istisnası.
+
+Uygulananlar: Yatırımlar (Klasik · Konsol · Sınıf · Dağılım portföy tabloları —
+ortak başlık `AssetTableHead` + `ASSET_COLUMNS` (`board/bits.tsx`) —, Getiri
+paneli, Kapanan Pozisyonlar, İşlem Geçmişi), Kişiler (Net/Ortalama/Pay da
+sıralanır oldu), Kategoriler, Ödeme Takibi listesi, içe aktarma önizlemesi
+(seçim kutuları özgün satır indeksine bağlı kaldığı için satırlar
+`{t, i}` çifti olarak taşınır).
+
+BİLEREK sıralanmayanlar — yeni tablo eklerken aynı ölçüt: yürüyen bakiyeli
+defterler (Tahmin `LedgerView`, `TransactionList` — bakiye yalnız tarih
+sırasında doğru, liste ayrıca güne göre gruplu ve başlıkları sürüklenebilir),
+ödeme matrisi (eksenleri ay/hesap), ekstre kolon eşleştirme (başlıkları açılır
+menü), Konsol'daki "30 Gün" eğrisi (sayı değil şekil), serbest metin "Not",
+Kategoriler'deki "Pay" (üstüne göre hesaplanır, seviyeler arası kıyaslanamaz)
+ve satır aksiyonları.
+
+Testler: `src/lib/hooks/useColumnSort.test.ts` (9) — saf çekirdek
+(`columnComparator`, `nextPick`). Doğrulama: dört yatırım görünümü, Getiri,
+İşlem Geçmişi, Kişiler (iki sekme) ve Kategoriler gerçek uygulamada tek tek
+tıklanarak denendi; 390 px'te de. Ödeme Takibi yerel AUTH_BYPASS ortamında
+`paymentsReady` false kaldığı için açılamıyor (master'da da öyle — bu işle
+ilgisi yok), CI e2e kapsıyor.
+
 **Yüklenme iskeleti telefonu yatay kaydırmıyor (12 Ara 2026)** — Hesap detay
 sayfası (`/accounts/<id>`) 390 px'te yüklenirken sayfa 1 px sağa sola
 kayıyordu. Sebep: iskeletin kenar ışığı (`.skel-beam`) `inset: -1px` ile
@@ -142,6 +187,41 @@ tasarım alternatifi sunuldu (`tasarim/yuklenen-ekstreler.html`), **E seçildi**
 - `StatementCardHeader.tsx`'e `statementKindLabel` ve `statementAmount`
   yardımcıları eklendi. Testler: `e2e/statement-history-groups.spec.ts` (yeni),
   `statement-history*.spec.ts` ⋯ menüsüne göre güncellendi.
+
+**Çalışma alanları arası transfer "Transfer" filtresinde (13 Ara 2026)** —
+Başka alana aktarım defterde gider/gelir tipli iki bacaktır; tür filtresi
+`t.type`'a baktığı için "Transfer"de görünmüyor, "Gider"/"Gelir"de
+görünüyordu. `listTypeOf` (calculations.ts) bacağı transfer sayar; İşlemler
+(`getFiltered` + planlananlar), hesap, kişi ve kategori detaylarındaki tür
+filtreleri bunu kullanır. İşlemler özetindeki transfer toplamına da eklenir
+(akış toplamlarına girmez). Test: `transactions.store.test.ts`,
+`e2e/tx-ws-transfer-filter.spec.ts`.
+
+**İşlemlerde arama sonucunun toplam satırı (13 Ara 2026)** — Kullanıcı
+talebi: arama yapınca sonucun gelir/gider/net toplamı Excel'deki gibi
+tablonun en altında bir satır olarak görünür. İşlemler sayfası yalnız arama
+varken gösterir, üstteki özetle aynı kural (`isFlowTx`). İlk sürüm tablo
+çerçevesinin dibindeydi; kullanıcı "çıkmıyor" dedi (720 px ekranda ekran
+dışında, telefonda uzun listenin sonunda). Şimdi sayfa düzeyinde `sticky`:
+bilgisayarda ekranın altında, telefonda alt menünün üstünde hep görünür. Bunun
+için liste kutusunun `overflow-auto`'su `overflow-x-clip` oldu (kaydırmayan
+`overflow-auto` sticky'yi bozuyordu). Test: `e2e/tx-search-footer.spec.ts` ve
+`e2e/tx-search-footer-sticky.spec.ts` (40 satır, 1280×720 + 390 px).
+
+**Yapı Kredi: fazla ödenmiş kartın ekstresi (13 Ara 2026)** — Kart fazla
+ödenince "Dönem Borcu" alacak bakiyedir ama ekstrede işaretsiz basılıyor;
+satırlar −1.386,25 tutarken kontrol +1.386,25 bekleyip kaydı engelliyordu.
+Özet (önceki − ödemeler + harcamalar) alacağı gösteriyorsa borç eksiye
+çevrilir (`yapikredi-card.ts`).
+Burgan (`burgan-card.ts`) üç düzeltme: (1) Taksitli satırlar taksit olarak
+okunur ("1,133.34 (1/3)" → toplam = kalan + ödenen); eskiden açıklamaya
+"(1/3)" eklenip tek çekim sayılıyordu, sonraki taksitler takip edilmiyordu.
+(2) Kart toplamı devri içerse de (Kasım) içermese de (Aralık) kabul edilir.
+(3) Aralık ekstresi ZARA HOME 2/3 taksidini (566,67) borca katıp satır
+basmadı: kart toplamları ve "Toplam Tutar" tutuyorsa fark tarihsiz "Ekstrede
+satırı olmayan tutar (taksit ya da faiz)" satırı olur; `classify.ts` bunu
+dönem içindeki aynı tutarlı sistem taksidiyle eşler, yoksa ücret olarak girer.
+Kullanıcının Kasım ve Aralık PDF'leriyle uygulamada denendi.
 
 **Son fon fiyatı bulutta + son işlem fiyatı yedeği (12 Ara 2026)** — TEFAS
 bakımdayken kullanıcının ekranında fonlar 0 / "fiyat bekleniyor" görünüyordu:

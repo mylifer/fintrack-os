@@ -524,6 +524,13 @@ export function isWorkspaceTransferTx(t: Partial<Pick<Transaction, 'workspaceTra
   return !!t.workspaceTransferId
 }
 
+/** Listedeki tür filtresi için tür: çalışma alanları arası transferin bacağı
+ *  defterde gelir/gider tiplidir ama kullanıcı için transferdir — "Transfer"
+ *  filtresinde görünür, "Gelir"/"Gider"de görünmez (13 Ara 2026). */
+export function listTypeOf(t: Pick<Transaction, 'type'> & Partial<Pick<Transaction, 'workspaceTransferId'>>): Transaction['type'] {
+  return isWorkspaceTransferTx(t) ? 'transfer' : t.type
+}
+
 // Alacak TAHSİLATI — verdiğim bir borcun geri ödemesi (gelir tipli, debtId'li
 // satır; borç yönü 'owed'). Para hesaba gerçekten girer ama gelir DEĞİLDİR:
 // alacak nakde döner, yani yalnızca varlığın biçimi değişir. Verilen borç gider

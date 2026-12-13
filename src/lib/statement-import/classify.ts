@@ -477,6 +477,11 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       }
       if (l.kind === 'fee') {
         if (t.type === 'expense' && minor(t.amount) === amt && dayDiff(t.date, d) <= (imported.has(t.id) && l.date ? 0 : l.date ? 4 : 10)) cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) })
+        // Bankanın satırını basmadığı tutar (tarihsiz) dönemdeki bir taksit olabilir:
+        // Burgan Aralık 2026 ekstresi ZARA HOME 2/3 taksidini (566,67) borca katıp
+        // satır basmadı. Aynı tutarlı, dönem içine düşen sistem taksidi o satırdır.
+        else if (!l.date && t.type === 'expense' && t.isInstallment && minor(t.amount) === amt &&
+          t.date > addMonthsIso(st.statementDate, -1) && t.date <= st.statementDate) cands.push({ idx: l.index, txId: t.id, score: 20 + dayDiff(t.date, d) })
         continue
       }
       if (l.kind === 'refund') {

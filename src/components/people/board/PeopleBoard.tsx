@@ -204,7 +204,6 @@ export function PeopleBoard({ variant }: { variant: BoardVariant }) {
               config={config}
               query={query}
               sort={sort}
-              onSort={setSort}
               onEdit={setEditing}
               onArchive={setArchiving}
             />
