@@ -10,7 +10,9 @@ import { ListStyleToggle, TableView } from '@/components/transactions/views/Tabl
 import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
 import { useTransactionStore, useUIStore, usePeopleStore, useCategoryStore, useRecurringStore, useAccountStore, useSettingsStore } from '@/store'
 import { getPeriodRangeAt, formatPeriodLabel, today } from '@/lib/utils/date'
-import { sumByType, isFlowTx, txTouchesAccount } from '@/lib/utils/calculations'
+import { sumByType, isFlowTx, txTouchesAccount, listTypeOf, isWorkspaceTransferTx, isPosted } from '@/lib/utils/calculations'
+import { isReconciliation } from '@/lib/utils/reconciliation'
+import { baseAmount } from '@/lib/utils/fx'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { expandByCategory } from '@/lib/utils/categorySplits'
 import { projectPlannedTransactions } from '@/lib/utils/planned'
@@ -18,7 +20,7 @@ import { isFutureDate } from '@/components/transactions/views/shared'
 import { formatCurrency }  from '@/lib/utils/currency'
 import { transactionsToCsvString, downloadCsv } from '@/lib/utils/csv'
 import { makeTxSearchMatcher } from '@/lib/utils/txSearch'
-import { toMajor, toMinor } from '@/lib/utils/money'
+import { toMajor, toMinor, sumBy } from '@/lib/utils/money'
 import { compareCategoriesByName } from '@/lib/utils/categories'
 import type { TransactionFilters, PersonRole, Transaction, PeriodType } from '@/types'
 
@@ -138,7 +140,7 @@ export default function TransactionsPage() {
     }).filter(t => {
       if (from && t.date < from) return false
       if (to   && t.date > to)   return false
-      if (typeFilter && t.type !== typeFilter) return false
+      if (typeFilter && listTypeOf(t) !== typeFilter) return false
       if (categoryFilter && t.categoryId !== categoryFilter) return false
       // getFiltered ile aynı kural: transferin hedef bacağı da sayılır
       if (accountFilter  && !txTouchesAccount(t, accountFilter))  return false
@@ -181,7 +183,10 @@ export default function TransactionsPage() {
     const scoped = categoryFilter
       ? expandByCategory(reportFiltered).filter(t => t.categoryId === categoryFilter)
       : reportFiltered
-    return sumByType(scoped.filter(t => isFlowTx(t)))
+    const flow = sumByType(scoped.filter(t => isFlowTx(t)))
+    // Çalışma alanları arası transfer akışa girmez ama transfer toplamında görünür
+    const wsMoves = scoped.filter(t => isWorkspaceTransferTx(t) && isPosted(t) && !isReconciliation(t))
+    return { ...flow, transfer: toMajor(toMinor(flow.transfer) + toMinor(sumBy(wsMoves, baseAmount))) }
   }, [reportFiltered, categoryFilter])
   // Özet çubuğundaki oran çubuğu yalnızca akışı (gelir vs gider) resmeder;
   // transfer akış değil (hesaplar arası taşıma) → çubuğa girmez, sadece sayıda durur.
@@ -394,7 +399,7 @@ export default function TransactionsPage() {
       {/* Transaction list */}
       {/* Hesap detayındakiyle AYNI tablo (TableView): çerçeve, stil ve sütunlar
           ortak; burada hesap verilmediği için Hesap sütunu görünür. */}
-      <div className="flex-1 overflow-auto px-4 pt-4 pb-28 lg:px-6 lg:pb-6">
+      <div className="flex-1 overflow-x-clip px-4 pt-4 pb-28 lg:px-6 lg:pb-6">
         <TableView
           heightClass="h-[calc(100vh-220px)]"
           transactions={displayTxs}
@@ -437,30 +442,38 @@ export default function TransactionsPage() {
               </div>
             </div>
           ) : undefined}
-          footer={search && filtered.length > 0 ? (
-            // Arama sonucunun toplam satırı (kullanıcı talebi, 13 Ara 2026):
-            // Excel'deki gibi tablonun en altında. Üstteki özetle aynı kural
-            // (isFlowTx): onay bekleyen, gelecek ve yatırım anaparası girmez.
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 lg:px-5 py-2.5 text-sm">
-              <span className="font-semibold">Toplam</span>
-              <span className="text-xs text-muted-foreground tabular-nums">“{search}” · {filtered.length} işlem</span>
-              <span className="ml-auto inline-flex items-baseline gap-2">
-                <span className="text-xs text-muted-foreground">Gelir</span>
-                <span className="font-semibold tabular-nums text-green-600">+{formatCurrency(totalIncome)}</span>
-              </span>
-              <span className="inline-flex items-baseline gap-2">
-                <span className="text-xs text-muted-foreground">Gider</span>
-                <span className="font-semibold tabular-nums text-destructive">−{formatCurrency(totalExpense)}</span>
-              </span>
-              <span className="inline-flex items-baseline gap-2">
-                <span className="text-xs text-muted-foreground">Net</span>
-                <span className={`font-semibold tabular-nums ${totalIncome - totalExpense >= 0 ? 'text-green-600' : 'text-destructive'}`}>
-                  {totalIncome - totalExpense >= 0 ? '+' : '−'}{formatCurrency(Math.abs(toMajor(toMinor(totalIncome) - toMinor(totalExpense))))}
-                </span>
-              </span>
-            </div>
-          ) : undefined}
         />
+        {search && filtered.length > 0 && (
+          // Arama sonucunun toplam satırı (kullanıcı talebi, 13 Ara 2026):
+          // Excel'deki gibi listenin altında; ekrana yapışık durur ki uzun
+          // sonuçta ya da kısa ekranda kaydırmadan görünsün (ilk sürümde tablo
+          // çerçevesinin dibindeydi, 720 px dizüstünde ve telefonda görünmüyordu).
+          // Telefonda alt menünün (h-14 + güvenli alan) hemen üstünde.
+          <div
+            data-testid="tx-footer"
+            className="sticky z-20 bottom-[calc(3.5rem+var(--safe-bottom)+0.5rem)] lg:bottom-0 mt-2 rounded-xl border border-border bg-card/95 backdrop-blur shadow-sm"
+          >
+              {/* Üstteki özetle aynı kural (isFlowTx): onay bekleyen, gelecek ve yatırım anaparası girmez */}
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 lg:px-5 py-2.5 text-sm">
+                <span className="font-semibold">Toplam</span>
+                <span className="text-xs text-muted-foreground tabular-nums">“{search}” · {filtered.length} işlem</span>
+                <span className="ml-auto inline-flex items-baseline gap-2">
+                  <span className="text-xs text-muted-foreground">Gelir</span>
+                  <span className="font-semibold tabular-nums text-green-600">+{formatCurrency(totalIncome)}</span>
+                </span>
+                <span className="inline-flex items-baseline gap-2">
+                  <span className="text-xs text-muted-foreground">Gider</span>
+                  <span className="font-semibold tabular-nums text-destructive">−{formatCurrency(totalExpense)}</span>
+                </span>
+                <span className="inline-flex items-baseline gap-2">
+                  <span className="text-xs text-muted-foreground">Net</span>
+                  <span className={`font-semibold tabular-nums ${totalIncome - totalExpense >= 0 ? 'text-green-600' : 'text-destructive'}`}>
+                    {totalIncome - totalExpense >= 0 ? '+' : '−'}{formatCurrency(Math.abs(toMajor(toMinor(totalIncome) - toMinor(totalExpense))))}
+                  </span>
+                </span>
+              </div>
+          </div>
+        )}
       </div>
 
       {/* Toplu düzenleme paneli (Model B — yan panel); satır seçilince açılır */}

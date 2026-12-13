@@ -15,7 +15,7 @@ import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
 import { useTxSelection } from '@/lib/hooks/useTxSelection'
 import { useWorkspaceSwitchFallback } from '@/lib/hooks/useWorkspaceSwitchFallback'
 import { SelectField } from '@/components/ui/Select'
-import { isFlowTx } from '@/lib/utils/calculations'
+import { isFlowTx, listTypeOf } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
 import type { PersonRole } from '@/types'
 
@@ -54,7 +54,7 @@ export default function PersonDetailClient({ id, role, backHref, backLabel }: Pr
 
   const filteredTxs = useMemo(
     () => allTxs.filter(t => {
-      if (typeFilter && t.type !== typeFilter) return false
+      if (typeFilter && listTypeOf(t) !== typeFilter) return false
       if (search && !t.description.toLowerCase().includes(search.toLowerCase())) return false
       return true
     }),
@@ -73,7 +73,7 @@ export default function PersonDetailClient({ id, role, backHref, backLabel }: Pr
       existingIds: new Set(transactions.map(t => t.id)),
     }).filter(t => {
       if ((role === 'family_member' ? t.familyMemberId : t.recipientId) !== id) return false
-      if (typeFilter && t.type !== typeFilter) return false
+      if (typeFilter && listTypeOf(t) !== typeFilter) return false
       if (search && !t.description.toLowerCase().includes(search.toLowerCase())) return false
       return true
     })
