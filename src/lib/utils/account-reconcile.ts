@@ -1,5 +1,7 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { computeTransactionEffect, excludeFuture, txTouchesAccount } from './calculations'
 import { today } from './date'
+import { toMinor, toMajor } from './money'
 import { isReconciliation } from './reconciliation'
 import type { Account, ReconcileStamp, Transaction } from '@/types'
 
@@ -194,4 +196,76 @@ export function reconcileState(
  *  Mükerrer yüklemeyi yüklemeden ÖNCE söylemek için kullanılır. */
 export function alreadyCovered(coverage: Coverage | null, statementDate: string): boolean {
   return !!coverage && day(statementDate) <= coverage.through
+}
+
+/* ── "Mutabakattan bu yana" ──────────────────────────────────────────────────
+
+   Mutabakat damgası bir ÇAPADIR: o gün bakiyenin şu olduğu bankayla teyit
+   edildi. O günden bugüne giren işlemlerin net etkisi çapaya eklenince
+   bugünkü bakiye ÇIKMALIDIR. Çıkmıyorsa fark, mutabakat gününden ÖNCEKİ
+   kayıtlarda sonradan yapılan bir değişiklikten gelir (silinen, tutarı
+   düzeltilen ya da geriye dönük eklenen bir satır). Aranacak yer orasıdır.
+
+   Çapası olmayan hesapta (yalnız ekstre kapsaması var, elle mutabakat yok)
+   beklenen bakiye hesaplanamaz; yalnız o tarihten sonraki hareket listelenir.
+──────────────────────────────────────────────────────────────────────────── */
+
+export interface SinceReview {
+  /** Hangi tarihten sonrasına bakılıyor (verifiedThrough) */
+  from: string | null
+  /** Çapa var mı: elle atılmış mutabakat damgası */
+  anchored: boolean
+  /** O gün teyit edilen bakiye */
+  anchorBalance: number | null
+  /** O tarihten bugüne işlemlerin hesaba net etkisi */
+  movement: number
+  /** Çapa + hareket = bugün olması gereken bakiye */
+  expected: number | null
+  /** Hesabın bugünkü bakiyesi */
+  actual: number
+  /** Gerçek − beklenen. 0 değilse mutabakat gününden ÖNCESİ değişmiş. */
+  drift: number | null
+  /** Listedeki işlemler, yeniden eskiye */
+  transactions: Transaction[]
+  /** Listedeki para girişleri ve çıkışları (hesap para biriminde) */
+  inflow: number
+  outflow: number
+}
+
+export function sinceReview(
+  account: Pick<Account, 'id' | 'currency' | 'balance' | 'reconciliations'>,
+  transactions: readonly Transaction[],
+  sources: readonly CoverageSource[],
+  asOf: string = today(),
+): SinceReview {
+  const state = reconcileState(account, transactions, sources, asOf)
+  const from = state.verifiedThrough
+
+  // Bakiyeyle aynı kümeye bakılır: gelecek tarihli ve onay bekleyen kayıtlar
+  // bakiyeye girmediği için beklenen bakiyeye de girmemeli.
+  const posted = excludeFuture([...transactions], asOf)
+  const since = from === null
+    ? []
+    : posted.filter(t => txTouchesAccount(t, account.id) && day(t.date) > from)
+  since.sort((a, b) => (a.date === b.date ? b.createdAt.localeCompare(a.createdAt) : b.date.localeCompare(a.date)))
+
+  const movement = computeTransactionEffect(account, since)
+
+  let inMinor = 0, outMinor = 0
+  for (const t of since) {
+    const effect = computeTransactionEffect(account, [t])
+    if (effect >= 0) inMinor += toMinor(effect)
+    else outMinor -= toMinor(effect)
+  }
+
+  const anchored = state.stamp !== null && state.stamp.through === from
+  const anchorBalance = anchored ? state.stamp!.balance : null
+  const expected = anchorBalance === null ? null : toMajor(toMinor(anchorBalance) + toMinor(movement))
+  const actual = account.balance
+  const drift = expected === null ? null : toMajor(toMinor(actual) - toMinor(expected))
+
+  return {
+    from, anchored, anchorBalance, movement, expected, actual, drift,
+    transactions: since, inflow: toMajor(inMinor), outflow: toMajor(outMinor),
+  }
 }

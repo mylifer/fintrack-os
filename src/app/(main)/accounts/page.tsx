@@ -16,6 +16,7 @@ import { Button }        from '@/components/ui/button'
 import { useCountUp }    from '@/lib/hooks/useCountUp'
 import { enrichAccounts } from '@/components/accounts/views/shared'
 import { useAccountOrder, applyOrder } from '@/components/layout/sidebar/useSidebarPrefs'
+import { ReconcileOverview } from '@/components/accounts/ReconcileOverview'
 import { GridView }     from '@/components/accounts/views/GridView'
 import { OverviewView } from '@/components/accounts/views/OverviewView'
 import type { Account, PeriodType }  from '@/types'
@@ -116,6 +117,9 @@ export default function AccountsPage() {
           />
         ) : (
           <>
+            {/* Mutabakat durumu — hangi hesap doğrulanmayı bekliyor */}
+            <ReconcileOverview accounts={accounts} />
+
             {/* Görünüm seçici (segmented control) */}
             <div className="flex items-center gap-1 mb-5 p-1 rounded-xl bg-secondary/60 w-fit">
               {VIEWS.map(v => (

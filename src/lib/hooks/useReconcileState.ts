@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAccountStore, useTransactionStore } from '@/store'
 import { useStatementDraftsStore } from '@/store/statement-drafts.store'
-import { reconcileState, type ReconcileState } from '@/lib/utils/account-reconcile'
+import { reconcileState, sinceReview, type ReconcileState, type SinceReview } from '@/lib/utils/account-reconcile'
 import { today } from '@/lib/utils/date'
 
 /* Mutabakat durumunun TEK kaynağı: hesap listesi, hesap detayı, telefon
@@ -31,4 +31,19 @@ export function useReconcileStates(asOf: string = today()): Map<string, Reconcil
 export function useReconcileState(accountId: string | undefined, asOf: string = today()): ReconcileState | null {
   const states = useReconcileStates(asOf)
   return accountId ? states.get(accountId) ?? null : null
+}
+
+/** "Mutabakattan bu yana": çapa, hareket, beklenen bakiye ve açıklanamayan
+ *  fark. Hesap yoksa null. */
+export function useSinceReview(accountId: string | undefined, asOf: string = today()): SinceReview | null {
+  const accounts     = useAccountStore(useShallow(s => s.accounts))
+  const transactions = useTransactionStore(useShallow(s => s.transactions))
+  const drafts       = useStatementDraftsStore(useShallow(s => s.drafts))
+
+  useEffect(() => { useStatementDraftsStore.getState().load() }, [])
+
+  return useMemo(() => {
+    const account = accounts.find(a => a.id === accountId)
+    return account ? sinceReview(account, transactions, drafts, asOf) : null
+  }, [accounts, accountId, transactions, drafts, asOf])
 }

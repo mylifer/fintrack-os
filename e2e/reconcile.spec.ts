@@ -218,3 +218,85 @@ test('kredi kartında mutabakat kalan limit sorar', async ({ page }) => {
   await dialog.getByPlaceholder('0,00').fill('47.500,00')
   await expect(page.getByTestId('reconcile-no-diff')).toBeVisible()
 })
+
+/* "Mutabakattan bu yana" raporu ve hesaplar sayfasındaki genel görünüm
+   (kullanıcı talebi, 13 Ara 2026). Rapor bir uyarı değil, istenince açılan bir
+   ekran: damga bir çapadır, çapa + sonraki hareket bugünkü bakiyeyi vermiyorsa
+   mutabakat gününden ÖNCEKİ kayıtlar değişmiş demektir. */
+test('mutabakattan bu yana raporu: tutarsa temiz, geçmiş değişirse fark gösterir', async ({ page }) => {
+  await openApp(page)
+  const { id } = await seed(page)
+
+  await page.goto(`/accounts/${id}`)
+  const panel = page.getByTestId('reconcile-panel')
+  await expect(panel).toBeVisible()
+  // Doğrulanmış tarih yokken rapor düğmesi çıkmaz
+  await expect(page.getByTestId('reconcile-review-open')).toBeHidden()
+
+  // Mutabakat yap (fark yok) → çapa oluşur
+  await panel.getByRole('button', { name: 'Mutabakat Yap' }).click()
+  let dialog = page.getByRole('dialog')
+  await dialog.getByPlaceholder('0,00').fill('40.000,00')
+  await dialog.getByRole('button', { name: 'Mutabakatı Kaydet' }).click()
+  await expect(dialog).toBeHidden()
+
+  // Rapor: hiçbir şey değişmedi → tutuyor
+  await page.getByTestId('reconcile-review-open').click()
+  dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Mutabakattan bu yana' })).toBeVisible()
+  await expect(page.getByTestId('review-clean')).toBeVisible()
+  await expect(page.getByTestId('review-drift')).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  // Mutabakattan ÖNCEKİ tarihe geriye dönük bir gider ekle → çapa bozulur
+  await page.evaluate(async (accountId: string) => {
+    const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+    const accounts = await new Promise<{ id: string; workspaceId?: string }[]>(r => {
+      const q = db.transaction('accounts').objectStore('accounts').getAll(); q.onsuccess = () => r(q.result)
+    })
+    const ws = accounts.find(a => a.id === accountId)?.workspaceId
+    const ts = new Date().toISOString()
+    const old = new Date(); old.setDate(old.getDate() - 90)
+    await new Promise((res, rej) => {
+      const t = db.transaction(['transactions'], 'readwrite')
+      t.objectStore('transactions').put({
+        id: crypto.randomUUID(), type: 'expense', amount: 250, amountTry: 250, currency: 'TRY',
+        accountId, description: 'Geriye dönük gider', date: old.toISOString().slice(0, 10),
+        tags: [], createdAt: ts, updatedAt: ts, workspaceId: ws, isInstallment: false,
+      })
+      t.oncomplete = res; t.onerror = rej
+    })
+  }, id)
+  await page.reload()
+
+  await page.getByTestId('reconcile-review-open').click()
+  await expect(page.getByTestId('review-drift')).toBeVisible()
+  await expect(page.getByTestId('review-drift')).toContainText('Açıklanamayan fark')
+  await expect(page.getByTestId('review-clean')).toBeHidden()
+})
+
+test('hesaplar sayfasındaki mutabakat genel görünümü', async ({ page }) => {
+  await openApp(page)
+  const { id } = await seed(page)
+
+  await page.goto('/accounts')
+  const box = page.getByTestId('reconcile-overview')
+  await expect(box).toBeVisible()
+  // Hiç mutabakatı olmayan hesap bekleyenler arasında
+  await expect(box).toContainText('mutabakat bekliyor')
+  await expect(box.getByText('E2E Mutabakat')).toBeVisible()
+  await expect(box.getByText('Mutabakat yok').first()).toBeVisible()
+
+  // "Mutabakat" düğmesi pencereyi açar
+  await box.getByRole('button', { name: 'Mutabakat', exact: true }).first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  // "tümü" tüm hesapları gösterir
+  await box.getByTestId('reconcile-overview-toggle').click()
+  await expect(box).toContainText('yalnız bekleyenler')
+  void id
+})

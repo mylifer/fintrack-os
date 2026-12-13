@@ -285,6 +285,7 @@ export type ModalType =
   | 'edit-recurring'
   | 'refund-transaction'
   | 'reconcile-balance'
+  | 'reconcile-review'
   | 'add-account'
   | 'edit-account'
   | 'add-budget'
