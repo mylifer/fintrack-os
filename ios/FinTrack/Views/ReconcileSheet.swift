@@ -279,7 +279,7 @@ struct ReconcilePanel: View {
         }
     }
 
-    private func row(_ label: String, @ViewBuilder _ value: () -> some View) -> some View {
+    private func row<V: View>(_ label: String, @ViewBuilder _ value: () -> V) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(label).font(.caption).foregroundStyle(.secondary)
             Spacer()

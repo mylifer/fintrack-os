@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 12 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 13 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -18,6 +18,31 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 ## 2. Nerede kaldık
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
+
+**iOS: hesap mutabakatı, transfer süzgeci, fiyat serisi önbelleği (13 Ara 2026)**
+— Kullanıcı "webde yaptığım değişikliklerden hangileri iOS'a gelmeli" diye
+sordu; gerekli görülen üçü iOS'a taşındı (`ios/`, ayrı uygulama).
+1. **Mutabakat (web #248/#251/#256).** Web her onayda hesabın
+   `reconciliations` sütununa damga yazıyor (migration 0041); iOS bu sütunu
+   bilmiyordu, iki uygulama aynı defteri görmüyordu. Yeni
+   `FinTrackCore/AccountReconcile.swift`: `ReconcileStamp`, defter işlemleri
+   (`pushStamp`/`removeStamp`/`lastStamp`), tazelik (eşik 45 gün), son işlem
+   tarihi, damganın yazdığı düzeltme satırının geri bulunması. Damga fark sıfır
+   olsa bile yazılır; düzeltme satırının tarihi artık bugün değil **mutabakat
+   günü**; limiti girilmiş kartta soru **kalan limit** üzerinden sorulur.
+   Hesap detayına `ReconcilePanel` kondu (son mutabakat, son işlem, tazelik
+   uyarısı, silinebilir geçmiş). iOS'ta ekstre içe aktarma olmadığı için
+   webdeki "ekstre kapsaması" ve mükerrer ekstre uyarısı **taşınmadı**.
+2. **Çalışma alanı transferleri Transfer süzgecinde (web #255).** `Calc.listType`
+   eklendi (web `listTypeOf`), `TxFilter` onu kullanıyor.
+3. **Geçmiş fiyat serileri diskte (web #243).** Döviz/altın zaten saklanıyordu;
+   TEFAS fonu ve BIST/kripto serileri `PriceSeriesCache` ile saklanıyor, kaynak
+   kapalıyken grafikler boşalmıyor.
+iOS'a **gelmeyenler** ve nedenleri: ekstre ayrıştırıcı düzeltmeleri (#254),
+çoklu belge sırası (#242), Yüklenen Ekstreler tasarımı (#244) — iOS'ta ekstre
+yükleme yok; tablo başlığından sıralama (#249/#252) — iOS listelerinde kendi
+sıralama seçicisi var; iskelet kenar ışığı (#250) — saf CSS. Ana sayfa "Durum"
+kartı (#247) **isteğe bağlı bırakıldı**, henüz taşınmadı.
 
 **Tüm kolonlu tablolarda başlıktan sıralama (13 Ara 2026, #249 + #252)** —
 Kullanıcı önce Yatırımlar'daki Portföy tablosunun başlıklarını sıralanabilir

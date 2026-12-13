@@ -90,10 +90,12 @@ public enum AccountReconcile {
     /// En son (en yeni) mutabakat damgası. Liste sırasına güvenilmez: `through`
     /// en ileri olan seçilir, eşitlikte daha sonra atılan damga kazanır.
     public static func lastStamp(_ list: [ReconcileStamp]) -> ReconcileStamp? {
-        list.reduce(nil) { best, s in
-            guard let b = best else { return s }
-            return s.through > b.through || (s.through == b.through && s.at > b.at) ? s : b
+        var best: ReconcileStamp?
+        for s in list {
+            guard let b = best else { best = s; continue }
+            if s.through > b.through || (s.through == b.through && s.at > b.at) { best = s }
         }
+        return best
     }
 
     /// Yeni damgayı listeye ekler: en yenisi başta, sınır aşılırsa en eskisi
@@ -101,10 +103,9 @@ public enum AccountReconcile {
     /// iki kez mutabakat yapınca defter aynı tarihten iki satırla şişmesin.
     public static func pushStamp(_ list: [ReconcileStamp], _ stamp: ReconcileStamp) -> [ReconcileStamp] {
         let rest = list.filter { $0.through != stamp.through }
-        return ([stamp] + rest)
+        let sorted = ([stamp] + rest)
             .sorted { a, b in a.through == b.through ? a.at > b.at : a.through > b.through }
-            .prefix(stampLimit)
-            .map { $0 }
+        return Array(sorted.prefix(stampLimit))
     }
 
     /// Bir damgayı defterden çıkarır. Kimlik `at` + `through` ikilisidir.
