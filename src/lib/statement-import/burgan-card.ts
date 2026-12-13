@@ -17,7 +17,12 @@ import type { LineKind, ParsedStatement, StatementLine } from './statement'
 
 const DATE_RE = /^(\d{2})\/(\d{2})\/(\d{4})$/
 const AMOUNT_RE = /^\+?-?[\d,]*\d\.\d{2}$/
-const INST_RE = /(\d+)\s*\/\s*(\d+)/
+/** Banka dönem borcuna katıp satırını basmadığı tutar: faiz de olabilir,
+ *  satırı basılmamış bir taksit de (eşleştirme sistemdeki taksitle bağlar). */
+export const BURGAN_UNLISTED_LABEL = 'Ekstrede satırı olmayan tutar (taksit ya da faiz)'
+
+/** "Kalan Tutar/Taksit" sütunu: "1,133.34 (1/3)" → bu taksitten sonra kalan tutar ve k/n */
+const INST_RE = /(?:([\d,]*\d\.\d{2})\s*)?\(?\s*(\d+)\s*\/\s*(\d+)\s*\)?/
 const COL_TOLERANCE = 25
 
 const isoOf = (s: string) => { const m = s.trim().match(DATE_RE); return m ? `${m[3]}-${m[2]}-${m[1]}` : null }
@@ -55,6 +60,19 @@ function labelled(lines: PdfLine[], label: string): string | null {
   return null
 }
 
+const addMonths = (iso: string, n: number) => {
+  const y = +iso.slice(0, 4), m = +iso.slice(5, 7) - 1 + n, d = +iso.slice(8, 10)
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(y, m, Math.min(d, last))).toISOString().slice(0, 10)
+}
+
+/** Sonraki taksitler alım tarihiyle basılırsa (tarih dönemden önceyse) taksidin
+ *  ayına taşınır: eşleştirme taksit satırının tarihini "alım + (k−1) ay" sayar. */
+function instDate(date: string | null, index: number, statementDate: string): string | null {
+  if (!date || index <= 1) return date
+  return date <= addMonths(statementDate, -1) ? addMonths(date, index - 1) : date
+}
+
 interface Cols { descX: number; taksitX: number; puanX: number; puanRight: number; tutarRight: number }
 
 function headerCols(line: PdfLine): Cols | null {
@@ -78,7 +96,10 @@ export function parseBurganCard(pages: PdfPage[]): ParsedStatement | null {
   const debtText = labelled(all, 'Dönem Borcu (TL)')
   const debt = debtText ? amountOf(debtText) : null
 
-  interface Raw { date: string | null; desc: string; amount: number; bonus: number | null; card: string | null }
+  interface Raw {
+    date: string | null; desc: string; amount: number; bonus: number | null; card: string | null
+    inst: { index: number; count: number; total: number } | null
+  }
   const raw: Raw[] = []
   const cards: string[] = []
   const cardTotals = new Map<string, number>()
@@ -114,21 +135,58 @@ export function parseBurganCard(pages: PdfPage[]): ParsedStatement | null {
     // MaxiPuan sütunu da sağa yaslı: başlığın sağ kenarıyla hizalı tutar
     const puanItem = line.items.find(i => i !== amountItem && AMOUNT_RE.test(i.str.trim()) && Math.abs(i.right - c.puanRight) <= COL_TOLERANCE)
     if (!desc) continue
-    raw.push({ date, desc: desc + (inst ? ` (${inst[1]}/${inst[2]})` : ''), amount: amountOf(amountItem.str), bonus: puanItem ? bonusOf(puanItem.str) : null, card })
+    const amount = amountOf(amountItem.str)
+    const index = inst ? Number(inst[2]) : 0, count = inst ? Number(inst[3]) : 0
+    // Taksitli alım (13 Ara 2026, ZARA HOME "1,133.34 (1/3)" 566.66): toplam =
+    // kalan + bu taksit dahil ödenenler. Eskiden yalnız açıklamaya "(1/3)"
+    // ekleniyordu; satır tek çekim sayılıyor, sonraki taksitler takip edilmiyordu.
+    const instInfo = inst && count > 1 && index >= 1 && index <= count
+      ? { index, count, total: toMajor((inst[1] ? toMinor(amountOf(inst[1])) : 0) + toMinor(Math.abs(amount)) * index) }
+      : null
+    raw.push({ date, desc, amount, bonus: puanItem ? bonusOf(puanItem.str) : null, card, inst: instInfo })
   }
 
   // Dönemde hiç hareket yoksa banka işlem tablosunu (devir satırı dahil) hiç
   // basmıyor; yalnız "Toplam Tutar" = dönem borcu yazıyor. Borcun tamamı devirdir.
   const quiet = !sawTable && !raw.length && debt != null && total != null && toMinor(total) === toMinor(debt)
-  if (quiet) raw.push({ date: null, desc: 'Önceki Dönem Ekstre Borcu', amount: debt, bonus: null, card: null })
+  if (quiet) raw.push({ date: null, desc: 'Önceki Dönem Ekstre Borcu', amount: debt, bonus: null, card: null, inst: null })
 
   const lines: StatementLine[] = raw.map((r, index) => {
     const carry = !r.date && foldText(r.desc).includes('onceki donem')
     return {
-      index, date: r.date, description: carry ? 'Önceki dönem bakiyesi' : r.desc, amount: r.amount, bonus: r.bonus,
-      installment: null, foreign: null, kind: carry ? 'carry' : kindOf(r.desc, r.amount, r.date !== null),
+      index, date: instDate(r.date, r.inst?.index ?? 1, statementDate), description: carry ? 'Önceki dönem bakiyesi' : r.desc,
+      amount: r.amount, bonus: r.bonus,
+      installment: r.inst, foreign: null, kind: carry ? 'carry' : kindOf(r.desc, r.amount, r.date !== null),
     }
   })
+
+  // Kart toplamı ("BU KARTINIZLA YAPILAN İŞLEM TOPLAMI") bazen devri de içerir:
+  // Kasım 2026'da 18.557,44 (= devir 23.697,65 + satırlar), Aralık'ta −11.463,23
+  // (yalnız satırlar). İkisi de kabul edilir.
+  const cardTotalOk = (k: string) => {
+    const t = cardTotals.get(k)
+    if (t == null) return true
+    const dated = raw.filter(r => r.card === k && r.date).reduce((s, r) => s + toMinor(r.amount), 0)
+    const withCarry = dated + raw.filter(r => r.card === k && !r.date).reduce((s, r) => s + toMinor(r.amount), 0)
+    return dated === toMinor(t) || withCarry === toMinor(t)
+  }
+
+  // Banka bazı tutarları dönem borcuna katıp tabloya satır basmayabiliyor
+  // (13 Ara 2026: Aralık ekstresinde ZARA HOME 2/3 taksidi, 566,67 TL; faiz de
+  // olabilir).
+  // Her kartın satırları kart toplamını kuruşu kuruşuna tutuyor, "Toplam Tutar"
+  // dönem borcuna eşit ve borç satırlardan fazlaysa tablo eksiksiz okunmuştur:
+  // fark tarihsiz bir ücret satırı olarak tamamlanır.
+  const sumMinor = lines.reduce((s, l) => s + toMinor(l.amount ?? 0), 0)
+  const cardsRead = cards.length > 0 && cards.every(k => cardTotals.has(k) && cardTotalOk(k))
+  const unlisted = debt != null && total != null && toMinor(total) === toMinor(debt) && cardsRead
+    ? toMinor(debt) - sumMinor : 0
+  if (unlisted > 0) {
+    lines.push({
+      index: lines.length, date: null, description: BURGAN_UNLISTED_LABEL, amount: toMajor(unlisted),
+      bonus: null, installment: null, foreign: null, kind: 'fee',
+    })
+  }
 
   // ── Kontrol ──
   const issues: string[] = []
@@ -141,7 +199,7 @@ export function parseBurganCard(pages: PdfPage[]): ParsedStatement | null {
   if (total != null && debt != null && toMinor(total) !== toMinor(debt)) issues.push('Ekstrenin "Toplam Tutar"ı dönem borcuyla aynı değil.')
   for (const [k, t] of cardTotals) {
     const sum = raw.filter(r => r.card === k && r.date).reduce((s, r) => s + toMinor(r.amount), 0)
-    if (sum !== toMinor(t)) issues.push(`*${k} kartının satırları kart toplamını (${t.toFixed(2)}) tutmuyor: fark ${toMajor(sum - toMinor(t)).toFixed(2)}.`)
+    if (!cardTotalOk(k)) issues.push(`*${k} kartının satırları kart toplamını (${t.toFixed(2)}) tutmuyor: fark ${toMajor(sum - toMinor(t)).toFixed(2)}.`)
   }
   if (!quiet && !lines.some(l => l.kind !== 'carry')) issues.push('Ekstrede işlem satırı bulunamadı.')
 

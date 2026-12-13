@@ -32,6 +32,8 @@ export interface TxViewProps {
   onSelectMany?: (ids: string[], selected: boolean) => void
   /** Tablonun üstünde, çerçevenin içinde gösterilen özet şeridi. */
   summary?: ReactNode
+  /** Tablonun en altında sabit duran toplam satırı (Excel'deki gibi). */
+  footer?: ReactNode
 }
 
 /** Gün sınırı: legacy tam-ISO datetime tarihler (`2026-08-15T15:00`) de doğru

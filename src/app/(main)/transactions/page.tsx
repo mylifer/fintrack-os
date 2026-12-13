@@ -18,6 +18,7 @@ import { isFutureDate } from '@/components/transactions/views/shared'
 import { formatCurrency }  from '@/lib/utils/currency'
 import { transactionsToCsvString, downloadCsv } from '@/lib/utils/csv'
 import { makeTxSearchMatcher } from '@/lib/utils/txSearch'
+import { toMajor, toMinor } from '@/lib/utils/money'
 import { compareCategoriesByName } from '@/lib/utils/categories'
 import type { TransactionFilters, PersonRole, Transaction, PeriodType } from '@/types'
 
@@ -434,6 +435,29 @@ export default function TransactionsPage() {
                 <span className="block h-full bg-green-600" style={{ width: `${incomePct}%` }} />
                 <span className="block h-full bg-destructive" style={{ width: `${flowTotal > 0 ? 100 - incomePct : 0}%` }} />
               </div>
+            </div>
+          ) : undefined}
+          footer={search && filtered.length > 0 ? (
+            // Arama sonucunun toplam satırı (kullanıcı talebi, 13 Ara 2026):
+            // Excel'deki gibi tablonun en altında. Üstteki özetle aynı kural
+            // (isFlowTx): onay bekleyen, gelecek ve yatırım anaparası girmez.
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 lg:px-5 py-2.5 text-sm">
+              <span className="font-semibold">Toplam</span>
+              <span className="text-xs text-muted-foreground tabular-nums">“{search}” · {filtered.length} işlem</span>
+              <span className="ml-auto inline-flex items-baseline gap-2">
+                <span className="text-xs text-muted-foreground">Gelir</span>
+                <span className="font-semibold tabular-nums text-green-600">+{formatCurrency(totalIncome)}</span>
+              </span>
+              <span className="inline-flex items-baseline gap-2">
+                <span className="text-xs text-muted-foreground">Gider</span>
+                <span className="font-semibold tabular-nums text-destructive">−{formatCurrency(totalExpense)}</span>
+              </span>
+              <span className="inline-flex items-baseline gap-2">
+                <span className="text-xs text-muted-foreground">Net</span>
+                <span className={`font-semibold tabular-nums ${totalIncome - totalExpense >= 0 ? 'text-green-600' : 'text-destructive'}`}>
+                  {totalIncome - totalExpense >= 0 ? '+' : '−'}{formatCurrency(Math.abs(toMajor(toMinor(totalIncome) - toMinor(totalExpense))))}
+                </span>
+              </span>
             </div>
           ) : undefined}
         />

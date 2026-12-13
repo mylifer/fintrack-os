@@ -498,6 +498,21 @@ describe('iade, net sıfır, ters kontrol', () => {
   })
 })
 
+describe('bankanın satırını basmadığı tutar', () => {
+  it('dönemdeki aynı tutarlı sistem taksidiyle eşleşir (Burgan ZARA HOME 2/3)', () => {
+    // Dönem 30 Eyl–30 Eki; 3 taksitli alımın 2. taksidi 20 Eki'de sistemde
+    const inst = tx({ id: 'z2', amount: 566.67, date: '2026-10-20', description: 'Zara Home', isInstallment: true, installGroupId: 'g', installIndex: 2, installTotal: 3 })
+    const r = plan([line({ description: 'Ekstrede satırı olmayan tutar (taksit ya da faiz)', amount: 566.67, date: null, kind: 'fee' })], [inst]).rows[0]
+    expect(r.status).toBe('exists')
+  })
+
+  it('dönem dışındaki taksitle eşleşmez', () => {
+    const inst = tx({ id: 'z3', amount: 566.67, date: '2026-11-20', description: 'Zara Home', isInstallment: true, installGroupId: 'g', installIndex: 3, installTotal: 3 })
+    const r = plan([line({ description: 'Ekstrede satırı olmayan tutar (taksit ya da faiz)', amount: 566.67, date: null, kind: 'fee' })], [inst]).rows[0]
+    expect(r.status).not.toBe('exists')
+  })
+})
+
 describe('alacak satırı gelir olarak (cashback)', () => {
   it('karttaki "indirim" gelirinden öğrenir; yeni indirim satırı aynı gelir olarak girilir', () => {
     const cashback = tx({ id: 'cb', type: 'income', amount: 37.45, date: '2026-10-05', description: 'Yemek Cashback', recipientId: 'p-bank', categoryId: 'c-bank' })
