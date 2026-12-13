@@ -19,6 +19,51 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Tüm kolonlu tablolarda başlıktan sıralama (13 Ara 2026, #249 + #252)** —
+Kullanıcı önce Yatırımlar'daki Portföy tablosunun başlıklarını sıralanabilir
+istedi (#249), ardından "mantıklı olan her sütun" için aynısını (#252).
+Davranış TEK YERDE: `src/lib/hooks/useColumnSort.ts`. Başlık bileşenleri
+`ColTh` / `SortButton` (`src/components/ui/BoardBits.tsx`); eski tek yönlü
+`SortTh` kaldırıldı, onunla gelen `onSort` bağlantıları da.
+
+- Döngü: 1. tık sıralar (sayısal sütunlarda büyükten küçüğe, metin sütunlarında
+  A→Z), 2. tık yönü çevirir, 3. tık varsayılan sıraya döner.
+- Değeri olmayan satır (`null`/`''` → "—") YÖNDEN BAĞIMSIZ sona iner; 0 gibi
+  sıralanıp listeye karışmaz. Metin `Intl.Collator('tr-TR')` ile. Eşitlikte
+  `tiebreak` sırayı sabitler.
+- Kabuktaki "Sırala:" seçicisi artık tablonun VARSAYILAN sırası (`fallback`).
+  Kolon seçilince o geçerli olur; seçiciden sıralama değişince kolon seçimi
+  düşer. Bu, effect ile DEĞİL türeterek yapılır (seçim, yapıldığı andaki
+  kabuk sırasıyla `under` alanında saklanır) — `react-hooks/set-state-in-effect`
+  kuralı effect'li çözümü reddediyor.
+- Ağaç/gruplu tablolar `sorted` yerine `sort.compare`'i kullanır: ölçüt her
+  seviyede kardeşlere uygulanır, yapı bozulmaz (`buildTree`'ye üçüncü parametre
+  olarak geçer; Ödeme Takibi'nde her bölümün içinde).
+- Etkin sütunda yön oku ve `aria-sort`. Ok karakteri 12 px alt sınırının
+  izinli istisnası.
+
+Uygulananlar: Yatırımlar (Klasik · Konsol · Sınıf · Dağılım portföy tabloları —
+ortak başlık `AssetTableHead` + `ASSET_COLUMNS` (`board/bits.tsx`) —, Getiri
+paneli, Kapanan Pozisyonlar, İşlem Geçmişi), Kişiler (Net/Ortalama/Pay da
+sıralanır oldu), Kategoriler, Ödeme Takibi listesi, içe aktarma önizlemesi
+(seçim kutuları özgün satır indeksine bağlı kaldığı için satırlar
+`{t, i}` çifti olarak taşınır).
+
+BİLEREK sıralanmayanlar — yeni tablo eklerken aynı ölçüt: yürüyen bakiyeli
+defterler (Tahmin `LedgerView`, `TransactionList` — bakiye yalnız tarih
+sırasında doğru, liste ayrıca güne göre gruplu ve başlıkları sürüklenebilir),
+ödeme matrisi (eksenleri ay/hesap), ekstre kolon eşleştirme (başlıkları açılır
+menü), Konsol'daki "30 Gün" eğrisi (sayı değil şekil), serbest metin "Not",
+Kategoriler'deki "Pay" (üstüne göre hesaplanır, seviyeler arası kıyaslanamaz)
+ve satır aksiyonları.
+
+Testler: `src/lib/hooks/useColumnSort.test.ts` (9) — saf çekirdek
+(`columnComparator`, `nextPick`). Doğrulama: dört yatırım görünümü, Getiri,
+İşlem Geçmişi, Kişiler (iki sekme) ve Kategoriler gerçek uygulamada tek tek
+tıklanarak denendi; 390 px'te de. Ödeme Takibi yerel AUTH_BYPASS ortamında
+`paymentsReady` false kaldığı için açılamıyor (master'da da öyle — bu işle
+ilgisi yok), CI e2e kapsıyor.
+
 **Yüklenme iskeleti telefonu yatay kaydırmıyor (12 Ara 2026)** — Hesap detay
 sayfası (`/accounts/<id>`) 390 px'te yüklenirken sayfa 1 px sağa sola
 kayıyordu. Sebep: iskeletin kenar ışığı (`.skel-beam`) `inset: -1px` ile
