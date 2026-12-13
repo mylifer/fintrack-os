@@ -1,10 +1,14 @@
 'use client'
 
-import { AlertTriangle, FileText, ShieldCheck, ShieldQuestion } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import * as AlertDialog from '@radix-ui/react-alert-dialog'
+import { AlertTriangle, FileText, ShieldCheck, ShieldQuestion, Trash2 } from 'lucide-react'
+import { deleteReconcileStamp } from '@/lib/reconcile-actions'
 import { formatCurrency, formatSigned } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
-import { STALE_DAYS, type ReconcileState } from '@/lib/utils/account-reconcile'
-import type { CurrencyCode } from '@/types'
+import { STALE_DAYS, stampCorrection, type ReconcileState } from '@/lib/utils/account-reconcile'
+import { useTransactionStore } from '@/store/transactions.store'
+import type { Account, ReconcileStamp } from '@/types'
 
 /* ── Mutabakat göstergeleri ──────────────────────────────────────────────────
    `ReconcileLine`  — hesap kartlarındaki tek satır (12 px, büyük harfsiz).
@@ -63,14 +67,14 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 export function ReconcilePanel({
-  state, currency, stamps, onReconcile,
+  state, account, onReconcile,
 }: {
   state: ReconcileState | null
-  currency: CurrencyCode
-  /** Mutabakat defteri — kartın İÇİNDE gösterilir */
-  stamps?: readonly ReconcileStampLike[]
+  /** Defteri göstermek ve bir damgayı silmek için gerekir */
+  account: Pick<Account, 'id' | 'currency' | 'reconciliations'>
   onReconcile: () => void
 }) {
+  const currency = account.currency
   if (!state) return null
   const { stamp, coverage, lastEntry, verifiedThrough, staleDays, status } = state
   return (
@@ -140,7 +144,7 @@ export function ReconcilePanel({
         </p>
       )}
 
-      <ReconcileLog stamps={stamps} currency={currency} limit={3} />
+      <ReconcileLog account={account} limit={3} />
 
       <button
         type="button"
@@ -153,33 +157,168 @@ export function ReconcilePanel({
   )
 }
 
-type ReconcileStampLike = { at: string; through: string; balance: number; diff: number }
-
-/** Mutabakat defteri — son damgalar, en yenisi üstte. */
+/** Mutabakat defteri — son damgalar, en yenisi üstte. Her satır silinebilir:
+ *  yanlış tarihe ya da yanlış bakiyeye atılmış bir damga, sonraki her fark
+ *  analizini yanlış günden başlatır. */
 export function ReconcileLog({
-  stamps, currency, limit = 6,
+  account, limit = 6,
 }: {
-  stamps: readonly ReconcileStampLike[] | undefined
-  currency: CurrencyCode
+  account: Pick<Account, 'id' | 'currency' | 'reconciliations'>
   limit?: number
 }) {
+  const [expanded, setExpanded] = useState(false)
+  const stamps = account.reconciliations
   if (!stamps || stamps.length === 0) return null
+
+  const shown = expanded ? stamps : stamps.slice(0, limit)
+  const hidden = stamps.length - shown.length
+
   return (
     <div data-testid="reconcile-log" className="mt-3 pt-3 border-t border-border">
       <div className="text-xs font-medium text-muted-foreground mb-1.5">Mutabakat geçmişi</div>
       <div className="divide-y divide-border">
-        {stamps.slice(0, limit).map(s => (
-          <div key={`${s.through}-${s.at}`} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+        {shown.map(s => (
+          <div key={`${s.through}-${s.at}`} className="flex items-baseline justify-between gap-2 py-1.5 text-sm">
             <span className="text-foreground">{formatDate(s.through)}</span>
-            <span className="tabular-nums text-right">
-              {s.balance < 0 ? '−' : ''}{formatCurrency(Math.abs(s.balance), currency)}
-              <span className={s.diff === 0 ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-500'}>
-                {' · '}{s.diff === 0 ? 'fark yok' : formatSigned(s.diff, currency)}
+            <span className="flex items-baseline gap-2 min-w-0">
+              <span className="tabular-nums text-right">
+                {s.balance < 0 ? '−' : ''}{formatCurrency(Math.abs(s.balance), account.currency)}
+                <span className={s.diff === 0 ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-500'}>
+                  {' · '}{s.diff === 0 ? 'fark yok' : formatSigned(s.diff, account.currency)}
+                </span>
               </span>
+              <StampDeleteButton account={account} stamp={s} />
             </span>
           </div>
         ))}
       </div>
+      {(hidden > 0 || expanded) && (
+        <button
+          type="button"
+          onClick={() => setExpanded(v => !v)}
+          className="mt-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+        >
+          {expanded ? 'daha az göster' : `tümünü göster (${stamps.length})`}
+        </button>
+      )}
     </div>
+  )
+}
+
+/** Tek damganın silme düğmesi ve onay penceresi.
+ *
+ *  Fark varken Bakiye Eşitle bir düzeltme ("hayalet") işlemi yazmıştı; o satır
+ *  bakiyeyi oynatır. Pencere ikisini ayrı ayrı anlatır ve düzeltmenin de
+ *  silinmesini varsayılan yapar: yanlış bir mutabakatın yazdığı düzeltme de
+ *  yanlıştır, defterde bırakılırsa bakiye sebebi belirsiz biçimde kaymış
+ *  kalır. Tek "geri al" ikisini birlikte geri getirir. */
+function StampDeleteButton({
+  account, stamp,
+}: {
+  account: Pick<Account, 'id' | 'currency' | 'reconciliations'>
+  stamp: ReconcileStamp
+}) {
+  const transactions = useTransactionStore(s => s.transactions)
+  const correction = useMemo(
+    () => stampCorrection(transactions, account.id, stamp),
+    [transactions, account.id, stamp],
+  )
+  const [alsoCorrection, setAlsoCorrection] = useState(true)
+  const [busy, setBusy] = useState(false)
+
+  async function handleDelete() {
+    if (busy) return
+    setBusy(true)
+    try {
+      await deleteReconcileStamp(account, stamp, alsoCorrection ? correction : null)
+    } catch (err) {
+      console.error('[reconcile:delete]', err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AlertDialog.Root onOpenChange={o => o && setAlsoCorrection(true)}>
+      <AlertDialog.Trigger asChild>
+        <button
+          type="button"
+          title="Mutabakat kaydını sil"
+          aria-label={`${formatDate(stamp.through)} mutabakat kaydını sil`}
+          data-testid="reconcile-stamp-delete"
+          className="size-6 shrink-0 flex items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+        >
+          <Trash2 className="size-3.5" />
+        </button>
+      </AlertDialog.Trigger>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+        <AlertDialog.Content
+          data-testid="reconcile-stamp-delete-dialog"
+          className={[
+            'fixed z-50 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2',
+            'w-[380px] max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-background p-6 shadow-xl',
+            'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+            'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
+          ].join(' ')}
+        >
+          <AlertDialog.Title className="text-base font-semibold text-foreground mb-1">
+            Mutabakat kaydını sil
+          </AlertDialog.Title>
+          <AlertDialog.Description className="text-sm text-muted-foreground mb-4">
+            <span className="font-medium text-foreground">{formatDate(stamp.through)}</span> tarihli
+            mutabakat defterden kaldırılacak. &ldquo;Buraya kadar doğrulanmış&rdquo; noktası bir
+            önceki mutabakata ya da ekstre kapsamasına geri döner.
+          </AlertDialog.Description>
+
+          {correction ? (
+            <label className="flex items-start gap-2.5 rounded-lg border border-border p-3 mb-4 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alsoCorrection}
+                onChange={e => setAlsoCorrection(e.target.checked)}
+                className="mt-1 size-4 shrink-0 accent-primary cursor-pointer"
+              />
+              <span className="text-sm text-foreground">
+                Bu mutabakatın yazdığı{' '}
+                <span className="font-medium">{formatSigned(stamp.diff, account.currency)}</span>{' '}
+                düzeltme işlemini de sil
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  Hesap bakiyesi o tutar kadar geri döner. İşaretlemezsen bakiye aynı kalır,
+                  yalnız kayıt silinir.
+                </span>
+              </span>
+            </label>
+          ) : stamp.diff === 0 ? (
+            <p className="text-xs text-muted-foreground mb-4">
+              Bu mutabakatta fark yoktu; silmek bakiyeyi değiştirmez.
+            </p>
+          ) : (
+            /* Fark vardı ama düzeltme satırı bulunamadı: elle silinmiş ya da
+               tarihi/tutarı değiştirilmiş olabilir. Bakiyeye dokunulmaz. */
+            <p className="text-xs text-muted-foreground mb-4">
+              O gün {formatSigned(stamp.diff, account.currency)} fark bulunmuştu, ama yazdığı
+              düzeltme işlemi artık yok. Bakiye değişmeden yalnız kayıt silinir.
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2">
+            <AlertDialog.Cancel asChild>
+              <button className="px-4 py-2 text-sm font-medium rounded-lg border border-border text-foreground hover:bg-accent transition-colors">
+                İptal
+              </button>
+            </AlertDialog.Cancel>
+            <AlertDialog.Action asChild>
+              <button
+                onClick={() => void handleDelete()}
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-destructive text-white hover:bg-destructive/90 transition-colors"
+              >
+                Sil
+              </button>
+            </AlertDialog.Action>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
   )
 }

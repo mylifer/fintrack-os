@@ -329,8 +329,7 @@ export function AccountInsights({
           aramanın başlangıç noktası. */}
       <ReconcilePanel
         state={recon}
-        currency={account.currency}
-        stamps={account.reconciliations}
+        account={account}
         onReconcile={() => openModal('reconcile-balance', { id: account.id })}
       />
       </div>

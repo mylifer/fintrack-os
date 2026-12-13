@@ -78,6 +78,41 @@ dönüyor. Testler: `e2e/skeleton-overflow.spec.ts` (yeni; taşmayı iskeletler
 detayı eklendi. Hesabı doğrudan IndexedDB'ye yazan `seedAccount` yardımcısı
 `e2e/helpers.ts`'e eklendi.
 
+**Kredi kartı mutabakatı kalan limit sorar (13 Ara 2026)** — Kullanıcı istedi:
+banka uygulaması ve SMS'i borcu değil kalan limiti gösteriyor, borcu hesaplamak
+kullanıcıya kalıyordu. Limiti girilmiş kartlarda pencere artık "Bankadaki Kalan
+Limit" soruyor, referans satırı "Uygulamadaki Kalan Limit" gösteriyor
+(`calcAvailableCredit`: limit + bakiye − bakiyeye düşmemiş taksitler) ve başlık
+"Kalan Limit Mutabakatı" oluyor.
+
+- Matematik: kalan = limit + bakiye − taksit olduğundan Δbakiye = Δkalan;
+  düzeltme kaydı ve damga eskisi gibi İMZALI BAKİYE üzerinden yazılır (veri
+  şeması değişmedi, geçmiş damgalar aynı anlamda kalır).
+- Limiti girilmemiş kartta eski soru (güncel borç) sorulmaya devam eder —
+  kalan limitten borca çevirmek mümkün değil.
+- Test: `e2e/reconcile.spec.ts` "kredi kartında mutabakat kalan limit sorar".
+
+**Mutabakat kaydı silinebilir (13 Ara 2026)** — Kullanıcı istedi: yanlış tarihe
+ya da yanlış bakiyeye atılmış bir damga defterde kalırsa sonraki her fark
+analizi yanlış günden başlar. Mutabakat geçmişindeki her satırda çöp kutusu
+düğmesi var; 3'ten fazla damga varsa "tümünü göster (N)" ile hepsi açılıyor.
+
+- İki şey ayrı tutulur: **damga** (kontrol kaydı, silinmesi bakiyeye dokunmaz)
+  ve **düzeltme işlemi** (fark varken yazılan hayalet satır, bakiyeyi oynatır).
+  Onay penceresi hangisinin ne yapacağını yazar; düzeltmenin de silinmesi
+  **varsayılan işaretlidir** (yanlış mutabakatın yazdığı düzeltme de yanlıştır).
+- Düzeltme satırı `stampCorrection` ile bulunur: aynı hesap + aynı gün + aynı
+  tutar (kuruşta karşılaştırılır) + `isReconciliation`. Bulunamazsa pencere
+  bunu ayrıca söyler ("düzeltme işlemi artık yok"), fark sıfırken ayrı metin.
+- Silme `src/lib/reconcile-actions.ts` içinde: hesap yaması + işlem tombstone'u
+  TEK `localBatch` işleminde, tek "geri al" ikisini birlikte geri getirir.
+  Mutabakat satırının borcu/taksiti/transfer bacağı olmaz, bu yüzden
+  `transactions.store.remove`'un ağır yolu gerekmez.
+- `ReconcilePanel` artık `currency`/`stamps` yerine `account` alıyor (defter
+  silme için hesabın kendisi gerekiyor).
+- Testler: `account-reconcile.test.ts` 32 → 44 (`removeStamp`, `stampCorrection`),
+  `e2e/reconcile.spec.ts`'e silme + geri alma senaryosu eklendi (4 test).
+
 **Hesap mutabakatı — tarih damgası, kapsama ve mükerrer ekstre uyarısı
 (12 Ara 2026)** — Kullanıcı muhasebedeki banka mutabakatının karşılığını istedi:
 "21 Kasım'a kadar yükledim" bilgisi uygulamada yazsın. Üç amaç: aynı ekstreyi

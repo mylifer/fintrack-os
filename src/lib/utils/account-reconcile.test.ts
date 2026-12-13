@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   STALE_DAYS, STAMP_LIMIT, daysBetween, lastStamp, pushStamp,
   statementCoverage, lastEntryDate, reconcileState, alreadyCovered,
+  removeStamp, stampCorrection,
   type CoverageSource,
 } from './account-reconcile'
 import type { ReconcileStamp, Transaction } from '@/types'
@@ -224,5 +225,73 @@ describe('alreadyCovered', () => {
 
   it('yeni dönem kapsanmamıştır', () => {
     expect(alreadyCovered(cov, '2026-12-21')).toBe(false)
+  })
+})
+
+describe('removeStamp', () => {
+  const a = stamp('2026-11-30')
+  const b = stamp('2026-10-31')
+
+  it('liste yoksa boş dizi döner', () => {
+    expect(removeStamp(undefined, a)).toEqual([])
+  })
+
+  it('yalnız eşleşen damgayı çıkarır', () => {
+    expect(removeStamp([a, b], a)).toEqual([b])
+  })
+
+  it('aynı gün ama başka anda atılmış damgaya dokunmaz', () => {
+    const same = stamp('2026-11-30', '2026-11-30T22:00:00.000Z')
+    expect(removeStamp([a, same], a)).toEqual([same])
+  })
+
+  it('eşleşme yoksa liste olduğu gibi kalır', () => {
+    expect(removeStamp([a, b], stamp('2026-09-30'))).toEqual([a, b])
+  })
+
+  it('kaynak listeyi değiştirmez', () => {
+    const list = [a, b]
+    removeStamp(list, a)
+    expect(list).toEqual([a, b])
+  })
+})
+
+describe('stampCorrection', () => {
+  const ghost = (date: string, amount: number, accountId = 'a1') =>
+    tx(`g-${date}-${amount}`, date, accountId, { amount, systemKind: 'reconciliation' })
+
+  it('fark sıfırsa düzeltme aranmaz', () => {
+    const t = ghost('2026-11-30', 50)
+    expect(stampCorrection([t], 'a1', { through: '2026-11-30', diff: 0 })).toBeNull()
+  })
+
+  it('aynı gün, aynı tutar ve aynı hesaptaki hayalet satırı bulur', () => {
+    const t = ghost('2026-11-30', 50)
+    expect(stampCorrection([t], 'a1', { through: '2026-11-30', diff: -50 })).toBe(t)
+  })
+
+  it('tutar karşılaştırması kuruşta yapılır', () => {
+    const t = ghost('2026-11-30', 0.3)
+    expect(stampCorrection([t], 'a1', { through: '2026-11-30', diff: 0.1 + 0.2 })).toBe(t)
+  })
+
+  it('başka hesabın düzeltmesini almaz', () => {
+    const t = ghost('2026-11-30', 50, 'a2')
+    expect(stampCorrection([t], 'a1', { through: '2026-11-30', diff: 50 })).toBeNull()
+  })
+
+  it('başka günün ya da başka tutarın satırını almaz', () => {
+    expect(stampCorrection([ghost('2026-11-29', 50)], 'a1', { through: '2026-11-30', diff: 50 })).toBeNull()
+    expect(stampCorrection([ghost('2026-11-30', 51)], 'a1', { through: '2026-11-30', diff: 50 })).toBeNull()
+  })
+
+  it('mutabakat damgası olmayan normal işlemi almaz', () => {
+    const t = tx('normal', '2026-11-30', 'a1', { amount: 50 })
+    expect(stampCorrection([t], 'a1', { through: '2026-11-30', diff: 50 })).toBeNull()
+  })
+
+  it('eski kayıtlarda etiketten de tanır', () => {
+    const t = tx('eski', '2026-11-30', 'a1', { amount: 50, tags: ['#BakiyeEşitleme'] })
+    expect(stampCorrection([t], 'a1', { through: '2026-11-30', diff: 50 })).toBe(t)
   })
 })

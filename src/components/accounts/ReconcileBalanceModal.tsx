@@ -7,6 +7,7 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
+import { calcAvailableCredit } from '@/lib/utils/calculations'
 import { formatCurrency, formatSigned, parseCurrencyInput } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
 import { RECONCILE_TAG, RECONCILE_DESCRIPTION } from '@/lib/utils/reconciliation'
@@ -39,6 +40,7 @@ export function ReconcileBalanceModal() {
   const accounts   = useAccountStore(s => s.accounts)
   const updateAcc  = useAccountStore(s => s.update)
   const addTx      = useTransactionStore(s => s.add)
+  const transactions = useTransactionStore(s => s.transactions)
 
   const open = modal === 'reconcile-balance'
   const account = open && modalPayload?.id
@@ -46,6 +48,12 @@ export function ReconcileBalanceModal() {
     : undefined
 
   const isCreditCard = account?.type === 'credit_card'
+  /* Limiti girilmiş kartta mutabakat KALAN LİMİT üzerinden sorulur (kullanıcı
+     talebi, 13 Ara 2026): banka uygulaması ve SMS'i borcu değil kalan limiti
+     gösteriyor, borcu hesaplamak kullanıcıya düşüyordu. Limit girilmemişse
+     eski soru (güncel borç) sorulmaya devam eder — kalan limitten borca
+     çeviremeyiz. */
+  const byLimit = isCreditCard && !!account?.creditLimit
 
   // Fresh instance per open (keyed remount in layout) → seed state directly,
   // no reset-on-open effect needed.
@@ -59,15 +67,27 @@ export function ReconcileBalanceModal() {
   // AccountFormModal convention.
   const appBalance = account?.balance ?? 0
   const parsedActual = parseCurrencyInput(actualStr)
-  const actualSigned = isCreditCard ? -Math.abs(parsedActual) : parsedActual
-  const delta = Math.round((actualSigned - appBalance) * 100) / 100
+
+  /* Uygulamanın kalan limiti: limit + bakiye − henüz bakiyeye düşmemiş
+     taksitler (calcAvailableCredit). Banka da satın almanın tamamını ilk gün
+     bloke ettiği için karşılaştırılan iki sayı aynı şeyi ölçer. */
+  const appAvailable = account && byLimit ? calcAvailableCredit(account, transactions) : 0
+
+  /* Kalan limitten girilen fark, bakiyeye birebir aynı tutarda yansır:
+     kalan = limit + bakiye − taksit ⇒ Δbakiye = Δkalan. */
+  const delta = byLimit
+    ? Math.round((parsedActual - appAvailable) * 100) / 100
+    : Math.round(((isCreditCard ? -Math.abs(parsedActual) : parsedActual) - appBalance) * 100) / 100
+  const actualSigned = byLimit
+    ? Math.round((appBalance + delta) * 100) / 100
+    : (isCreditCard ? -Math.abs(parsedActual) : parsedActual)
   const hasInput = actualStr.trim() !== ''
 
   if (!account) return null
 
   async function handleConfirm() {
     if (loading || !account) return
-    if (!hasInput) { setError('Gerçek bakiyeyi gir'); return }
+    if (!hasInput) { setError(byLimit ? 'Bankadaki kalan limiti gir' : 'Gerçek bakiyeyi gir'); return }
     if (!through) { setError('Mutabakat tarihini gir'); return }
     if (through > today()) { setError('Mutabakat tarihi ileri bir gün olamaz'); return }
 
@@ -115,8 +135,11 @@ export function ReconcileBalanceModal() {
 
   const currency  = account.currency
   const prev      = lastStamp(account)
-  const balLabel  = isCreditCard ? 'Uygulama Borcu' : 'Uygulama Bakiyesi'
-  const inpLabel  = isCreditCard ? 'Gerçek Güncel Borç' : 'Gerçek Güncel Bakiye'
+  const balLabel  = byLimit ? 'Uygulamadaki Kalan Limit'
+    : isCreditCard ? 'Uygulama Borcu' : 'Uygulama Bakiyesi'
+  const inpLabel  = byLimit ? 'Bankadaki Kalan Limit'
+    : isCreditCard ? 'Gerçek Güncel Borç' : 'Gerçek Güncel Bakiye'
+  const refValue  = byLimit ? appAvailable : appBalance
 
   return (
     <Dialog open={open} onOpenChange={v => !v && closeModal()}>
@@ -125,7 +148,7 @@ export function ReconcileBalanceModal() {
         {/* Header */}
         <DialogHeader className="px-6 pt-6 pb-4 border-b">
           <div className="flex items-center justify-between">
-            <DialogTitle>Bakiye Eşitle</DialogTitle>
+            <DialogTitle>{byLimit ? 'Kalan Limit Mutabakatı' : 'Bakiye Eşitle'}</DialogTitle>
             <button
               type="button"
               onClick={closeModal}
@@ -137,7 +160,7 @@ export function ReconcileBalanceModal() {
           <p className="text-sm text-muted-foreground truncate">{account.name}</p>
           {prev && (
             <p className="text-xs font-medium text-muted-foreground">
-              Son mutabakat: {formatDate(prev.through)} · {formatCurrency(Math.abs(prev.balance), currency)}
+              Son mutabakat: {formatDate(prev.through)} · {isCreditCard ? 'borç ' : ''}{formatCurrency(Math.abs(prev.balance), currency)}
               {prev.diff !== 0 && ` · o gün ${formatSigned(prev.diff, currency)} fark bulundu`}
             </p>
           )}
@@ -149,8 +172,8 @@ export function ReconcileBalanceModal() {
           {/* App-calculated balance (read-only reference) */}
           <div className="flex items-baseline justify-between rounded-lg bg-muted px-4 py-3">
             <span className="text-sm text-muted-foreground">{balLabel}</span>
-            <span className={`text-sm tabular-nums ${appBalance < 0 ? 'font-bold text-foreground' : 'font-semibold text-foreground'}`}>
-              {appBalance < 0 ? '−' : ''}{formatCurrency(Math.abs(appBalance), currency)}
+            <span className={`text-sm tabular-nums ${refValue < 0 ? 'font-bold text-foreground' : 'font-semibold text-foreground'}`}>
+              {refValue < 0 ? '−' : ''}{formatCurrency(Math.abs(refValue), currency)}
             </span>
           </div>
 
@@ -172,7 +195,9 @@ export function ReconcileBalanceModal() {
             <label className="text-sm font-medium">Mutabakat Tarihi</label>
             <DateStepperInput value={through} onValueChange={v => { setThrough(v); if (error) setError('') }} />
             <span className="text-xs text-muted-foreground">
-              Bu tarih itibarıyla bakiyenin bankayla tuttuğu kaydedilir.
+              {byLimit
+                ? 'Bu tarih itibarıyla kalan limitin bankayla tuttuğu kaydedilir.'
+                : 'Bu tarih itibarıyla bakiyenin bankayla tuttuğu kaydedilir.'}
             </span>
           </div>
 
