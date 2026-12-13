@@ -121,7 +121,9 @@ struct ReconcileSheet: View {
                 }
             }
             .disabled(busy)
-            .navigationTitle(byLimit ? "Kalan limit mutabakatı" : "Mutabakat")
+            // Başlık her iki durumda da kısa: "Kalan limit mutabakatı" çubuğa
+            // sığmayıp kırpılıyordu; neyin sorulduğunu alandaki başlık söylüyor.
+            .navigationTitle("Mutabakat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
