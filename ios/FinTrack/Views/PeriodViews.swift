@@ -71,7 +71,8 @@ struct ReportPeriodBar: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            ScrollView(.horizontal) {
+            ScrollViewReader { proxy in
+              ScrollView(.horizontal) {
                 HStack(spacing: 6) {
                     ForEach(ReportPeriod.Preset.allCases, id: \.self) { p in
                         let on = period.preset == p
@@ -88,11 +89,18 @@ struct ReportPeriodBar: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(on ? .isSelected : [])
+                        .id(p)
                     }
                 }
                 .padding(.vertical, 2)
+              }
+              .scrollIndicators(.hidden)
+              // Seçili dönem şeridin dışında kalmasın (ör. "Tümü" en sağda)
+              .onAppear { proxy.scrollTo(period.preset, anchor: .center) }
+              .onChange(of: period.preset) { _, new in
+                  withAnimation(.snappy(duration: 0.3)) { proxy.scrollTo(new, anchor: .center) }
+              }
             }
-            .scrollIndicators(.hidden)
 
             if period.canNavigate {
                 HStack(spacing: 10) {
