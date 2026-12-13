@@ -399,7 +399,7 @@ export default function TransactionsPage() {
       {/* Transaction list */}
       {/* Hesap detayındakiyle AYNI tablo (TableView): çerçeve, stil ve sütunlar
           ortak; burada hesap verilmediği için Hesap sütunu görünür. */}
-      <div className="flex-1 overflow-auto px-4 pt-4 pb-28 lg:px-6 lg:pb-6">
+      <div className="flex-1 overflow-x-clip px-4 pt-4 pb-28 lg:px-6 lg:pb-6">
         <TableView
           heightClass="h-[calc(100vh-220px)]"
           transactions={displayTxs}
@@ -442,30 +442,38 @@ export default function TransactionsPage() {
               </div>
             </div>
           ) : undefined}
-          footer={search && filtered.length > 0 ? (
-            // Arama sonucunun toplam satırı (kullanıcı talebi, 13 Ara 2026):
-            // Excel'deki gibi tablonun en altında. Üstteki özetle aynı kural
-            // (isFlowTx): onay bekleyen, gelecek ve yatırım anaparası girmez.
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 lg:px-5 py-2.5 text-sm">
-              <span className="font-semibold">Toplam</span>
-              <span className="text-xs text-muted-foreground tabular-nums">“{search}” · {filtered.length} işlem</span>
-              <span className="ml-auto inline-flex items-baseline gap-2">
-                <span className="text-xs text-muted-foreground">Gelir</span>
-                <span className="font-semibold tabular-nums text-green-600">+{formatCurrency(totalIncome)}</span>
-              </span>
-              <span className="inline-flex items-baseline gap-2">
-                <span className="text-xs text-muted-foreground">Gider</span>
-                <span className="font-semibold tabular-nums text-destructive">−{formatCurrency(totalExpense)}</span>
-              </span>
-              <span className="inline-flex items-baseline gap-2">
-                <span className="text-xs text-muted-foreground">Net</span>
-                <span className={`font-semibold tabular-nums ${totalIncome - totalExpense >= 0 ? 'text-green-600' : 'text-destructive'}`}>
-                  {totalIncome - totalExpense >= 0 ? '+' : '−'}{formatCurrency(Math.abs(toMajor(toMinor(totalIncome) - toMinor(totalExpense))))}
-                </span>
-              </span>
-            </div>
-          ) : undefined}
         />
+        {search && filtered.length > 0 && (
+          // Arama sonucunun toplam satırı (kullanıcı talebi, 13 Ara 2026):
+          // Excel'deki gibi listenin altında; ekrana yapışık durur ki uzun
+          // sonuçta ya da kısa ekranda kaydırmadan görünsün (ilk sürümde tablo
+          // çerçevesinin dibindeydi, 720 px dizüstünde ve telefonda görünmüyordu).
+          // Telefonda alt menünün (h-14 + güvenli alan) hemen üstünde.
+          <div
+            data-testid="tx-footer"
+            className="sticky z-20 bottom-[calc(3.5rem+var(--safe-bottom)+0.5rem)] lg:bottom-0 mt-2 rounded-xl border border-border bg-card/95 backdrop-blur shadow-sm"
+          >
+              {/* Üstteki özetle aynı kural (isFlowTx): onay bekleyen, gelecek ve yatırım anaparası girmez */}
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 lg:px-5 py-2.5 text-sm">
+                <span className="font-semibold">Toplam</span>
+                <span className="text-xs text-muted-foreground tabular-nums">“{search}” · {filtered.length} işlem</span>
+                <span className="ml-auto inline-flex items-baseline gap-2">
+                  <span className="text-xs text-muted-foreground">Gelir</span>
+                  <span className="font-semibold tabular-nums text-green-600">+{formatCurrency(totalIncome)}</span>
+                </span>
+                <span className="inline-flex items-baseline gap-2">
+                  <span className="text-xs text-muted-foreground">Gider</span>
+                  <span className="font-semibold tabular-nums text-destructive">−{formatCurrency(totalExpense)}</span>
+                </span>
+                <span className="inline-flex items-baseline gap-2">
+                  <span className="text-xs text-muted-foreground">Net</span>
+                  <span className={`font-semibold tabular-nums ${totalIncome - totalExpense >= 0 ? 'text-green-600' : 'text-destructive'}`}>
+                    {totalIncome - totalExpense >= 0 ? '+' : '−'}{formatCurrency(Math.abs(toMajor(toMinor(totalIncome) - toMinor(totalExpense))))}
+                  </span>
+                </span>
+              </div>
+          </div>
+        )}
       </div>
 
       {/* Toplu düzenleme paneli (Model B — yan panel); satır seçilince açılır */}

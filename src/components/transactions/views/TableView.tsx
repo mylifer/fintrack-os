@@ -15,7 +15,7 @@ import type { TxViewProps } from './shared'
 export function TableView({
   transactions, account, projectedIds, plannedTxs, sort,
   emptyTitle, emptyDescription, onPersonClick, heightClass,
-  selectable, selectedIds, onToggleSelect, onSelectMany, summary, footer,
+  selectable, selectedIds, onToggleSelect, onSelectMany, summary,
 }: TxViewProps) {
   const [tableStyle] = useAccountListStyle()
   return (
@@ -39,7 +39,6 @@ export function TableView({
       onToggleSelect={onToggleSelect}
       onSelectMany={onSelectMany}
       summary={summary}
-      footer={footer}
     />
   )
 }

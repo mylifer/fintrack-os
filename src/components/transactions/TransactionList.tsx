@@ -1371,9 +1371,6 @@ interface Props {
   /** Tablo kartının en üstünde, sticky sütun başlığının hemen üstünde render
    *  edilen özet şeridi (yalnızca table layout). Aynı çerçevenin parçası olur. */
   summary?: React.ReactNode
-  /** Listenin en altındaki toplam satırı (Excel'deki gibi): tabloda kaydırma
-   *  alanının altında sabit, telefonda listenin sonunda. */
-  footer?: React.ReactNode
   /** Planlanan işlemlerin kendisi. Verilirse "Güncel Bakiye" sütunu bu satırlar
    *  için de ileriye dönük projeksiyon gösterir (defterde olmadıkları için aksi
    *  halde boş kalırlar). */
@@ -1418,7 +1415,6 @@ export function TransactionList({
   onToggleSelect,
   onSelectMany,
   summary,
-  footer,
   heightClass = 'h-[calc(100dvh-220px)]',
   focusCategoryIds,
   framed = true,
@@ -1868,9 +1864,6 @@ export function TransactionList({
           </div>
            </div>
           </div>
-          {footer && (
-            <div className="flex-shrink-0 bg-card border-t border-border" data-testid="tx-footer">{footer}</div>
-          )}
       </div>
     )
   }
@@ -1924,7 +1917,6 @@ export function TransactionList({
             )
           })}
         </div>
-        {footer && <div className="mt-2 rounded-xl border border-border bg-card" data-testid="tx-footer">{footer}</div>}
       </div>
     </div>
   )

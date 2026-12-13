@@ -178,10 +178,14 @@ filtreleri bunu kullanır. İşlemler özetindeki transfer toplamına da eklenir
 
 **İşlemlerde arama sonucunun toplam satırı (13 Ara 2026)** — Kullanıcı
 talebi: arama yapınca sonucun gelir/gider/net toplamı Excel'deki gibi
-tablonun en altında bir satır olarak görünür. `TransactionList`'e `footer`
-eklendi (tabloda kaydırma alanının altında sabit, telefonda listenin sonunda);
-İşlemler sayfası yalnız arama varken doldurur, üstteki özetle aynı kural
-(`isFlowTx`). Test: `e2e/tx-search-footer.spec.ts` (bilgisayar + 390 px).
+tablonun en altında bir satır olarak görünür. İşlemler sayfası yalnız arama
+varken gösterir, üstteki özetle aynı kural (`isFlowTx`). İlk sürüm tablo
+çerçevesinin dibindeydi; kullanıcı "çıkmıyor" dedi (720 px ekranda ekran
+dışında, telefonda uzun listenin sonunda). Şimdi sayfa düzeyinde `sticky`:
+bilgisayarda ekranın altında, telefonda alt menünün üstünde hep görünür. Bunun
+için liste kutusunun `overflow-auto`'su `overflow-x-clip` oldu (kaydırmayan
+`overflow-auto` sticky'yi bozuyordu). Test: `e2e/tx-search-footer.spec.ts` ve
+`e2e/tx-search-footer-sticky.spec.ts` (40 satır, 1280×720 + 390 px).
 
 **Yapı Kredi: fazla ödenmiş kartın ekstresi (13 Ara 2026)** — Kart fazla
 ödenince "Dönem Borcu" alacak bakiyedir ama ekstrede işaretsiz basılıyor;
