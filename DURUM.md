@@ -19,6 +19,136 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Tüm kolonlu tablolarda başlıktan sıralama (13 Ara 2026, #249 + #252)** —
+Kullanıcı önce Yatırımlar'daki Portföy tablosunun başlıklarını sıralanabilir
+istedi (#249), ardından "mantıklı olan her sütun" için aynısını (#252).
+Davranış TEK YERDE: `src/lib/hooks/useColumnSort.ts`. Başlık bileşenleri
+`ColTh` / `SortButton` (`src/components/ui/BoardBits.tsx`); eski tek yönlü
+`SortTh` kaldırıldı, onunla gelen `onSort` bağlantıları da.
+
+- Döngü: 1. tık sıralar (sayısal sütunlarda büyükten küçüğe, metin sütunlarında
+  A→Z), 2. tık yönü çevirir, 3. tık varsayılan sıraya döner.
+- Değeri olmayan satır (`null`/`''` → "—") YÖNDEN BAĞIMSIZ sona iner; 0 gibi
+  sıralanıp listeye karışmaz. Metin `Intl.Collator('tr-TR')` ile. Eşitlikte
+  `tiebreak` sırayı sabitler.
+- Kabuktaki "Sırala:" seçicisi artık tablonun VARSAYILAN sırası (`fallback`).
+  Kolon seçilince o geçerli olur; seçiciden sıralama değişince kolon seçimi
+  düşer. Bu, effect ile DEĞİL türeterek yapılır (seçim, yapıldığı andaki
+  kabuk sırasıyla `under` alanında saklanır) — `react-hooks/set-state-in-effect`
+  kuralı effect'li çözümü reddediyor.
+- Ağaç/gruplu tablolar `sorted` yerine `sort.compare`'i kullanır: ölçüt her
+  seviyede kardeşlere uygulanır, yapı bozulmaz (`buildTree`'ye üçüncü parametre
+  olarak geçer; Ödeme Takibi'nde her bölümün içinde).
+- Etkin sütunda yön oku ve `aria-sort`. Ok karakteri 12 px alt sınırının
+  izinli istisnası.
+
+Uygulananlar: Yatırımlar (Klasik · Konsol · Sınıf · Dağılım portföy tabloları —
+ortak başlık `AssetTableHead` + `ASSET_COLUMNS` (`board/bits.tsx`) —, Getiri
+paneli, Kapanan Pozisyonlar, İşlem Geçmişi), Kişiler (Net/Ortalama/Pay da
+sıralanır oldu), Kategoriler, Ödeme Takibi listesi, içe aktarma önizlemesi
+(seçim kutuları özgün satır indeksine bağlı kaldığı için satırlar
+`{t, i}` çifti olarak taşınır).
+
+BİLEREK sıralanmayanlar — yeni tablo eklerken aynı ölçüt: yürüyen bakiyeli
+defterler (Tahmin `LedgerView`, `TransactionList` — bakiye yalnız tarih
+sırasında doğru, liste ayrıca güne göre gruplu ve başlıkları sürüklenebilir),
+ödeme matrisi (eksenleri ay/hesap), ekstre kolon eşleştirme (başlıkları açılır
+menü), Konsol'daki "30 Gün" eğrisi (sayı değil şekil), serbest metin "Not",
+Kategoriler'deki "Pay" (üstüne göre hesaplanır, seviyeler arası kıyaslanamaz)
+ve satır aksiyonları.
+
+Testler: `src/lib/hooks/useColumnSort.test.ts` (9) — saf çekirdek
+(`columnComparator`, `nextPick`). Doğrulama: dört yatırım görünümü, Getiri,
+İşlem Geçmişi, Kişiler (iki sekme) ve Kategoriler gerçek uygulamada tek tek
+tıklanarak denendi; 390 px'te de. Ödeme Takibi yerel AUTH_BYPASS ortamında
+`paymentsReady` false kaldığı için açılamıyor (master'da da öyle — bu işle
+ilgisi yok), CI e2e kapsıyor.
+
+**Yüklenme iskeleti telefonu yatay kaydırmıyor (12 Ara 2026)** — Hesap detay
+sayfası (`/accounts/<id>`) 390 px'te yüklenirken sayfa 1 px sağa sola
+kayıyordu. Sebep: iskeletin kenar ışığı (`.skel-beam`) `inset: -1px` ile
+taşıyıcının 1 px dışına çıkıyordu; üstelik o sayfadaki taşıyıcı `<section>`
+olduğu için `position: relative` almıyor, ışın karta değil doğrudan ekrana
+oturuyordu (x = −1, genişlik = ekran + 2). İki satırlık düzeltme
+(`src/app/globals.css`): ışın `inset: 0`, ve `section:has(.skel-beam)` de
+konumlanıyor. Görünüm korundu (1440/390, açık ve koyu tema ekran
+görüntüsüyle karşılaştırıldı); ışın artık hesap detayında da kartın kenarında
+dönüyor. Testler: `e2e/skeleton-overflow.spec.ts` (yeni; taşmayı iskeletler
+**görünürken** ölçer) ve `e2e/mobile-shell.spec.ts` ROUTES listesine hesap
+detayı eklendi. Hesabı doğrudan IndexedDB'ye yazan `seedAccount` yardımcısı
+`e2e/helpers.ts`'e eklendi.
+
+**Hesap mutabakatı — tarih damgası, kapsama ve mükerrer ekstre uyarısı
+(12 Ara 2026)** — Kullanıcı muhasebedeki banka mutabakatının karşılığını istedi:
+"21 Kasım'a kadar yükledim" bilgisi uygulamada yazsın. Üç amaç: aynı ekstreyi
+tekrar yüklememek, aylarca işlem girmese de en son ne zaman doğruladığını
+görmek, ve fark analizinde yapay zekâya net bir başlangıç noktası vermek
+("30 Kasım'da mutabakat var, fark sonrasından gelir").
+
+- Üç bilgi birbirine karıştırılmadan tutulur (`src/lib/utils/account-reconcile.ts`,
+  saf modül): **mutabakat** (elle onay, `Account.reconciliations` damgası),
+  **kapsama** (onaylanmış ekstrelerden TÜRETİLİR, yeni alan yazmaz),
+  **son işlem** (hesaptaki en geç kayıt). `verifiedThrough` ikisinden ileri
+  olanıdır; `STALE_DAYS = 45` geçilince durum `stale`.
+- Kapsama DÖNEM SONUNA göre seçilir, yükleme sırasına göre değil: eski bir
+  ekstre sonradan yüklenince kapsama geriye kaymaz. Yarım taslak saymaz.
+- "Bakiye Eşitle" artık mutabakat penceresi: **fark sıfır olsa bile damga
+  düşer** (eskiden hiç iz kalmıyordu) ve mutabakat tarihi girilebilir
+  (geçmişe de). Fark varsa düzeltme kaydı artık bugüne değil MUTABAKAT
+  gününe yazılır.
+- Göstergeler: hesap kartlarında/satırlarında tek satır damga, hesap detayında
+  blok + mutabakat defteri (son 24 damga, `jsonb` sütun, migration 0041),
+  ekstre yükleme ekranında "hangi hesap hangi tarihe kadar yüklü" listesi ve
+  kapsanan dönemi tekrar yüklerken uyarı.
+- Testler: `account-reconcile.test.ts` (32) + `e2e/reconcile.spec.ts` (3).
+- **Kutunun yeri (kullanıcı talebi, 12 Ara 2026):** önce hesap özetinin altına
+  konmuştu, işlem listesini aşağı itiyordu. `AccountInsights` içgörü sütununa
+  son widget olarak taşındı: ≥1760 px'te sağda, daha dar ekranda ve telefonda
+  listenin altında. Kart biçimi diğer widget'larla aynı (`rounded-3xl`,
+  `border-border/70`, `p-5`); mutabakat defteri kartın İÇİNDE, son 3 damga.
+- **Not:** burada bildirilen iskelet ışığı taşması (`.skel-beam`,
+  `inset:-1px`) ayrı bir işte düzeltildi — bir üstteki nota bak.
+- `e2e/skeleton-overflow.spec.ts` bu işte kararlı hale getirildi (test başka
+  bir oturumun eseri, davranışı değişmedi): iskelet penceresi yakalanamayınca
+  CI'de "iskelet hiç görülmedi" diye kırmızı oluyordu. Artık `_next` parça
+  yanıtları 400 ms geciktiriliyor, böylece pencere her koşuda açılıyor;
+  ölçülen şey (yatay taşma) aynı. Koruyuculuğu doğrulandı: #250'nin iki
+  satırlık CSS düzeltmesi geri alınınca test yine kırmızıya düşüyor.
+
+**Ana sayfa "Durum" kartı — finansal sağlık (12 Ara 2026)** — Kullanıcı bir
+makaleden yola çıkıp "net varlık beni işsiz kaldığımda beslemiyor" diyen üç
+göstergeyi istedi. Yerleşim için 5 HTML alternatifi sunuldu, **E seçildi**:
+masaüstünde Bütçe + Borç satırı iki kolondan üçe çıktı ve üçüncü kart "Durum"
+oldu (üç SVG halka, dili MobileBudgets'teki bütçe halkasıyla aynı); telefonda
+ay özetinin altında kaydırmalı şerit (`HealthStrip`, hesap kart şeridiyle aynı
+desen — net varlık kartı üstte kalsın diye 120 px yükseklik). Üstteki 5 KPI
+kartına dokunulmadı (kullanıcı şartı).
+
+- Hesap: `src/lib/utils/financial-health.ts` (saf; store import etmez —
+  investment.store üstünden sync motoru testlere sızıyordu). Üç gösterge:
+  **özgürlük ayı** (nakit ÷ aylık gider, hedef 6), **tasarruf oranı / aylık
+  açık** (+ açık varsa "nakit kaç ay sonra biter"), **yoğunlaşma** (en büyük
+  tek varlık ÷ yatırılabilir servet, sınır %10; altın türleri tek varlık).
+- Ortak kaynak `src/lib/hooks/useFinancialHealth.ts` — masaüstü ve telefon
+  asla ayrışamaz.
+- Akış tabanı Raporlar → Aylık Özet ile aynı (`calcPeriodFlow`,
+  `collapseInstallments`). İki ek kural: (1) kendi kartına yapılan ödeme iki
+  bacağıyla düşülür (`assignCardPayments` + `isCardPaymentText`), yoksa aynı
+  para iki kez yanıyordu; (2) **gerçekleşen yatırım K/Z akışa girmez** —
+  kullanıcının Eylül 2026'daki 1,65 milyon ₺'lik fon satış zararı o ayın
+  giderini on katına çıkarıp özgürlük ayını anlamsız kılıyordu.
+- Ortalama son **3 TAM ay**; içinde bulunulan ay hariç (yarım ay ortalamayı
+  aşağı çeker). `completeMonthsBefore` saf, `new Date()` kullanmaz.
+- Halka içine en çok 5 karakter sığıyor: `ringPct` ondalığı atar ("−%120,5"
+  halkadan taşıyordu), telefonda eksi işareti yüzde iminin önüne alındı.
+- Testler: `financial-health.test.ts` (28) + `e2e/health-card.spec.ts` (2).
+- **Doğrulama notu:** kullanıcının gerçek yedeği IndexedDB'ye yazılıp iki
+  çalışma alanında da görüldü. Sayılar **alana göre** değişiyor: Kaan
+  (varsayılan) alanında nakit yalnız 87.122 ₺ → özgürlük 0,4 ay, aylık açık
+  −134.735 ₺, en büyük varlık Altın %86,5; Damla alanında Odeabank 1,28 M₺ ve
+  ZBJ fonu 5,48 M₺ → özgürlük 129 ay, ZBJ %81. Yani para bir alanda, harcama
+  öbüründe.
+
 **Yüklenen Ekstreler hesaba göre gruplandı (12 Ara 2026)** — Kullanıcı sayfanın
 yazı hiyerarşisinin bozuk, görsel ayrıştırmanın zor olduğunu bildirdi; beş HTML
 tasarım alternatifi sunuldu (`tasarim/yuklenen-ekstreler.html`), **E seçildi**:

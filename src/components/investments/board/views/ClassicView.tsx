@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { useCountUp } from '@/lib/hooks/useCountUp'
@@ -9,7 +9,9 @@ import type { BuyPoint, ChartRange } from '@/components/investments/PriceHistory
 import { GOLD_GRAMS } from '@/store/investment.store'
 import { tefasAsset, tefasCodesIn } from '@/lib/tefas'
 import { marketAssetsIn, marketSymbol } from '@/lib/market'
-import { assetMeta, fmtPct, fmtQty, pnlColor, sortRows, type AssetRow, type SortId } from '../shared'
+import { assetMeta, byLabel, fmtPct, fmtQty, pnlColor, sortRows, type AssetRow, type SortId } from '../shared'
+import { useColumnSort } from '@/lib/hooks/useColumnSort'
+import { ColTh } from '@/components/ui/BoardBits'
 import { AssetLogo } from '../AssetLogo'
 import type { QtyPoint } from '../timeline'
 import { cashFlowsOf, type CashFlow } from '@/lib/utils/period-pnl'
@@ -31,6 +33,19 @@ import type {
 const GOLD_ASSETS: InvestmentAsset[] = [
   'GOLD_GRAM', 'GOLD_QUARTER', 'GOLD_HALF', 'GOLD_FULL', 'GOLD_OZ', 'GOLD_BRACELET',
 ]
+
+/** Portföy tablosunun kolonları — başlık sırası ve etiketleri. Sıralama
+ *  davranışı `useColumnSort` içinde; burada yalnız ne yazdığı duruyor. */
+const COLUMNS = [
+  { id: 'name',    label: 'Varlık'         },
+  { id: 'qty',     label: 'Miktar'         },
+  { id: 'avgCost', label: 'Ort. Maliyet'   },
+  { id: 'cost',    label: 'Toplam Maliyet' },
+  { id: 'price',   label: 'Güncel Fiyat'   },
+  { id: 'value',   label: 'Değer'          },
+  { id: 'pnl',     label: 'K/Z'            },
+  { id: 'pnlPct',  label: 'K/Z%'           },
+] as const
 
 interface ChartGroup {
   key: string; asset: AssetGroup; fundCode?: string; label: string
@@ -70,7 +85,19 @@ export function ClassicView({
   const animTotalCost  = useCountUp(totalCost)
   const animTotalPnl   = useCountUp(Math.abs(totalPnl))
 
-  const sorted = useMemo(() => sortRows(rows, sort), [rows, sort])
+  /* Başlıktan sıralama: kolon seçilmedikçe kabuktaki "Sırala:" geçerli. */
+  const fallback = useCallback((rs: AssetRow[]) => sortRows(rs, sort), [sort])
+  const { sorted, sort: colSort } = useColumnSort(rows, {
+    name:    { value: r => r.meta.label, text: true },
+    qty:     { value: r => r.quantity },
+    avgCost: { value: r => r.avgCostPerUnit },
+    cost:    { value: r => r.totalCost },
+    // Fiyatı çekilemeyen satır "—" gösterir; 0 gibi sıralanmasın diye null.
+    price:   { value: r => (r.hasPrices ? r.currentPrice : null) },
+    value:   { value: r => (r.hasPrices ? r.currentValue : null) },
+    pnl:     { value: r => (r.hasPrices ? r.pnl : null) },
+    pnlPct:  { value: r => (r.hasPrices ? r.pnlPercent : null) },
+  }, { fallback, resetKey: sort, tiebreak: byLabel })
 
   // Arama satırları süzdüğünde grafik ızgarası da süzülen varlıkları izler.
   const scopedTxs = useMemo(() => {
@@ -277,9 +304,16 @@ export function ClassicView({
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-border/50">
-                    {['Varlık', 'Miktar', 'Ort. Maliyet', 'Toplam Maliyet', 'Güncel Fiyat', 'Değer', 'K/Z', 'K/Z%'].map(h => (
-                      <th key={h} className="px-4 py-4 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
+                  <tr className="group/head border-b border-border/50">
+                    {COLUMNS.map(c => (
+                      <ColTh
+                        key={c.id}
+                        id={c.id}
+                        sort={colSort}
+                        className="px-4 py-4 text-left font-medium text-muted-foreground whitespace-nowrap"
+                      >
+                        {c.label}
+                      </ColTh>
                     ))}
                   </tr>
                 </thead>

@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { PersonAvatar } from '@/components/people/PersonAvatar'
 import { formatCurrency, formatSigned, formatPercentNumber } from '@/lib/utils/currency'
 import { shortDate } from '../shared'
-import { Highlight, netTone, PendingBadge, RowActions, SortTh } from '@/components/ui/BoardBits'
+import { ColTh, Highlight, netTone, PendingBadge, RowActions } from '@/components/ui/BoardBits'
+import { useColumnSort } from '@/lib/hooks/useColumnSort'
 import type { PersonViewProps } from './bits'
 
 /**
@@ -18,8 +19,24 @@ import type { PersonViewProps } from './bits'
  *   alıcı  → Toplam Gider · Ortalama · Pay
  *   üye    → Gelir · Gider · Net
  */
-export function TableView({ rows, config, query, sort, onSort, onEdit, onArchive }: PersonViewProps) {
+export function TableView({ rows, config, query, sort, onEdit, onArchive }: PersonViewProps) {
   const isMember = config.role === 'family_member'
+
+  /* Başlıktan sıralama. Kolon seçilmedikçe satırlar kabuktan geldiği sırada
+     kalır (araç çubuğundaki "Sırala:" seçicisi); kabuktan sıralama değişince
+     kolon seçimi düşer. Satır aksiyonları kolonu sıralanmaz — sırası yok. */
+  const { sorted, sort: colSort } = useColumnSort(rows, {
+    name:   { value: r => r.person.name, text: true },
+    count:  { value: r => r.flowCount },
+    income: { value: r => r.income },
+    spend:  { value: r => r.expense },
+    net:    { value: r => (r.income > 0 || r.expense > 0 ? r.net : null) },
+    avg:    { value: r => (r.expenseCount > 0 ? r.expense / r.expenseCount : null) },
+    share:  { value: r => (r.share > 0 ? r.share : null) },
+    // ISO tarih: metin karşılaştırması zaman sırasıyla aynı. İşlemi olmayan
+    // kişi (null) yönden bağımsız sona iner.
+    recent: { value: r => r.lastDate },
+  }, { resetKey: sort, tiebreak: (a, b) => a.person.name.localeCompare(b.person.name, 'tr-TR') })
 
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden">
@@ -27,28 +44,28 @@ export function TableView({ rows, config, query, sort, onSort, onEdit, onArchive
       <div className="overflow-x-auto">
       <table className="w-full min-w-[640px]">
         <thead className="sticky top-0 z-10 bg-card">
-          <tr className="border-b border-border text-xs font-semibold text-muted-foreground">
-            <SortTh id="name"  sort={sort} onSort={onSort} className="text-left pl-4">{config.labels.nameColumn}</SortTh>
-            <SortTh id="count" sort={sort} onSort={onSort} className="text-right w-20">İşlem</SortTh>
+          <tr className="group/head border-b border-border text-xs font-semibold text-muted-foreground">
+            <ColTh id="name"  sort={colSort} className="text-left pl-4">{config.labels.nameColumn}</ColTh>
+            <ColTh id="count" sort={colSort} align="right" className="text-right w-20">İşlem</ColTh>
             {isMember ? (
               <>
-                <SortTh id="income" sort={sort} onSort={onSort} className="text-right w-32">Gelir</SortTh>
-                <SortTh id="spend"  sort={sort} onSort={onSort} className="text-right w-32">Gider</SortTh>
-                <th className="text-right w-32 py-2 font-semibold">Net</th>
+                <ColTh id="income" sort={colSort} align="right" className="text-right w-32">Gelir</ColTh>
+                <ColTh id="spend"  sort={colSort} align="right" className="text-right w-32">Gider</ColTh>
+                <ColTh id="net"    sort={colSort} align="right" className="text-right w-32">Net</ColTh>
               </>
             ) : (
               <>
-                <SortTh id="spend" sort={sort} onSort={onSort} className="text-right w-36">Toplam Gider</SortTh>
-                <th className="text-right w-28 py-2 font-semibold">Ortalama</th>
-                <th className="text-right w-16 py-2 font-semibold">Pay</th>
+                <ColTh id="spend" sort={colSort} align="right" className="text-right w-36">Toplam Gider</ColTh>
+                <ColTh id="avg"   sort={colSort} align="right" className="text-right w-28">Ortalama</ColTh>
+                <ColTh id="share" sort={colSort} align="right" className="text-right w-16">Pay</ColTh>
               </>
             )}
-            <SortTh id="recent" sort={sort} onSort={onSort} className="text-right w-24">Son İşlem</SortTh>
+            <ColTh id="recent" sort={colSort} align="right" className="text-right w-24">Son İşlem</ColTh>
             <th className="w-20 py-2" />
           </tr>
         </thead>
         <tbody>
-          {rows.map(row => {
+          {sorted.map(row => {
             const { person, flowCount, pendingCount, expenseCount, income, expense, net, share, lastDate } = row
             // Ortalama yalnız gider satırları üzerinden — gelir/transfer paydaya girmez
             const avg = expenseCount > 0 ? expense / expenseCount : 0

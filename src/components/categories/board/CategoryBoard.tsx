@@ -318,7 +318,6 @@ export function CategoryBoard() {
               rows={rows}
               query={query}
               sort={sort}
-              onSort={setSort}
               onEdit={setEditing}
               onArchive={setArchiving}
             />

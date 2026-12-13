@@ -283,16 +283,42 @@ public final class AppModel {
     public func refreshPrices() async {
         guard !isDemo else { return }
         let assets = Set(all.investments.filter(\.isLive).map(\.asset))
-        guard let book = await PricesService.fetch(assets: assets, previous: prices.hasRates ? prices : nil,
-                                                   shared: sharedPrices) else { return }
+        guard let got = await PricesService.fetchDetailed(assets: assets, previous: prices.hasRates ? prices : nil,
+                                                          shared: sharedPrices) else { return }
+        var book = got.book
+        // Fon/hisse fiyatı kaynakta yoksa: önce buluttaki son fiyat, o da yoksa son
+        // işlem fiyatı (tahmini; saklanmaz). Taze fiyatlar buluta yazılır (web #245).
+        let cloud = fundPriceCloud
+        if let cloud, !got.fresh.isEmpty {
+            let rows = FundPriceFallback.cloudRows(got.fresh)
+            Task { await cloud.write(rows) }
+        }
+        let held = holdings.map(\.asset)
+        let gaps = FundPriceFallback.gaps(Array(Set(held + Array(assets))), book: book)
+        if !gaps.isEmpty {
+            let fromCloud = await cloud?.read(gaps.map(\.key)) ?? [:]
+            book = FundPriceFallback.fill(book, gaps: gaps, cloud: fromCloud, txs: all.investments)
+        }
         prices = book
         fx = FX(rates: book.fxRates)
-        if let d = try? JSONEncoder().encode(book) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
+        if let d = try? JSONEncoder().encode(book.withoutEstimates) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
         recomputeBalances()
 
         let dates = NetWorthHistory.allTimeDates(first: NetWorthHistory.firstDay(transactions, investments))
         let histories = await PriceHistoryService.fetch(assets: assets, dates: dates)
         if !histories.isEmpty || assets.isEmpty { priceHistories = histories }
+    }
+
+    /// Buluttaki son fon/hisse fiyatları (0040); demo/oturumsuzda nil.
+    private var fundPriceCloud: FundPriceCloud? {
+        guard !isDemo, userId != nil else { return nil }
+        return service?.fundPriceCloud
+    }
+
+    /// Yatırımlar ekranındaki not: kaynak ve buluttan fiyatı gelmeyen, son işlem
+    /// fiyatıyla değerlenen varlıklar (web tradeFallbackNote).
+    public var tradePriceNote: String? {
+        FundPriceFallback.note(prices, heldAssets: holdings.map(\.asset))
     }
 
     /// Ortak fiyat kaydı (0036): oturum açıkken web ile aynı dakikada aynı fiyat.
@@ -328,7 +354,7 @@ public final class AppModel {
               book != prices else { return }
         prices = book
         fx = FX(rates: book.fxRates)
-        if let d = try? JSONEncoder().encode(book) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
+        if let d = try? JSONEncoder().encode(book.withoutEstimates) { UserDefaults.standard.set(d, forKey: Self.pricesKey) }
         recomputeBalances()
     }
 

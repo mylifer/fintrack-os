@@ -1,12 +1,13 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { formatCurrency } from '@/lib/utils/currency'
-import { Highlight, SortTh } from '@/components/ui/BoardBits'
+import { Highlight } from '@/components/ui/BoardBits'
 import { PriceHistoryChart } from '@/components/investments/LazyCharts'
-import { DayCell, Sparkline, WeightBar } from '../bits'
+import { AssetTableHead, ASSET_COLUMNS, DayCell, Sparkline, WeightBar } from '../bits'
 import { AssetLogo } from '../AssetLogo'
-import { fmtQty, pnlColor, fmtPct, sortRows, type AssetRow, type SortId } from '../shared'
+import { byLabel, fmtQty, pnlColor, fmtPct, sortRows, type AssetRow, type SortId } from '../shared'
+import { useColumnSort } from '@/lib/hooks/useColumnSort'
 import { qtyTimelineFor } from '../timeline'
 import { cashFlowsOf } from '@/lib/utils/period-pnl'
 import { useHistories, daysAgo, histKey } from '../useAssetHistory'
@@ -23,17 +24,20 @@ import type { BuyPoint, ChartRange } from '@/components/investments/PriceHistory
 const SPARK_DAYS = 30
 
 export function ConsoleView({
-  rows, transactions, query, sort, onSort, chartRange,
+  rows, transactions, query, sort, chartRange,
 }: {
   chartRange?:  ChartRange
   rows:         AssetRow[]
   transactions: InvestmentTransaction[]
   query:        string
   sort:         SortId
-  onSort:       (s: SortId) => void
 }) {
   const [openAsset, setOpenAsset] = useState<string | null>(null)
-  const sorted = useMemo(() => sortRows(rows, sort), [rows, sort])
+  /* Başlıktan sıralama: kolon seçilmedikçe kabuktaki "Sırala:" geçerli. */
+  const fallback = useCallback((rs: AssetRow[]) => sortRows(rs, sort), [sort])
+  const { sorted, sort: colSort } = useColumnSort(rows, ASSET_COLUMNS, {
+    fallback, resetKey: sort, tiebreak: byLabel,
+  })
 
   // Sparkline serileri: aynı seriyi paylaşan varlıklar tek istek açar
   const from = daysAgo(SPARK_DAYS + 8)   // hafta sonu/tatil boşlukları için pay
@@ -58,21 +62,7 @@ export function ConsoleView({
     <div className="rounded-xl border border-border/60 bg-card overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
-          <thead>
-            <tr className="border-b border-border/60 text-xs text-muted-foreground">
-              <SortTh id="name"   sort={sort} onSort={onSort} className="pl-4 pr-3 text-left">Varlık</SortTh>
-              <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Miktar</th>
-              <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Ort. Mal.</th>
-              <SortTh id="cost"   sort={sort} onSort={onSort} className="px-3 text-right">Maliyet</SortTh>
-              <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Fiyat</th>
-              <th className="px-3 py-2 text-center font-semibold whitespace-nowrap">30 Gün</th>
-              <SortTh id="day"    sort={sort} onSort={onSort} className="px-3 text-right">Günlük</SortTh>
-              <SortTh id="value"  sort={sort} onSort={onSort} className="px-3 text-right">Değer</SortTh>
-              <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Pay</th>
-              <SortTh id="pnl"    sort={sort} onSort={onSort} className="px-3 text-right">K/Z</SortTh>
-              <SortTh id="pnlPct" sort={sort} onSort={onSort} className="pl-3 pr-4 text-right">K/Z %</SortTh>
-            </tr>
-          </thead>
+          <AssetTableHead sort={colSort} spark />
 
           <tbody>
             {sorted.map(r => {

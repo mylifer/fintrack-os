@@ -58,6 +58,24 @@ export interface Account {
   depositStart?: string | null   // vade başlangıcı (yyyy-MM-dd)
   depositEnd?: string | null     // vade sonu (yyyy-MM-dd)
   depositTaxPct?: number | null  // stopaj %
+
+  /** Mutabakat damgaları (en yenisi başta, bkz. lib/utils/account-reconcile.ts).
+   *  Her damga "şu tarih itibarıyla bakiye şuydu ve bankayla tuttu" demektir;
+   *  fark analizinde aramanın başlangıç noktasıdır. */
+  reconciliations?: ReconcileStamp[]
+}
+
+/** Tek bir mutabakat kaydı. Bakiye hesabın kendi para biriminde ve uygulamanın
+ *  işaret kuralındadır (kredi kartı borcu negatif). */
+export interface ReconcileStamp {
+  /** Damganın atıldığı an (ISO 8601, saat dahil) */
+  at: string
+  /** Mutabakatın geçerli olduğu tarih (yyyy-MM-dd) */
+  through: string
+  /** O tarihte mutabık kalınan gerçek bakiye */
+  balance: number
+  /** Gerçek − uygulama farkı. 0 ise kayıt yalnız "kontrol ettim, tutuyor"dur. */
+  diff: number
 }
 
 // ─── Person ────────────────────────────────────────────────────────────────

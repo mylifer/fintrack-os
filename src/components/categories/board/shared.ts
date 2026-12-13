@@ -290,7 +290,13 @@ export function sortSiblings(rows: CategoryRow[], sort: SortId): CategoryRow[] {
  * (arama sonucu) öksüz kalmasın diye kök seviyesine çıkarılır — yolu zaten
  * satırda yazıyor.
  */
-export function buildTree(rows: CategoryRow[], sort: SortId): CategoryNode[] {
+export function buildTree(
+  rows: CategoryRow[],
+  sort: SortId,
+  /** Kolon başlığından gelen sıralama; verilirse `sort` yerine HER SEVİYEDE bu
+   *  uygulanır (ağaç bozulmaz, yalnız kardeşlerin sırası değişir). */
+  compare?: ((a: CategoryRow, b: CategoryRow) => number) | null,
+): CategoryNode[] {
   const present = new Set(rows.map(r => r.category.id))
   const childrenOf = new Map<string, CategoryRow[]>()
   const roots: CategoryRow[] = []
@@ -306,11 +312,14 @@ export function buildTree(rows: CategoryRow[], sort: SortId): CategoryNode[] {
     }
   }
 
+  const order = (list: CategoryRow[]) =>
+    compare ? [...list].sort(compare) : sortSiblings(list, sort)
+
   const build = (row: CategoryRow): CategoryNode => ({
     row,
-    children: sortSiblings(childrenOf.get(row.category.id) ?? [], sort).map(build),
+    children: order(childrenOf.get(row.category.id) ?? []).map(build),
   })
-  return sortSiblings(roots, sort).map(build)
+  return order(roots).map(build)
 }
 
 /* ── Etiketler ─────────────────────────────────────────────────────────────── */

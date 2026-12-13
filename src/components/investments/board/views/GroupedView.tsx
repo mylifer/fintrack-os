@@ -1,15 +1,16 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { formatCurrency } from '@/lib/utils/currency'
-import { Highlight, SortTh } from '@/components/ui/BoardBits'
+import { Highlight } from '@/components/ui/BoardBits'
 import { PortfolioValueChart } from '@/components/investments/LazyCharts'
-import { DayCell, WeightBar } from '../bits'
+import { AssetTableHead, ASSET_COLUMNS, DayCell, WeightBar } from '../bits'
 import { AssetLogo } from '../AssetLogo'
 import {
-  CLASS_META, CLASS_ORDER, fmtQty, fmtPct, pctLabel, pnlColor, sortRows,
+  byLabel, CLASS_META, CLASS_ORDER, fmtQty, fmtPct, pctLabel, pnlColor, sortRows,
   type AssetClass, type AssetRow, type SortId,
 } from '../shared'
+import { useColumnSort } from '@/lib/hooks/useColumnSort'
 import type { InvestmentTransaction } from '@/types'
 
 /* ── Sınıf ───────────────────────────────────────────────────────────────────
@@ -31,20 +32,27 @@ interface Group {
 }
 
 export function GroupedView({
-  rows, transactions, query, sort, onSort, totalValue,
+  rows, transactions, query, sort, totalValue,
 }: {
   rows:         AssetRow[]
   transactions: InvestmentTransaction[]
   query:        string
   sort:         SortId
-  onSort:       (s: SortId) => void
   totalValue:   number
 }) {
+  /* Başlıktan sıralama: kolon seçilmedikçe kabuktaki "Sırala:" geçerli.
+     Satırlar önce bütün olarak sıralanır, sonra sınıfa bölünür — her grubun
+     içinde aynı sıra geçerli olur. */
+  const fallback = useCallback((rs: AssetRow[]) => sortRows(rs, sort), [sort])
+  const { sorted, sort: colSort } = useColumnSort(rows, ASSET_COLUMNS, {
+    fallback, resetKey: sort, tiebreak: byLabel,
+  })
+
   const groups = useMemo<Group[]>(() => {
     const all = totalValue
     return CLASS_ORDER
       .map(cls => {
-        const inCls = sortRows(rows.filter(r => r.cls === cls), sort)
+        const inCls = sorted.filter(r => r.cls === cls)
         // Ara toplam yalnızca fiyatı bilinen satırlardan: fiyatsız satır değer 0 /
         // K/Z −maliyet taşır, eklenirse sınıf zararda görünürdü.
         const priced = inCls.filter(r => r.hasPrices)
@@ -59,7 +67,7 @@ export function GroupedView({
         }
       })
       .filter(g => g.rows.length > 0)
-  }, [rows, sort, totalValue])
+  }, [sorted, totalValue])
 
   // Grafik SÜZÜLEN satırları çizer; bugünkü ucu da aynı satırların (fiyatı
   // bilinen) toplamı olmalı — tüm portföy toplamı aramada sıçrama yaratırdı.
@@ -78,20 +86,7 @@ export function GroupedView({
       <div className="rounded-xl border border-border/60 bg-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-border/60 text-xs text-muted-foreground">
-                <SortTh id="name"   sort={sort} onSort={onSort} className="pl-4 pr-3 text-left">Varlık</SortTh>
-                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Miktar</th>
-                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Ort. Mal.</th>
-                <SortTh id="cost"   sort={sort} onSort={onSort} className="px-3 text-right">Maliyet</SortTh>
-                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Fiyat</th>
-                <SortTh id="day"    sort={sort} onSort={onSort} className="px-3 text-right">Günlük</SortTh>
-                <SortTh id="value"  sort={sort} onSort={onSort} className="px-3 text-right">Değer</SortTh>
-                <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">Pay</th>
-                <SortTh id="pnl"    sort={sort} onSort={onSort} className="px-3 text-right">K/Z</SortTh>
-                <SortTh id="pnlPct" sort={sort} onSort={onSort} className="pl-3 pr-4 text-right">K/Z %</SortTh>
-              </tr>
-            </thead>
+            <AssetTableHead sort={colSort} />
 
             {groups.map(g => (
               <tbody key={g.cls}>
