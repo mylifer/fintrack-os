@@ -63,6 +63,78 @@ struct PeriodBar: View {
     }
 }
 
+/// Raporların dönem şeridi (web ReportFilterBar): hazır dönem çipleri —
+/// Bugün / Bu hafta / Bu ay / Geçen ay / Son 3 ay / Bu yıl / Tümü — ve altında
+/// ‹ dönem adı › gezintisi. "Tümü" sabit olduğu için şeridi gizler.
+struct ReportPeriodBar: View {
+    @Binding var period: ReportPeriod
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ScrollViewReader { proxy in
+              ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(ReportPeriod.Preset.allCases, id: \.self) { p in
+                        let on = period.preset == p
+                        Button {
+                            withAnimation(.snappy(duration: 0.3)) { period = ReportPeriod(p) }
+                        } label: {
+                            Text(p.label)
+                                .font(.subheadline.weight(on ? .semibold : .medium))
+                                .foregroundStyle(on ? Theme.onAccent : .secondary)
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 34)
+                                .background { Capsule().fill(on ? Theme.accent : Theme.muted) }
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .id(p)
+                    }
+                }
+                .padding(.vertical, 2)
+              }
+              .scrollIndicators(.hidden)
+              // Seçili dönem şeridin dışında kalmasın (ör. "Tümü" en sağda)
+              .onAppear { proxy.scrollTo(period.preset, anchor: .center) }
+              .onChange(of: period.preset) { _, new in
+                  withAnimation(.snappy(duration: 0.3)) { proxy.scrollTo(new, anchor: .center) }
+              }
+            }
+
+            if period.canNavigate {
+                HStack(spacing: 10) {
+                    step("chevron.left", "Önceki dönem") { period.offset -= 1 }
+                    Spacer()
+                    Text(period.title())
+                        .font(.headline)
+                        .contentTransition(.numericText(value: Double(period.offset)))
+                    Spacer()
+                    step("chevron.right", "Sonraki dönem") { period.offset += 1 }
+                        .disabled(period.offset >= 0)
+                        .opacity(period.offset >= 0 ? 0.35 : 1)
+                }
+                .padding(8)
+                .homeCard(radius: 30)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .sensoryFeedback(.selection, trigger: period)
+    }
+
+    private func step(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { action() } } label: {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.bold))
+                .frame(width: 36, height: 36)
+                .background(Color(.tertiarySystemFill), in: Circle())
+        }
+        .buttonStyle(PressStyle(scale: 0.9))
+        .foregroundStyle(.primary)
+        .accessibilityLabel(label)
+    }
+}
+
 /// Gelir / Gider / Transfer kutuları ve gelir–gider oran çubuğu (web işlem özeti).
 struct FlowSummary: View {
     @Environment(AppModel.self) private var model
