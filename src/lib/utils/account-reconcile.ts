@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns'
 import { today } from './date'
+import { isReconciliation } from './reconciliation'
 import type { Account, ReconcileStamp, Transaction } from '@/types'
 
 /* ── Hesap mutabakatı ────────────────────────────────────────────────────────
@@ -93,6 +94,43 @@ export function pushStamp(
   return [stamp, ...rest]
     .sort((a, b) => (a.through === b.through ? b.at.localeCompare(a.at) : b.through.localeCompare(a.through)))
     .slice(0, STAMP_LIMIT)
+}
+
+/** Bir damgayı defterden çıkarır. Kimlik `at` + `through` ikilisidir: `at`
+ *  damganın atıldığı an olduğu için tek başına da ayırt eder, ama `through`
+ *  karşılaştırması aynı anda yazılmış iki satırın karışmasını da engeller.
+ *  Liste değişmezdir; yeni dizi döner (eşleşme yoksa aynı içerikle). */
+export function removeStamp(
+  list: readonly ReconcileStamp[] | undefined,
+  stamp: Pick<ReconcileStamp, 'at' | 'through'>,
+): ReconcileStamp[] {
+  return (list ?? []).filter(s => !(s.at === stamp.at && s.through === stamp.through))
+}
+
+/** Bu damganın oluşturduğu düzeltme ("hayalet") işlemi — varsa.
+ *
+ *  Fark sıfırsa düzeltme yoktur. Fark varsa Bakiye Eşitle penceresi mutabakat
+ *  GÜNÜNE, farkın büyüklüğü kadar, `systemKind: 'reconciliation'` bir satır
+ *  yazar; burada aynı üçlüyle (hesap + gün + tutar) geri bulunur. Tutar
+ *  karşılaştırması kuruşta yapılır: ondalık toplamada 0.01'lik kaymalar olur.
+ *
+ *  Aynı gün aynı tutarda iki düzeltme varsa ilki döner — damgalar `through`
+ *  başına tek olduğu için bu ancak elle girilmiş bir satırla olabilir. */
+export function stampCorrection<T extends Pick<Transaction, 'accountId' | 'date' | 'amount' | 'tags' | 'systemKind'>>(
+  transactions: readonly T[],
+  accountId: string,
+  stamp: Pick<ReconcileStamp, 'through' | 'diff'>,
+): T | null {
+  if (stamp.diff === 0) return null
+  const want = Math.round(Math.abs(stamp.diff) * 100)
+  for (const t of transactions) {
+    if (t.accountId !== accountId) continue
+    if (day(t.date) !== day(stamp.through)) continue
+    if (!isReconciliation(t)) continue
+    if (Math.round(Math.abs(t.amount) * 100) !== want) continue
+    return t
+  }
+  return null
 }
 
 /** Onaylanmış ekstrelerden hesabın kapsama tarihi.

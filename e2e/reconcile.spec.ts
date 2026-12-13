@@ -99,3 +99,64 @@ test.describe('telefon', () => {
     expect(overflow).toBe(0)
   })
 })
+
+/* Mutabakat kaydı silme (13 Ara 2026): yanlış tarihe ya da yanlış bakiyeye
+   atılmış damga, sonraki her fark analizini yanlış günden başlatır.
+   Fark varken yazılan düzeltme işlemi de birlikte silinebilir ve tek "geri al"
+   ikisini birlikte geri getirir. */
+test('mutabakat kaydı silinebilir; düzeltme işlemi de birlikte gider ve geri alınır', async ({ page }) => {
+  await openApp(page)
+  const { id } = await seed(page)
+
+  await page.goto(`/accounts/${id}`)
+  const panel = page.getByTestId('reconcile-panel')
+  await expect(panel).toBeVisible()
+
+  // Fark YARATAN bir mutabakat: gerçek bakiye 39.500 ₺ (uygulamada 40.000 ₺)
+  await panel.getByRole('button', { name: 'Mutabakat Yap' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByPlaceholder('0,00').fill('39.500,00')
+  await dialog.getByRole('button', { name: 'Eşitle ve Kaydet' }).click()
+  await expect(dialog).toBeHidden()
+
+  const log = page.getByTestId('reconcile-log')
+  await expect(log).toBeVisible()
+  const balanceAfterReconcile = await page.evaluate(async (accountId: string) => {
+    const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+    const rows = await new Promise<{ accountId?: string; systemKind?: string; amount: number }[]>(r => {
+      const q = db.transaction('transactions').objectStore('transactions').getAll(); q.onsuccess = () => r(q.result)
+    })
+    return rows.filter(t => t.accountId === accountId && t.systemKind === 'reconciliation').length
+  }, id)
+  expect(balanceAfterReconcile).toBe(1)   // düzeltme satırı yazıldı
+
+  // Sil → düzeltme de silinsin (varsayılan işaretli)
+  await log.getByTestId('reconcile-stamp-delete').first().click()
+  const confirm = page.getByTestId('reconcile-stamp-delete-dialog')
+  await expect(confirm).toBeVisible()
+  await expect(confirm.getByRole('checkbox')).toBeChecked()
+  await confirm.getByRole('button', { name: 'Sil' }).click()
+
+  // Defter kalktı, "Mutabakat yok"a döndü, düzeltme satırı tombstone'landı
+  await expect(page.getByTestId('reconcile-log')).toBeHidden()
+  await expect(panel.getByTestId('reconcile-line')).toContainText('Mutabakat yok')
+  await expect.poll(async () => page.evaluate(async (accountId: string) => {
+    const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+    const rows = await new Promise<{ accountId?: string; systemKind?: string; deleted_at?: string | null }[]>(r => {
+      const q = db.transaction('transactions').objectStore('transactions').getAll(); q.onsuccess = () => r(q.result)
+    })
+    return rows.filter(t => t.accountId === accountId && t.systemKind === 'reconciliation' && !t.deleted_at).length
+  }, id)).toBe(0)
+
+  // Geri al → damga ve düzeltme birlikte döner
+  await page.getByRole('button', { name: 'Geri Al' }).click()
+  await expect(page.getByTestId('reconcile-log')).toBeVisible()
+  await expect(panel.getByTestId('reconcile-line')).not.toContainText('Mutabakat yok')
+  await expect.poll(async () => page.evaluate(async (accountId: string) => {
+    const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+    const rows = await new Promise<{ accountId?: string; systemKind?: string; deleted_at?: string | null }[]>(r => {
+      const q = db.transaction('transactions').objectStore('transactions').getAll(); q.onsuccess = () => r(q.result)
+    })
+    return rows.filter(t => t.accountId === accountId && t.systemKind === 'reconciliation' && !t.deleted_at).length
+  }, id)).toBe(1)
+})
