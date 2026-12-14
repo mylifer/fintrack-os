@@ -21,6 +21,7 @@ import { txTouchesAccount, listTypeOf } from '@/lib/utils/calculations'
 import { splitInstallments, mulMoney, toMinor } from '@/lib/utils/money'
 import { findInstallmentRoundingFixes, findInstallmentSplitFixes, groupCategorySplits } from '@/lib/utils/installments'
 import { findRefundSignFixes } from '@/lib/utils/refund-installments'
+import { findInstallmentRegroups, type RegroupCandidate } from '@/lib/utils/installment-regroup'
 import { splitsAreValid, splitsMatchAmount, primarySplitCategoryId, rescaleSplits, splitsForInstallments, txHasCategory } from '@/lib/utils/categorySplits'
 import { tagKey, normalizeTag, dedupeTags } from '@/lib/utils/tags'
 import { withLinkedInterestTax } from '@/lib/utils/interest-tax'
@@ -307,6 +308,10 @@ interface TransactionState {
    *  ilk taksit tutarına (iadeye) çekilir (bkz. findRefundSignFixes).
    *  Onarılan grup sayısını döner; geri alınabilir. */
   fixRefundSignGroups: () => Promise<number>
+  /** Tek çekim girilmiş taksitleri seçilen gruplar için taksitli alıma çevirir
+   *  (bkz. installment-regroup.ts). Tutar ve tarih değişmez; dönen sayı
+   *  onarılan grup sayısıdır. */
+  regroupInstallments: (keys: readonly string[]) => Promise<number>
   /** Kart farkı ekranının düzeltmeleri: tutar/tarih yamaları ve silmeler tek
    *  seferde yazılır, tek "Geri al" ile geri alınır (bkz. diff-explain.ts). */
   applyDiffFixes: (label: string, fixes: { patches: { txId: string; patch: Partial<Pick<Transaction, 'amount' | 'date'>> }[]; deletes: string[] }) => Promise<void>
@@ -979,6 +984,53 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
       useAccountStore.getState().recomputeBalances(reverted)
     })
     return fixes.length
+  },
+
+  regroupInstallments: async keys => {
+    const wanted = new Set(keys)
+    const { candidates } = findInstallmentRegroups(
+      get().transactions,
+      useAccountStore.getState().accounts,
+      [],
+    )
+    const picked: RegroupCandidate[] = candidates.filter(c => wanted.has(c.key))
+    if (picked.length === 0) return 0
+
+    const now = new Date().toISOString()
+    type PatchOp = Extract<BatchOp, { kind: 'patch' }>
+    const forward: PatchOp[] = []
+    const undoOps: PatchOp[] = []
+    const nextById = new Map<string, Transaction>()
+    const prevById = new Map<string, Transaction>()
+
+    for (const c of picked) {
+      const groupId = crypto.randomUUID()
+      const total = c.txs.length
+      c.txs.forEach((t, i) => {
+        // Yalnız taksit bağı yazılır: tutar ve tarih değişmediği için TRY
+        // damgası (amountTry) olduğu gibi kalır.
+        const patch = { isInstallment: true, installIndex: i + 1, installTotal: total, installGroupId: groupId, updatedAt: now }
+        forward.push({ kind: 'patch', table: 'transactions', id: t.id, patch })
+        // undefined yama motorunda null'a çevrilir: alan temizlenir
+        undoOps.push({ kind: 'patch', table: 'transactions', id: t.id, patch: { isInstallment: false, installIndex: undefined, installTotal: undefined, installGroupId: undefined, updatedAt: t.updatedAt } })
+        nextById.set(t.id, { ...t, ...patch })
+        prevById.set(t.id, t)
+      })
+    }
+
+    await localBatch(forward, { source: 'app' })
+    const next = get().transactions.map(t => nextById.get(t.id) ?? t)
+    set({ transactions: next })
+    useAccountStore.getState().recomputeBalances(next)
+
+    const label = picked.length === 1 ? 'Tek çekim kayıtlar taksitli alıma çevrildi' : `${picked.length} alım taksitli hale getirildi`
+    useUndoStore.getState().pushUndo(label, async () => {
+      await localBatch(undoOps, { source: 'undo' })
+      const reverted = get().transactions.map(t => prevById.get(t.id) ?? t)
+      set({ transactions: reverted })
+      useAccountStore.getState().recomputeBalances(reverted)
+    })
+    return picked.length
   },
 
   applyDiffFixes: async (label, { patches, deletes }) => {

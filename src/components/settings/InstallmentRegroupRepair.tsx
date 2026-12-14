@@ -1,0 +1,153 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { useTransactionStore, useAccountStore, useRecurringStore } from '@/store'
+import { findInstallmentRegroups, type RegroupScan } from '@/lib/utils/installment-regroup'
+import { formatCurrency } from '@/lib/utils/currency'
+
+/* Tek çekim girilmiş taksitleri taksitli alıma çevirir. Bazı bankalar "dönem
+   içi işlemler" listesine taksit bilgisi yazmaz; o ayın taksiti ayrı bir
+   harcama olarak girilir. Önce TARA → aday gruplar listelenir → kullanıcı
+   hangisini onaracağını SEÇER → ONAR (bildirimdeki "Geri al" ile geri alınır).
+   Hiçbir kutu işaretli gelmez: aylık abonelikler de aynı deseni gösterir.
+   Tarama ve kapsam: lib/utils/installment-regroup.ts */
+
+const MON = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara']
+const fmtDay = (iso: string) => `${+iso.slice(8, 10)} ${MON[+iso.slice(5, 7) - 1]} ${iso.slice(2, 4)}`
+
+export function InstallmentRegroupRepair() {
+  const transactions = useTransactionStore(s => s.transactions)
+  const regroup = useTransactionStore(s => s.regroupInstallments)
+  const accounts = useAccountStore(s => s.accounts)
+  const recurring = useRecurringStore(s => s.recurring)
+
+  const [scan, setScan] = useState<RegroupScan | null>(null)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [fixing, setFixing] = useState(false)
+  const [done, setDone] = useState<number | null>(null)
+
+  const allPicked = !!scan && scan.candidates.length > 0 && picked.size === scan.candidates.length
+
+  const totalRows = useMemo(
+    () => (scan?.candidates ?? []).filter(c => picked.has(c.key)).reduce((s, c) => s + c.txs.length, 0),
+    [scan, picked],
+  )
+
+  function handleScan() {
+    setDone(null)
+    setPicked(new Set())
+    setScan(findInstallmentRegroups(transactions, accounts, recurring))
+  }
+
+  function toggle(key: string) {
+    setPicked(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  async function handleFix() {
+    setFixing(true)
+    try {
+      setDone(await regroup([...picked]))
+      setScan(null)
+      setPicked(new Set())
+    } catch (err) {
+      console.error('[settings:installment-regroup]', err)
+    } finally {
+      setFixing(false)
+    }
+  }
+
+  return (
+    <div className="pt-4 border-t border-border" data-testid="installment-regroup">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <div className="text-sm font-semibold">Tek Çekim Girilmiş Taksitleri Birleştir</div>
+          <div className="text-xs text-muted-foreground mt-0.5">
+            Bazı bankalar “dönem içi işlemler” listesine taksit bilgisi yazmaz; o ayın taksiti tek çekim olarak
+            girilir ve aynı alımın taksitleri birbirine bağlanmaz. Aynı kartta, aynı işyerinden, aynı tutarda,
+            birer ay arayla tekrar eden harcamalar aday olarak listelenir. Tutar ve tarih değişmez, yalnız taksit
+            bağı kurulur. <span className="text-foreground font-medium">Her ay aynı tutarda gelen abonelikler de
+            aynı desene uyar</span> — bu yüzden hiçbiri işaretli gelmez, onaracaklarını sen seç.
+          </div>
+        </div>
+        <Button size="sm" variant="secondary" onClick={handleScan} className="flex-shrink-0 rounded-xl px-4 h-9">
+          Tara
+        </Button>
+      </div>
+
+      {done !== null && (
+        <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
+          {done} alım taksitli hale getirildi. Hemen ardından çıkan bildirimdeki “Geri al” ile birkaç saniye içinde geri alabilirsin.
+        </div>
+      )}
+
+      {scan && (
+        <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
+          {scan.candidates.length === 0 ? (
+            <div className="text-xs text-muted-foreground">Aday bulunamadı — kartlarında bu desene uyan tek çekim harcama yok.</div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPicked(allPicked ? new Set() : new Set(scan.candidates.map(c => c.key)))}
+                  className="text-xs font-medium text-primary underline-offset-2 hover:underline cursor-pointer"
+                >
+                  {allPicked ? 'Seçimi kaldır' : `Tümünü seç (${scan.candidates.length})`}
+                </button>
+                <Button size="sm" onClick={handleFix} loading={fixing} disabled={picked.size === 0} className="flex-shrink-0 rounded-xl">
+                  {picked.size ? `Onar (${picked.size})` : 'Onar'}
+                </Button>
+              </div>
+              {picked.size > 0 && (
+                <div className="text-xs text-muted-foreground">
+                  <span className="font-semibold text-foreground">{picked.size} alım</span> ({totalRows} kayıt) taksitli hale getirilecek.
+                </div>
+              )}
+              <ul className="max-h-72 overflow-y-auto flex flex-col gap-2 text-xs">
+                {scan.candidates.map(c => (
+                  <li key={c.key}>
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={picked.has(c.key)}
+                        onChange={() => toggle(c.key)}
+                        className="mt-0.5 size-4 shrink-0 accent-primary cursor-pointer"
+                      />
+                      <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+                        <span className="flex items-center justify-between gap-3">
+                          <span className="truncate font-medium">{c.description}</span>
+                          <span className="flex-shrink-0 tabular-nums text-muted-foreground">
+                            {c.txs.length} × {formatCurrency(c.amount, c.currency)} = <span className="text-foreground">{formatCurrency(c.total, c.currency)}</span>
+                          </span>
+                        </span>
+                        <span className="text-muted-foreground truncate">
+                          {c.accountName} · {c.txs.map(t => fmtDay(t.date)).join(' → ')}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {scan.manual.length > 0 && (
+            <div className="text-xs text-muted-foreground border-t border-border pt-2">
+              <span className="font-semibold text-foreground">{scan.manual.length} kayıt</span> otomatik onarılmaz; elle kontrol et:
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {scan.manual.map(m => (
+                  <li key={m.key} className="truncate">· {m.description} — {m.accountName} · {m.why}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

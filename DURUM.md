@@ -19,6 +19,29 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Tek çekim girilmiş taksitleri birleştiren onarım (14 Ara 2026)** —
+Kullanıcının Odeabank Private kartında üç vet alımının altı taksidi (7–8 Kasım
+ve 7–8 Aralık; ₺1.382,50 / ₺720 / ₺1.080) taksit bağı olmadan altı ayrı düz
+harcama olarak duruyordu. Kart borcu doğru (limit tutuyordu), eksik olan tek şey
+kayıtların birbirine bağlı olmaması; mükerrer yoktu. Kodu düzeltmek geçmişi
+düzeltmediği için (AGENTS kuralı) Ayarlar → Veri Yönetimi altına yeni onarım
+eklendi: **Tek Çekim Girilmiş Taksitleri Birleştir**.
+`src/lib/utils/installment-regroup.ts` saf tarama: aynı kredi kartında, aynı
+işyerinden (`merchantKey`), aynı tutarda, birer ay arayla (±4 gün) tekrar eden
+tek çekim harcamalar bir taksitli alım adayı. Borca bağlı, iadeye bağlı ve çoklu
+kategori paylı kayıtlara dokunulmaz, "elle kontrol et" diye listelenir. Aylık ve
+etkin bir tekrarlayan şablonla (hesap + işyeri + tutar) eşleşen desen abonelik
+sayılıp elenir. **Yanlış pozitif riski gerçek:** her ay aynı tutarda gelen
+abonelik de aynı desene uyar, bu yüzden arayüzde hiçbir kutu işaretli gelmez;
+kullanıcı teker teker seçer. Onarım (`regroupInstallments`) yalnız
+`isInstallment/installIndex/installTotal/installGroupId` yazar; tutar ve tarih
+değişmediği için `amountTry` damgası olduğu gibi kalır. Tek `pushUndo` ile geri
+alınır (geri alma yaması alanları `undefined` gönderir, motor `null`'a çevirip
+temizler). Gerçek uygulamada kullanıcının verisinin birebir kopyasıyla
+doğrulandı: tarama 4 aday buldu (biri abonelik tuzağı), üç vet grubu seçilip
+onarıldı, İşlemler'de "(1/2) · Alım ₺2.765,00" rozetleri çıktı, Google One'a
+dokunulmadı; 390 px'te taşma yok, sayfa hatası yok.
+
 **Dönem içi listeden tek çekim girilmiş taksitler (14 Ara 2026)** — Kullanıcı
 "Odeabank Private'ta dönem içi işlemlerde taksitler tekil alım gibi girilmiş"
 dedi ve iki PDF verdi. Gerçek belgelerle doğrulandı:

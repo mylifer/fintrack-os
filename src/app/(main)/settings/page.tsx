@@ -17,6 +17,7 @@ import { ActivityLogCard } from '@/components/settings/ActivityLogCard'
 import { ErrorLogsCard } from '@/components/settings/ErrorLogsCard'
 import { InstallmentSplitRepair } from '@/components/settings/InstallmentSplitRepair'
 import { RefundSignRepair } from '@/components/settings/RefundSignRepair'
+import { InstallmentRegroupRepair } from '@/components/settings/InstallmentRegroupRepair'
 import { AccountRefundRepair } from '@/components/settings/AccountRefundRepair'
 import { DebtPaidRepair } from '@/components/settings/DebtPaidRepair'
 import { InvestmentLedgerRepair } from '@/components/settings/InvestmentLedgerRepair'
@@ -383,6 +384,9 @@ export default function SettingsPage() {
 
                 {/* Taksit grubunda işareti bozulmuş iadeler */}
                 <RefundSignRepair />
+
+                {/* Dönem içi listeden tek çekim girilmiş taksitler */}
+                <InstallmentRegroupRepair />
 
                 {/* Vadesiz dökümde gider yazılmış iadeler */}
                 <AccountRefundRepair />
