@@ -58,6 +58,11 @@ function commit(p: ReturnType<typeof plan>, txs: Transaction[], choices: Record<
   })
 }
 
+/** Silinen kayıtlar mezar taşıyla yazılır (patchMany · deleted_at) */
+const tombstoned = (ops: BatchOp[]) => ops.flatMap(o =>
+  o.kind === 'patchMany' && (o as unknown as { patch: { deleted_at?: string } }).patch.deleted_at
+    ? (o as unknown as { ids: string[] }).ids : [])
+
 const created = (ops: BatchOp[]) => ops.filter(o => o.kind === 'upsert' && o.table === 'transactions').map(o => (o as unknown as { entity: Transaction }).entity)
 
 describe('yardımcılar', () => {
@@ -1066,5 +1071,61 @@ describe('eski alımın sonraki taksitleri', () => {
     const p = plan([instLine(2, '2026-09-11')], g)
     expect(p.rows[0].kind).toBe('amount-diff')
     expect(p.rows[0].match?.txIds).toEqual(['g1-2'])
+  })
+})
+
+describe('dönem içi listeden tek çekim girilmiş taksit', () => {
+  /* Odeabank "Dönem İçi İşlemler" listesinde banka taksit bilgisi yazmaz; o ayın
+     taksiti tek çekim gibi girilir. Bir sonraki ekstre aynı alımı "1/2. taksit"
+     diye getirdiğinde grup kurulurken o kayıt silinmezse alım iki kez sayılır. */
+  const VET = 'VET HAST UNIVERSAL FATIISTANBUL'
+  const vetLine = (index: number) => line({
+    description: VET, amount: 1382.5, date: '2026-10-07',
+    installment: { index, count: 2, total: 2765 },
+  })
+  const lump = tx({ id: 'lump-1', amount: 1382.5, date: '2026-11-07', description: 'Vet Hast Universal', merchant: VET })
+
+  it('grubun taksidi tek çekim duruyorsa uyarır ve silmeyi önerir', () => {
+    const p = plan([vetLine(1)], [lump])
+    expect(p.rows[0].kind).toBe('installment-lump-dup')
+    expect(p.rows[0].status).toBe('review')
+    expect(p.rows[0].match?.txIds).toEqual(['lump-1'])
+    expect(p.rows[0].options[p.rows[0].recommended!].key).toBe('create-dedupe')
+  })
+
+  it('önerilen seçim tek çekimi siler ve iki taksiti yazar', () => {
+    const p = plan([vetLine(1)], [lump])
+    const ops = commit(p, [lump], { [p.rows[0].key]: 0 }, { [p.rows[0].key]: { categoryId: 'c-ev' } }).ops
+    const made = created(ops)
+    expect(made.map(t => [t.date, t.amount, t.installIndex])).toEqual([
+      ['2026-10-07', 1382.5, 1], ['2026-11-07', 1382.5, 2],
+    ])
+    expect(made.every(t => t.isInstallment)).toBe(true)
+    expect(tombstoned(ops)).toEqual(['lump-1'])
+  })
+
+  it('"yine de gir" seçilirse tek çekim kaydı durur', () => {
+    const p = plan([vetLine(1)], [lump])
+    const ops = commit(p, [lump], { [p.rows[0].key]: 1 }, { [p.rows[0].key]: { categoryId: 'c-ev' } }).ops
+    expect(created(ops)).toHaveLength(2)
+    expect(tombstoned(ops)).toEqual([])
+  })
+
+  it('başka işyerinin aynı tutardaki kaydına dokunmaz', () => {
+    const other = tx({ ...lump, id: 'other-1', merchant: 'ETHEM EFENDI MIGROS' })
+    const p = plan([vetLine(1)], [other])
+    expect(p.rows[0].kind).toBe('installment-new')
+  })
+
+  it('tek çekim yoksa eski davranış sürer', () => {
+    expect(plan([vetLine(1)], []).rows[0].kind).toBe('installment-new')
+  })
+
+  it('sonraki taksit ekstreye girerken de uyarır (2/2)', () => {
+    // 2. taksit ekstrede; grup sistemde yok ama 1. taksit tek çekim duruyor
+    const first = tx({ id: 'lump-0', amount: 1382.5, date: '2026-10-07', description: 'Vet', merchant: VET })
+    const p = plan([vetLine(2)], [first])
+    expect(p.rows[0].kind).toBe('installment-lump-dup')
+    expect(p.rows[0].match?.txIds).toEqual(['lump-0'])
   })
 })

@@ -19,6 +19,28 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Dönem içi listeden tek çekim girilmiş taksitler (14 Ara 2026)** — Kullanıcı
+"Odeabank Private'ta dönem içi işlemlerde taksitler tekil alım gibi girilmiş"
+dedi ve iki PDF verdi. Gerçek belgelerle doğrulandı:
+- **Dönem içi işlemler** listesinde taksit bilgisi *hiç yok* (yalnız Tarih,
+  İşlem, Tutar). Ayrıştırıcıyla çıkarılamaz. Banka taksitleri bu listeye
+  **vade tarihleriyle** yazıyor (14 Aralık'taki listede 23–24 Aralık tarihli
+  satırlar var).
+- **Aylık ekstrede** taksit bilgisi var ("2/1. taksit" + "07/11/2026 vadeli").
+Sonuç: dönem içi listeden gelen taksit tek çekim diye giriliyor; bir sonraki ay
+ekstre o alımı "1/2. taksit" diye getirince grup kuruluyor ve alım iki kez
+sayılacak oluyordu. Düzeltme (`classify.ts`): grup kurulmadan önce
+`lumpInstallments` grubun her taksit tarihi/tutarı için sistemde aynı işyerinden
+tek çekim kaydı arıyor; bulursa satır yeni `installment-lump-dup` türüne düşüyor
+ve önerilen karar **"Taksitli alımı kur, tek çekim kaydını sil"** oluyor
+(`delete` + `create` tek seçenekte). "Yine de tüm taksitleri gir", "Yalnız bu
+taksiti gir" ve "Girme" de duruyor. Yan düzeltme (`odeabank-card.ts`): taksit ve
+vade metni aynı satıra sığdığında ("9014 nolu vergi odemesi 2/1. taksit
+02/11/2026 vadeli") açıklamaya karışıyor ve vade tarihi kullanılmıyordu.
+Kullanıcının gerçek Kasım ekstresiyle denendi: altı taksit satırının altısı da
+doğru tek çekim kaydıyla eşleşti. Gerçek uygulamada görsel olarak doğrulandı
+(1440 px ve 390 px, taşma yok, sayfa hatası yok).
+
 **Eski alımın 2./3. taksiti ekstreye girince eşleşmiyordu (14 Ara 2026)** —
 Kullanıcı "eski taksitlerin 2. 3. taksitleri ekstreye girince sistemin kafası
 karışıyor" dedi. Sebep: bankalar (Garanti dahil) taksit satırına **alım

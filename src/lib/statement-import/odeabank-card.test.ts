@@ -69,6 +69,23 @@ describe('Odeabank kredi kartı ekstresi', () => {
     expect(st.check.diff).toBe(-1350)
   })
 
+  it('taksit ve vade aynı satıra sığdıysa açıklamaya karışmaz', () => {
+    // Kısa açıklamalı satırda banka "2/1. taksit 02/11/2026 vadeli" metnini
+    // alt satıra değil aynı satıra yazıyor
+    const inline = {
+      lines: groupLines([
+        ...header(710),
+        left(65, '01/11/2026', 692), left(127, '9014 nolu vergi odemesi 2/1. taksit 02/11/2026 vadeli', 692), right(421, '625.00', 692), left(463, '1', 692),
+        left(65, 'Toplam Borç', 678), right(421, '1,117.72', 678),
+      ]),
+    }
+    const st = parseOdeabankCard([page1, inline])!
+    const row = st.lines[st.lines.length - 1]
+    expect(row.description).toBe('9014 nolu vergi odemesi')
+    expect(row.date).toBe('2026-11-02')
+    expect(row.installment).toEqual({ index: 1, count: 2, total: 1250 })
+  })
+
   it('vadesiz hesap dökümünü ya da başka bankayı tanımaz', () => {
     expect(parseOdeabankCard([{ lines: groupLines([left(20, 'Garanti Hesap Kesim Tarihi', 700)]) }])).toBeNull()
   })

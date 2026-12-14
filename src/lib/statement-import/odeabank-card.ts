@@ -20,6 +20,10 @@ const DATE_RE = /^(\d{2})\/(\d{2})\/(\d{4})$/
 const AMOUNT_RE = /^(\(-\)\s*)?-?[\d,]+\.\d{2}$/
 const INST_RE = /(\d{1,2})\/(\d{1,2})\.\s*taksit/i
 const VADE_RE = /^(\d{2}\/\d{2}\/\d{4})\s+vadeli$/i
+/** Taksit ve vade bilgisi çoğu satırda alt satırdadır ama kısa açıklamalarda
+ *  aynı satıra sığar ("9014 nolu vergi odemesi 2/1. taksit 02/11/2026 vadeli"):
+ *  açıklamaya karışmasın, vade tarihi yine satırın tarihi olsun. */
+const INLINE_VADE_RE = /(\d{2}\/\d{2}\/\d{4})\s+vadeli/i
 const COUNTRY_RE = /^[A-Z]{2}(\s+\d{1,2}\/\d{1,2}\.\s*taksit)?$/
 const MASK_RE = /\d{4}\s?\d{2}\*{2}\s?\*{4}\s?(\d{4})/
 /** Sütun sağ kenarına yakınlık toleransı (pt). */
@@ -154,9 +158,12 @@ export function parseOdeabankCard(pages: PdfPage[]): ParsedStatement | null {
         parts.pop()
         if (parts.length > 1 && /^[\p{Lu}İ .-]+$/u.test(parts[parts.length - 1])) parts.pop()
       }
-      const desc = (carry ? 'Önceki dönem bakiyesi' : parts.join(' ')).replace(/\s+/g, ' ').trim()
+      const joined = parts.join(' ')
+      const inlineVade = joined.match(INLINE_VADE_RE)
+      const desc = (carry ? 'Önceki dönem bakiyesi' : joined.replace(INST_RE, ' ').replace(INLINE_VADE_RE, ' '))
+        .replace(/\s+/g, ' ').trim()
       raw.push({
-        date: carry ? null : date,
+        date: carry ? null : (inst && inlineVade ? isoOf(inlineVade[1]) ?? date : date),
         desc,
         amount: amountItem ? amountOf(amountItem.str) : null,
         bonus: chipItem ? amountOf(chipItem.str) : null,
