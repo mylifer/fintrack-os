@@ -412,6 +412,24 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       return !!ml?.installment && minor(ml.installment.total) !== minor(total) &&
         m.txIds.some(id => byId.get(id)?.installGroupId === t.installGroupId)
     })
+  /** Taksitli satırın sistemdeki karşılığına kaç gün uzak olduğu.
+   *
+   *  Bankalar taksit satırının tarihini İKİ TÜRLÜ basar: kimi her taksitte
+   *  ALIMIN gününü yazar (Garanti: "11 Eylül 2026 … 2.Taksit", kesim 30 Ekim),
+   *  kimi o taksidin kendi gününü. Sistemdeki kayıt ise her zaman taksidin
+   *  kendi ayına yazılıdır (alım + (sıra−1) ay).
+   *
+   *  Yalnız satır tarihine bakılınca ikinci, üçüncü taksitler sistemdeki
+   *  kayıttan bir-iki ay uzak düşüyor, ±4 günlük pencereye girmiyor ve ekstre
+   *  "bu alımın önceki taksitleri sistemde yok" diyip ALIMI BAŞTAN GİRMEYİ
+   *  öneriyordu — aynı alım ikinci kez kaydediliyordu. İki okumanın
+   *  yakın olanı alınır. */
+  const instDayDiff = (t: Transaction, l: StatementLine): number => {
+    const d = dateOf(l)
+    const i = l.installment!.index
+    return Math.min(dayDiff(t.date, d), dayDiff(t.date, addMonthsIso(d, i - 1)))
+  }
+
   /** Kayıt başka işyerinin ekstre satırından gelmiş: işyeri adı öğrenilmiş ve
    *  yazım farkı (sameCore) ya da aynı marka (brandOf) da değil */
   const otherMerchant = (t: Transaction, l: StatementLine) => {
@@ -471,8 +489,13 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
         if (t.type !== 'expense' || !t.isInstallment || t.installIndex !== l.installment.index) continue
         if (Math.sign(t.amount) !== Math.sign(l.amount)) continue
         const diff = Math.abs(minor(t.amount) - amt)
-        if (diff > 5 || dayDiff(t.date, d) > 4) continue
-        cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) + diff / 100 + (t.installTotal !== l.installment.count ? 5 : 0) })
+        const dd = instDayDiff(t, l)
+        if (diff > 5 || dd > 4) continue
+        // Tarih penceresi iki okumayı birden kabul ettiği için işyeri kontrolü
+        // şart: aynı tutarlı, aynı sıradaki başka bir alımın taksidi bir ay
+        // ötede durabilir.
+        if (otherMerchant(t, l)) continue
+        cands.push({ idx: l.index, txId: t.id, score: dd + diff / 100 + (t.installTotal !== l.installment.count ? 5 : 0) })
         continue
       }
       if (l.kind === 'fee') {
@@ -1078,8 +1101,11 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       }
       // Aynı sıradaki taksit sistemde farklı tutarla (ör. iadesi düşülmüş net tutar)
       const diffTx = accTx.find(t => !used.has(t.id) && t.type === 'expense' && t.isInstallment && t.installIndex === inst.index &&
-        t.installTotal === inst.count && dayDiff(t.date, dateOf(l)) <= 4 &&
+        t.installTotal === inst.count && instDayDiff(t, l) <= 4 &&
         (rule?.recipientId ? t.recipientId === rule.recipientId : true) &&
+        // Pencere iki tarih okumasını birden kabul ettiğinden başka işyerinin
+        // bir ay ötedeki aynı sıradaki taksidi aday olabiliyordu
+        !otherMerchant(t, l) &&
         !groupOfOtherPurchase(t, inst.total))
       if (diffTx && diffTx.merchant && merchantKey(diffTx.merchant) === merchantKey(l.description)) {
         // Önceki ekstrede iadesiyle birlikte "net" eşleşmiş grubun taksiti

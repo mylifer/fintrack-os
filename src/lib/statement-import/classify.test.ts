@@ -994,3 +994,77 @@ describe('dönem içi taksitli iade: tek kayıt olarak girilir', () => {
     expect(created(c.ops).map(t => t.amount)).toEqual([-495, -495, -495])
   })
 })
+
+/* Eski alımın sonraki taksitleri (kullanıcı bildirdi, 13 Ara 2026)
+
+   Bankalar taksit satırının tarihini iki türlü basar: kimi her taksitte ALIMIN
+   gününü yazar (Garanti altın örneği: "11 Eylül 2026 … 2.Taksit", kesim
+   30 Ekim), kimi o taksidin kendi gününü. Sistemdeki kayıt her zaman taksidin
+   kendi ayındadır. Yalnız satır tarihine bakılınca 2., 3. taksitler bir-iki ay
+   uzak düşüyor, eşleşmiyor ve ekstre "önceki taksitler sistemde yok" deyip
+   ALIMI BAŞTAN GİRMEYİ öneriyordu — aynı alım ikinci kez kaydediliyordu. */
+describe('eski alımın sonraki taksitleri', () => {
+  const group = (merchant = 'OZDILEKTEYIM MAGAZA', gid = 'g1', first = '2026-09-11') => [
+    tx({ id: `${gid}-1`, amount: 366.65, date: first, description: 'Özdilek', merchant,
+      isInstallment: true, installIndex: 1, installTotal: 3, installGroupId: gid }),
+    tx({ id: `${gid}-2`, amount: 366.63, date: addMonthsIso(first, 1), description: 'Özdilek', merchant,
+      isInstallment: true, installIndex: 2, installTotal: 3, installGroupId: gid }),
+    tx({ id: `${gid}-3`, amount: 366.63, date: addMonthsIso(first, 2), description: 'Özdilek', merchant,
+      isInstallment: true, installIndex: 3, installTotal: 3, installGroupId: gid }),
+  ]
+  const instLine = (index: number, date: string, desc = 'ÖZDİLEKTEYİM MAĞAZA') =>
+    line({ description: desc, amount: 366.63, date, installment: { index, count: 3, total: 1099.91 } })
+
+  it('banka ALIM tarihini basıyorsa 2. taksit sistemdeki kayıtla eşleşir', () => {
+    const p = plan([instLine(2, '2026-09-11')], group())
+    expect(p.rows[0].status).toBe('exists')
+    expect(p.rows[0].kind).toBe('installment')
+    expect(p.rows[0].match?.txIds).toEqual(['g1-2'])
+  })
+
+  it('3. taksit de eşleşir (iki ay uzak)', () => {
+    const p = plan([instLine(3, '2026-09-11')], group())
+    expect(p.rows[0].status).toBe('exists')
+    expect(p.rows[0].match?.txIds).toEqual(['g1-3'])
+  })
+
+  it('banka TAKSİDİN kendi tarihini basıyorsa yine eşleşir', () => {
+    const p = plan([instLine(2, '2026-10-11')], group())
+    expect(p.rows[0].status).toBe('exists')
+    expect(p.rows[0].match?.txIds).toEqual(['g1-2'])
+  })
+
+  it('başka işyerinin aynı sıradaki taksidine bağlanmaz', () => {
+    // Tarih penceresi iki okumayı birden kabul ediyor; işyeri kontrolü olmasa
+    // bir ay ötedeki başka alımın 2. taksidi yanlışlıkla eşleşirdi.
+    const p = plan([instLine(2, '2026-09-11')], group('IKEA MAGAZA', 'g2'))
+    expect(p.rows[0].status).toBe('review')
+    expect(p.rows[0].kind).toBe('installment-missing')
+  })
+
+  it('grup gerçekten yoksa hâlâ "önceki taksitler sistemde yok" der', () => {
+    const p = plan([instLine(2, '2026-09-11')], [])
+    expect(p.rows[0].status).toBe('review')
+    expect(p.rows[0].kind).toBe('installment-missing')
+    expect(p.rows[0].options.map(o => o.key)).toContain('create-all')
+  })
+
+  it('sistemdeki taksit farklı tutardaysa alımı baştan girmeyi önermez', () => {
+    // İşyeri öğrenilmişse farklı tutar "iadesi düşülmüş net tutar" sayılır
+    // (eski davranış); önemli olan ALIMI BAŞTAN GİRMEYİ önermemesi.
+    const g = group()
+    g[1] = tx({ ...g[1], amount: 300 })
+    const p = plan([instLine(2, '2026-09-11')], g)
+    expect(p.rows[0].status).toBe('exists')
+    expect(p.rows[0].match?.txIds).toEqual(['g1-2'])
+    expect(p.rows[0].options.map(o => o.key)).not.toContain('create-all')
+  })
+
+  it('işyeri bilinmeyen kayıtta farklı tutar sorulur, alım baştan girilmez', () => {
+    const g = group().map(t => tx({ ...t, merchant: undefined }))
+    g[1] = tx({ ...g[1], amount: 300 })
+    const p = plan([instLine(2, '2026-09-11')], g)
+    expect(p.rows[0].kind).toBe('amount-diff')
+    expect(p.rows[0].match?.txIds).toEqual(['g1-2'])
+  })
+})

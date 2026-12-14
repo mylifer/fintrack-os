@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 13 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 14 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -18,6 +18,22 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 ## 2. Nerede kaldık
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
+
+**Eski alımın 2./3. taksiti ekstreye girince eşleşmiyordu (14 Ara 2026)** —
+Kullanıcı "eski taksitlerin 2. 3. taksitleri ekstreye girince sistemin kafası
+karışıyor" dedi. Sebep: bankalar (Garanti dahil) taksit satırına **alım
+tarihini** yazıyor, uygulama ise 2. taksidi alım + 1 ay tarihiyle tutuyor. Eski
+eşleştirme yalnız satır tarihine ±4 gün bakıyordu; 2. taksitte fark ~30 gün
+olduğu için hiç eşleşme bulamıyor, ekran "Taksitli alımın önceki taksitleri
+sistemde yok · Tüm taksitleri gir (3)" diyordu — yani aynı alımı ikinci kez
+girmeyi öneriyordu. Düzeltme (`src/lib/statement-import/classify.ts`): yeni
+`instDayDiff` yardımcısı taksit satırını **hem** satırdaki tarihe **hem de**
+"satır tarihi + (sıra − 1) ay" tarihine göre ölçüyor, küçük olanı kullanıyor;
+hem aday toplamada (1c) hem de tutar farkı arayan bölümde geçerli. İkisine de
+`otherMerchant` koruması eklendi ki başka işyerinin aynı sıradaki taksidine
+bağlanmasın. `classify.test.ts`'e 7 regresyon testi eklendi. Gerçek uygulamada
+doğrulandı: 2. taksit satırı artık "Zaten sistemde · Tekrar girilmeyecek"
+diyor ve sistemdeki 11 Eki tarihli taksit 2/3 kaydını gösteriyor.
 
 **iOS Raporlar: hazır dönem süzgeçleri (13 Ara 2026, PR #258)** — Kullanıcı
 "ay ay geçebiliyorum ama tüm zamanları ya da son 3 ayı göremiyorum" dedi.
