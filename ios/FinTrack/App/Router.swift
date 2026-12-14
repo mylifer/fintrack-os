@@ -69,6 +69,11 @@ final class Router {
         } else if let i = args.firstIndex(of: "-plan"), i + 1 < args.count, let s = PlanSection(rawValue: args[i + 1]) {
             openPlan(s)
         }
+        // `-catreport`: Raporlar > Kategori raporu (ekran görüntüsü doğrulaması)
+        if args.contains("-catreport") {
+            select(.reports)
+            stacks[.reports]?.path.append(CategoryReportRoute())
+        }
         if args.contains("-menu") { menuOpen = true }
         if args.contains("-searchsheet") { searchOpen = true }
         #endif
