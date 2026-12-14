@@ -140,7 +140,9 @@ struct MonthlySummaryView: View {
                     NavigationLink(value: CategoryTxRoute(title: name(c.categoryId),
                                                           categoryIds: c.categoryId.map { [$0] } ?? [],
                                                           uncategorized: c.categoryId == nil,
-                                                          month: month, type: .expense)) {
+                                                          from: DateUtil.monthRange(month).from,
+                                                          to: DateUtil.monthRange(month).to,
+                                                          type: .expense)) {
                         categoryRow(c, total: total)
                     }
                 }
