@@ -63,7 +63,7 @@ export function InstallmentRegroupRepair() {
   }
 
   return (
-    <div className="pt-4 border-t border-border">
+    <div className="pt-4 border-t border-border" data-testid="installment-regroup">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="text-sm font-semibold">Tek Çekim Girilmiş Taksitleri Birleştir</div>
