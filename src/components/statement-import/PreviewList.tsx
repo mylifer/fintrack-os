@@ -64,6 +64,7 @@ const SUBGROUPS: Partial<Record<RowStatus, [string, (r: PlanRow) => boolean][]>>
 const KIND_TAG: Partial<Record<RowKind, (r: PlanRow) => string>> = {
   'installment-new': r => `${r.installment!.count} taksit`,
   'installment-missing': r => `Taksit ${r.installment!.index}/${r.installment!.count}`,
+  'installment-lump-dup': r => `Taksit ${r.installment!.index}/${r.installment!.count} · tek çekim duruyor`,
   installment: r => (r.installment ? `Taksit ${r.installment.index}/${r.installment.count}` : 'Taksit'),
   opening: r => `Taksit ${r.installment!.index}/${r.installment!.count} · açılış bakiyesinde`,
   lump: r => `Taksit ${r.installment!.index}/${r.installment!.count} · tek kayıt`,

@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 13 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 14 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -18,6 +18,44 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 ## 2. Nerede kaldık
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
+
+**Dönem içi listeden tek çekim girilmiş taksitler (14 Ara 2026)** — Kullanıcı
+"Odeabank Private'ta dönem içi işlemlerde taksitler tekil alım gibi girilmiş"
+dedi ve iki PDF verdi. Gerçek belgelerle doğrulandı:
+- **Dönem içi işlemler** listesinde taksit bilgisi *hiç yok* (yalnız Tarih,
+  İşlem, Tutar). Ayrıştırıcıyla çıkarılamaz. Banka taksitleri bu listeye
+  **vade tarihleriyle** yazıyor (14 Aralık'taki listede 23–24 Aralık tarihli
+  satırlar var).
+- **Aylık ekstrede** taksit bilgisi var ("2/1. taksit" + "07/11/2026 vadeli").
+Sonuç: dönem içi listeden gelen taksit tek çekim diye giriliyor; bir sonraki ay
+ekstre o alımı "1/2. taksit" diye getirince grup kuruluyor ve alım iki kez
+sayılacak oluyordu. Düzeltme (`classify.ts`): grup kurulmadan önce
+`lumpInstallments` grubun her taksit tarihi/tutarı için sistemde aynı işyerinden
+tek çekim kaydı arıyor; bulursa satır yeni `installment-lump-dup` türüne düşüyor
+ve önerilen karar **"Taksitli alımı kur, tek çekim kaydını sil"** oluyor
+(`delete` + `create` tek seçenekte). "Yine de tüm taksitleri gir", "Yalnız bu
+taksiti gir" ve "Girme" de duruyor. Yan düzeltme (`odeabank-card.ts`): taksit ve
+vade metni aynı satıra sığdığında ("9014 nolu vergi odemesi 2/1. taksit
+02/11/2026 vadeli") açıklamaya karışıyor ve vade tarihi kullanılmıyordu.
+Kullanıcının gerçek Kasım ekstresiyle denendi: altı taksit satırının altısı da
+doğru tek çekim kaydıyla eşleşti. Gerçek uygulamada görsel olarak doğrulandı
+(1440 px ve 390 px, taşma yok, sayfa hatası yok).
+
+**Eski alımın 2./3. taksiti ekstreye girince eşleşmiyordu (14 Ara 2026)** —
+Kullanıcı "eski taksitlerin 2. 3. taksitleri ekstreye girince sistemin kafası
+karışıyor" dedi. Sebep: bankalar (Garanti dahil) taksit satırına **alım
+tarihini** yazıyor, uygulama ise 2. taksidi alım + 1 ay tarihiyle tutuyor. Eski
+eşleştirme yalnız satır tarihine ±4 gün bakıyordu; 2. taksitte fark ~30 gün
+olduğu için hiç eşleşme bulamıyor, ekran "Taksitli alımın önceki taksitleri
+sistemde yok · Tüm taksitleri gir (3)" diyordu — yani aynı alımı ikinci kez
+girmeyi öneriyordu. Düzeltme (`src/lib/statement-import/classify.ts`): yeni
+`instDayDiff` yardımcısı taksit satırını **hem** satırdaki tarihe **hem de**
+"satır tarihi + (sıra − 1) ay" tarihine göre ölçüyor, küçük olanı kullanıyor;
+hem aday toplamada (1c) hem de tutar farkı arayan bölümde geçerli. İkisine de
+`otherMerchant` koruması eklendi ki başka işyerinin aynı sıradaki taksidine
+bağlanmasın. `classify.test.ts`'e 7 regresyon testi eklendi. Gerçek uygulamada
+doğrulandı: 2. taksit satırı artık "Zaten sistemde · Tekrar girilmeyecek"
+diyor ve sistemdeki 11 Eki tarihli taksit 2/3 kaydını gösteriyor.
 
 **iOS Raporlar: hazır dönem süzgeçleri (13 Ara 2026, PR #258)** — Kullanıcı
 "ay ay geçebiliyorum ama tüm zamanları ya da son 3 ayı göremiyorum" dedi.
@@ -1085,13 +1123,13 @@ içgörü sütunu ve widget'lar (#108 – #110).
   Bildirimler bölümü silindi; tablolar `0038_drop_web_push.sql` ile düştü;
   Vercel'deki VAPID / CRON_SECRET / SUPABASE_SERVICE_ROLE_KEY ayarları
   silindi. Bildirimle ilgili yeni istek iOS uygulamasında yapılır.
-- **Belge arşivi (0032) — gerçek ekstreyle denenmedi.** Migration 7 Ara 2026'da
+- **Belge arşivi (0032) — ÇALIŞIYOR (13 Ara 2026).** Migration 7 Ara 2026'da
   Claude tarafından Supabase Management API ile (ortamdaki "Supabase erişim
   anahtarı", api.supabase.com, proje `fintrack-os`) uygulandı ve doğrulandı:
   kova özel/20 MB, 4 Storage + 5 tablo politikası, RLS (başka kullanıcı adına
-  ekleme reddediliyor; deneme geri alındı). Gerçek giriş yapmış kullanıcıyla
-  dosya yükleme/açma denenmedi — kullanıcı bir ekstre onaylayıp "Belgeler"de
-  görünce bu madde silinir. Kurulumdan önce onaylanan ekstrelerin asılları
+  ekleme reddediliyor; deneme geri alındı). Kullanıcı 13 Ara 2026'da yüklediği
+  ekstrelerin "Belgeler"de göründüğünü bildirdi; gerçek kullanıcıyla uçtan uca
+  akış artık doğrulanmış sayılır. Kurulumdan önce onaylanan ekstrelerin asılları
   arşivde yok; "Asıl belge" ile eklenir.
 - **TÜFE verisi kendiliğinden güncellenir (8 Ara 2026):** gömülü taban
   `src/lib/inflation/tufe-data.ts` (Kasım 2026'ya kadar). Açılışta, açıklanmış
@@ -1120,9 +1158,23 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ## 3. Sıradaki adım
 
-Açık iş yok (11 Ara 2026). Kullanıcının belge arşivini gerçek ekstreyle
-denemesi beklenir. Kullanıcı bu çalışmayı başka bir Claude hesabından
-sürdürecek; yeni oturum önce `AGENTS.md`, bu dosya ve `README.md`'yi okur.
+Kodlanacak açık iş yok (13 Ara 2026). Mutabakat zinciri tamamlandı: damga →
+kapsama → kayıt silme → kalan limit → "mutabakattan bu yana" raporu → genel
+görünüm. Belge arşivi de gerçek ekstreyle doğrulandı.
+
+Kullanıcıdan bekleyen tek doğrulama: taksitli iade onarımı sonrası kart
+limitinin bankayla tuttuğu. Artık kanıtlanabilir — o kartta kalan limit
+mutabakatı yapılır, fark sıfırsa madde kapanır (bkz. "Doğrulanmamış
+varsayımlar").
+
+Sıradaki iş kullanıcıyla belirlenir. Masada duran adaylar: (1) mutabakat
+özelliklerinin iOS uygulamasına taşınması — web'de var, iOS'ta yok, ayrı
+sohbette yürüyor; (2) "Kart kıyası, açılış bakiyesi gelecek taksitleri içeren
+kartta sahte fark" sınırının gerçek veriyle sınanması; (3) tutarı yanlış ama
+işaretleri tutarlı taksit gruplarını yakalayan bir onarım.
+
+Kullanıcı bu çalışmayı başka bir Claude hesabından sürdürecek; yeni oturum
+önce `AGENTS.md`, bu dosya ve `README.md`'yi okur.
 
 ## 4. Kararlar ve nedenleri
 

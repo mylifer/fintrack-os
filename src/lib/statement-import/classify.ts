@@ -36,7 +36,7 @@ import { brandOf, MAYBE, merchantCore, nameScore, sameCore } from './merchant-ma
 export type RowStatus = 'review' | 'new' | 'exists' | 'info'
 
 export type RowKind =
-  | 'purchase' | 'installment-new' | 'installment' | 'installment-missing'
+  | 'purchase' | 'installment-new' | 'installment' | 'installment-missing' | 'installment-lump-dup'
   | 'opening' | 'lump' | 'payment' | 'fee' | 'refund' | 'bonus'
   | 'net-zero' | 'cancel' | 'amount-diff' | 'possible-dup' | 'unknown' | 'orphan'
   // vadesiz hesap dökümü
@@ -412,6 +412,43 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       return !!ml?.installment && minor(ml.installment.total) !== minor(total) &&
         m.txIds.some(id => byId.get(id)?.installGroupId === t.installGroupId)
     })
+  /** Taksitli satırın sistemdeki karşılığına kaç gün uzak olduğu.
+   *
+   *  Bankalar taksit satırının tarihini İKİ TÜRLÜ basar: kimi her taksitte
+   *  ALIMIN gününü yazar (Garanti: "11 Eylül 2026 … 2.Taksit", kesim 30 Ekim),
+   *  kimi o taksidin kendi gününü. Sistemdeki kayıt ise her zaman taksidin
+   *  kendi ayına yazılıdır (alım + (sıra−1) ay).
+   *
+   *  Yalnız satır tarihine bakılınca ikinci, üçüncü taksitler sistemdeki
+   *  kayıttan bir-iki ay uzak düşüyor, ±4 günlük pencereye girmiyor ve ekstre
+   *  "bu alımın önceki taksitleri sistemde yok" diyip ALIMI BAŞTAN GİRMEYİ
+   *  öneriyordu — aynı alım ikinci kez kaydediliyordu. İki okumanın
+   *  yakın olanı alınır. */
+  const instDayDiff = (t: Transaction, l: StatementLine): number => {
+    const d = dateOf(l)
+    const i = l.installment!.index
+    return Math.min(dayDiff(t.date, d), dayDiff(t.date, addMonthsIso(d, i - 1)))
+  }
+
+  /** Grup oluşturulurken, taksitlerinden biri sistemde TEK ÇEKİM olarak duruyor
+   *  mu? Dönem içi listelerde (Odeabank, QNB) banka taksit bilgisi vermez: o ayın
+   *  taksiti tek çekim diye girilmiş olur. Sonraki ay ekstre gelip grubu
+   *  kurduğunda o kayıt silinmezse alım iki kez sayılır. Yalnız işyeri adı
+   *  birebir aynı olan, borca/iadeye bağlı olmayan kayıtlar aday. */
+  const lumpInstallments = (l: StatementLine, amounts: readonly number[], dates: readonly string[]): Transaction[] => {
+    const out: Transaction[] = []
+    const taken = new Set<string>()
+    for (let i = 0; i < amounts.length; i++) {
+      const want = minor(amounts[i])
+      const hit = accTx.find(t => !used.has(t.id) && !taken.has(t.id) && t.accountId === acc &&
+        t.type === 'expense' && !t.isInstallment && !t.debtId && !t.debtPrincipalId && !t.refundOfId &&
+        minor(t.amount) === want && dayDiff(t.date, dates[i]) <= 4 &&
+        !!t.merchant && merchantKey(t.merchant) === merchantKey(l.description))
+      if (hit) { taken.add(hit.id); out.push(hit) }
+    }
+    return out
+  }
+
   /** Kayıt başka işyerinin ekstre satırından gelmiş: işyeri adı öğrenilmiş ve
    *  yazım farkı (sameCore) ya da aynı marka (brandOf) da değil */
   const otherMerchant = (t: Transaction, l: StatementLine) => {
@@ -471,8 +508,13 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
         if (t.type !== 'expense' || !t.isInstallment || t.installIndex !== l.installment.index) continue
         if (Math.sign(t.amount) !== Math.sign(l.amount)) continue
         const diff = Math.abs(minor(t.amount) - amt)
-        if (diff > 5 || dayDiff(t.date, d) > 4) continue
-        cands.push({ idx: l.index, txId: t.id, score: dayDiff(t.date, d) + diff / 100 + (t.installTotal !== l.installment.count ? 5 : 0) })
+        const dd = instDayDiff(t, l)
+        if (diff > 5 || dd > 4) continue
+        // Tarih penceresi iki okumayı birden kabul ettiği için işyeri kontrolü
+        // şart: aynı tutarlı, aynı sıradaki başka bir alımın taksidi bir ay
+        // ötede durabilir.
+        if (otherMerchant(t, l)) continue
+        cands.push({ idx: l.index, txId: t.id, score: dd + diff / 100 + (t.installTotal !== l.installment.count ? 5 : 0) })
         continue
       }
       if (l.kind === 'fee') {
@@ -715,6 +757,41 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
     ]
   }
   const keep: RowOption = { key: 'keep', label: 'Sistemdeki kayıt kalsın', actions: [] }
+
+  /** Taksit grubu kurulurken, grubun bir taksidi sistemde tek çekim olarak
+   *  bulundu (bkz. lumpInstallments): kullanıcıya iki yol sunulur. Önerilen,
+   *  grubu kurup o tek çekim kaydını silmek — yoksa alım iki kez sayılır. */
+  const lumpDupRow = (
+    base: ReturnType<typeof baseRow>,
+    rb: Partial<Omit<PlanRow, 'stableKey'>>,
+    l: StatementLine,
+    inst: NonNullable<StatementLine['installment']>,
+    title: string,
+    draftAll: DraftTx,
+    draftOne: DraftTx,
+    dupes: readonly Transaction[],
+  ): Omit<PlanRow, 'stableKey'> => {
+    const txIds = dupes.map(t => t.id)
+    for (const t of dupes) used.add(t.id)
+    const which = dupes.map(t => fmtDay(t.date)).join(', ')
+    return {
+      ...base, ...rb, status: 'review', kind: 'installment-lump-dup', title,
+      match: { txIds, text: dupes.map(t => describeTx(t)).join(' · ') },
+      issue: 'Bu alımın taksiti sistemde tek çekim olarak duruyor',
+      reason: `${fmtTr(inst.total)} ₺'lik ${inst.count} taksitli alım. Sistemde aynı işyerinden, taksit tutarıyla birebir aynı ` +
+        `${dupes.length > 1 ? `${dupes.length} tek çekim kaydı` : 'bir tek çekim kaydı'} var (${which}). ` +
+        'Bu kayıt büyük olasılıkla "dönem içi işlemler" listesinden geldi: o listede banka taksit bilgisi yazmaz, taksit tek çekim gibi girilir. ' +
+        'Grup kurulurken silinmezse alım iki kez sayılır.',
+      options: [
+        { key: 'create-dedupe', label: `Taksitli alımı kur, tek çekim kaydını sil (${dupes.length})`,
+          actions: [{ type: 'delete', txIds }, { type: 'create', draft: draftAll }] },
+        { key: 'create-all', label: `Yine de tüm taksitleri gir (${inst.count})`, actions: [{ type: 'create', draft: draftAll }] },
+        { key: 'create-one', label: 'Yalnız bu taksiti gir', actions: [{ type: 'create', draft: draftOne }] },
+        skip,
+      ],
+      recommended: 0, defaultOption: null, sideEffects: [],
+    }
+  }
   /** Yeni alıcı önerilen satırda adı benzeyen kayıtlı alıcılar: "“X” ile gir".
    *  Kategori, kural vermediyse alıcının geçmişinden gelir. */
   const similarOptions = (draft: DraftTx, l: StatementLine): RowOption[] =>
@@ -1078,8 +1155,11 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       }
       // Aynı sıradaki taksit sistemde farklı tutarla (ör. iadesi düşülmüş net tutar)
       const diffTx = accTx.find(t => !used.has(t.id) && t.type === 'expense' && t.isInstallment && t.installIndex === inst.index &&
-        t.installTotal === inst.count && dayDiff(t.date, dateOf(l)) <= 4 &&
+        t.installTotal === inst.count && instDayDiff(t, l) <= 4 &&
         (rule?.recipientId ? t.recipientId === rule.recipientId : true) &&
+        // Pencere iki tarih okumasını birden kabul ettiğinden başka işyerinin
+        // bir ay ötedeki aynı sıradaki taksidi aday olabiliyordu
+        !otherMerchant(t, l) &&
         !groupOfOtherPurchase(t, inst.total))
       if (diffTx && diffTx.merchant && merchantKey(diffTx.merchant) === merchantKey(l.description)) {
         // Önceki ekstrede iadesiyle birlikte "net" eşleşmiş grubun taksiti
@@ -1111,10 +1191,13 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       const seed = groupSeedOf.get(l.index)!
       if (l.amount! > 0 && inst.index === 1) {
         const amounts = bankInstallmentAmounts(inst.total, inst.count, l.amount!)
+        const dates = amounts.map((_, i) => addMonthsIso(pd, i))
         const draft = draftFor(l, rule, {
           amount: inst.total, date: pd, idSeed: seed,
-          installments: { amounts, dates: amounts.map((_, i) => addMonthsIso(pd, i)) },
+          installments: { amounts, dates },
         })
+        const dupes = lumpInstallments(l, amounts, dates)
+        if (dupes.length) { rows.push(lumpDupRow(base, rb, l, inst, title, draft, draftFor(l, rule), dupes)); continue }
         const isNew = !rule?.recipientId
         const guess = !isNew && rule?.confidence === 'maybe'
         if (guess) {
@@ -1148,10 +1231,13 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
       // Grubun önceki taksitleri sistemde yok: tüm grubu oluşturmak önerilir
       if (l.amount! > 0) {
         const amounts = bankInstallmentAmounts(inst.total, inst.count, inst.index === 1 ? l.amount! : toMajor(minor(inst.total) - (inst.count - 1) * minor(l.amount!)))
+        const dates = amounts.map((_, i) => addMonthsIso(pd, i))
         const draftAll = draftFor(l, rule, {
           amount: inst.total, date: pd, idSeed: seed,
-          installments: { amounts, dates: amounts.map((_, i) => addMonthsIso(pd, i)) },
+          installments: { amounts, dates },
         })
+        const dupes = lumpInstallments(l, amounts, dates)
+        if (dupes.length) { rows.push(lumpDupRow(base, rb, l, inst, title, draftAll, draftFor(l, rule), dupes)); continue }
         rows.push({
           ...base, ...rb, status: 'review', kind: 'installment-missing', title,
           issue: 'Taksitli alımın önceki taksitleri sistemde yok',
