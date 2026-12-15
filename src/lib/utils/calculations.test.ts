@@ -52,6 +52,52 @@ describe('calcAvailableCredit — taksitli alım', () => {
   })
 })
 
+/* Gerçek kart regresyonu (Kuveyt Türk, 15 Ara 2026). Kullanılabilir limit banka
+   mantığıyla: Limit − (açılış borcu + geçmiş net işlemler + gelecek taksitler).
+   Kullanıcı −₺15.650 "kullanılabilir" bildirdi; o rakam kartın BAKİYESİ, formül
+   doğru çalışıyordu — borcu şişiren şey 12.000 ₺'lik mükerrer satırlardı.
+   Kuruşlu açılış borcu (−50,92) toplamların kuruş üzerinden yapıldığını da
+   doğrular: ondalık toplansa 6799,999… çıkardı. */
+describe('calcAvailableCredit — açılış borcu + geçmiş net + gelecek taksitler', () => {
+  const card = {
+    id: 'kt', type: 'credit_card', currency: 'TRY',
+    creditLimit: 25000, initialBalance: -50.92, balance: 0,
+  } as Account
+  // Ayın kaçında çalıştığından bağımsız olsun diye gün bugünden alınır: ay 0
+  // bugündür (işlenmiş), ay 1+ gelecektir. Üstteki describe ile aynı helper.
+  const day = (months: number) => format(addMonths(new Date(), months), 'yyyy-MM-dd')
+
+  // 5 taksitli alım: 1. taksit bugün (işlendi), kalan 4'ü gelecek aylarda
+  const grup = (gid: string, aylik: number) => Array.from({ length: 5 }, (_, i) => tx({
+    id: `${gid}-${i}`, accountId: 'kt', amount: aylik, amountTry: aylik, date: day(i),
+    isInstallment: true, installTotal: 5, installIndex: i + 1, installGroupId: gid,
+  }))
+
+  const txs = [...grup('g1500', 1500), ...grup('g750', 750), ...grup('g600', 600)]
+  const available = (rows: Transaction[]) => {
+    const balance = card.initialBalance + computeTransactionEffect(card, excludeFuture(rows))
+    return calcAvailableCredit({ ...card, balance }, rows)
+  }
+
+  it('gelecek taksitler limitten düşer, açılış borcu kuruşuyla sayılır', () => {
+    // işlenen: 1500 + 750 + 600 = 2850 → bakiye −2900,92
+    // gelecek: 4 × 2850 = 11.400        → 25.000 − 2900,92 − 11.400
+    expect(calcPendingInstallments(card, txs)).toBe(11400)
+    expect(available(txs)).toBe(10699.08)
+  })
+
+  it('karta yapılan ödeme limiti geri açar', () => {
+    const odeme = tx({ id: 'o', type: 'transfer', amount: 2900.92, date: day(0), accountId: 'nakit', toAccountId: 'kt' })
+    expect(available([...txs, odeme])).toBe(13600)
+  })
+
+  it('mükerrer (taksitsiz) satır borcu şişirir ama bloke edilen taksitleri değiştirmez', () => {
+    const mukerrer = tx({ id: 'm', accountId: 'kt', amount: 12000, amountTry: 12000, date: day(0) })
+    expect(calcPendingInstallments(card, [...txs, mukerrer])).toBe(11400)
+    expect(available([...txs, mukerrer])).toBe(-1300.92)
+  })
+})
+
 describe('calcPeriodFlow (S2/S3)', () => {
   it('sums amountTry, nets refunds, excludes reconciliation ghosts', () => {
     const txs = [
