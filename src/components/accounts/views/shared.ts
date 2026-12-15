@@ -1,4 +1,4 @@
-import { calcAvailableCredit, calcPeriodFlow } from '@/lib/utils/calculations'
+import { calcAvailableCredit, calcPendingInstallments, calcPeriodFlow } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { toBaseTry } from '@/lib/utils/fx'
 import type { Account, Transaction, AccountType } from '@/types'
@@ -42,8 +42,14 @@ export function barColor(index: number): string {
 
 export interface AccountRow {
   account: Account
-  /** TRY-normalize bakiye — pay/oran hesapları için (calcNetWorth ile aynı mantık) */
+  /** TRY-normalize GÖSTERİM bakiyesi (displayBalance'ın TL karşılığı) — pay,
+   *  oran ve Genel Bakış toplamları için */
   tryBalance: number
+  /** Kartlarda yazılan bakiye: hesabın kendi biriminde, kredi kartında vadesi
+   *  gelmemiş taksitler de düşülmüş (bkz. enrichAccounts) */
+  displayBalance: number
+  /** Kredi kartında vadesi gelmemiş taksit toplamı, değilse 0 */
+  pendingInstallments: number
   /** Kredi kartıysa kullanılabilir limit, değilse null */
   available: number | null
   /** Kullanılan limit yüzdesi (0–100) */
@@ -68,6 +74,16 @@ export function enrichAccounts(
     const available = account.type === 'credit_card'
       ? calcAvailableCredit(account, transactions)
       : null
+    /* Kartlarda TOPLAM borç yazar: bakiye + vadesi gelmemiş taksitler
+       (kullanıcı talebi, 15 Ara 2026 — hesap detayı ve kenar çubuğu da böyle).
+       Bakiye yalnız tarihi gelmiş taksitleri içerdiğinden kartın gerçek yükünü
+       göstermiyordu. Sayfanın başındaki "toplam net varlık" buna DAHİL DEĞİL:
+       o calcNetWorth(accounts) ile ham bakiyeden hesaplanır (dashboard'daki Net
+       Varlık kartıyla aynı değer kalsın diye). */
+    const pendingInstallments = account.type === 'credit_card'
+      ? calcPendingInstallments(account, transactions)
+      : 0
+    const displayBalance = account.balance - pendingInstallments
     const usedPct = account.creditLimit && available !== null
       ? ((account.creditLimit - available) / account.creditLimit) * 100
       : 0
@@ -77,7 +93,9 @@ export function enrichAccounts(
 
     return {
       account,
-      tryBalance: account.currency === 'TRY' ? account.balance : toBaseTry(account.balance, account.currency),
+      tryBalance: account.currency === 'TRY' ? displayBalance : toBaseTry(displayBalance, account.currency),
+      displayBalance,
+      pendingInstallments,
       available,
       usedPct,
       income,

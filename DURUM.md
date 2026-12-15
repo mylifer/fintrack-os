@@ -70,8 +70,20 @@ büyük rakam **bakiye + vadesi gelmemiş taksitler**, altında küçük satırd
 (`useSidebarData` → `navAccounts`); detay sayfası da aynı kurala geldi.
 Yalnız GÖRÜNTÜ: net varlık, dönem akışı ve kullanılabilir limit ham bakiyeyle
 hesaplanmaya devam eder. Taksitsiz hesaplarda hiçbir şey değişmez
-(`pendingInstall` 0). Hesaplar listesindeki kart hâlâ ham bakiyeyi gösteriyor
-(`enrichAccounts` → `tryBalance`, Genel Bakış toplamlarını besliyor).
+(`pendingInstall` 0).
+
+Arkasından Hesaplar sayfası da aynı kurala getirildi (kullanıcı talebi):
+`enrichAccounts` artık `displayBalance` (bakiye − vadesi gelmemiş taksitler) ve
+`pendingInstallments` döndürüyor; `tryBalance` de `displayBalance`'ın TL
+karşılığı. Izgara kartı, liste satırı ve Genel Bakış'ın Varlıklar/Borçlar/Net
+Varlık kutucukları hep bu değeri kullanır; kartlarda altta "Vadesi gelen …"
+yazar.
+
+**DİKKAT — sayfanın başındaki "toplam net varlık" BİLEREK ham bakiyededir**
+(`calcNetWorth(accounts)`), çünkü dashboard'daki Net Varlık kartıyla aynı değer
+olmalı. Bu yüzden Genel Bakış'taki "Net Varlık" kutucuğu ondan gelecek taksitler
+kadar düşük çıkar (ör. 78.800 ile 93.350). İkisini eşitlemek isteyen önce
+dashboard/kenar çubuğu/trend tarafına bakmalı.
 
 **Kuveyt Türk "kullanılabilir limit" incelemesi + mükerrer onarıcısı
 (15 Ara 2026, #266)** — Kullanıcı kartta "kullanılabilir limit −₺15.650"

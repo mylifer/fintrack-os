@@ -18,7 +18,7 @@ import type { Account } from '@/types'
  * sağda bakiye + dönem net değişimi; hover'da Düzenle.
  */
 export function AccountLine({ row, onEdit }: { row: AccountRow; onEdit: (a: Account) => void }) {
-  const { account, available, income, expense } = row
+  const { account, available, income, expense, displayBalance, pendingInstallments } = row
   const periodNet = income - expense
   const isCredit = account.type === 'credit_card' && !!account.creditLimit
   const recon = useReconcileState(account.id)
@@ -54,9 +54,15 @@ export function AccountLine({ row, onEdit }: { row: AccountRow; onEdit: (a: Acco
       </div>
 
       <div className="text-right flex-shrink-0">
-        <div className={`text-sm tabular-nums ${account.balance < 0 ? 'font-bold text-foreground' : 'font-semibold text-foreground'}`}>
-          <AnimatedNumber value={account.balance} format={v => formatCurrency(v, account.currency)} />
+        {/* Kredi kartında TOPLAM borç (bkz. enrichAccounts) */}
+        <div className={`text-sm tabular-nums ${displayBalance < 0 ? 'font-bold text-foreground' : 'font-semibold text-foreground'}`}>
+          <AnimatedNumber value={displayBalance} format={v => formatCurrency(v, account.currency)} />
         </div>
+        {pendingInstallments > 0 && (
+          <div className="text-xs font-medium text-muted-foreground tabular-nums">
+            vadesi gelen <AnimatedNumber value={Math.abs(account.balance)} format={v => formatCompact(v, account.currency)} />
+          </div>
+        )}
         {periodNet !== 0 && (income > 0 || expense > 0) && (
           <div className={`text-xs font-medium tabular-nums ${periodNet >= 0 ? 'text-green-600' : 'text-destructive'}`}>
             {periodNet >= 0 ? '+' : '−'}<AnimatedNumber value={Math.abs(periodNet)} format={v => formatCompact(v, account.currency)} />
