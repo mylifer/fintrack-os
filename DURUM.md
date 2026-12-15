@@ -62,6 +62,31 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Kuveyt Türk "kullanılabilir limit" incelemesi + mükerrer onarıcısı
+(15 Ara 2026, #266)** — Kullanıcı kartta "kullanılabilir limit −₺15.650"
+bildirdi. **Kodda hata çıkmadı:** uygulama kullanıcının verisiyle yerelde
+ayağa kaldırılıp (39 işlem + 25.000 limit + −50,92 açılış borcu doğrudan
+IndexedDB'ye yazılarak) bakıldı; "Kullanılabilir" alanı −₺5.200 gösteriyor.
+−₺15.650 kartın BAKİYESİ ve hesap kartında "Kullanılabilir" etiketinin hemen
+üstünde duruyor. `calcAvailableCredit` zaten banka mantığında:
+`limit + bakiye − vadesi gelmemiş taksitler`.
+
+Asıl sorun veride: 2026-11-09'da 12.000 ₺'lik 5 fazladan satır. Silinince
+aynı kart +₺6.800 gösteriyor (banka ekstreleriyle birebir, uygulamada
+doğrulandı).
+
+- `calculations.test.ts`: açılış borcunun kuruşuyla sayılması, ödemenin limiti
+  geri açması, taksitsiz mükerrer satırın taksit blokesini bozmaması.
+- **Mükerrer İşlemleri Temizle** onarıcısı (Ayarlar → Veri Yönetimi):
+  `lib/utils/duplicate-transactions.ts` + `DuplicateTransactionRepair.tsx`.
+  İki desen: (1) aynı gün + hesap + işyeri + tutar tekrarı, (2) duran bir
+  taksit planının TOPLAMI kadar tek çekim satırı (grubun ilk taksidinden 7 gün
+  öncesine kadar). Taksit satırları, borca bağlı ve çoklu kategorili kayıtlar
+  aday olmaz. Adaylar işaretli gelir ama aynı gün/hesap/işyerindeki diğer
+  satırlar da kutusuyla listelenir — iki kural her deseni yakalamaz (Kuveyt
+  Türk'te 5 satırın 4'ü otomatik, Duru 1.500 elle işaretlendi). Silme
+  `applyDiffFixes` ile tek "Geri al"a bağlı.
+
 **Tek çekim girilmiş taksitleri birleştiren onarım (14 Ara 2026)** —
 Kullanıcının Odeabank Private kartında üç vet alımının altı taksidi (7–8 Kasım
 ve 7–8 Aralık; ₺1.382,50 / ₺720 / ₺1.080) taksit bağı olmadan altı ayrı düz
