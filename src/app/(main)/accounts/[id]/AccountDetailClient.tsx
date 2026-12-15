@@ -11,7 +11,7 @@ import { makeTxSearchMatcher } from '@/lib/utils/txSearch'
 import { compareCategoriesByName } from '@/lib/utils/categories'
 import { useShallow }         from 'zustand/react/shallow'
 import { formatCurrency }     from '@/lib/utils/currency'
-import { calcAvailableCredit, calcPeriodFlow, listTypeOf } from '@/lib/utils/calculations'
+import { calcAvailableCredit, calcPendingInstallments, calcPeriodFlow, listTypeOf } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { txHasCategory } from '@/lib/utils/categorySplits'
 import { useCountUp }         from '@/lib/hooks/useCountUp'
@@ -193,7 +193,17 @@ export default function AccountDetailClient({ id }: { id: string }) {
   const { income: periodIncome, expense: periodExpense } =
     account ? calcPeriodFlow(reportAccountTxs, from, to) : { income: 0, expense: 0 }
   const available   = account?.type === 'credit_card' ? calcAvailableCredit(account, accountTxs) : null
-  const animBalance = useCountUp(account ? Math.abs(account.balance) : 0)
+  /* Kartın başlığı TOPLAM borcu gösterir: bakiye + vadesi gelmemiş taksitler
+     (kullanıcı talebi, 15 Ara 2026 — kenar çubuğu zaten böyle, bkz.
+     useSidebarData'daki navAccounts). Bakiye yalnız tarihi gelmiş taksitleri
+     içerdiği için tek başına kartın gerçek yükünü göstermiyordu (3.600 yerine
+     18.150). Vadesi gelen borç küçük satırda ayrıca yazılır. Yalnız GÖRÜNTÜ:
+     net varlık, dönem akışı ve kullanılabilir limit ham bakiyeyle hesaplanır. */
+  const pendingInstall = account?.type === 'credit_card' ? calcPendingInstallments(account, accountTxs) : 0
+  const totalBalance   = account ? account.balance - pendingInstall : 0
+  const animBalance = useCountUp(Math.abs(totalBalance))
+  const animPosted  = useCountUp(account ? Math.abs(account.balance) : 0)
+  const animPending = useCountUp(pendingInstall)
   const animAvail   = useCountUp(available ?? 0)
   const animLimit   = useCountUp(account?.creditLimit ?? 0)
   const animIncome  = useCountUp(periodIncome)
@@ -284,10 +294,20 @@ export default function AccountDetailClient({ id }: { id: string }) {
                 <span className="text-sm opacity-85 shrink-0">{TYPE_LABELS[account.type]}</span>
               </div>
               <div>
-                <div className="text-sm opacity-85">{account.type === 'credit_card' && account.balance < 0 ? 'Borç' : 'Bakiye'}</div>
-                <div className="text-3xl font-bold tabular-nums truncate">
-                  {account.balance < 0 ? '−' : ''}{formatCurrency(animBalance, account.currency)}
+                <div className="text-sm opacity-85">
+                  {account.type === 'credit_card' && totalBalance < 0
+                    ? (pendingInstall > 0 ? 'Toplam borç' : 'Borç')
+                    : 'Bakiye'}
                 </div>
+                <div className="text-3xl font-bold tabular-nums truncate">
+                  {totalBalance < 0 ? '−' : ''}{formatCurrency(animBalance, account.currency)}
+                </div>
+                {pendingInstall > 0 && (
+                  <div className="text-xs opacity-85 tabular-nums mt-1">
+                    Vadesi gelen {formatCurrency(animPosted, account.currency)}
+                    {' · '}kalan taksit {formatCurrency(animPending, account.currency)}
+                  </div>
+                )}
               </div>
               {account.type === 'credit_card' && account.creditLimit && (
                 <div>
@@ -321,9 +341,22 @@ export default function AccountDetailClient({ id }: { id: string }) {
             </div>
           </div>
 
-          {/* Balance */}
-          <div className={`text-3xl tabular-nums mb-4 text-foreground ${account.balance < 0 ? 'font-bold' : 'font-normal'}`}>
-            {account.balance < 0 ? '−' : ''}{formatCurrency(animBalance, account.currency)}
+          {/* Balance — kartta taksitler dahil toplam borç */}
+          <div className="mb-4">
+            {account.type === 'credit_card' && pendingInstall > 0 && (
+              <div className="text-xs font-medium text-muted-foreground mb-0.5">
+                {totalBalance < 0 ? 'Toplam borç' : 'Bakiye'}
+              </div>
+            )}
+            <div className={`text-3xl tabular-nums text-foreground ${totalBalance < 0 ? 'font-bold' : 'font-normal'}`}>
+              {totalBalance < 0 ? '−' : ''}{formatCurrency(animBalance, account.currency)}
+            </div>
+            {pendingInstall > 0 && (
+              <div className="text-xs font-medium text-muted-foreground tabular-nums mt-1">
+                Vadesi gelen {formatCurrency(animPosted, account.currency)}
+                {' · '}kalan taksit {formatCurrency(animPending, account.currency)}
+              </div>
+            )}
           </div>
 
           {/* Credit card utilisation bar */}

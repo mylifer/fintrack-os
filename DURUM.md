@@ -62,6 +62,17 @@ kredi kartı ekstresi içe aktarma, bütçe, borç, yatırım, rapor.
 
 ### Son oturumlar (PR #101 – #158, hepsi canlıda)
 
+**Kredi kartı detayında toplam borç (15 Ara 2026)** — Kart detay başlığı
+bakiyeyi gösteriyordu; bakiye yalnız tarihi gelmiş taksitleri içerdiği için
+kartın gerçek yükü görünmüyordu (3.600 yazıyordu, borç 18.150'ydi). Artık
+büyük rakam **bakiye + vadesi gelmemiş taksitler**, altında küçük satırda
+"Vadesi gelen … · kalan taksit …". Kenar çubuğu bunu zaten yapıyordu
+(`useSidebarData` → `navAccounts`); detay sayfası da aynı kurala geldi.
+Yalnız GÖRÜNTÜ: net varlık, dönem akışı ve kullanılabilir limit ham bakiyeyle
+hesaplanmaya devam eder. Taksitsiz hesaplarda hiçbir şey değişmez
+(`pendingInstall` 0). Hesaplar listesindeki kart hâlâ ham bakiyeyi gösteriyor
+(`enrichAccounts` → `tryBalance`, Genel Bakış toplamlarını besliyor).
+
 **Kuveyt Türk "kullanılabilir limit" incelemesi + mükerrer onarıcısı
 (15 Ara 2026, #266)** — Kullanıcı kartta "kullanılabilir limit −₺15.650"
 bildirdi. **Kodda hata çıkmadı:** uygulama kullanıcının verisiyle yerelde
