@@ -41,6 +41,12 @@ public final class AppModel {
     /// Etkin alanın kişileri (arşivliler dahil, ada göre)
     public private(set) var people: [Person] = []
     public private(set) var balances: [String: Double] = [:]  // hesap id → kendi para biriminde
+    /// "Her şey dahil" bakiyeler: kredi kartlarından vadesi gelmemiş taksitler
+    /// düşülmüş (kullanıcı talebi, 15 Ara 2026; web #269). Net varlığı okuyan
+    /// her yer bunu kullanır; Toplam Varlık ham `balances`'ta kalır.
+    /// `balances` ile birlikte bir kez hesaplanır (her okumada işlem taraması
+    /// 20 bin satırda pahalıydı).
+    public private(set) var wealthBalances: [String: Double] = [:]
     public private(set) var fx = FX()
     public private(set) var investments: [InvestmentTransaction] = []
     public private(set) var debts: [Debt] = []
@@ -411,6 +417,7 @@ public final class AppModel {
         var out: [String: Double] = [:]
         for a in accounts { out[a.id] = Calc.balance(of: a, posted: posted, fx: fx) }
         balances = out
+        wealthBalances = Calc.withPendingInstallments(accounts, balances: out, transactions)
         holdings = Portfolio.holdings(investments, prices: prices)
             .sorted { $0.currentValue > $1.currentValue }
         scheduleDerived()
@@ -514,8 +521,8 @@ public final class AppModel {
 
     public var activeAccounts: [Account] { accounts.filter { !$0.isArchived } }
 
-    /// Hesapların toplamı (TRY; döviz hesapları kurla)
-    public var accountsTotal: Double { Calc.netWorth(accounts, balances: balances, fx: fx) }
+    /// Hesapların toplamı (TRY; döviz hesapları kurla), taksitler dahil
+    public var accountsTotal: Double { Calc.netWorth(accounts, balances: wealthBalances, fx: fx) }
     /// Yatırımların güncel değeri (TRY). Fiyatı HİÇ bilinmeyen varlık 0 ₺ sayılmaz,
     /// toplamdan çıkar; ekran `valuationGapNote` ile belirtir (web valuePortfolio).
     public var investValue: Double { Money.sum(holdings.filter(\.hasPrice)) { $0.currentValue } }
@@ -532,7 +539,8 @@ public final class AppModel {
     public var debtBurden: Double { Calc.debtBurden(debts) }
     /// Net değer — web panosu ile aynı: hesaplar + yatırımlar − kalan borç
     public var netWorth: Double { Money.sub(Money.add(accountsTotal, investValue), debtBurden) }
-    /// Toplam varlık — pozitif bakiyeler + yatırımlar (brüt)
+    /// Toplam varlık — pozitif bakiyeler + yatırımlar (brüt). Taksit kartın
+    /// borcunu büyütür, varlığını değil: burada HAM bakiye kullanılır.
     public var totalAssets: Double {
         Money.add(Calc.netWorth(accounts, balances: balances, fx: fx, onlyPositive: true), investValue)
     }
@@ -841,6 +849,14 @@ public final class AppModel {
     /// Uygulamanın kalan limiti (limiti girilmiş kredi kartında mutabakat bunun
     /// üzerinden sorulur — banka uygulaması ve SMS'i borcu değil kalan limiti
     /// gösteriyor, web #256).
+    /// Kartın vadesi gelmemiş taksit toplamı (kart değilse 0). `wealthBalances`
+    /// ile birlikte hesaplandığı için her çizimde işlem taraması yapmaz.
+    public func pendingInstallments(_ account: Account) -> Double {
+        guard account.type == .credit_card else { return 0 }
+        let raw = balances[account.id] ?? account.initialBalance
+        return Money.sub(raw, wealthBalances[account.id] ?? raw)
+    }
+
     public func availableCredit(_ account: Account) -> Double {
         let balance = balances[account.id] ?? account.initialBalance
         return Calc.availableCredit(account, balance: balance, all.transactions)

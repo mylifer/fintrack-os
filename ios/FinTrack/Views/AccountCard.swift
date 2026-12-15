@@ -49,9 +49,15 @@ struct AccountCardView: View {
             }
         } bottom: {
             Text(subtitle(balance)).font(.subheadline).opacity(0.85).lineLimit(1)
-            RollingText(value: balance, format: { Fmt.currency($0, account.currency) }, alignment: .leading)
+            RollingText(value: shown(balance), format: { Fmt.currency($0, account.currency) }, alignment: .leading)
                 .font(.system(size: 30, weight: .bold).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.5)
+            // Vadesi gelmemiş taksitler büyük rakama dahil; bakiyeye işlenmiş
+            // kısım altta küçük yazar (web GridView / MobileDashboard)
+            if pending > 0 {
+                Text("Vadesi gelen \(Fmt.currency(abs(balance), account.currency))")
+                    .font(.caption).opacity(0.85).lineLimit(1)
+            }
         }
         .accessibilityElement(children: .combine)
         .task(id: src?.key) {
@@ -61,12 +67,22 @@ struct AccountCardView: View {
         }
     }
 
-    /// Kredi kartında "Borç" / "Bakiye" + limit varsa kullanılabilir (web AccountCard)
+    /// Kartın vadesi gelmemiş taksit toplamı (kart değilse 0)
+    private var pending: Double { model.pendingInstallments(account) }
+
+    /// Kartta yazan tutar: kredi kartında TOPLAM borç (bakiye + vadesi gelmemiş
+    /// taksitler) — kullanıcı talebi, 15 Ara 2026; web #269 ile aynı.
+    private func shown(_ balance: Double) -> Double { Money.sub(balance, pending) }
+
+    /// Kredi kartında "Borç" / "Bakiye" + limit varsa kullanılabilir (web AccountCard).
+    /// Kullanılabilir limit taksitleri de bloke eder (Calc.availableCredit);
+    /// eskiden `limit + bakiye` yazıyordu ve webdekinden yüksek çıkıyordu.
     private func subtitle(_ balance: Double) -> String {
         guard account.type == .credit_card else { return "Bakiye" }
-        var s = balance < 0 ? "Borç" : "Bakiye"
+        var s = shown(balance) < 0 ? "Borç" : "Bakiye"
         if let limit = account.creditLimit, limit != 0 {
-            s += " · kullanılabilir \(Fmt.currency(max(0, Money.add(limit, balance)), account.currency))"
+            let avail = Calc.availableCredit(account, balance: balance, model.transactions)
+            s += " · kullanılabilir \(Fmt.currency(max(0, avail), account.currency))"
         }
         return s
     }
