@@ -18,7 +18,7 @@ import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { isReconciliation } from '@/lib/utils/reconciliation'
-import { isPrincipalMoveTx, isRealizedInvestmentPnlTx, calcNetWorth, netWorthDelta, excludeFuture, calcDebtBurden, buildDebtBurdenSeries, debtBirthDate } from '@/lib/utils/calculations'
+import { isPrincipalMoveTx, isRealizedInvestmentPnlTx, calcNetWorth, netWorthDelta, excludeFuture, buildDebtBurdenSeries, buildPendingInstallmentSeries, debtBirthDate } from '@/lib/utils/calculations'
 import { computeHoldings, getAssetPrice } from '@/store/investment.store'
 import { usePeopleStore } from '@/store'
 import { today, elapsedPeriodDays } from '@/lib/utils/date'
@@ -278,8 +278,12 @@ export function DetailedStats({
     const investNow = includeInvest
       ? computeHoldings(investTxs, prices!, fundPrices).reduce((s, h) => s + h.currentValue, 0)
       : 0
-    const burdenNow   = includeDebt ? calcDebtBurden(debts) : 0
-    const anchorMinor = toMinor(calcNetWorth(inScope, prices)) + toMinor(investNow) - toMinor(burdenNow)
+    /* Çıpa VARLIK tarafıdır (nakit + portföy): o günün yükümlülüğü aşağıda
+       noktada düşülür. Eskiden buradan da `calcDebtBurden(debts)` düşülüyordu;
+       borç hem çıpada hem noktada sayıldığı için takipli borcu olan kullanıcıda
+       "güncel" değer dashboard'daki Net Varlık kartından borç kadar DÜŞÜK
+       çıkıyordu. */
+    const anchorMinor = toMinor(calcNetWorth(inScope, prices)) + toMinor(investNow)
 
     // Nakit + yatırım hareketlerinin günlük net deltaları (minor birim). Nakit:
     // yalnız posted, seçili hesap kümesine netWorthDelta. Yatırım: işaretli miktar ×
@@ -323,18 +327,31 @@ export function DetailedStats({
     const burdens = includeDebt
       ? buildDebtBurdenSeries(debts, posted, walkDates)
       : walkDates.map(() => 0)
+    /* Kredi kartının vadesi gelmemiş taksitleri de borç sayılır (kullanıcı
+       talebi, 15 Ara 2026) — yükümlülükle aynı desen: her gün O GÜNÜN taksit
+       yükü düşülür. Taksit GELECEK tarihli satırlardan okunduğu için `posted`
+       değil ham `transactions` verilir. Taksitin vadesi geldiği gün nakit ve bu
+       seri aynı tutarda azalır; net değer o gün değişmez. */
+    const pendings = buildPendingInstallmentSeries(inScope, transactions, walkDates)
 
     // Dönem içinde ileri yürüyüş (bugünle sınırlı), en yüksek/en düşüğü izle.
     // openingMinor/runningMinor VARLIK tarafıdır; o günün yükümlülüğü noktada
     // düşülür — anchor bugünün borcunu içerdiği için sabit bir kaydırma değil.
     let runningMinor = openingMinor
-    const netAt = (i: number) => toMajor(runningMinor - toMinor(burdens[i] ?? 0))
-    let max = { value: netAt(0), date: from }
-    let min = { value: netAt(0), date: from }
+    const netAt = (i: number) => toMajor(runningMinor - toMinor(burdens[i] ?? 0) - toMinor(pendings[i] ?? 0))
+    /* Her nokta GÜN SONU değeridir: günün hareketi işlenir, sonra o günün
+       yükümlülük ve taksit yükü düşülür. En yüksek/en düşük başlangıçta
+       "günün hareketi işlenmeden, ama o günün yükü düşülmüş" bir ara değerle
+       tohumlanıyordu; dönem ilk gününde işlem varsa bu hiç yaşanmamış bir
+       rakam üretiyordu (taksitli alımın yapıldığı gün: nakit henüz 50.000,
+       taksit yükü şimdiden 10.000 → "en yüksek 40.000"). */
+    let max = { value: 0, date: from }
+    let min = { value: 0, date: from }
     for (let i = 0; i < walkDates.length; i++) {
       const d = walkDates[i]
       runningMinor += deltaByDate.get(d) ?? 0
       const value = netAt(i)
+      if (i === 0) { max = { value, date: d }; min = { value, date: d }; continue }
       if (value > max.value) max = { value, date: d }
       if (value < min.value) min = { value, date: d }
     }

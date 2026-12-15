@@ -143,6 +143,108 @@ export function calcPendingInstallments(
   return toMajor(minor)
 }
 
+/* ── "Her şey dahil" net varlık ────────────────────────────────────────────
+   Kullanıcı talebi (15 Ara 2026): net varlık NEREDE GÖRÜNÜRSE GÖRÜNSÜN kredi
+   kartının vadesi gelmemiş taksitlerini de borç sayar. Hesap bakiyesi yalnız
+   tarihi gelmiş taksit satırlarını içerdiği için ham net varlık kartın gerçek
+   yükünü göstermiyordu; Hesaplar sayfasının kutucukları taksitleri sayarken
+   başlıktaki toplam saymadığı için sayfa kendi kendiyle çelişiyordu.
+
+   Tek kural tek yerde: hesap listesi `withPendingInstallments`'tan geçirilip
+   sonra her zamanki calcNetWorth / calcTotalAssets çağrılır. Böylece kur
+   çevrimi, arşiv kuralı ve işaret konvansiyonu hiç değişmeden kalır. */
+export function withPendingInstallments(
+  accounts: Account[],
+  transactions: Transaction[],
+): Account[] {
+  return accounts.map((a) => {
+    if (a.type !== 'credit_card') return a
+    const pending = calcPendingInstallments(a, transactions)
+    return pending > 0 ? { ...a, balance: a.balance - pending } : a
+  })
+}
+
+// Vadesi gelmemiş taksitlerin TRY toplamı — tek bir tarihe göre. Geçmiş bir
+// tarihte, O GÜN henüz işlenmemiş olan taksitler sayılır: bugüne kadar bakiyeye
+// kaymış olanlar da dahil (o gün gelecek taksitti). Trend karşılaştırmaları
+// (geçen ay sonu) bunu kullanır; `withPendingInstallments` ile aynı küme,
+// farkı yalnız kesim tarihi ve TRY-normalize tutar (bkz. baseAmount).
+export function calcPendingInstallmentsAsOf(
+  accounts: Account[],
+  transactions: Transaction[],
+  asOf: string,
+): number {
+  let minor = 0
+  for (const r of installmentRows(accounts, transactions)) {
+    if (r.born <= asOf && r.date > asOf) minor += r.minor
+  }
+  return toMajor(minor)
+}
+
+// Gün gün vadesi gelmemiş taksit toplamı (TRY) — net varlık grafiklerinin
+// geriye yürüyüşü için, buildDebtBurdenSeries ile aynı desen. Sabit bir tutar
+// düşmek yanlış olurdu: bugün bakiyede olan bir taksit geçmişte GELECEK
+// taksitti, yani o gün de borçtu. Taksit vadesi geldiği gün bakiye ve bu seri
+// aynı tutarda azaldığı için net varlık DEĞİŞMEZ (borç ödemesiyle aynı mantık).
+export function buildPendingInstallmentSeries(
+  accounts: Account[],
+  transactions: Transaction[],
+  dates: string[],
+): number[] {
+  const out = new Array<number>(dates.length).fill(0)
+  if (dates.length === 0) return out
+  const rows = installmentRows(accounts, transactions)
+  if (rows.length === 0) return out
+  // İki sayaç, ikisi de tarihe göre AZALAN — geriye yürüyüşle aynı sıra.
+  // `due`: o günden sonra vadesi gelen taksitler. `unborn`: o gün henüz
+  // yapılmamış alışverişlerin taksitleri; bunlar `due`'dan geri çıkarılır.
+  const byDue  = [...rows].sort((a, b) => (a.date < b.date ? 1 : -1))
+  const byBorn = [...rows].sort((a, b) => (a.born < b.born ? 1 : -1))
+  let due = 0, unborn = 0, d = 0, b = 0
+  for (let i = dates.length - 1; i >= 0; i--) {
+    const day = dates[i]
+    while (d < byDue.length  && byDue[d].date  > day) { due    += byDue[d].minor;  d++ }
+    while (b < byBorn.length && byBorn[b].born > day) { unborn += byBorn[b].minor; b++ }
+    out[i] = toMajor(due - unborn)
+  }
+  return out
+}
+
+/* Kredi kartlarının taksit satırları, her biri "alışveriş günü" (born) damgalı.
+   Taksit yükü yalnız alışveriş yapıldıktan SONRA sayılır — borç serisindeki
+   debtBirthDate ile aynı kural: eylülde yapılmamış bir alışverişin taksitleri
+   eylül ayının net varlığını düşürmemeli. Grup günü, grubun en erken taksit
+   tarihidir; ileri tarihli girilmiş bir alışveriş BUGÜN doğmuş sayılır, böylece
+   serinin son noktası calcPendingInstallments ile (dolayısıyla başlıktaki
+   rakamla) birebir aynı kalır. */
+function installmentRows(
+  accounts: Account[],
+  transactions: Transaction[],
+): { date: string; born: string; minor: number }[] {
+  const cards = new Set(
+    accounts.filter(a => a.type === 'credit_card' && !a.isArchived).map(a => a.id),
+  )
+  if (cards.size === 0) return []
+  const rows = transactions.filter(t =>
+    (t.isInstallment || !!t.installGroupId) && t.type === 'expense' && cards.has(t.accountId))
+  const firstOfGroup = new Map<string, string>()
+  for (const t of rows) {
+    const key = t.installGroupId ?? t.id
+    const day = t.date.slice(0, 10)
+    const cur = firstOfGroup.get(key)
+    if (!cur || day < cur) firstOfGroup.set(key, day)
+  }
+  const todayStr = today()
+  return rows.map((t) => {
+    const first = firstOfGroup.get(t.installGroupId ?? t.id)!
+    return {
+      date: t.date.slice(0, 10),
+      born: first < todayStr ? first : todayStr,
+      minor: toMinor(baseAmount(t)),
+    }
+  })
+}
+
 export function calcAvailableCredit(account: Account, transactions: Transaction[] = []): number {
   if (account.type !== 'credit_card' || !account.creditLimit) return 0
   // Balance is negative for credit card debt; posted transactions (past/current

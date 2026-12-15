@@ -5,6 +5,61 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Net varlık her yerde "her şey dahil" (15 Aralık 2026)
+
+Kullanıcının sözü: **"taksitler umrumda değil, her zaman net olarak her şey
+dahil hesaplama gösterilsin."** Önceki iş (#267, #268) kredi kartının TOPLAM
+borcunu kart detayında ve Hesaplar listesinde göstermişti; net varlık ise hâlâ
+ham bakiyeyle hesaplanıyordu. Hesaplar sayfası kendi kendiyle çelişiyordu:
+Genel Bakış kutucuğu 38.000 yazarken sayfanın başındaki toplam 48.000 yazıyordu.
+
+Artık net varlık nerede görünürse görünsün vadesi gelmemiş taksitleri de borç
+sayar: Hesaplar başlığı, Ana Sayfa Net Varlık kartı ve grafiği, kenar çubuğu
+şeridi, Raporlar "Net Varlık Trendi", İstatistikler "Detaylı İstatistikler"
+(güncel/en yüksek/en düşük) ve telefon ana sayfası. Toplam Varlık değişmez:
+taksit kartın borcunu büyütür, varlığı değil.
+
+Tek kural üç yardımcıda toplandı (`src/lib/utils/calculations.ts`):
+
+- `withPendingInstallments(accounts, transactions)` — kart bakiyelerine vadesi
+  gelmemiş taksitleri katar; sonra her zamanki `calcNetWorth` çağrılır, böylece
+  kur çevrimi ve arşiv kuralı değişmez. Kenar çubuğundaki eski `navAccounts`
+  kopyası da buna bağlandı.
+- `calcPendingInstallmentsAsOf(...)` — "geçen aya göre" karşılaştırmaları için
+  tek tarih.
+- `buildPendingInstallmentSeries(...)` — grafiklerin geriye yürüyüşü için gün
+  gün seri; `buildDebtBurdenSeries` ile aynı desen.
+
+**Neden sabit bir tutar düşülmedi:** bugün bakiyede olan bir taksit geçmişte
+gelecek taksitti, yani o gün de borçtu. Sabit tutar düşülseydi her taksit
+gününde grafikte sahte bir düşüş çıkardı. Taksitin vadesi geldiği gün bakiye ve
+seri aynı tutarda azalır → net varlık DEĞİŞMEZ (borç ödemesiyle aynı mantık).
+
+**Alışveriş gününden önce sayılmaz** (`debtBirthDate` ile aynı kural): eylülde
+yapılmamış bir alışverişin taksitleri eylül ayının net varlığını düşürmez. Grup
+günü, grubun en erken taksit tarihidir; ileri tarihli girilmiş bir alışveriş
+BUGÜN doğmuş sayılır, böylece serinin son noktası başlıktaki rakamla birebir
+aynı kalır.
+
+**Dikkat:** `calcAvailableCredit` ve Tahmin'e DOKUNULMADI. Tahmin bugünkü
+bakiyeden başlayıp gelecek taksitleri olay olarak zaten ekliyor; oradan da
+düşülseydi çift sayılırdı.
+
+Yol üstünde çıkan iki kusur da düzeltildi:
+
+- **Telefon kart şeridi** ham bakiye ve `limit + bakiye` yazıyordu: aynı kart
+  telefonda −6.000 / kullanılabilir 54.000, bilgisayarda −12.000 / 48.000
+  görünüyordu. Artık toplam borç, `calcAvailableCredit` ve "Vadesi gelen …".
+- **Detaylı İstatistikler** net değeri takipli borcu İKİ KEZ düşüyordu (çıpada
+  bir, günün noktasında bir); ayrıca en yüksek/en düşük, dönemin ilk günü
+  işlem varsa hiç yaşanmamış bir ara değerle tohumlanıyordu.
+
+Doğrulama: 1893 test, lint 0, typecheck 0. Gerçek uygulamada (50.000 banka +
+12.000/6 taksit, 2 ay önce) 1440 px ve 390 px: Hesaplar başlığı, Genel Bakış,
+Ana Sayfa kartı, grafik (düz çizgi — sahte düşüş yok), kenar çubuğu, Detaylı
+İstatistikler ve telefon şeridi hepsi ₺38.000,00. Yatay taşma 0.
+İlgili e2e: `e2e/networth-installments.spec.ts`.
+
 ## Kırpılmış işyeri adı eşleşmiyordu (15 Aralık 2026)
 
 Kullanıcı bildirdi: aynı gün, aynı tutar, aynı kart olduğu hâlde

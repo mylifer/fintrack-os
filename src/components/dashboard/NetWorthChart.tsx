@@ -6,7 +6,7 @@ import { useChartsReady } from '@/lib/hooks/useChartsReady'
 import { useEffect, useMemo, useState } from 'react'
 import { useTransactionStore, useAccountStore, useInvestmentStore, useDebtStore } from '@/store'
 import { useShallow } from 'zustand/react/shallow'
-import { calcNetWorth, calcNetWorthDelta, netWorthDelta, excludeFuture, calcDebtBurden, buildDebtBurdenSeries } from '@/lib/utils/calculations'
+import { calcNetWorth, calcNetWorthDelta, netWorthDelta, excludeFuture, calcDebtBurden, buildDebtBurdenSeries, buildPendingInstallmentSeries, withPendingInstallments } from '@/lib/utils/calculations'
 import { getAssetPrice, computeHoldings, GOLD_GRAMS, assetLabel, valuePortfolio } from '@/store/investment.store'
 import { summarizeMarketMoves, type AssetMove } from '@/lib/utils/market-moves'
 import { formatCurrency, formatCompact, formatPercentNumber } from '@/lib/utils/currency'
@@ -105,7 +105,14 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
   // uyuşmazdı. Ham dizi: kapanmış borçlar geçmişte hâlâ açıktı.
   const debts       = useDebtStore(useShallow(s => s.debts))
   const debtBurden  = calcDebtBurden(debts)
-  const currentNW   = calcNetWorth(accounts, prices) + investValue - debtBurden
+  /* Kredi kartının vadesi gelmemiş taksitleri de borç sayılır (kullanıcı
+     talebi, 15 Ara 2026 — başlık dashboard kartıyla, kenar çubuğuyla ve
+     Hesaplar sayfasıyla aynı değeri yazsın diye). Seri de gün gün O GÜNÜN
+     taksit yükünü düşer; bkz. buildPendingInstallmentSeries. */
+  // DİKKAT: taksit yükü GELECEK tarihli satırlardan okunur — `transactions`
+  // posted'a süzülmüş olduğu için ham `allTransactions` verilir.
+  const currentNW   = calcNetWorth(withPendingInstallments(accounts, allTransactions), prices)
+    + investValue - debtBurden
 
   // ── Geçmiş fiyat serileri ─────────────────────────────────────────
   // Yatırımlar gün gün GÜNÜN fiyatıyla değerlenmeli; bugünkü fiyatla değerleme
@@ -286,6 +293,12 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     // varlık o gün DEĞİŞMEZ — grafikte sahte düşüş oluşmaz.
     const burden = buildDebtBurdenSeries(debts, transactions, days)
 
+    // Taksit yükü serisi: bugünkü vadesi gelmemiş taksitlerden gün gün geriye
+    // (o günden sonra vadesi gelen taksitler o gün hâlâ borçtu). Taksit vadesi
+    // geldiği gün bakiye ve bu seri aynı tutarda azaldığı için net varlık
+    // DEĞİŞMEZ — grafikte sahte düşüş oluşmaz.
+    const pending = buildPendingInstallmentSeries(accounts, allTransactions, days)
+
     // Nakit serisi: bugünkü hesap bakiyelerinden gün gün geriye
     const points: DayPoint[] = new Array(days.length)
     let cash = calcNetWorth(accounts, prices)
@@ -312,6 +325,10 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
       if (i > 0) {
         const burdenMove = Math.round((burden[i - 1] - burden[i]) * 100) / 100
         if (burdenMove !== 0) items.push({ label: burdenMove > 0 ? 'Borç kalanı azaldı' : 'Borç kalanı arttı', amount: burdenMove, group: 'tx' })
+        // Taksit yükü tarafı da kalem olarak yazılmazsa, vadesi gelen taksitin
+        // bakiye bacağı tek başına görünür ve gün "sahte gider" gibi okunurdu.
+        const pendingMove = Math.round((pending[i - 1] - pending[i]) * 100) / 100
+        if (pendingMove !== 0) items.push({ label: pendingMove > 0 ? 'Taksit yükü azaldı' : 'Taksit yükü arttı', amount: pendingMove, group: 'tx' })
       }
       if (assets.length) {
         for (const itx of investTxByDay.get(key) ?? []) {
@@ -332,7 +349,7 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
       }
 
       // Günün noktası = gün SONU bakiyesi; sonra günün neti çıkarılıp önceki güne geçilir
-      points[i] = { date: key, netWorth: Math.round((cash + investVal[i] - burden[i]) * 100) / 100, delta: 0, items }
+      points[i] = { date: key, netWorth: Math.round((cash + investVal[i] - burden[i] - pending[i]) * 100) / 100, delta: 0, items }
 
       // Ham net (mutabakat ve borç ödemesi DAHİL) — ikisi de ham bakiyeyi gerçekten oynattı
       cash -= calcNetWorthDelta(txByDay.get(key) ?? [])
@@ -370,7 +387,7 @@ export function NetWorthChart({ customRange = null }: { customRange?: { from: st
     let start = 0
     while (start < points.length - 1 && points[start + 1].delta === 0) start++
     return start > 0 && points.length - start >= 2 ? points.slice(start) : points
-  }, [transactions, accounts, investTxs, prices, fundPrices, histories, debts, portfolio])
+  }, [transactions, allTransactions, accounts, investTxs, prices, fundPrices, histories, debts, portfolio])
 
   const { data, trendLabel } = useMemo(() => {
     if (customRange) {

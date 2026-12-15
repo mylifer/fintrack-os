@@ -1,7 +1,7 @@
 import { format, parseISO, startOfMonth, endOfMonth, differenceInDays, addMonths, addDays } from 'date-fns'
 import { tr } from 'date-fns/locale'
 import { getAssetPrice, computeHoldings } from '@/store/investment.store'
-import { excludeFuture, calcNetWorth, calcNetWorthDelta, buildDebtBurdenSeries } from '@/lib/utils/calculations'
+import { excludeFuture, calcNetWorth, calcNetWorthDelta, buildDebtBurdenSeries, buildPendingInstallmentSeries } from '@/lib/utils/calculations'
 import { baseAmount, fromBaseTry } from '@/lib/utils/fx'
 import type { TrendPoint } from '@/components/reports/_BalanceTrendChart'
 import type { Account, Transaction, PriceData, InvestmentTransaction, TefasFundPrice, Debt } from '@/types'
@@ -67,7 +67,15 @@ export function buildTrendData(
     let nw = calcNetWorth(accounts, prices) + investValue
     // Yükümlülük: "Net Varlık" başlık/kartlarıyla aynı kural — her snapshot
     // O TARİHTEKİ kalan borçla arındırılır (bkz. buildDebtBurdenSeries).
-    const burden = buildDebtBurdenSeries(debts, postedTxs, snaps.map(sn => sn.snap))
+    const snapDates = snaps.map(sn => sn.snap)
+    const burden = buildDebtBurdenSeries(debts, postedTxs, snapDates)
+    /* Kredi kartının vadesi gelmemiş taksitleri de borç sayılır (kullanıcı
+       talebi, 15 Ara 2026): her snapshot O TARİHTEKİ taksit yüküyle arındırılır
+       — bugün bakiyeye kaymış bir taksit geçmişte gelecek taksitti. Son nokta
+       böylece dashboard'daki Net Varlık kartıyla birebir aynı değeri verir.
+       Taksit yükü GELECEK tarihli satırlardan okunduğu için postedTxs değil ham
+       `allTransactions` kullanılır (bkz. buildPendingInstallmentSeries). */
+    const pending = buildPendingInstallmentSeries(accounts, allTransactions, snapDates)
     let upper: string | null = null  // bir sonraki (daha yeni) snapshot — pencere üst sınırı
     for (let i = snaps.length - 1; i >= 0; i--) {
       const { label, snap } = snaps[i]
@@ -77,7 +85,7 @@ export function buildTrendData(
           .filter(t => { const d = t.date.slice(0, 10); return d > snap && (upper === null || d <= upper) })
           .reduce((s, t) => s + (t.type === 'buy' ? 1 : -1) * t.quantity * getAssetPrice(t.asset, prices, fundPrices), 0)
       }
-      pts[i] = { label, balance: nw - burden[i] }
+      pts[i] = { label, balance: nw - burden[i] - pending[i] }
       upper = snap
     }
     return pts
