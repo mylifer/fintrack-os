@@ -97,8 +97,8 @@ struct PendingInstallmentTests {
     /// 3 taksitli 3.000 ₺ alışveriş; `posted` kadarı bakiyeye işlenmiş.
     private func group(first: String, months: [String]) -> [Transaction] {
         months.enumerated().map { i, d in
-            tx(["id": "t\(i)", "type": "expense", "amount": 1000, "date": d, "accountId": "c",
-                "isInstallment": true, "installGroupId": "g", "createdAt": first + "T10:00:00.000Z"])
+            tx(["id": .string("t\(i)"), "type": "expense", "amount": 1000, "date": .string(d), "accountId": "c",
+                "isInstallment": true, "installGroupId": "g", "createdAt": .string(first + "T10:00:00.000Z")])
         }
     }
 

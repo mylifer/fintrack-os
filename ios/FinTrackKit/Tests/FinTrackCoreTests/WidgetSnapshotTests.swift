@@ -35,7 +35,7 @@ struct WidgetSnapshotTests {
         let bank = Account(raw: ["id": "a", "name": "Vadesiz", "type": "checking", "currency": "TRY",
                                  "initialBalance": 0])
         let txs = ["2026-12-05", "2027-01-05", "2027-02-05"].enumerated().map { i, d in
-            tx(["id": "t\(i)", "type": "expense", "amount": 1000, "date": d, "accountId": "c",
+            tx(["id": .string("t\(i)"), "type": "expense", "amount": 1000, "date": .string(d), "accountId": "c",
                 "isInstallment": true, "installGroupId": "g"])
         }
         let balances = ["c": -1000.0, "a": 20_000.0]
