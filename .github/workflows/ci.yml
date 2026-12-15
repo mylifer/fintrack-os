@@ -85,7 +85,11 @@ jobs:
   # Supabase değişkenleri sahte — buluta hiç yazılmaz.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Suite 20–25 dk sürüyor ve büyüyor; 25 dk sınırı sürekli sıyrılıyordu.
+    # Zaman aşımına uğrayan iş GitHub'da "cancelled" görünür, kırmızı değil —
+    # 14 ve 15 Ara 2026'da iki koşu böyle sessizce düştü. Pay bırakıldı; sınır
+    # gerçek bir takılmayı yine yakalar.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 

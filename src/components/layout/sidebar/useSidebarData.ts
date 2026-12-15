@@ -10,7 +10,7 @@ import {
   useAccountStore, useInvestmentStore,
   useTransactionStore, useBudgetStore, useCategoryStore, useDebtStore,
 } from '@/store'
-import { calcNetWorth, calcTotalAssets, calcDebtBurden, calcDebtBurdenAsOf, calcPendingInstallments, computeTransactionEffect, isPosted, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
+import { calcNetWorth, calcTotalAssets, calcDebtBurden, calcDebtBurdenAsOf, calcPendingInstallmentsAsOf, withPendingInstallments, computeTransactionEffect, isPosted, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
 import { computeHoldings, getAssetPrice, GOLD_GRAMS, valuePortfolio, assetLabel } from '@/store/investment.store'
 import { unvaluedCurrencies, valuationGapLabel } from '@/lib/utils/valuation'
 import { fxPricesAt, historiesFromCache, makePriceAt } from '@/lib/utils/price-history'
@@ -47,9 +47,15 @@ export function useSidebarData() {
   // Rozet sayıları (tekrarlayan, ödeme, taslak) mobil "Diğer" sayfasıyla ortak.
   const { dueCount, paymentAlertCount, draftCount } = useNavBadges()
 
-  // "Net Varlık" şeridi borçtan arındırılmıştır — dashboard kartıyla aynı değer.
+  /* "Net Varlık" şeridi borçtan arındırılmıştır — dashboard kartıyla aynı
+     değer — ve kredi kartının vadesi gelmemiş taksitlerini de borç sayar
+     (kullanıcı talebi, 15 Ara 2026; bkz. withPendingInstallments). */
   const debtBurden      = calcDebtBurden(debts)
-  const totalWealth     = calcNetWorth(accounts, prices) + investValue - debtBurden
+  const wealthAccounts  = useMemo(
+    () => withPendingInstallments(accounts, transactions),
+    [accounts, transactions],
+  )
+  const totalWealth     = calcNetWorth(wealthAccounts, prices) + investValue - debtBurden
   const animTotalWealth = useCountUp(totalWealth)
   // Kuru ya da fiyatı bilinmediği için toplama katılmayanlar ("AFA fiyatı bekleniyor")
   const valuationNote = valuationGapLabel(portfolio.unpriced.map(assetLabel), unvaluedCurrencies(accounts, prices))
@@ -97,7 +103,11 @@ export function useSidebarData() {
     // kesimden SONRAKİ ödemeleri geri ekler; bu yüzden prevTxs değil bugüne
     // kadarki tüm işlenmiş satırlar verilir (yoksa bu ayki ödeme kadar sahte düşüş).
     const prevBurden = calcDebtBurdenAsOf(debts, transactions.filter(t => isPosted(t)), cutoff)
-    return totalWealth - (prevAccountNetWorth + prevInvestValue - prevBurden)
+    // Geçen ayın taksit yükü de O TARİHE göre: bugün bakiyeye kaymış taksitler
+    // kesim gününde hâlâ gelecek taksitti (bkz. calcPendingInstallmentsAsOf).
+    // Yoksa taksit vadesi geldikçe trend sahte bir düşüş gösterirdi.
+    const prevPending = calcPendingInstallmentsAsOf(accounts, transactions, cutoff)
+    return totalWealth - (prevAccountNetWorth + prevInvestValue - prevBurden - prevPending)
   }, [accounts, transactions, investTxs, prices, fundPrices, totalWealth, debts, histories, portfolio])
 
   // Geçen ay sıfır (veya yoksa) yüzde tanımsız — oran yerine yalnızca tutar gösterilir.
@@ -106,16 +116,9 @@ export function useSidebarData() {
 
   // Hesap listesinde kredi kartı, vadesi gelmemiş taksitler DAHİL borçla
   // görünür (ör. -4.252 yerine -19.860): kullanıcı kartın toplam yükünü
-  // görmek istiyor. Yalnız görüntü içindir — net varlık ve trend yukarıda
-  // ham `accounts` bakiyesiyle hesaplanır, gelecek taksitler oraya girmez.
-  const navAccounts = useMemo(
-    () => accounts.map(a => {
-      if (a.type !== 'credit_card') return a
-      const pending = calcPendingInstallments(a, transactions)
-      return pending > 0 ? { ...a, balance: a.balance - pending } : a
-    }),
-    [accounts, transactions],
-  )
+  // görmek istiyor. Net Varlık şeridi de aynı listeyi kullanır (yukarıdaki
+  // wealthAccounts) — ikisi artık aynı kuralda.
+  const navAccounts = wealthAccounts
 
   // Hesaplar panelinin üstündeki özet: listede görünen bakiyelerle (kartın
   // gelecek taksitleri dahil) TL karşılığı toplam, varlık ve borç. Kuruş

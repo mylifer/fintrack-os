@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { addMonths, format } from 'date-fns'
 import type { Account, Budget, Category, Debt, PriceData, Transaction } from '@/types'
-import { awaitsApproval, buildDebtBurdenSeries, calcAvailableCredit, calcNetWorthDelta, debtBirthDate, netWorthDelta, calcBudgetSpent, calcPendingInstallments, calcDebtBurden, calcDebtBurdenAsOf, calcPeriodFlow, computeTransactionEffect, enrichBudget, enrichDebt, excludeFuture, expandCategoryIds, isDebtCollectionTx, isDebtPrincipalTx, isFlowTx, isInvestmentPrincipalTx, isPrincipalMoveTx, isRealizedInvestmentPnlTx, isPosted, sumByType, sumExpenseByKey, sumIncomeByKey, txTouchesAccount } from './calculations'
+import { awaitsApproval, buildDebtBurdenSeries, calcAvailableCredit, calcNetWorthDelta, debtBirthDate, netWorthDelta, calcBudgetSpent, calcPendingInstallments, calcPendingInstallmentsAsOf, buildPendingInstallmentSeries, withPendingInstallments, calcNetWorth, calcTotalAssets, calcDebtBurden, calcDebtBurdenAsOf, calcPeriodFlow, computeTransactionEffect, enrichBudget, enrichDebt, excludeFuture, expandCategoryIds, isDebtCollectionTx, isDebtPrincipalTx, isFlowTx, isInvestmentPrincipalTx, isPrincipalMoveTx, isRealizedInvestmentPnlTx, isPosted, sumByType, sumExpenseByKey, sumIncomeByKey, txTouchesAccount } from './calculations'
 import { setBaseRates } from './fx'
 
 const tx = (o: Partial<Transaction>): Transaction => ({
@@ -49,6 +49,84 @@ describe('calcAvailableCredit — taksitli alım', () => {
   it('calcPendingInstallments: yalnız vadesi gelmemiş taksitler (kenar çubuğu taksit dahil borç)', () => {
     expect(calcPendingInstallments(card, group())).toBe(10000)
     expect(calcPendingInstallments({ id: 'other' }, group())).toBe(0)
+  })
+})
+
+/* "Her şey dahil" net varlık (kullanıcı talebi, 15 Ara 2026): net varlık nerede
+   görünürse görünsün kredi kartının vadesi gelmemiş taksitlerini de borç sayar.
+   Üç yardımcı aynı kümeyi okur — biri bugünü, biri tek bir tarihi, biri gün gün
+   seriyi verir; grafiklerin son noktası başlıktaki rakamla birebir tutmalı.
+
+   Kurulum: 50.000 ₺ banka + 12.000 ₺ / 6 taksitlik kart alışverişi, 2 ay önce.
+   3 taksit bakiyeye işlendi (−6.000), 3'ü gelecek (6.000). */
+describe('taksitler dahil net varlık', () => {
+  const day = (months: number) => format(addMonths(new Date(), months), 'yyyy-MM-dd')
+  const card = {
+    id: 'cc', name: 'Kart', type: 'credit_card', currency: 'TRY',
+    creditLimit: 60000, initialBalance: 0, balance: -6000,
+  } as Account
+  const bank = {
+    id: 'bank', name: 'Banka', type: 'checking', currency: 'TRY',
+    initialBalance: 50000, balance: 50000,
+  } as Account
+  const group = (shift = -2) => Array.from({ length: 6 }, (_, i) => tx({
+    id: `i${i}`, accountId: 'cc', amount: 2000, amountTry: 2000, date: day(i + shift),
+    isInstallment: true, installTotal: 6, installIndex: i + 1, installGroupId: 'G',
+  }))
+
+  it('withPendingInstallments: kart borcu taksitlerle büyür, diğer hesaplar aynı kalır', () => {
+    const [b, c] = withPendingInstallments([bank, card], group())
+    expect(b.balance).toBe(50000)
+    expect(c.balance).toBe(-12000)
+    // Net varlık: 50.000 − 12.000 (ham bakiyeyle 44.000 görünürdü)
+    expect(calcNetWorth([b, c])).toBe(38000)
+    // Varlıklar etkilenmez: taksit kartın borcunu büyütür, varlığı değil
+    expect(calcTotalAssets([b, c])).toBe(50000)
+  })
+
+  it('taksitsiz hesapta hiçbir şey değişmez', () => {
+    const out = withPendingInstallments([bank, card], [])
+    expect(out.map(a => a.balance)).toEqual([50000, -6000])
+  })
+
+  it('calcPendingInstallmentsAsOf: geçmiş bir günde bugün işlenmiş taksitler de borçtur', () => {
+    const txs = group()
+    // Bugün: 3 taksit gelecek
+    expect(calcPendingInstallmentsAsOf([bank, card], txs, day(0))).toBe(6000)
+    // Alışverişin yapıldığı gün: 5 taksit gelecekti
+    expect(calcPendingInstallmentsAsOf([bank, card], txs, day(-2))).toBe(10000)
+    // Alışveriştan ÖNCE hiç borç yok (yükümlülük henüz doğmamıştı)
+    expect(calcPendingInstallmentsAsOf([bank, card], txs, day(-3))).toBe(0)
+    // Arşivli kart sayılmaz (calcNetWorth ile aynı kural)
+    expect(calcPendingInstallmentsAsOf([{ ...card, isArchived: true }], txs, day(0))).toBe(0)
+  })
+
+  it('buildPendingInstallmentSeries: gün gün o günün yükü, son gün bugünkü yükle aynı', () => {
+    const txs = group()
+    const series = buildPendingInstallmentSeries([bank, card], txs, [day(-3), day(-2), day(-1), day(0)])
+    expect(series).toEqual([0, 10000, 8000, 6000])
+    // Son nokta başlıktaki rakamla tutmalı: aynı kümenin bugünkü toplamı
+    expect(series[series.length - 1]).toBe(calcPendingInstallments(card, txs))
+  })
+
+  it('taksit vadesi geldiği gün net varlık DEĞİŞMEZ (bakiye ve seri aynı tutarda düşer)', () => {
+    const txs = group()
+    const series = buildPendingInstallmentSeries([bank, card], txs, [day(-1), day(0)])
+    // Geçen ay: bakiye −4.000 (2 taksit işlenmişti), yük 8.000
+    const gecenAy = 50000 - 4000 - series[0]
+    // Bugün: bakiye −6.000 (3 taksit işlendi), yük 6.000
+    const bugun = 50000 - 6000 - series[1]
+    expect(gecenAy).toBe(bugun)
+    expect(bugun).toBe(38000)
+  })
+
+  it('ileri tarihli girilmiş alışveriş geçmişi düşürmez, bugünden itibaren sayılır', () => {
+    const txs = group(1)   // alışveriş gelecek ay
+    const series = buildPendingInstallmentSeries([bank, card], txs, [day(-1), day(0)])
+    expect(series[0]).toBe(0)
+    // Bugün: hepsi hâlâ vadesi gelmemiş — başlıktaki rakamla aynı kalsın diye
+    expect(series[1]).toBe(calcPendingInstallments(card, txs))
+    expect(series[1]).toBe(12000)
   })
 })
 
