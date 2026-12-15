@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { brandOf, merchantCore, nameScore, sameCore, SURE, MAYBE } from './merchant-match'
+import { brandOf, merchantCore, nameScore, sameBrand, sameCore, SURE, MAYBE } from './merchant-match'
 
 describe('işyeri çekirdeği', () => {
   it('aracı, şehir (bitişik dahil), ülke kodu ve taksit eki atılır', () => {
@@ -65,5 +65,31 @@ describe('alıcı adı benzerliği', () => {
     no('Özel Duru Veteriner', 'VET HAST UNIVERSAL FATIH')
     no('Eczane', 'NAZLIM ECZANESİ')
     no('Universal Veteriner', 'VET HAST UNİVERSAL FATİH')
+  })
+})
+
+describe('sameBrand — bankanın kırptığı marka adı', () => {
+  it('biri ötekinin başlangıcıysa aynı marka', () => {
+    // "YEMEKSEPETIPAY/YEMEKSEPISTANBUL" → şehir atılınca "yemeksep" kalır
+    expect(sameBrand('yemeksep', 'yemeksepeti')).toBe(true)
+    expect(sameBrand('yemeksepeti', 'yemeksep')).toBe(true)
+    expect(sameBrand('yemeks', 'yemeksep')).toBe(true)
+    expect(sameBrand('migros', 'migrosone')).toBe(true)
+  })
+
+  it('beş harften kısa ortak başlangıç yetmez', () => {
+    expect(sameBrand('duru', 'durukebap')).toBe(false)
+    expect(sameBrand('ikea', 'ikeadoner')).toBe(false)
+  })
+
+  it('başlangıç değilse ayrı marka', () => {
+    expect(sameBrand('yemeksepeti', 'dilayocakbasi')).toBe(false)
+    expect(sameBrand('teknosa', 'vatan')).toBe(false)
+  })
+
+  it('marka bilinmiyorsa aynı sayılmaz', () => {
+    expect(sameBrand(null, 'yemeksepeti')).toBe(false)
+    expect(sameBrand('yemeksepeti', null)).toBe(false)
+    expect(sameBrand(null, null)).toBe(false)
   })
 })

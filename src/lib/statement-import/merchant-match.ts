@@ -84,6 +84,18 @@ export function brandOf(text: string): string | null {
   return tokens.find(t => t.length >= 3 && !GENERIC.has(t) && !/^\d+$/.test(t)) ?? null
 }
 
+/** İki marka adı aynı işyerini mi gösteriyor? Bankalar işyeri alanını kırpar ve
+ *  sondaki şehir adı adla birleşik gelebilir: "YEMEKSEPETIPAY/YEMEKSEPISTANBUL"
+ *  şehir atılınca "yemeksep" olur, sistemdeki kayıtta ise "yemeksepeti" durur.
+ *  Bu yüzden biri ötekinin başlangıcıysa (en az 5 harf) aynı marka sayılır.
+ *  5 harf sınırı rastlantıyı önler: "duru" ile "durukebap" eşleşmez. */
+export function sameBrand(a: string | null, b: string | null): boolean {
+  if (!a || !b) return false
+  if (a === b) return true
+  const [s, l] = a.length <= b.length ? [a, b] : [b, a]
+  return s.length >= 5 && l.startsWith(s)
+}
+
 /** İki çekirdek aynı işyeri mi (bankadan bankaya yazım farkı): kelimeler aynı
  *  ya da biri diğerinin kesik hali. */
 export function sameCore(a: string, b: string): boolean {

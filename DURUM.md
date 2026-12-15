@@ -5,6 +5,30 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Kırpılmış işyeri adı eşleşmiyordu (15 Aralık 2026)
+
+Kullanıcı bildirdi: aynı gün, aynı tutar, aynı kart olduğu hâlde
+"YEMEKSEPETIPAY/YEMEKSEPISTANBUL" satırı sistemdeki Yemeksepeti kaydına
+eşleşmiyor; biri "Kontrol et"te "sistemde var, ekstrede yok", öbürü
+"Girilecek"te duruyordu.
+
+Sebep: banka işyeri alanını kırpıyor ve şehir ada bitişik geliyor.
+`merchantCore` sondaki şehri atınca geriye `yemeksep` kalıyor; sistemdeki
+kayıtta ise marka `yemeksepeti` (ya da başka bir kırpmadan `yemeks`).
+`otherMerchant` markaları birebir karşılaştırdığı için eşleşmeyi engelliyordu.
+
+- `sameBrand` eklendi (`merchant-match.ts`): biri ötekinin başlangıcıysa ve
+  kısa olan en az 5 harfse aynı marka sayılır. 5 harf sınırı rastlantıyı
+  önler ("duru" ile "durukebap" eşleşmez). `otherMerchant` artık bunu kullanır.
+- Yetim satır açıklamasındaki `twin` dalı tutar aynıyken de "tutarı yanlış
+  girilmiş olabilir" diyordu. Artık yalnız tutar FARKLIYSA o metni veriyor;
+  tutar aynıysa doğru açıklama ("işyeri adı farklı olduğu için eşleşmedi")
+  görünüyor.
+
+Doğrulama: 1872 test, lint 0, typecheck 0; golden/snapshot bozulmadı. Gerçek
+uygulamada ekstre önizlemesinde satır "Zaten sistemde" altına düştü; 1440 px
+ve 390 px, yatay taşma 0.
+
 ## Tek çekim birleştirme: boş liste düzeltmesi (15 Aralık 2026)
 
 Kullanıcı "Tek Çekim Girilmiş Taksitleri Birleştir"de hiçbir aday göremedi.
