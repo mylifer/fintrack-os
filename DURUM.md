@@ -54,6 +54,12 @@ Yol üstünde çıkan iki kusur da düzeltildi:
   bir, günün noktasında bir); ayrıca en yüksek/en düşük, dönemin ilk günü
   işlem varsa hiç yaşanmamış bir ara değerle tohumlanıyordu.
 
+**e2e zaman aşımı:** `check`/`database` yeşilken `e2e` iki kez tam 25 dakikada
+"cancelled" düştü. Flake değil, `timeout-minutes: 25` sınırıydı; suite zaten
+20–25 dk sürüyor ve 14 Ara'da `master`'da da bir koşu böyle düşmüştü. Zaman
+aşımına uğrayan iş GitHub'da kırmızı değil "cancelled" göründüğü için sessizce
+kaçıyordu. Sınır 45 dakikaya çıkarıldı.
+
 Doğrulama: 1893 test, lint 0, typecheck 0. Gerçek uygulamada (50.000 banka +
 12.000/6 taksit, 2 ay önce) 1440 px ve 390 px: Hesaplar başlığı, Genel Bakış,
 Ana Sayfa kartı, grafik (düz çizgi — sahte düşüş yok), kenar çubuğu, Detaylı
