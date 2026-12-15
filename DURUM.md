@@ -1,9 +1,28 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 14 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 15 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
+
+## Tek çekim birleştirme: boş liste düzeltmesi (15 Aralık 2026)
+
+Kullanıcı "Tek Çekim Girilmiş Taksitleri Birleştir"de hiçbir aday göremedi.
+Kullanıcının verisinin birebir kopyası gerçek uygulamada kurulup denendi:
+tarama üç grubu da buluyor (₺1.080 / ₺1.382,50 / ₺720, 7–8 Kas → 7–8 Ara).
+Yani tarama mantığı doğru; kusur arayüzdeydi.
+
+- Tarama sonucu artık saklanmıyor, canlı store verisinden türetiliyor. Eskiden
+  store Dexie'den yüklenmeden "Tara"ya basılırsa boş sonuç donup kalıyor ve
+  "aday bulunamadı" yazıyordu. Artık veri gelince liste kendiliğinden doluyor;
+  yükleme sürerken "Veriler yükleniyor…" görünüyor. Onarımdan sonra düzelen
+  gruplar da listeden kendiliğinden çıkıyor.
+- Aday çıkmadığında sebep yazılıyor: kaç kredi kartında kaç tek çekim harcama
+  tarandığı, kredi kartı türünde hesap yoksa bunun söylenmesi.
+
+Doğrulama: 1865 test, lint 0, typecheck 0. Gerçek uygulamada 1440 px ve 390 px;
+erken basılan "Tara" artık kendini toparlıyor, onarım sonrası (1/2) rozetleri
+çıkıyor, yatay taşma 0.
 
 ## 1. Proje ve amaç
 

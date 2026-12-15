@@ -18,14 +18,24 @@ const fmtDay = (iso: string) => `${+iso.slice(8, 10)} ${MON[+iso.slice(5, 7) - 1
 
 export function InstallmentRegroupRepair() {
   const transactions = useTransactionStore(s => s.transactions)
+  const ready = useTransactionStore(s => s.ready)
   const regroup = useTransactionStore(s => s.regroupInstallments)
   const accounts = useAccountStore(s => s.accounts)
   const recurring = useRecurringStore(s => s.recurring)
 
-  const [scan, setScan] = useState<RegroupScan | null>(null)
+  const [scanned, setScanned] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [fixing, setFixing] = useState(false)
   const [done, setDone] = useState<number | null>(null)
+
+  /* Tarama sonucu saklanmaz, canlı veriden türetilir: store Dexie'den yüklenmeden
+     "Tara"ya basılırsa eskiden boş sonuç donup kalıyordu ("aday bulunamadı").
+     Böylece veri gelince liste kendiliğinden dolar, onarımdan sonra da düzelen
+     gruplar listeden kendiliğinden çıkar. */
+  const scan: RegroupScan | null = useMemo(
+    () => (scanned && ready ? findInstallmentRegroups(transactions, accounts, recurring) : null),
+    [scanned, ready, transactions, accounts, recurring],
+  )
 
   const allPicked = !!scan && scan.candidates.length > 0 && picked.size === scan.candidates.length
 
@@ -37,7 +47,7 @@ export function InstallmentRegroupRepair() {
   function handleScan() {
     setDone(null)
     setPicked(new Set())
-    setScan(findInstallmentRegroups(transactions, accounts, recurring))
+    setScanned(true)
   }
 
   function toggle(key: string) {
@@ -53,7 +63,6 @@ export function InstallmentRegroupRepair() {
     setFixing(true)
     try {
       setDone(await regroup([...picked]))
-      setScan(null)
       setPicked(new Set())
     } catch (err) {
       console.error('[settings:installment-regroup]', err)
@@ -86,10 +95,18 @@ export function InstallmentRegroupRepair() {
         </div>
       )}
 
+      {scanned && !ready && (
+        <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">Veriler yükleniyor…</div>
+      )}
+
       {scan && (
         <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
           {scan.candidates.length === 0 ? (
-            <div className="text-xs text-muted-foreground">Aday bulunamadı — kartlarında bu desene uyan tek çekim harcama yok.</div>
+            <div className="text-xs text-muted-foreground">
+              Aday bulunamadı — {scan.scope.cards === 0
+                ? 'kredi kartı türünde hesabın yok. Hesabı düzenleyip türünü “Kredi Kartı” yaparsan burada taranır.'
+                : `${scan.scope.cards} kredi kartındaki ${scan.scope.rows} tek çekim harcama tarandı, bu desene uyan yok.`}
+            </div>
           ) : (
             <>
               <div className="flex items-center justify-between gap-3">
