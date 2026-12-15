@@ -149,6 +149,8 @@ private func sectionHeader(_ title: String, _ value: String) -> some View {
 }
 
 /// Net değer — web panosuyla aynı: hesaplar + yatırımlar − kalan borç.
+/// "Hesaplar" satırı kredi kartının vadesi gelmemiş taksitlerini de içerir
+/// (kullanıcı talebi, 15 Ara 2026; web #269); Toplam Varlık ham bakiyededir.
 struct NetWorthBreakdown: View {
     @Environment(AppModel.self) private var model
 
@@ -199,6 +201,10 @@ struct AccountRow: View {
 
     var body: some View {
         let balance = model.balances[account.id] ?? account.initialBalance
+        // Kredi kartında TOPLAM borç yazar: bakiye + vadesi gelmemiş taksitler
+        // (kullanıcı talebi, 15 Ara 2026; web #269). Vadesi gelen kısım altta.
+        let pending = model.pendingInstallments(account)
+        let shown = Money.sub(balance, pending)
         HStack(spacing: 12) {
             AccountAvatar(account: account)
             VStack(alignment: .leading, spacing: 2) {
@@ -219,11 +225,18 @@ struct AccountRow: View {
                 }
             }
             Spacer()
-            RollingText(value: balance, format: { Fmt.currency($0, account.currency) })
-                .font(.body.monospacedDigit().weight(.semibold))
-                .foregroundStyle(balance < 0 ? Theme.expense : .primary)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .layoutPriority(1)
+            VStack(alignment: .trailing, spacing: 1) {
+                RollingText(value: shown, format: { Fmt.currency($0, account.currency) })
+                    .font(.body.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(shown < 0 ? Theme.expense : .primary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                if pending > 0 {
+                    Text("vadesi gelen \(Fmt.currency(abs(balance), account.currency))")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+            .layoutPriority(1)
         }
     }
 }
