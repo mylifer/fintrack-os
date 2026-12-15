@@ -18,6 +18,7 @@ import { ErrorLogsCard } from '@/components/settings/ErrorLogsCard'
 import { InstallmentSplitRepair } from '@/components/settings/InstallmentSplitRepair'
 import { RefundSignRepair } from '@/components/settings/RefundSignRepair'
 import { InstallmentRegroupRepair } from '@/components/settings/InstallmentRegroupRepair'
+import { DuplicateTransactionRepair } from '@/components/settings/DuplicateTransactionRepair'
 import { AccountRefundRepair } from '@/components/settings/AccountRefundRepair'
 import { DebtPaidRepair } from '@/components/settings/DebtPaidRepair'
 import { InvestmentLedgerRepair } from '@/components/settings/InvestmentLedgerRepair'
@@ -387,6 +388,9 @@ export default function SettingsPage() {
 
                 {/* Dönem içi listeden tek çekim girilmiş taksitler */}
                 <InstallmentRegroupRepair />
+
+                {/* Aynı harcamanın veriye iki kez düşmesi */}
+                <DuplicateTransactionRepair />
 
                 {/* Vadesiz dökümde gider yazılmış iadeler */}
                 <AccountRefundRepair />
