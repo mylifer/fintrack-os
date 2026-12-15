@@ -83,9 +83,21 @@ jobs:
   # Uçtan uca testler (e2e/): uygulama AUTH_BYPASS=1 ile `next dev` üzerinde
   # girişsiz açılır, her test kendi tarayıcı bağlamında (IndexedDB) çalışır.
   # Supabase değişkenleri sahte — buluta hiç yazılmaz.
+  #
+  # ÜÇ PARÇA (--shard): testler tek işçiyle sırayla koşuyor (playwright.config.ts
+  # içindeki `workers: 1` — paralel işçiler tek `next dev` sunucusunun derleme
+  # kuyruğunda zaman aşımı üretiyordu). 69 dosya ile test adımı 23 dakikaya
+  # çıkmış, iş 25 dakikalık sınıra iki kez takılmıştı (14 ve 15 Ara 2026).
+  # Parçalar AYRI runner'larda koşar, her biri kendi sunucusunu kurar — yani
+  # `workers: 1` kuralı bozulmadan duvar saati üçte bire iner. Test eklendikçe
+  # parça sayısı artırılır; sınırı yükseltmek sorunu yalnız erteler.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false   # bir parça kırılınca ötekiler yine rapor etsin
+      matrix:
+        parca: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
 
@@ -100,13 +112,13 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Uçtan uca testler
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.parca }}/3
 
       - name: Hata raporu
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.parca }}
           path: |
             playwright-report/
             test-results/
