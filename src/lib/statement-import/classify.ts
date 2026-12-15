@@ -5,7 +5,7 @@ import type { Account, Category, CategorySplit, Person, Transaction, Transaction
 import type { ParsedStatement, StatementLine } from './statement'
 import { buildRuleBook, merchantKey, merchantLabel, prettyMerchant, type MerchantRule } from './merchant'
 import { applyUserRulesToRows } from './user-rules'
-import { brandOf, MAYBE, merchantCore, nameScore, sameCore } from './merchant-match'
+import { brandOf, MAYBE, merchantCore, nameScore, sameBrand, sameCore } from './merchant-match'
 
 /* ── Ekstre satırlarını sistemle karşılaştırma ve karar önerisi ──────────────
    SAF modül: store/DB bilmez. Girdi ayrıştırılmış ekstre + hesabın işlemleri;
@@ -453,8 +453,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
    *  yazım farkı (sameCore) ya da aynı marka (brandOf) da değil */
   const otherMerchant = (t: Transaction, l: StatementLine) => {
     if (!t.merchant || merchantKey(t.merchant) === merchantKey(l.description) || sameCore(t.merchant, l.description)) return false
-    const a = brandOf(t.merchant), b = brandOf(l.description)
-    return !a || !b || a !== b
+    return !sameBrand(brandOf(t.merchant), brandOf(l.description))
   }
 
   // 1a) Daha önce içe aktarılmış satırlar (kimlikten)
@@ -1479,7 +1478,11 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
         x !== r && x.kind !== 'orphan' && x.amount !== null && r.amount !== null &&
         minor(x.amount) === minor(r.amount) && dayDiff(x.date, r.date) <= gun
       const dup = ruledRows.find(x => sameAmount(x, 1) && (x.match?.txIds.length ?? 0) > 0)
+      // Aynı alıcı, FARKLI tutar: "tutarı yanlış girilmiş olabilir" ancak o zaman
+      // doğru. Tutar aynıysa sebep tutar değil işyeri adıdır; aşağıdaki `other`
+      // dalı doğru açıklamayı verir (kullanıcı bildirdi, 15 Ara 2026).
       const twin = ruledRows.find(x => x !== r && (x.status === 'new' || x.status === 'review') && x.kind !== 'orphan' && x.amount !== null &&
+        r.amount !== null && minor(x.amount) !== minor(r.amount) &&
         x.recipientId && x.recipientId === r.recipientId && dayDiff(x.date, r.date) <= 1)
       const other = ruledRows.find(x => sameAmount(x, 3) && (x.status === 'new' || x.status === 'review'))
       if (dup) row.reason += ` Ekstredeki aynı tutarlı satır (“${dup.title}”) sistemdeki başka bir kayda eşleşti; bu kayıt aynı alışverişin ikinci kez girilmiş hâli olabilir.`

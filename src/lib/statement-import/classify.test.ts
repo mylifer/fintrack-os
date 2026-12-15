@@ -1129,3 +1129,32 @@ describe('dönem içi listeden tek çekim girilmiş taksit', () => {
     expect(p.rows[0].match?.txIds).toEqual(['lump-0'])
   })
 })
+
+describe('bankanın kırptığı işyeri adı (kesik marka)', () => {
+  /* Kullanıcı bildirdi (15 Ara 2026): aynı gün, aynı tutar, aynı kart olduğu
+     hâlde "YEMEKSEPETIPAY/YEMEKSEPISTANBUL" satırı sistemdeki Yemeksepeti
+     kaydına eşleşmiyordu. Banka alanı kırpıyor, şehir ada bitişik geliyor:
+     şehir atılınca marka "yemeksep" kalıyor ve "yemeksepeti" ile eşit
+     sayılmıyordu. Artık biri ötekinin başlangıcıysa aynı marka sayılıyor. */
+  const sepet = (merchant: string) =>
+    tx({ id: 'ys', amount: 1702.3, date: '2026-12-12', description: 'Yemeksepeti', merchant })
+  const sepetLine = line({ description: 'YEMEKSEPETIPAY/YEMEKSEPISTANBUL', amount: 1702.3, date: '2026-12-12' })
+
+  it('kesik banka adı sistemdeki tam adlı kayda eşleşir', () => {
+    const p = plan([sepetLine], [sepet('Yemeksepeti')])
+    expect(p.rows[0].status).toBe('exists')
+    expect(p.rows[0].match?.txIds).toEqual(['ys'])
+  })
+
+  it('başka biçimde kırpılmış banka adı da eşleşir', () => {
+    const p = plan([sepetLine], [sepet('YEMEKSEPETIPAY /Yemeks')])
+    expect(p.rows[0].status).toBe('exists')
+    expect(p.rows[0].match?.txIds).toEqual(['ys'])
+  })
+
+  it('aynı aracıdan geçen başka işyerine bağlanmaz', () => {
+    // Aynı gün, aynı tutar, aynı ödeme aracısı — ama başka restoran
+    const p = plan([sepetLine], [sepet('YEMEKSEPETIPAY/DILAY OCAKBASI')])
+    expect(p.rows[0].status).not.toBe('exists')
+  })
+})
