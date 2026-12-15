@@ -58,6 +58,8 @@ export interface RegroupManual {
 export interface RegroupScan {
   candidates: RegroupCandidate[]
   manual: RegroupManual[]
+  /** Aday çıkmadığında sebebi görünür olsun diye: taranan kart ve harcama sayısı */
+  scope: { cards: number; rows: number }
 }
 
 type TxLike = Transaction
@@ -81,7 +83,7 @@ export function findInstallmentRegroups(
   recurring: readonly Pick<RecurringTransaction, 'accountId' | 'amount' | 'description' | 'isActive' | 'frequency'>[] = [],
 ): RegroupScan {
   const cards = new Map(accounts.filter(a => a.type === 'credit_card').map(a => [a.id, a.name]))
-  if (cards.size === 0) return { candidates: [], manual: [] }
+  if (cards.size === 0) return { candidates: [], manual: [], scope: { cards: 0, rows: 0 } }
 
   // Aylık ve etkin tekrarlayan şablonlar: abonelik deseni taksit sanılmasın
   const subs = new Set(
@@ -93,12 +95,14 @@ export function findInstallmentRegroups(
   const buckets = new Map<string, TxLike[]>()
   const manual: RegroupManual[] = []
   const manualSeen = new Set<string>()
+  let rows = 0
 
   for (const t of transactions) {
     if (t.deleted_at || t.type !== 'expense' || t.isInstallment || t.systemKind) continue
     if (!cards.has(t.accountId)) continue
     // Harcama (+); iade (−) ve sıfır tutar aday değil
     if (toMinor(t.amount) <= 0) continue
+    rows++
     const k = keyOf(t)
     const why = manualReason(t)
     if (why) {
@@ -146,5 +150,5 @@ export function findInstallmentRegroups(
   }
 
   candidates.sort((a, b) => b.txs[0].date.localeCompare(a.txs[0].date) || a.description.localeCompare(b.description, 'tr'))
-  return { candidates, manual }
+  return { candidates, manual, scope: { cards: cards.size, rows } }
 }

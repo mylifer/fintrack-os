@@ -109,6 +109,13 @@ describe('taksitleri geri gruplama taraması', () => {
   })
 
   it('kredi kartı yoksa tarama boş döner', () => {
-    expect(findInstallmentRegroups([tx({ amount: 1, date: '2026-11-07' })], [], [])).toEqual({ candidates: [], manual: [] })
+    expect(findInstallmentRegroups([tx({ amount: 1, date: '2026-11-07' })], [], []))
+      .toEqual({ candidates: [], manual: [], scope: { cards: 0, rows: 0 } })
+  })
+
+  it('aday çıkmasa da taranan kart ve harcama sayısı bildirilir', () => {
+    const out = scan([tx({ amount: 100, date: '2026-11-07' }), tx({ amount: 250, date: '2026-12-07' })])
+    expect(out.candidates).toEqual([])
+    expect(out.scope).toEqual({ cards: 1, rows: 2 })
   })
 })
