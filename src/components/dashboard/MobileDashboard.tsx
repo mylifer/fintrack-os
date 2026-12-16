@@ -7,7 +7,7 @@ import {
   useAccountStore, useBudgetStore, useCategoryStore, useDebtStore, usePaymentsStore,
   useRecurringStore, useTransactionStore,
 } from '@/store'
-import { calcPeriodFlow, resolveBudgetCategories, topLevelBudgets } from '@/lib/utils/calculations'
+import { calcAvailableCredit, calcPendingInstallments, calcPeriodFlow, resolveBudgetCategories, topLevelBudgets } from '@/lib/utils/calculations'
 import { assignCardPayments, buildSchedule, buildTargets, isActionable, monthOf, shiftMonth } from '@/lib/payments/schedule'
 import { formatCurrency } from '@/lib/utils/currency'
 import { currentMonthYear, formatDateShort, getPeriodRangeAt, today } from '@/lib/utils/date'
@@ -58,6 +58,7 @@ export function MobileDashboard({ netWorth, valuationNote = null, flowTxs, repor
   const storeAccounts = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
   const { order } = useAccountOrder()
   const accounts = useMemo(() => applyOrder(storeAccounts, order), [storeAccounts, order])
+  const allTransactions = useTransactionStore(s => s.transactions)
 
   // Gün/ay dönümünde açık kalan PWA eski ayda takılı kalmasın: dönem bugüne bağlı.
   const todayStr = useToday()
@@ -82,7 +83,7 @@ export function MobileDashboard({ netWorth, valuationNote = null, flowTxs, repor
         <h1 className="text-2xl font-semibold text-foreground">Ana Sayfa</h1>
       </header>
 
-      <CardStrip accounts={accounts} netWorth={netWorth} valuationNote={valuationNote} />
+      <CardStrip accounts={accounts} transactions={allTransactions} netWorth={netWorth} valuationNote={valuationNote} />
 
       <div className="grid grid-cols-3 gap-2 px-4 mt-4" data-testid="mobile-month-stats">
         <Stat label="Gelir" value={formatCurrency(income, 'TRY')} tone="pos" />
@@ -114,7 +115,7 @@ export function MobileDashboard({ netWorth, valuationNote = null, flowTxs, repor
 
 /* ── Kart şeridi ─────────────────────────────────────────────────────────── */
 
-function CardStrip({ accounts, netWorth, valuationNote }: { accounts: Account[]; netWorth: number; valuationNote: string | null }) {
+function CardStrip({ accounts, transactions, netWorth, valuationNote }: { accounts: Account[]; transactions: Transaction[]; netWorth: number; valuationNote: string | null }) {
   const scroller = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState(0)
   const count = accounts.length + 1
@@ -154,7 +155,7 @@ function CardStrip({ accounts, netWorth, valuationNote }: { accounts: Account[];
             )}
           </span>
         </Link>
-        {accounts.map(a => <AccountCard key={a.id} account={a} />)}
+        {accounts.map(a => <AccountCard key={a.id} account={a} transactions={transactions} />)}
       </div>
       {count > 1 && count <= 12 && (
         <div className="flex justify-center gap-1.5 pt-3" aria-hidden>
@@ -167,11 +168,19 @@ function CardStrip({ accounts, netWorth, valuationNote }: { accounts: Account[];
   )
 }
 
-function AccountCard({ account: a }: { account: Account }) {
+/* Kredi kartı telefonda da TOPLAM borcu gösterir (bakiye + vadesi gelmemiş
+   taksitler) ve kullanılabilir limit bankayla aynı kuralla hesaplanır —
+   masaüstündeki Hesaplar kartıyla, kenar çubuğuyla ve kart detayıyla birebir
+   aynı rakamlar. Eskiden ham bakiye ve `limit + bakiye` yazıyordu: aynı kart
+   telefonda −6.000 / 54.000, bilgisayarda −12.000 / 48.000 görünüyordu. */
+function AccountCard({ account: a, transactions }: { account: Account; transactions: Transaction[] }) {
   const card = a.type === 'credit_card'
-  const debt = card && a.balance < 0
+  const pending = card ? calcPendingInstallments(a, transactions) : 0
+  const shown = a.balance - pending
+  const available = card ? calcAvailableCredit(a, transactions) : 0
+  const debt = card && shown < 0
   const sub = card
-    ? (debt ? 'Borç' : 'Bakiye') + (a.creditLimit ? ` · kullanılabilir ${formatCurrency(Math.max(0, a.creditLimit + a.balance), a.currency)}` : '')
+    ? (debt ? 'Borç' : 'Bakiye') + (a.creditLimit ? ` · kullanılabilir ${formatCurrency(Math.max(0, available), a.currency)}` : '')
     : 'Bakiye'
   return (
     <Link
@@ -185,7 +194,12 @@ function AccountCard({ account: a }: { account: Account }) {
       </span>
       <span className="min-w-0">
         <span className="block text-sm opacity-85 truncate">{sub}</span>
-        <span className="block text-3xl font-bold tabular-nums truncate">{formatCurrency(a.balance, a.currency)}</span>
+        <span className="block text-3xl font-bold tabular-nums truncate">{formatCurrency(shown, a.currency)}</span>
+        {pending > 0 && (
+          <span className="block text-xs opacity-85 tabular-nums truncate">
+            Vadesi gelen {formatCurrency(Math.abs(a.balance), a.currency)}
+          </span>
+        )}
       </span>
     </Link>
   )

@@ -12,7 +12,7 @@ import {
   useDebtStore, useRecurringStore, usePeopleStore, useSettingsStore,
 } from '@/store'
 import { format, parseISO, startOfMonth, subDays, differenceInDays } from 'date-fns'
-import { calcNetWorth, calcTotalAssets, calcPeriodFlow, calcDebtBurden, calcDebtBurdenAsOf, computeTransactionEffect, isPosted, isRealizedInvestmentPnlTx, resolveBudgetCategories } from '@/lib/utils/calculations'
+import { calcNetWorth, calcTotalAssets, calcPeriodFlow, calcDebtBurden, calcDebtBurdenAsOf, calcPendingInstallmentsAsOf, withPendingInstallments, computeTransactionEffect, isPosted, isRealizedInvestmentPnlTx, resolveBudgetCategories } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { computeHoldings, getAssetPrice, GOLD_GRAMS, valuePortfolio, assetLabel } from '@/store/investment.store'
 import { unvaluedCurrencies, valuationGapLabel } from '@/lib/utils/valuation'
@@ -160,7 +160,12 @@ function MobileHome() {
     () => includeFundGain ? reportTxs : reportTxs.filter(t => !isRealizedInvestmentPnlTx(t)),
     [reportTxs, includeFundGain],
   )
-  const netWorth = calcNetWorth(accounts, prices) + investValue - calcDebtBurden(allDebts)
+  // Net Varlık her yerde "her şey dahil": kredi kartının vadesi gelmemiş
+  // taksitleri de borç sayılır (bkz. withPendingInstallments).
+  const netWorth = useMemo(
+    () => calcNetWorth(withPendingInstallments(accounts, transactions), prices) + investValue - calcDebtBurden(allDebts),
+    [accounts, transactions, prices, investValue, allDebts],
+  )
   return (
     <>
       <MonthRecap />
@@ -311,7 +316,14 @@ function DesktopDashboard() {
   // Net Varlık borçtan ARINDIRILMIŞTIR (varlıklar − kalan borç); Toplam Varlık
   // brüt varlığı göstermeye devam eder — ikisi arasındaki fark budur.
   const debtBurden  = calcDebtBurden(allDebts)
-  const netWorth    = calcNetWorth(accounts, prices) + investValue - debtBurden
+  // Kredi kartının vadesi gelmemiş taksitleri de borç sayılır — bkz.
+  // withPendingInstallments (kullanıcı talebi, 15 Ara 2026). Toplam Varlık
+  // etkilenmez: taksit kartın borcunu büyütür, varlığı değil.
+  const wealthAccounts = useMemo(
+    () => withPendingInstallments(accounts, transactions),
+    [accounts, transactions],
+  )
+  const netWorth    = calcNetWorth(wealthAccounts, prices) + investValue - debtBurden
   const totalAssets = calcTotalAssets(accounts, prices) + investValue
   // Gezinilen dönemde "Bu Ay" yanıltıcı olur → gerçek dönem adı ("Temmuz 2026")
   const periodLabel = formatPeriodLabel(periodType, periodOffset)
@@ -391,8 +403,11 @@ function DesktopDashboard() {
     // prevTxs verilince bu ayki ödeme görünmüyor, önceki net varlık ödeme kadar
     // şişiyor ve kart sahte bir "▼" gösteriyordu.
     const prevBurden = calcDebtBurdenAsOf(allDebts, transactions.filter(t => isPosted(t)), prevRange.to)
+    // Taksit yükü de O TARİHE göre: bugün bakiyeye kaymış taksitler önceki
+    // dönemin sonunda hâlâ gelecek taksitti (bkz. calcPendingInstallmentsAsOf).
+    const prevPending = calcPendingInstallmentsAsOf(accounts, transactions, prevRange.to)
     return {
-      netWorth: calcNetWorth(prevAccounts, prevPrices) + prevInvestValue - prevBurden,
+      netWorth: calcNetWorth(prevAccounts, prevPrices) + prevInvestValue - prevBurden - prevPending,
       totalAssets: calcTotalAssets(prevAccounts, prevPrices) + prevInvestValue,
     }
   }, [accounts, transactions, investTxs, prices, fundPrices, prevRange, allDebts, fxHistories, portfolio])

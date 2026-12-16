@@ -74,6 +74,130 @@ public enum Calc {
         return limit + balance - Money.toMajor(blocked)
     }
 
+    // MARK: "Her şey dahil" net varlık — vadesi gelmemiş kart taksitleri
+
+    /* Kullanıcı talebi (15 Ara 2026, web #269): net varlık NEREDE GÖRÜNÜRSE
+       GÖRÜNSÜN kredi kartının vadesi gelmemiş taksitlerini de borç sayar.
+       Hesap bakiyesi yalnız tarihi gelmiş taksit satırlarını içerdiği için ham
+       net varlık kartın gerçek yükünü göstermiyordu (aynı veride web 38.000,
+       iPhone 44.000 yazıyordu). Toplam Varlık DEĞİŞMEZ: taksit kartın borcunu
+       büyütür, varlığını değil.
+       Web karşılıkları: calcPendingInstallments / withPendingInstallments /
+       calcPendingInstallmentsAsOf / buildPendingInstallmentSeries. */
+
+    /// Kartın henüz bakiyeye işlenmemiş (vadesi gelmemiş) taksit toplamı,
+    /// hesabın KENDİ para biriminde. Kullanılabilir limit de aynı kümeyi bloke
+    /// eder (bkz. availableCredit).
+    public static func pendingInstallments(_ account: Account, _ txs: [Transaction],
+                                           asOf: String = DateUtil.today()) -> Double {
+        var minor = 0
+        for t in txs where (t.isInstallment || t.installGroupId != nil)
+            && t.type == .expense && t.accountId == account.id && !isPosted(t, asOf: asOf) {
+            minor += Money.toMinor(t.amount)
+        }
+        return Money.toMajor(minor)
+    }
+
+    /// Bakiye tablosunun "her şey dahil" hâli: kredi kartlarından vadesi
+    /// gelmemiş taksitler düşülmüş. Sonra her zamanki `netWorth` çağrılır;
+    /// böylece kur çevrimi, arşiv kuralı ve işaret konvansiyonu değişmez.
+    public static func withPendingInstallments(_ accounts: [Account], balances: [String: Double],
+                                               _ txs: [Transaction],
+                                               asOf: String = DateUtil.today()) -> [String: Double] {
+        let cards = accounts.filter { $0.type == .credit_card }
+        guard !cards.isEmpty else { return balances }
+        let ids = Set(cards.map(\.id))
+        // Tek geçiş: 20 bin işlemde kart başına ayrı tarama pahalıydı
+        var pending: [String: Int] = [:]
+        for t in txs where (t.isInstallment || t.installGroupId != nil)
+            && t.type == .expense && ids.contains(t.accountId) && !isPosted(t, asOf: asOf) {
+            pending[t.accountId, default: 0] += Money.toMinor(t.amount)
+        }
+        guard !pending.isEmpty else { return balances }
+        var out = balances
+        for a in cards {
+            guard let minor = pending[a.id], minor > 0 else { continue }
+            out[a.id] = Money.sub(balances[a.id] ?? a.initialBalance, Money.toMajor(minor))
+        }
+        return out
+    }
+
+    /// Vadesi gelmemiş taksitlerin TRY toplamı — tek bir tarihe göre. Geçmiş bir
+    /// tarihte, O GÜN henüz işlenmemiş olan taksitler sayılır: bugüne kadar
+    /// bakiyeye kaymış olanlar da dahil (o gün gelecek taksitti). Önceki dönemle
+    /// karşılaştırmalar bunu kullanır; yoksa taksit vadesi geldikçe trend sahte
+    /// bir düşüş gösterirdi.
+    public static func pendingInstallmentsAsOf(_ accounts: [Account], _ txs: [Transaction],
+                                               asOf: String, fx: FX,
+                                               today: String = DateUtil.today()) -> Double {
+        var minor = 0
+        for r in installmentRows(accounts, txs, fx: fx, today: today) where r.born <= asOf && r.date > asOf {
+            minor += r.minor
+        }
+        return Money.toMajor(minor)
+    }
+
+    /// Gün gün vadesi gelmemiş taksit toplamı (TRY) — net varlık grafiklerinin
+    /// geriye yürüyüşü için, `NetWorthHistory.debtBurdenSeries` ile aynı desen.
+    /// Sabit bir tutar düşmek YANLIŞ olurdu: bugün bakiyede olan bir taksit
+    /// geçmişte gelecek taksitti, yani o gün de borçtu. Taksitin vadesi geldiği
+    /// gün bakiye ve bu seri aynı tutarda azalır, net varlık DEĞİŞMEZ.
+    public static func pendingInstallmentSeries(_ accounts: [Account], _ txs: [Transaction],
+                                                dates: [String], fx: FX,
+                                                today: String = DateUtil.today()) -> [Double] {
+        var out = [Int](repeating: 0, count: dates.count)
+        guard !dates.isEmpty else { return [] }
+        let rows = installmentRows(accounts, txs, fx: fx, today: today)
+        guard !rows.isEmpty else { return out.map(Money.toMajor) }
+        // İki sayaç, ikisi de tarihe göre AZALAN — geriye yürüyüşle aynı sıra.
+        // `due`: o günden sonra vadesi gelen taksitler. `unborn`: o gün henüz
+        // yapılmamış alışverişlerin taksitleri; bunlar `due`'dan geri çıkarılır.
+        let byDue = rows.sorted { $0.date > $1.date }
+        let byBorn = rows.sorted { $0.born > $1.born }
+        var due = 0, unborn = 0, d = 0, b = 0
+        for i in stride(from: dates.count - 1, through: 0, by: -1) {
+            let day = dates[i]
+            while d < byDue.count && byDue[d].date > day { due += byDue[d].minor; d += 1 }
+            while b < byBorn.count && byBorn[b].born > day { unborn += byBorn[b].minor; b += 1 }
+            out[i] = due - unborn
+        }
+        return out.map(Money.toMajor)
+    }
+
+    struct InstallmentRow {
+        let date: String   // taksitin vade günü
+        let born: String   // alışveriş günü
+        let minor: Int     // TRY kuruş
+    }
+
+    /* Kredi kartlarının taksit satırları, her biri "alışveriş günü" (born)
+       damgalı. Taksit yükü yalnız alışveriş yapıldıktan SONRA sayılır — borç
+       serisindeki başlangıç tarihi kuralıyla aynı: eylülde yapılmamış bir
+       alışverişin taksitleri eylül ayının net varlığını düşürmemeli. Grup günü,
+       grubun en erken taksit tarihidir; ileri tarihli girilmiş bir alışveriş
+       BUGÜN doğmuş sayılır, böylece serinin son noktası `pendingInstallments`
+       toplamıyla (dolayısıyla başlıktaki rakamla) birebir aynı kalır. */
+    static func installmentRows(_ accounts: [Account], _ txs: [Transaction], fx: FX,
+                                today: String = DateUtil.today()) -> [InstallmentRow] {
+        let cards = Set(accounts.filter { $0.type == .credit_card && !$0.isArchived }.map(\.id))
+        guard !cards.isEmpty else { return [] }
+        let rows = txs.filter { (($0.isInstallment || $0.installGroupId != nil))
+            && $0.type == .expense && cards.contains($0.accountId) }
+        var firstOfGroup: [String: String] = [:]
+        for t in rows {
+            let key = t.installGroupId ?? t.id
+            let day = String(t.date.prefix(10))
+            if let cur = firstOfGroup[key] { if day < cur { firstOfGroup[key] = day } }
+            else { firstOfGroup[key] = day }
+        }
+        return rows.map { t in
+            let first = firstOfGroup[t.installGroupId ?? t.id] ?? String(t.date.prefix(10))
+            return InstallmentRow(date: String(t.date.prefix(10)),
+                                  born: first < today ? first : today,
+                                  minor: Money.toMinor(fx.baseAmount(t)))
+        }
+    }
+
     /// Net değer (TRY): arşivlenmemiş hesapların bakiyesi, kurla çevrilmiş.
     /// balances: hesap id → kendi para birimindeki bakiye.
     /// Kuru HİÇ bilinmeyen döviz hesabı ham sayıyla TOPLANMAZ (10.000 $ net

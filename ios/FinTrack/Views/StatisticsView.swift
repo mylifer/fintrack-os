@@ -101,7 +101,7 @@ struct StatisticsView: View {
             } header: {
                 Text("Net varlık (tüm zamanlar)")
             } footer: {
-                Text("Hesaplar + yatırımlar − kalan borç. Yatırımlar her gün o günün fiyatıyla değerlenir (web ile aynı).")
+                Text("Hesaplar + yatırımlar − kalan borç − kredi kartının vadesi gelmemiş taksitleri. Yatırımlar her gün o günün fiyatıyla değerlenir (web ile aynı).")
             }
         }
     }

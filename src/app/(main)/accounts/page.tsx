@@ -6,7 +6,7 @@ import { PeriodTabs }    from '@/components/ui/PeriodTabs'
 import { useAccountStore, useTransactionStore, useInvestmentStore, useDebtStore } from '@/store'
 import { useShallow }    from 'zustand/react/shallow'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
-import { calcNetWorth, calcDebtBurden } from '@/lib/utils/calculations'
+import { calcNetWorth, calcDebtBurden, withPendingInstallments } from '@/lib/utils/calculations'
 import { unvaluedCurrencies, valuationGapLabel } from '@/lib/utils/valuation'
 import { computeHoldings, valuePortfolio, assetLabel } from '@/store/investment.store'
 import { getPeriodRange } from '@/lib/utils/date'
@@ -53,10 +53,17 @@ export default function AccountsPage() {
   const [periodType, setPeriodType] = useState<PeriodType>('all')
   const { from, to } = useMemo(() => getPeriodRange(periodType), [periodType])
 
-  // "toplam net varlık" başlığı borçtan arındırılmıştır (dashboard'daki Net
-  // Varlık kartıyla aynı değer olsun diye — bkz. calcDebtBurden).
+  /* "toplam net varlık" başlığı borçtan arındırılmıştır (dashboard'daki Net
+     Varlık kartıyla aynı değer olsun diye — bkz. calcDebtBurden) ve kredi
+     kartının vadesi gelmemiş taksitlerini de borç sayar (bkz.
+     withPendingInstallments). Eskiden ham bakiyeyle hesaplanıyordu: aşağıdaki
+     Genel Bakış kutucukları taksitleri sayarken başlıktaki toplam saymıyor,
+     sayfa kendi kendiyle çelişiyordu. */
   const debtBurden = calcDebtBurden(debts)
-  const netWorth   = calcNetWorth(accounts, prices)
+  const netWorth   = useMemo(
+    () => calcNetWorth(withPendingInstallments(accounts, transactions), prices),
+    [accounts, transactions, prices],
+  )
   const netTotal   = netWorth + investValue - debtBurden
   const valuationNote = valuationGapLabel(portfolio.unpriced.map(assetLabel), unvaluedCurrencies(accounts, prices))
 

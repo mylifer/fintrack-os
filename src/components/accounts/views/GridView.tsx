@@ -26,7 +26,7 @@ export function GridView({ rows, onEdit }: { rows: AccountRow[]; onEdit: (a: Acc
   const recon = useReconcileStates()
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-      {rows.map(({ account, available, usedPct, income, expense, hasActivity }, i) => {
+      {rows.map(({ account, available, usedPct, income, expense, hasActivity, displayBalance, pendingInstallments }, i) => {
         const isCredit = account.type === 'credit_card' && !!account.creditLimit
         return (
           <div
@@ -82,9 +82,16 @@ export function GridView({ rows, onEdit }: { rows: AccountRow[]; onEdit: (a: Acc
                 </div>
               </div>
 
-              <div className={`mt-4 text-2xl font-semibold tabular-nums tracking-tight ${account.balance < 0 ? 'font-bold text-foreground' : 'text-foreground'}`}>
-                <AnimatedNumber value={account.balance} format={v => formatCurrency(v, account.currency)} />
+              {/* Kredi kartında TOPLAM borç: bakiye + vadesi gelmemiş taksitler
+                  (bkz. enrichAccounts). Vadesi gelen kısım altta küçük yazar. */}
+              <div className={`mt-4 text-2xl font-semibold tabular-nums tracking-tight ${displayBalance < 0 ? 'font-bold text-foreground' : 'text-foreground'}`}>
+                <AnimatedNumber value={displayBalance} format={v => formatCurrency(v, account.currency)} />
               </div>
+              {pendingInstallments > 0 && (
+                <div className="mt-1 text-xs font-medium text-muted-foreground tabular-nums">
+                  Vadesi gelen <AnimatedNumber value={Math.abs(account.balance)} format={v => formatCurrency(v, account.currency)} />
+                </div>
+              )}
 
               {isCredit ? (
                 <div className="mt-4">

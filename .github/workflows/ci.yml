@@ -93,7 +93,12 @@ jobs:
   # parça sayısı artırılır; sınırı yükseltmek sorunu yalnız erteler.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Suite 20–25 dk sürüyor ve büyüyor; 25 dk sınırı sürekli sıyrılıyordu.
+    # Zaman aşımına uğrayan iş GitHub'da "cancelled" görünür, kırmızı değil —
+    # 14 ve 15 Ara 2026'da iki koşu böyle sessizce düştü. Sınır 45 dakikaya
+    # çıkarıldı (#269 ile birlikte gelen pay), ama tek başına yalnız pay verir:
+    # geri bildirim yine 23 dakika sürerdi. Asıl çözüm aşağıdaki parçalama.
+    timeout-minutes: 45
     strategy:
       fail-fast: false   # bir parça kırılınca ötekiler yine rapor etsin
       matrix:

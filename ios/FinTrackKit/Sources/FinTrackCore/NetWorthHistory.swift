@@ -4,7 +4,8 @@ import Foundation
    buildDebtBurdenSeries ──────────────────────────────────────────────────
    Çıpa BUGÜNKÜ net değer (hesaplar + yatırım piyasa değeri − kalan borç);
    geriye doğru: o tarihten sonraki nakit ve yatırım hareketleri düşülür,
-   o tarihteki borç yükü (sonraki ödemeler geri eklenerek) çıkarılır.
+   o tarihteki borç yükü (sonraki ödemeler geri eklenerek) ve o tarihteki
+   vadesi gelmemiş kart taksitleri çıkarılır.
    Yatırımlar o GÜNÜN fiyatıyla (PriceHistory; web NetWorthChart ile aynı).
 ─────────────────────────────────────────────────────────────────────────── */
 
@@ -154,6 +155,12 @@ public enum NetWorthHistory {
         let priceAt = PriceHistory.resolver(histories: histories) { prices.price($0) }
 
         let burdens = debtBurdenSeries(debts, transactions, dates: dates, fx: fx)
+        /* Kredi kartının vadesi gelmemiş taksitleri de borç sayılır (kullanıcı
+           talebi, 15 Ara 2026 — web #269). Sabit tutar düşülmez: her gün O GÜNÜN
+           taksit yükü çıkarılır, yoksa taksitin vadesi geldiği gün bakiye düşer
+           ama yük sabit kalır ve grafikte sahte bir düşüş görünürdü. Son nokta
+           böylece başlıktaki net varlıkla birebir aynı olur. */
+        let pendings = Calc.pendingInstallmentSeries(accounts, transactions, dates: dates, fx: fx, today: today)
         var qty: [String: Double] = [:]
         var qi = 0
         return dates.enumerated().map { i, day in
@@ -167,7 +174,7 @@ public enum NetWorthHistory {
             var after = 0
             for (d, m) in netDays where d > day { after += m }
             let cash = cashNow - after
-            let value = cash + Money.toMinor(invest) - Money.toMinor(burdens[i])
+            let value = cash + Money.toMinor(invest) - Money.toMinor(burdens[i]) - Money.toMinor(pendings[i])
             return (day, Money.toMajor(value))
         }
     }
