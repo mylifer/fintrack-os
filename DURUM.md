@@ -7,6 +7,36 @@
 
 ## Net varlık her yerde "her şey dahil" (15 Aralık 2026)
 
+> **Durum: bitti, canlıda.** Web #269 (`3176d50`), iPhone #271 (`88d0074`).
+> İkisi aynı veride aynı rakamı veriyor. Kullanıcı canlıda doğruladı.
+
+### Net varlık bugün nasıl hesaplanıyor
+
+```
+Net varlık = hesap bakiyeleri
+           − kredi kartlarının vadesi gelmemiş taksitleri
+           + yatırım portföyünün piyasa değeri
+           − takip edilen kalan borçlar
+```
+
+Sade hâli: **"bugün her şeyi kapatsam elimde ne kalır".** Kartın henüz
+ekstreye düşmemiş taksitleri de borç sayılır, çünkü o para zaten harcanmıştır.
+
+Üç şey bunun DIŞINDA kalır, bilerek:
+
+- **Toplam Varlık** brüt kalır (yalnız pozitif bakiyeler + yatırım). Taksit
+  kartın borcunu büyütür, varlığını değil.
+- **Kullanılabilir limit** kendi kuralında: taksitleri zaten ilk günden
+  limitten düşüyordu, değişmedi.
+- **Tahmin** gelecek taksitleri vadesi geldiği gün olay olarak ekliyor; net
+  varlıktan da düşülseydi aynı para iki kez sayılırdı.
+
+Net varlık yazan her yer aynı kaynaktan okur: Hesaplar başlığı, Ana Sayfa
+kartı ve grafiği, kenar çubuğu, Raporlar trendi, Detaylı İstatistikler, telefon
+ana sayfası ve iPhone widget'ı.
+
+### Nasıl buraya gelindi
+
 Kullanıcının sözü: **"taksitler umrumda değil, her zaman net olarak her şey
 dahil hesaplama gösterilsin."** Önceki iş (#267, #268) kredi kartının TOPLAM
 borcunu kart detayında ve Hesaplar listesinde göstermişti; net varlık ise hâlâ
@@ -65,6 +95,12 @@ Doğrulama: 1893 test, lint 0, typecheck 0. Gerçek uygulamada (50.000 banka +
 Ana Sayfa kartı, grafik (düz çizgi — sahte düşüş yok), kenar çubuğu, Detaylı
 İstatistikler ve telefon şeridi hepsi ₺38.000,00. Yatay taşma 0.
 İlgili e2e: `e2e/networth-installments.spec.ts`.
+
+**iPhone (#271, ayrı sohbette yapıldı):** aynı kural iOS'a da taşındı —
+`Calculations.swift`'te `pendingInstallments` / `pendingInstallmentsAsOf` /
+`pendingInstallmentSeries`, oradan `AppModel`, `NetWorthHistory`, kart kartları
+ve widget. Web ile iPhone arasındaki fark kapandı; biri değişirse öteki de
+değişmeli.
 
 ## Kırpılmış işyeri adı eşleşmiyordu (15 Aralık 2026)
 
