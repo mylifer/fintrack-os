@@ -38,7 +38,7 @@ for (const [name, viewport] of [['bilgisayar', { width: 1440, height: 1000 }], [
       await page.goto('/settings#hesap')
       const card = page.locator('#hesap')
       await expect(card.getByText('e2e@example.com')).toBeVisible()
-      await card.getByRole('button', { name: 'Değiştir' }).first().click()
+      await card.locator('#ayar-sifre').getByRole('button', { name: 'Değiştir' }).click()
       await card.getByLabel('Mevcut Şifre').fill('eski-sifre-123456')
       await card.getByLabel('Yeni Şifre', { exact: true }).fill('yeni-sifre-123456')
       await card.getByLabel('Yeni Şifre Tekrar').fill('yeni-sifre-123456')

@@ -25,8 +25,20 @@ test('bilgisayarda ayarlar: gruplu menü, tek bölüm, arama, tümünü tara', a
   await expect(page.locator('#veri-sagligi')).toBeVisible()
   await expect(page.locator('#hesap')).toBeHidden()
 
+  // Alt başlıklı liste (içerik seçimi 2): ara başlıklar, satırda kısa açıklama,
+  // uzun metin "Daha fazla" ile açılır; taranmamış kontrol "Taranmadı" der.
+  const health = page.locator('#veri-sagligi')
+  for (const h of ['Taksitler', 'İşlemler', 'Yatırımlar']) await expect(health.getByRole('heading', { name: h, exact: true })).toBeVisible()
+  const refund = page.getByTestId('refund-sign-repair')
+  await expect(refund).toContainText('Taranmadı')
+  await expect(refund).not.toContainText('ekstrede basılı')
+  await refund.getByRole('button', { name: 'Daha fazla' }).click()
+  await expect(refund).toContainText('ekstrede basılı')
+  await refund.getByRole('button', { name: 'Daha az' }).click()
+
   // Tümünü tara: her kontrol kendi sonucunu yerinde yazar
   await page.getByRole('button', { name: 'Tümünü tara' }).click()
+  await expect(refund).toContainText('Sorun yok')
   await expect(page.getByText('Onarılacak iade yok')).toBeVisible()
   await expect(page.getByText('Demo kalıntısı bulunamadı.')).toBeVisible()
   await expect(page.getByText(/Düzeltilecek taksitli işlem yok/)).toBeVisible()
@@ -36,9 +48,9 @@ test('bilgisayarda ayarlar: gruplu menü, tek bölüm, arama, tümünü tara', a
   const search = panel.getByTestId('settings-search')
   await search.fill('yedek')
   const results = panel.getByTestId('settings-search-results')
-  await expect(results.getByRole('button', { name: /Yedek al/ })).toBeVisible()
+  await expect(results.getByRole('button', { name: /Yedek dosyası indir/ })).toBeVisible()
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/settings-search.png` })
-  await results.getByRole('button', { name: /Yedek al/ }).click()
+  await results.getByRole('button', { name: /Yedek dosyası indir/ }).click()
   await expect(page).toHaveURL(/#veri-yonetimi$/)
   await expect(page.locator('#veri-yonetimi')).toBeVisible()
   await expect(search).toHaveValue('')
@@ -52,5 +64,5 @@ test('bilgisayarda ayarlar: gruplu menü, tek bölüm, arama, tümünü tara', a
   await search.fill('')
   await panel.getByRole('link', { name: 'Tehlikeli işlemler' }).click()
   await expect(page.locator('#tehlikeli').getByRole('button', { name: 'Hesabı Sil' })).toBeVisible()
-  await expect(page.locator('#tehlikeli').getByText('Tüm Veriyi Sil')).toBeVisible()
+  await expect(page.locator('#ayar-tum-veriyi-sil')).toContainText('Tüm veriyi sil')
 })

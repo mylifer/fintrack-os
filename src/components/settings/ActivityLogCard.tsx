@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertDialog } from 'radix-ui'
 import { ChevronDown } from 'lucide-react'
-import { Card, CardContent } from '@/components/ui/card'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingRow } from './SettingRow'
 import { Button } from '@/components/ui/button'
 import { useAccountStore, useCategoryStore, usePeopleStore } from '@/store'
 import { loadActivityLog, ACTIVITY_RETENTION_DAYS } from '@/store/activity-log.store'
@@ -151,6 +152,7 @@ export function ActivityLogCard() {
   const [pending, setPending] = useState<Pending | null>(null)
   const [busy, setBusy]       = useState(false)
   const [notice, setNotice]   = useState<string | null>(null)
+  const [showList, setShowList] = useState(false)
 
   const categories = useCategoryStore(s => s.categories)
   const accounts   = useAccountStore(s => s.accounts)
@@ -239,24 +241,30 @@ export function ActivityLogCard() {
   const visible = groups.slice(0, limit)
 
   return (
-    <Card>
-      <CardContent>
-        <div className="text-xs font-medium text-muted-foreground mb-2">İşlem Kaydı</div>
-        <div className="text-xs text-muted-foreground mb-3">
-          Son {ACTIVITY_RETENTION_DAYS} günde yaptığın her ekleme, düzenleme ve silme. Bir eylemi buradan geri
-          alabilirsin; aynı anda yapılan toplu değişiklikler birlikte geri alınır.
-        </div>
-
+    <>
+    <SettingRow
+      icon={IC.list}
+      title="İşlem kaydı"
+      short={`Son ${ACTIVITY_RETENTION_DAYS} gün; buradan geri alınır`}
+      long={`Son ${ACTIVITY_RETENTION_DAYS} günde yaptığın her ekleme, düzenleme ve silme. Bir eylemi buradan geri alabilirsin; aynı anda yapılan toplu değişiklikler birlikte geri alınır.`}
+      value={rows === null ? undefined : groups.length === 0 ? 'Kayıt yok' : `${groups.length} eylem`}
+      action={groups.length > 0 && (
+        <Button size="sm" variant="secondary" className="rounded-xl" onClick={() => setShowList(v => !v)} aria-expanded={showList}>
+          {showList ? 'Gizle' : 'Göster'}
+        </Button>
+      )}
+    >
+      {(notice || (rows !== null && groups.length === 0) || showList) && (
+      <div>
         {notice && (
           <div role="status" className="mb-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">{notice}</div>
         )}
 
-        {rows === null && <div className="text-sm text-muted-foreground">Yükleniyor…</div>}
         {rows !== null && groups.length === 0 && (
-          <div className="text-sm text-muted-foreground">Henüz kayıt yok. Bundan sonra yaptığın değişiklikler burada görünecek.</div>
+          <div className="text-xs text-muted-foreground">Henüz kayıt yok. Bundan sonra yaptığın değişiklikler burada görünecek.</div>
         )}
 
-        {visible.length > 0 && (
+        {showList && visible.length > 0 && (
           <ul className="flex flex-col" data-testid="activity-log">
             {visible.map((g, i) => {
               const day = g.at.slice(0, 10)
@@ -353,11 +361,14 @@ export function ActivityLogCard() {
           </ul>
         )}
 
-        {groups.length > limit && (
+        {showList && groups.length > limit && (
           <Button variant="ghost" size="sm" className="mt-2 w-full" onClick={() => setLimit(l => l + PAGE)}>
             Daha fazla göster
           </Button>
         )}
+      </div>
+      )}
+    </SettingRow>
 
         <AlertDialog.Root open={!!pending} onOpenChange={o => { if (!o && !busy) setPending(null) }}>
           <AlertDialog.Portal>
@@ -393,7 +404,6 @@ export function ActivityLogCard() {
             </AlertDialog.Content>
           </AlertDialog.Portal>
         </AlertDialog.Root>
-      </CardContent>
-    </Card>
+    </>
   )
 }

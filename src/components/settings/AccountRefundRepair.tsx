@@ -10,6 +10,8 @@ import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { sumBy } from '@/lib/utils/money'
 import { useScanAll } from './scanAll'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingRow, scanStatus } from './SettingRow'
 
 /* Vadesiz döküm yüklemesinde, daha önce iade olarak girilmiş karşı taraftan
    gelen paranın "artı gider" yazıldığı eski kayıtları onarır: tutar eksiye
@@ -68,31 +70,36 @@ export function AccountRefundRepair() {
   const fixes = scan?.fixes.filter(f => live.has(f.tx.id)) ?? []
   const delta = sumBy(fixes, f => -2 * f.to)
 
+  const status = scanStatus(!!scan, fixes.length, done)
+
   return (
-    <div className="pt-4 border-t border-border">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="text-sm font-semibold">Vadesiz Dökümde Gider Yazılan İadeleri Onar</div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Eski vadesiz döküm yüklemelerinde, daha önce iade olarak girdiğin bir yerden gelen para gider olarak
-            kaydedilebiliyordu (ör. Trendyol’dan gelen 400,00 TL, +400,00 TL gider). Hesap bakiyesi bu yüzden
-            artacağına azalmış görünür. Yalnız onayladığın dökümlerden girilen ve dökümde giriş olan kayıtlar bulunur;
-            tutar eksiye (iadeye) çevrilir, başka hiçbir alan değişmez.
-          </div>
-        </div>
-        <Button size="sm" variant="secondary" onClick={() => void handleScan()} loading={scanning} className="flex-shrink-0 rounded-xl px-4 h-9">
+    <SettingRow
+      testId="account-refund-repair"
+      icon={IC.restore}
+      title="Vadesiz dökümdeki iadeler"
+      short="Gider yazılmış iadeler"
+      long={<>
+        Eski vadesiz döküm yüklemelerinde, daha önce iade olarak girdiğin bir yerden gelen para gider olarak
+        kaydedilebiliyordu (ör. Trendyol’dan gelen 400,00 TL, +400,00 TL gider). Hesap bakiyesi bu yüzden
+        artacağına azalmış görünür. Yalnız onayladığın dökümlerden girilen ve dökümde giriş olan kayıtlar bulunur;
+        tutar eksiye (iadeye) çevrilir, başka hiçbir alan değişmez.
+      </>}
+      value={status.text}
+      tone={status.tone}
+      action={
+        <Button size="sm" variant="secondary" onClick={() => void handleScan()} loading={scanning} className="rounded-xl">
           Tara
         </Button>
-      </div>
-
+      }
+    >
       {done !== null && (
-        <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
+        <div className="text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
           {done} kayıt iadeye çevrildi. Hemen ardından çıkan bildirimdeki “Geri al” ile birkaç saniye içinde geri alabilirsin.
         </div>
       )}
 
       {scan && (
-        <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
+        <div className="flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
           {scan.scanned === 0 ? (
             <div className="text-xs text-muted-foreground">Onaylanmış vadesiz döküm yok; taranacak kayıt bulunmadı.</div>
           ) : fixes.length === 0 ? (
@@ -143,6 +150,6 @@ export function AccountRefundRepair() {
           )}
         </div>
       )}
-    </div>
+    </SettingRow>
   )
 }
