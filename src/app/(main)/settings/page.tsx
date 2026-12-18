@@ -35,6 +35,8 @@ import { txTouchesAccount } from '@/lib/utils/calculations'
 import { useTransactionStore, useCategoryStore, useAccountStore } from '@/store'
 import { scanInstallmentRounding, type InstallmentRoundingScan } from '@/lib/utils/installments'
 import { formatCurrency } from '@/lib/utils/currency'
+import { formatDate } from '@/lib/utils/date'
+import { EXPORT_RANGE_PRESETS, exportRange, exportRangeSlug, inExportRange, monthsWithData, type ExportRangePreset } from '@/lib/utils/export-range'
 
 const ALL_ACCOUNTS = ''
 
@@ -57,6 +59,10 @@ export default function SettingsPage() {
   const [clearError, setClearError]     = useState<string | null>(null)
   const [importOpen, setImportOpen]     = useState(false)
   const [exportAccountId, setExportAccountId] = useState<string>(ALL_ACCOUNTS)
+  // Tarih aralığı: takvim yok; hazır seçenekler + "Özel" için iki ay listesi
+  const [exportPreset, setExportPreset] = useState<ExportRangePreset>('all')
+  const [customFrom, setCustomFrom]     = useState('')
+  const [customTo, setCustomTo]         = useState('')
 
   const transactions = useTransactionStore(s => s.transactions)
   const categories   = useCategoryStore(s => s.categories)
@@ -71,28 +77,47 @@ export default function SettingsPage() {
     [accounts],
   )
 
+  // İşlemi olan aylar ("Özel" aralığın seçenekleri), yeniden eskiye
+  const exportMonths = useMemo(() => monthsWithData(transactions.map(t => t.date)), [transactions])
+  const range = exportRange(exportPreset, { from: customFrom, to: customTo })
+  const rangedTxs = useMemo(
+    () => (range ? transactions.filter(tx => inExportRange(tx.date, range)) : transactions),
+    // range nesnesi her çizimde yeni; sınırları üzerinden hatırlanır
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [transactions, range?.from, range?.to],
+  )
+
+  function pickExportPreset(p: ExportRangePreset) {
+    setExportPreset(p)
+    // Özel ilk açılışta son 3 ayı (işlemi olan) önerir
+    if (p === 'custom' && !customFrom && exportMonths.length > 0) {
+      setCustomTo(exportMonths[0].value)
+      setCustomFrom(exportMonths[Math.min(2, exportMonths.length - 1)].value)
+    }
+  }
+
   // Transferin iki bacağı da ilgili hesaba sayılır (txTouchesAccount).
   const txCountByAccount = useMemo(() => {
     const counts = new Map<string, number>()
-    for (const tx of transactions) {
+    for (const tx of rangedTxs) {
       counts.set(tx.accountId, (counts.get(tx.accountId) ?? 0) + 1)
       if (tx.toAccountId && tx.toAccountId !== tx.accountId) {
         counts.set(tx.toAccountId, (counts.get(tx.toAccountId) ?? 0) + 1)
       }
     }
     return counts
-  }, [transactions])
+  }, [rangedTxs])
 
   const exportOptions = useMemo(() => [
-    { value: ALL_ACCOUNTS, label: `Tüm hesaplar (${transactions.length} işlem)` },
+    { value: ALL_ACCOUNTS, label: `Tüm hesaplar (${rangedTxs.length} işlem)` },
     ...exportAccounts.map(a => ({
       value: a.id,
       label: `${a.name}${a.isArchived ? ' (arşiv)' : ''} — ${txCountByAccount.get(a.id) ?? 0} işlem`,
     })),
-  ], [exportAccounts, txCountByAccount, transactions.length])
+  ], [exportAccounts, txCountByAccount, rangedTxs.length])
 
   const exportCount = exportAccountId === ALL_ACCOUNTS
-    ? transactions.length
+    ? rangedTxs.length
     : txCountByAccount.get(exportAccountId) ?? 0
 
   function handleExportCsv() {
@@ -103,15 +128,16 @@ export default function SettingsPage() {
     if (exportAccountId !== ALL_ACCOUNTS && !account) return
 
     const rows = account
-      ? transactions.filter(tx => txTouchesAccount(tx, account.id))
-      : transactions
+      ? rangedTxs.filter(tx => txTouchesAccount(tx, account.id))
+      : rangedTxs
     if (rows.length === 0) return
 
     const csv  = transactionsToCsvString(rows, categories, accounts)
-    const date = new Date().toISOString().slice(0, 10)
+    // Aralık seçiliyse dosya adı aralığı, değilse indirme gününü taşır
+    const suffix = range ? exportRangeSlug(range) : `-${new Date().toISOString().slice(0, 10)}`
     downloadCsv(
       csv,
-      account ? `islemler-${csvFilenameSlug(account.name)}-${date}.csv` : `tum-islemler-${date}.csv`,
+      account ? `islemler-${csvFilenameSlug(account.name)}${suffix}.csv` : `tum-islemler${suffix}.csv`,
     )
   }
 
@@ -293,12 +319,47 @@ export default function SettingsPage() {
               id="ayar-disa-aktar"
               icon={IC.download}
               title="İşlemleri dışa aktar"
-              short="Tüm hesaplar ya da tek hesap, CSV dosyası"
+              short="Tarih aralığı ve hesap seç, CSV dosyası"
               long={exportAccountId === ALL_ACCOUNTS
-                ? 'Tüm işlemlerini ya da tek bir hesabın işlemlerini CSV dosyası olarak indir. Excel veya başka bir uygulamada açabilirsin.'
-                : 'Seçtiğin hesabın işlemleri CSV dosyası olarak iner; hesaplar arası transferlerin her iki bacağı da dahildir. Excel veya başka bir uygulamada açabilirsin.'}
+                ? 'Tüm işlemlerini ya da tek bir hesabın işlemlerini CSV dosyası olarak indir. Aralığı hazır seçeneklerden seç; başka bir aralık için "Özel"den başlangıç ve bitiş ayını seç. Excel veya başka bir uygulamada açabilirsin.'
+                : 'Seçtiğin hesabın işlemleri CSV dosyası olarak iner; hesaplar arası transferlerin her iki bacağı da dahildir. Aralığı hazır seçeneklerden ya da "Özel"den seç. Excel veya başka bir uygulamada açabilirsin.'}
               value={exportCount === 0 ? 'İşlem yok' : `${exportCount} işlem`}
             >
+              <div role="group" aria-label="Tarih aralığı" className="flex flex-wrap gap-1.5">
+                {EXPORT_RANGE_PRESETS.map(p => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    aria-pressed={exportPreset === p.key}
+                    onClick={() => pickExportPreset(p.key)}
+                    className={`h-8 rounded-full border px-3 text-xs font-medium transition-colors ${
+                      exportPreset === p.key
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              {exportPreset === 'custom' && (
+                exportMonths.length === 0 ? (
+                  <SettingNote>Henüz işlem yok; seçilecek ay bulunmadı.</SettingNote>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 max-w-xl">
+                    <SelectField label="Başlangıç ayı" value={customFrom} onChange={e => setCustomFrom(e.target.value)} options={exportMonths} />
+                    <SelectField label="Bitiş ayı" value={customTo} onChange={e => setCustomTo(e.target.value)} options={exportMonths} />
+                  </div>
+                )
+              )}
+
+              {range && (
+                <div className="text-xs text-muted-foreground" data-testid="export-range-summary">
+                  {formatDate(range.from)} – {formatDate(range.to)} arası
+                </div>
+              )}
+
               <div className="flex items-center gap-2 max-w-xl">
                 <SelectField
                   value={exportAccountId}
