@@ -210,7 +210,9 @@ export default function SettingsPage() {
           (bilgisayarda kenar çubuğunun Ayarlar katmanı gezintiyi yapar). */}
       <Header title="Ayarlar" below={mobileSection ? <SettingsBackBar id={mobileSection} /> : undefined} />
 
-      <div className="p-4 lg:p-6 flex flex-col gap-6 w-full max-w-2xl mx-auto">
+      {/* Diğer sayfalar gibi tüm genişliği kullanır (kullanıcı talebi, 18 Ara
+          2026); yalnız açıklama metinleri okunur satır boyunda kalır. */}
+      <div className="p-4 lg:p-6 flex flex-col gap-6 w-full [&_.text-muted-foreground]:max-w-[90ch]">
         {isMobile && !mobileSection && <SettingsMobileIndex />}
 
         {showBody && (
