@@ -123,7 +123,7 @@ export const SETTINGS_SEARCH: SearchEntry[] = [
   { section: 'calisma-alanlari', label: 'Çalışma alanları', keys: 'yeni alan yeniden adlandır workspace', anchor: 'ayar-calisma-alanlari' },
   { section: 'calisma-alanlari', label: 'Aile paylaşımı', keys: 'davet eş paylaş bağlantı salt okuma', anchor: 'ayar-aile-paylasimi' },
   { section: 'veri-yonetimi', label: 'İşlemleri içe aktar', keys: 'csv excel xlsx döküm ekstre yükle dosya import', anchor: 'ayar-ice-aktar' },
-  { section: 'veri-yonetimi', label: 'İşlemleri dışa aktar', keys: 'csv indir excel export', anchor: 'ayar-disa-aktar' },
+  { section: 'veri-yonetimi', label: 'İşlemleri dışa aktar', keys: 'csv indir excel export tarih aralık ay yıl', anchor: 'ayar-disa-aktar' },
   { section: 'veri-yonetimi', label: 'Yedek dosyası indir', keys: 'yedek al yedekleme json backup', anchor: 'ayar-yedek-al' },
   { section: 'veri-yonetimi', label: 'Yedekten geri yükle', keys: 'yedekleme json geri dön restore', anchor: 'ayar-geri-yukle' },
   { section: 'veri-yonetimi', label: 'Bulut yedekleri', keys: 'yedekleme otomatik bulut', anchor: 'ayar-bulut-yedek' },

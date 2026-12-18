@@ -5,6 +5,17 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Dışa aktarmada tarih aralığı (18 Aralık 2026)
+
+> **Durum: bitti, canlıya alındı.** Kullanıcı "takvimle uğraştırma, kolay
+> olsun" dedi.
+
+- Ayarlar → İçe/dışa aktar → İşlemleri dışa aktar: hazır aralık düğmeleri
+  (Tümü, Bu ay, Geçen ay, Son 3 ay, Bu yıl, Geçen yıl) ve "Özel" (yalnız
+  işlemi olan aylardan başlangıç/bitiş ayı). Sayılar ve hesap listesi seçime
+  göre değişir; dosya adı aralığı taşır.
+- Hesap: `src/lib/utils/export-range.ts` (+ test). e2e: `e2e/export-range.spec.ts`.
+
 ## Ayarlar içeriği: alt başlıklı liste (18 Aralık 2026)
 
 > **Durum: bitti, canlıya alındı.** Kullanıcı içerik için 5 HTML örneğinden
