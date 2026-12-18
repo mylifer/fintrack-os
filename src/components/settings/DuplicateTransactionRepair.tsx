@@ -6,6 +6,7 @@ import { useTransactionStore, useAccountStore } from '@/store'
 import { findDuplicateTransactions, dupDeltaByCurrency, type DupScan } from '@/lib/utils/duplicate-transactions'
 import type { CurrencyCode } from '@/types'
 import { formatCurrency } from '@/lib/utils/currency'
+import { useScanAll } from './scanAll'
 
 /* Aynı harcamanın veriye iki kez düşmesini onarır (ekstre iki kez yüklenmiş ya
    da taksitli alım hem toplamıyla hem taksitleriyle girilmiş). Önce TARA →
@@ -59,6 +60,7 @@ export function DuplicateTransactionRepair() {
     setPicked(new Set())
     setScanned(true)
   }
+  useScanAll(handleScan)
 
   function toggle(id: string) {
     const base = touched ? picked : new Set(suggested)

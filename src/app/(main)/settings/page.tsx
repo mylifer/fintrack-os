@@ -9,7 +9,7 @@ import { BackupManager }  from '@/components/backup/BackupManager'
 import { TransactionImportModal } from '@/components/settings/TransactionImportModal'
 import { WorkspaceManager } from '@/components/settings/WorkspaceManager'
 import { SharingSettings } from '@/components/settings/SharingSettings'
-import { AccountSettings } from '@/components/settings/AccountSettings'
+import { AccountSettings, DeleteAccountRow } from '@/components/settings/AccountSettings'
 import { PrivacySettings } from '@/components/settings/PrivacySettings'
 import { InvestmentsViewSettings } from '@/components/settings/InvestmentsViewSettings'
 import { FundTaxSettings } from '@/components/settings/FundTaxSettings'
@@ -23,7 +23,8 @@ import { AccountRefundRepair } from '@/components/settings/AccountRefundRepair'
 import { DebtPaidRepair } from '@/components/settings/DebtPaidRepair'
 import { InvestmentLedgerRepair } from '@/components/settings/InvestmentLedgerRepair'
 import { InvestmentSellLedgerRepair } from '@/components/settings/InvestmentSellLedgerRepair'
-import { SettingsBackBar, SettingsMobileIndex, useHashSection, type SettingsSectionId } from '@/components/settings/SettingsSectionNav'
+import { SettingsBackBar, SettingsMobileIndex, useHashSection, settingsSection, DEFAULT_SETTINGS_SECTION, type SettingsSectionId } from '@/components/settings/SettingsSectionNav'
+import { ScanAllContext } from '@/components/settings/scanAll'
 import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { loadDemoData, clearAllData } from '@/lib/seed'
 import { scanDemoData, removeDemoData, type DemoScan } from '@/lib/demo-cleanup'
@@ -37,12 +38,16 @@ import { formatCurrency } from '@/lib/utils/currency'
 const ALL_ACCOUNTS = ''
 
 export default function SettingsPage() {
-  // Telefonda bölüm listesi → tek bölüm (bkz. SettingsMobileIndex); masaüstünde
-  // tüm bölümler alt alta.
   const isMobile = useIsMobile()
   const hashSection = useHashSection()
   const mobileSection = isMobile ? hashSection : null
-  const vis = (id: SettingsSectionId) => (isMobile && mobileSection !== id ? 'hidden ' : '')
+  // Aynı anda tek bölüm görünür (kullanıcı seçimi, 18 Ara 2026). Telefonda
+  // bölüm seçilmemişse yalnız liste; bilgisayarda varsayılan ilk bölüm.
+  // Bölümler gizlenir ama kurulu kalır: açık formlar ve tarama sonuçları
+  // bölümler arasında gidip gelince kaybolmaz.
+  const section: SettingsSectionId = hashSection ?? DEFAULT_SETTINGS_SECTION
+  const vis = (id: SettingsSectionId) =>
+    ((isMobile ? mobileSection !== id : section !== id) ? 'hidden ' : '')
   const [demoLoading, setDemoLoading]   = useState(false)
   const [confirmDemo, setConfirmDemo]   = useState(false)
   const [clearLoading, setClearLoading] = useState(false)
@@ -189,47 +194,47 @@ export default function SettingsPage() {
     }
   }
 
+  const [scanTick, setScanTick] = useState(0)
+  function handleScanAll() {
+    setScanTick(t => t + 1)
+    handleRoundingScan()
+    void handleDemoScan()
+  }
+
+  const current = settingsSection(section)
+  const showBody = !isMobile || mobileSection !== null
+
   return (
     <>
       {/* Telefonda: bölüm seçiliyse başlığın altında "Tüm ayarlar" geri satırı
-          (masaüstünde kenar çubuğunun Ayarlar katmanı gezintiyi yapar). */}
+          (bilgisayarda kenar çubuğunun Ayarlar katmanı gezintiyi yapar). */}
       <Header title="Ayarlar" below={mobileSection ? <SettingsBackBar id={mobileSection} /> : undefined} />
 
       <div className="p-4 lg:p-6 flex flex-col gap-6 w-full max-w-2xl mx-auto">
         {isMobile && !mobileSection && <SettingsMobileIndex />}
 
-        <section id="uygulama" className={`${vis('uygulama')}scroll-mt-40 lg:scroll-mt-28`}>
-          {/* App info */}
-          <Card>
-            <CardContent>
-              <div className="text-xs font-medium text-muted-foreground mb-3">Uygulama</div>
-              <div className="text-2xl font-semibold mb-1">
-                FINTRACK<span className="text-primary">.</span>OS
-              </div>
-              <div className="text-xs text-muted-foreground">Kişisel Bütçe & Finans Takip Platformu · v1.0</div>
-              <div className="text-xs text-muted-foreground mt-1">Veri yerel depolama (IndexedDB) üzerinde saklanır.</div>
-            </CardContent>
-          </Card>
-        </section>
+        {showBody && (
+          <div data-testid="settings-section-head">
+            <h2 className={`hidden lg:block text-xl font-semibold ${'danger' in current && current.danger ? 'text-destructive' : ''}`}>{current.label}</h2>
+            <p className="text-sm text-muted-foreground lg:mt-1">{current.desc}</p>
+          </div>
+        )}
 
-        <section id="hesap" className={`${vis('hesap')}scroll-mt-40 lg:scroll-mt-28`}>
-          {/* Hesap — şifre, e-posta, iki adımlı doğrulama, hesap silme */}
+        <section id="hesap" className={`${vis('hesap')}flex flex-col gap-6`}>
+          {/* Hesap — şifre, e-posta, iki adımlı doğrulama, diğer cihazlar */}
           <AccountSettings />
         </section>
 
-        <section id="gizlilik" className={`${vis('gizlilik')}scroll-mt-40 lg:scroll-mt-28`}>
+        <section id="gizlilik" className={vis('gizlilik')}>
           {/* Gizlilik — tutarları gizle, çevrimiçi logo, PIN kilidi */}
           <PrivacySettings />
         </section>
 
-        <section id="gorunum" className={`${vis('gorunum')}scroll-mt-40 lg:scroll-mt-28 flex flex-col gap-6`}>
-          {/* Görünüm — Yatırımlar sayfası düzeni */}
-          <InvestmentsViewSettings />
-        </section>
-
-        <section id="islem-kurallari" className={`${vis('islem-kurallari')}scroll-mt-40 lg:scroll-mt-28`}>
+        <section id="tercihler" className={`${vis('tercihler')}flex flex-col gap-6`}>
+          <div id="ayar-yatirim-gorunumu"><InvestmentsViewSettings /></div>
+          <div id="ayar-fon-stopaji"><FundTaxSettings /></div>
           {/* İşlem Kuralları — yönetim ekranı Kategoriler altında */}
-          <Card>
+          <Card id="ayar-islem-kurallari">
             <CardContent>
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -250,26 +255,36 @@ export default function SettingsPage() {
           </Card>
         </section>
 
-        <section id="fon-stopaji" className={`${vis('fon-stopaji')}scroll-mt-40 lg:scroll-mt-28`}>
-          {/* ── TEFAS fon stopajı ───────────────────────────────── */}
-          <FundTaxSettings />
+        <section id="calisma-alanlari" className={`${vis('calisma-alanlari')}flex flex-col gap-6`}>
+          <div id="ayar-calisma-alanlari"><WorkspaceManager /></div>
+          <div id="ayar-aile-paylasimi"><SharingSettings /></div>
         </section>
 
-        <section id="calisma-alanlari" className={`${vis('calisma-alanlari')}scroll-mt-40 lg:scroll-mt-28 flex flex-col gap-6`}>
-          {/* Çalışma Alanları */}
-          <WorkspaceManager />
-          <SharingSettings />
-        </section>
-
-        <section id="veri-yonetimi" className={`${vis('veri-yonetimi')}scroll-mt-40 lg:scroll-mt-28`}>
-          {/* Data Management */}
+        <section id="veri-yonetimi" className={`${vis('veri-yonetimi')}flex flex-col gap-6`}>
           <Card>
             <CardContent>
-              <div className="text-xs font-medium text-muted-foreground mb-4">Veri Yönetimi</div>
-
+              <div className="text-xs font-medium text-muted-foreground mb-4">İçe ve Dışa Aktar</div>
               <div className="flex flex-col gap-4">
+                {/* Import */}
+                <div id="ayar-ice-aktar" className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-semibold">İşlemleri İçe Aktar</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      Banka dökümü ya da kart ekstresi yükle (CSV veya Excel .xlsx). Sütunları eşleştirip satırları gözden geçirdikten sonra içe aktarılır.
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setImportOpen(true)}
+                    className="flex-shrink-0 rounded-xl px-4 h-9"
+                  >
+                    ↑ Dosya Yükle
+                  </Button>
+                </div>
+
                 {/* Export — tüm işlemler ya da tek hesap */}
-                <div>
+                <div id="ayar-disa-aktar" className="pt-4 border-t border-border">
                   <div className="text-sm font-semibold">İşlemleri Dışa Aktar</div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     Tüm işlemlerini ya da tek bir hesabın işlemlerini CSV dosyası olarak indir.
@@ -300,156 +315,205 @@ export default function SettingsPage() {
                         : `${exportCount} işlem indirilecek — hesaplar arası transferlerin her iki bacağı da dahildir.`}
                   </div>
                 </div>
-
-                {/* Taksit kuruşlarını bankayla eşitle */}
-                <div className="pt-4 border-t border-border">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <div className="text-sm font-semibold">Taksit Kuruşlarını Bankayla Eşitle</div>
-                      <div className="text-xs text-muted-foreground mt-0.5">
-                        Bankalar artan kuruşun tamamını 1. taksite ekler (ör. 15.413 TL / 9 → 1.712,60 + 8 × 1.712,55).
-                        Eski kayıtlarda kuruşlar ilk taksitlere dağıtılmıştı; bu, ekstreyle birkaç kuruş fark yaratır.
-                        Toplam tutarlar değişmez, elle girdiğin özel tutarlara dokunulmaz.
-                      </div>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={handleRoundingScan}
-                      className="flex-shrink-0 rounded-xl px-4 h-9"
-                    >
-                      Tara
-                    </Button>
-                  </div>
-                  {roundingDone !== null && (
-                    <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
-                      {roundingDone} taksitli işlem düzeltildi. Hemen ardından çıkan bildirimdeki “Geri al” ile birkaç saniye içinde geri alabilirsin.
-                    </div>
-                  )}
-                  {roundingScan && (
-                    <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
-                      {roundingScan.fixes.length === 0 ? (
-                        <div className="text-xs text-muted-foreground">
-                          {roundingScan.unresolved.length > 0
-                            ? 'Otomatik düzeltilecek taksitli işlem yok.'
-                            : 'Düzeltilecek taksitli işlem yok — hepsi banka kuralıyla bölünmüş.'}
-                        </div>
-                      ) : (
-                        <>
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="text-xs text-muted-foreground">
-                              <span className="font-semibold text-foreground">{roundingScan.fixes.length} taksitli işlem</span>
-                              {' '}({roundingScan.fixes.reduce((s, f) => s + f.changes.length, 0)} taksit satırı) düzeltilecek.
-                            </div>
-                            <Button
-                              size="sm"
-                              onClick={handleRoundingFix}
-                              loading={roundingFixing}
-                              className="flex-shrink-0 rounded-xl"
-                            >
-                              Düzelt
-                            </Button>
-                          </div>
-                          <ul className="max-h-40 overflow-y-auto overflow-x-hidden flex flex-col gap-1 text-xs">
-                            {roundingScan.fixes.map(f => {
-                              const first = f.changes.find(c => c.tx.installIndex === 1)
-                              return (
-                                <li key={f.groupId} className="flex items-center justify-between gap-3">
-                                  <span className="truncate">{f.description || 'Taksitli işlem'}</span>
-                                  <span className="flex-shrink-0 tabular-nums text-muted-foreground">
-                                    {formatCurrency(f.total, f.changes[0].tx.currency)} / {f.changes[0].tx.installTotal}
-                                    {first && <> · 1. taksit {formatCurrency(first.tx.amount, first.tx.currency)} → {formatCurrency(first.amount, first.tx.currency)}</>}
-                                  </span>
-                                </li>
-                              )
-                            })}
-                          </ul>
-                        </>
-                      )}
-                      {/* Borca bağlı ve çoklu paylı gruplar otomatik düzeltilmez */}
-                      {roundingScan.unresolved.length > 0 && (
-                        <div className="text-xs text-muted-foreground border-t border-border pt-2">
-                          <span className="font-semibold text-foreground">{roundingScan.unresolved.length} taksitli işlem</span> otomatik
-                          düzeltilmez; bunları açıp taksit tutarlarını elle kontrol et:
-                          <ul className="mt-1 flex flex-col gap-0.5">
-                            {roundingScan.unresolved.map(u => <li key={u.groupId} className="truncate">· {u.description} ({u.reason})</li>)}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Taksitli bölünmüş işlemlerin kategori paylarını onar */}
-                <InstallmentSplitRepair />
-
-                {/* Taksit grubunda işareti bozulmuş iadeler */}
-                <RefundSignRepair />
-
-                {/* Dönem içi listeden tek çekim girilmiş taksitler */}
-                <InstallmentRegroupRepair />
-
-                {/* Aynı harcamanın veriye iki kez düşmesi */}
-                <DuplicateTransactionRepair />
-
-                {/* Vadesiz dökümde gider yazılmış iadeler */}
-                <AccountRefundRepair />
-
-                {/* İki cihazdan girilen borç ödemesinin toplamdan düşmesi */}
-                <DebtPaidRepair />
-
-                {/* Döviz hesabına TL tutarıyla yazılmış eski yatırım kayıtları */}
-                <InvestmentLedgerRepair />
-
-                {/* Alım değişince eski maliyetle kalmış satış kâr/zarar satırları */}
-                <InvestmentSellLedgerRepair />
-
-                {/* Import */}
-                <div className="flex items-start justify-between gap-4 pt-4 border-t border-border">
-                  <div>
-                    <div className="text-sm font-semibold">İşlemleri İçe Aktar</div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      Banka dökümü ya da kart ekstresi yükle (CSV veya Excel .xlsx). Sütunları eşleştirip satırları gözden geçirdikten sonra içe aktarılır.
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setImportOpen(true)}
-                    className="flex-shrink-0 rounded-xl px-4 h-9"
-                  >
-                    ↑ Dosya Yükle
-                  </Button>
-                </div>
               </div>
             </CardContent>
           </Card>
+
+          <div id="ayar-yedekleme"><BackupManager /></div>
         </section>
 
-        <section id="yedekleme" className={`${vis('yedekleme')}scroll-mt-40 lg:scroll-mt-28`}>
-          {/* Backup */}
-          <BackupManager />
+        <section id="veri-sagligi" className={vis('veri-sagligi')}>
+          <ScanAllContext.Provider value={scanTick}>
+            <Card>
+              <CardContent>
+                <div id="ayar-tumunu-tara" className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-semibold">10 kontrol</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      Hepsini birden tarayabilir ya da aşağıdan tek tek tarayabilirsin. Borca bağlı ve çok kategorili
+                      kayıtlara otomatik dokunulmaz, “elle kontrol et” diye listelenir.
+                    </div>
+                  </div>
+                  <Button size="sm" onClick={handleScanAll} className="flex-shrink-0 rounded-xl px-4 h-9">
+                    Tümünü tara
+                  </Button>
+                </div>
+
+                <div className="flex flex-col gap-4 mt-4">
+                  {/* Taksit kuruşlarını bankayla eşitle */}
+                  <div id="ayar-onar-kurus" className="pt-4 border-t border-border">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <div className="text-sm font-semibold">Taksit Kuruşlarını Bankayla Eşitle</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          Bankalar artan kuruşun tamamını 1. taksite ekler (ör. 15.413 TL / 9 → 1.712,60 + 8 × 1.712,55).
+                          Eski kayıtlarda kuruşlar ilk taksitlere dağıtılmıştı; bu, ekstreyle birkaç kuruş fark yaratır.
+                          Toplam tutarlar değişmez, elle girdiğin özel tutarlara dokunulmaz.
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={handleRoundingScan}
+                        className="flex-shrink-0 rounded-xl px-4 h-9"
+                      >
+                        Tara
+                      </Button>
+                    </div>
+                    {roundingDone !== null && (
+                      <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
+                        {roundingDone} taksitli işlem düzeltildi. Hemen ardından çıkan bildirimdeki “Geri al” ile birkaç saniye içinde geri alabilirsin.
+                      </div>
+                    )}
+                    {roundingScan && (
+                      <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
+                        {roundingScan.fixes.length === 0 ? (
+                          <div className="text-xs text-muted-foreground">
+                            {roundingScan.unresolved.length > 0
+                              ? 'Otomatik düzeltilecek taksitli işlem yok.'
+                              : 'Düzeltilecek taksitli işlem yok — hepsi banka kuralıyla bölünmüş.'}
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="text-xs text-muted-foreground">
+                                <span className="font-semibold text-foreground">{roundingScan.fixes.length} taksitli işlem</span>
+                                {' '}({roundingScan.fixes.reduce((s, f) => s + f.changes.length, 0)} taksit satırı) düzeltilecek.
+                              </div>
+                              <Button
+                                size="sm"
+                                onClick={handleRoundingFix}
+                                loading={roundingFixing}
+                                className="flex-shrink-0 rounded-xl"
+                              >
+                                Düzelt
+                              </Button>
+                            </div>
+                            <ul className="max-h-40 overflow-y-auto overflow-x-hidden flex flex-col gap-1 text-xs">
+                              {roundingScan.fixes.map(f => {
+                                const first = f.changes.find(c => c.tx.installIndex === 1)
+                                return (
+                                  <li key={f.groupId} className="flex items-center justify-between gap-3">
+                                    <span className="truncate">{f.description || 'Taksitli işlem'}</span>
+                                    <span className="flex-shrink-0 tabular-nums text-muted-foreground">
+                                      {formatCurrency(f.total, f.changes[0].tx.currency)} / {f.changes[0].tx.installTotal}
+                                      {first && <> · 1. taksit {formatCurrency(first.tx.amount, first.tx.currency)} → {formatCurrency(first.amount, first.tx.currency)}</>}
+                                    </span>
+                                  </li>
+                                )
+                              })}
+                            </ul>
+                          </>
+                        )}
+                        {/* Borca bağlı ve çoklu paylı gruplar otomatik düzeltilmez */}
+                        {roundingScan.unresolved.length > 0 && (
+                          <div className="text-xs text-muted-foreground border-t border-border pt-2">
+                            <span className="font-semibold text-foreground">{roundingScan.unresolved.length} taksitli işlem</span> otomatik
+                            düzeltilmez; bunları açıp taksit tutarlarını elle kontrol et:
+                            <ul className="mt-1 flex flex-col gap-0.5">
+                              {roundingScan.unresolved.map(u => <li key={u.groupId} className="truncate">· {u.description} ({u.reason})</li>)}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Taksitli bölünmüş işlemlerin kategori paylarını onar */}
+                  <div id="ayar-onar-pay"><InstallmentSplitRepair /></div>
+
+                  {/* Taksit grubunda işareti bozulmuş iadeler */}
+                  <div id="ayar-onar-iade-isaret"><RefundSignRepair /></div>
+
+                  {/* Dönem içi listeden tek çekim girilmiş taksitler */}
+                  <div id="ayar-onar-taksit-birlestir"><InstallmentRegroupRepair /></div>
+
+                  {/* Aynı harcamanın veriye iki kez düşmesi */}
+                  <div id="ayar-onar-mukerrer"><DuplicateTransactionRepair /></div>
+
+                  {/* Vadesiz dökümde gider yazılmış iadeler */}
+                  <div id="ayar-onar-vadesiz-iade"><AccountRefundRepair /></div>
+
+                  {/* İki cihazdan girilen borç ödemesinin toplamdan düşmesi */}
+                  <div id="ayar-onar-borc"><DebtPaidRepair /></div>
+
+                  {/* Döviz hesabına TL tutarıyla yazılmış eski yatırım kayıtları */}
+                  <div id="ayar-onar-doviz-yatirim"><InvestmentLedgerRepair /></div>
+
+                  {/* Alım değişince eski maliyetle kalmış satış kâr/zarar satırları */}
+                  <div id="ayar-onar-satis"><InvestmentSellLedgerRepair /></div>
+
+                  {/* Demo leftovers scan & remove */}
+                  <div id="ayar-demo-kalinti" className="pt-4 border-t border-border">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <div className="text-sm font-semibold">Demo Kalıntılarını Temizle</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          Geçmişte yüklenmiş demo kayıtlarını (Garanti BBVA Vadesiz vb.) bulur;
+                          onayınla hem bu cihazdan hem buluttan kaldırır. Kendi kayıtlarına dokunmaz.
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={handleDemoScan}
+                        loading={demoScanLoading}
+                        className="flex-shrink-0 rounded-xl px-4 h-9"
+                      >
+                        Tara
+                      </Button>
+                    </div>
+                    {demoScan && (
+                      demoScan.total === 0 ? (
+                        <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
+                          Demo kalıntısı bulunamadı.
+                        </div>
+                      ) : (
+                        <div className="mt-3 flex items-center justify-between gap-3 bg-background rounded-lg px-3 py-2">
+                          <div className="text-xs text-muted-foreground">
+                            <span className="font-semibold text-foreground">{demoScan.total} demo kaydı bulundu: </span>
+                            {[
+                              demoScan.accounts     && `${demoScan.accounts} hesap`,
+                              demoScan.people       && `${demoScan.people} kişi`,
+                              demoScan.transactions && `${demoScan.transactions} işlem`,
+                              demoScan.budgets      && `${demoScan.budgets} bütçe`,
+                              demoScan.debts        && `${demoScan.debts} borç`,
+                              demoScan.recurring    && `${demoScan.recurring} tekrarlayan`,
+                              demoScan.investments  && `${demoScan.investments} yatırım`,
+                            ].filter(Boolean).join(', ')}
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={handleDemoRemove}
+                            loading={demoRemoving}
+                            className="flex-shrink-0 rounded-xl"
+                          >
+                            Kaldır
+                          </Button>
+                        </div>
+                      )
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </ScanAllContext.Provider>
         </section>
 
-        <section id="islem-kaydi" className={`${vis('islem-kaydi')}scroll-mt-40 lg:scroll-mt-28`}>
+        <section id="gecmis" className={`${vis('gecmis')}flex flex-col gap-6`}>
           {/* İşlem kaydı — son 90 günün eylemleri, geri alınabilir (0030) */}
-          <ActivityLogCard />
-        </section>
-
-        <section id="hata-kayitlari" className={`${vis('hata-kayitlari')}scroll-mt-40 lg:scroll-mt-28`}>
+          <div id="ayar-islem-kaydi"><ActivityLogCard /></div>
           {/* Hata kayıtları — son 30 gün, kullanıcının kendi kayıtları (0027) */}
-          <ErrorLogsCard />
+          <div id="ayar-hata-kayitlari"><ErrorLogsCard /></div>
         </section>
 
-        <section id="demo-sifirlama" className={`${vis('demo-sifirlama')}scroll-mt-40 lg:scroll-mt-28`}>
-          {/* Demo & Reset */}
+        <section id="tehlikeli" className={vis('tehlikeli')}>
           <Card>
             <CardContent>
-              <div className="text-xs font-medium text-muted-foreground mb-4">Demo & Sıfırlama</div>
-
               <div className="flex flex-col gap-4">
                 {/* Load demo */}
-                <div className="flex items-start justify-between gap-4">
+                <div id="ayar-demo-yukle" className="flex items-start justify-between gap-4">
                   <div>
                     <div className="text-sm font-semibold">Demo Veri Yükle</div>
                     <div className="text-xs text-muted-foreground mt-0.5">
@@ -479,61 +543,8 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                {/* Demo leftovers scan & remove */}
-                <div className="pt-4 border-t border-border">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <div className="text-sm font-semibold">Demo Kalıntılarını Temizle</div>
-                      <div className="text-xs text-muted-foreground mt-0.5">
-                        Geçmişte yüklenmiş demo kayıtlarını (Garanti BBVA Vadesiz vb.) bulur;
-                        onayınla hem bu cihazdan hem buluttan kaldırır. Kendi kayıtlarına dokunmaz.
-                      </div>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={handleDemoScan}
-                      loading={demoScanLoading}
-                      className="flex-shrink-0 rounded-xl px-4 h-9"
-                    >
-                      Tara
-                    </Button>
-                  </div>
-                  {demoScan && (
-                    demoScan.total === 0 ? (
-                      <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
-                        Demo kalıntısı bulunamadı.
-                      </div>
-                    ) : (
-                      <div className="mt-3 flex items-center justify-between gap-3 bg-background rounded-lg px-3 py-2">
-                        <div className="text-xs text-muted-foreground">
-                          <span className="font-semibold text-foreground">{demoScan.total} demo kaydı bulundu: </span>
-                          {[
-                            demoScan.accounts     && `${demoScan.accounts} hesap`,
-                            demoScan.people       && `${demoScan.people} kişi`,
-                            demoScan.transactions && `${demoScan.transactions} işlem`,
-                            demoScan.budgets      && `${demoScan.budgets} bütçe`,
-                            demoScan.debts        && `${demoScan.debts} borç`,
-                            demoScan.recurring    && `${demoScan.recurring} tekrarlayan`,
-                            demoScan.investments  && `${demoScan.investments} yatırım`,
-                          ].filter(Boolean).join(', ')}
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          onClick={handleDemoRemove}
-                          loading={demoRemoving}
-                          className="flex-shrink-0 rounded-xl"
-                        >
-                          Kaldır
-                        </Button>
-                      </div>
-                    )
-                  )}
-                </div>
-
                 {/* Clear all — yazılı onay ister; silmeden önce otomatik güvenlik yedeği alınır */}
-                <div className="pt-4 border-t border-border">
+                <div id="ayar-tum-veriyi-sil" className="pt-4 border-t border-border">
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <div className="text-sm font-semibold text-destructive">Tüm Veriyi Sil</div>
@@ -589,7 +600,23 @@ export default function SettingsPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Hesabı sil — hesap ve buluttaki tüm veri */}
+                <div id="ayar-hesabi-sil"><DeleteAccountRow /></div>
               </div>
+            </CardContent>
+          </Card>
+        </section>
+
+        <section id="uygulama" className={vis('uygulama')}>
+          {/* App info */}
+          <Card>
+            <CardContent>
+              <div className="text-2xl font-semibold mb-1">
+                FINTRACK<span className="text-primary">.</span>OS
+              </div>
+              <div className="text-xs text-muted-foreground">Kişisel Bütçe & Finans Takip Platformu · v1.0</div>
+              <div className="text-xs text-muted-foreground mt-1">Veri bu cihazda (IndexedDB) saklanır, hesabınla buluta eşitlenir.</div>
             </CardContent>
           </Card>
         </section>

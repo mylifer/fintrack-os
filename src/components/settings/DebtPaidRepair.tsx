@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useDebtStore, useTransactionStore } from '@/store'
 import { findDebtPaidExcess, findDebtPaidFixes, type DebtPaidExcess, type DebtPaidFix } from '@/lib/utils/debt-ledger'
 import { formatCurrency } from '@/lib/utils/currency'
+import { useScanAll } from './scanAll'
 
 /* Borçların "ödenen" toplamını defterdeki ödemelerle karşılaştırır. İki cihazdan
    aynı borca ödeme girildiğinde biri toplamdan düşebiliyordu. TARA → hangi borç
@@ -20,6 +21,13 @@ export function DebtPaidRepair() {
   const [excess, setExcess] = useState<DebtPaidExcess[]>([])
   const [fixing, setFixing] = useState(false)
   const [done, setDone] = useState<number | null>(null)
+
+  function handleScan() {
+    setDone(null)
+    setScan(findDebtPaidFixes(debts, transactions))
+    setExcess(findDebtPaidExcess(debts, transactions))
+  }
+  useScanAll(handleScan)
 
   async function handleFix() {
     if (!scan) return
@@ -44,11 +52,7 @@ export function DebtPaidRepair() {
             Toplam, borca bağlı ödeme işlemlerinin toplamına çekilir. Borcu eklerken girdiğin önceden ödenmiş tutara dokunulmaz.
           </div>
         </div>
-        <Button size="sm" variant="secondary" onClick={() => {
-          setDone(null)
-          setScan(findDebtPaidFixes(debts, transactions))
-          setExcess(findDebtPaidExcess(debts, transactions))
-        }}
+        <Button size="sm" variant="secondary" onClick={handleScan}
           className="flex-shrink-0 rounded-xl px-4 h-9">
           Tara
         </Button>

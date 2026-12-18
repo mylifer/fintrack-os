@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useTransactionStore, useAccountStore, useRecurringStore } from '@/store'
 import { findInstallmentRegroups, type RegroupScan } from '@/lib/utils/installment-regroup'
 import { formatCurrency } from '@/lib/utils/currency'
+import { useScanAll } from './scanAll'
 
 /* Tek çekim girilmiş taksitleri taksitli alıma çevirir. Bazı bankalar "dönem
    içi işlemler" listesine taksit bilgisi yazmaz; o ayın taksiti ayrı bir
@@ -49,6 +50,7 @@ export function InstallmentRegroupRepair() {
     setPicked(new Set())
     setScanned(true)
   }
+  useScanAll(handleScan)
 
   function toggle(key: string) {
     setPicked(prev => {

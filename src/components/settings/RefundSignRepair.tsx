@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useTransactionStore, useAccountStore } from '@/store'
 import { debtDeltaByCurrency, findRefundSignFixes, type RefundSignScan } from '@/lib/utils/refund-installments'
 import { formatCurrency } from '@/lib/utils/currency'
+import { useScanAll } from './scanAll'
 
 /* Taksit grubunda işareti bozulmuş iadeleri onarır: borca dönmüş taksitler ilk
    taksit tutarına (iadeye) çekilir. Önce TARA → ne değişecek, kart borcu ne
@@ -24,6 +25,7 @@ export function RefundSignRepair() {
     setDone(null)
     setScan(findRefundSignFixes(transactions))
   }
+  useScanAll(handleScan)
 
   async function handleFix() {
     setFixing(true)

@@ -8,6 +8,7 @@ import {
 } from '@/lib/fix-investment-ledger'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
+import { useScanAll } from './scanAll'
 
 /* Döviz hesabından yapılmış eski yatırım kayıtları TL tutarıyla yazılmış
    olabilir (ör. dolar hesabından 10.000 TL'lik altın alımı −10.000 $ görünür).
@@ -25,6 +26,7 @@ export function InvestmentLedgerRepair() {
     catch (err) { console.error('[settings:investment-ledger:scan]', err) }
     finally { setBusy(null) }
   }
+  useScanAll(handleScan)
 
   async function handleFix() {
     if (!scan) return

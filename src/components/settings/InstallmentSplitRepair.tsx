@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useTransactionStore, useCategoryStore } from '@/store'
 import { findInstallmentSplitFixes, type InstallmentSplitScan } from '@/lib/utils/installments'
 import { formatCurrency } from '@/lib/utils/currency'
+import { useScanAll } from './scanAll'
 
 /* Taksitli + bölünmüş alışverişlerde kuruş kaymış kategori paylarını onarır.
    Önce TARA → neyin değişeceği kategori bazında gösterilir → ONAR ile yazılır
@@ -23,6 +24,7 @@ export function InstallmentSplitRepair() {
     setDone(null)
     setScan(findInstallmentSplitFixes(transactions))
   }
+  useScanAll(handleScan)
 
   async function handleFix() {
     setFixing(true)

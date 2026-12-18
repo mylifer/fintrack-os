@@ -6,6 +6,7 @@ import { useAccountStore } from '@/store'
 import { useInvestmentStore, scanSellLedger, applySellLedgerFixes, assetLabel, type SellLedgerScan } from '@/store/investment.store'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
+import { useScanAll } from './scanAll'
 
 /* Satıştan önceki bir alım sonradan eklenip düzenlenince ya da silinince
    satışın "Satış Kârı/Zararı" ve anapara satırları eski maliyetle kalıyordu
@@ -24,6 +25,7 @@ export function InvestmentSellLedgerRepair() {
     catch (err) { console.error('[settings:sell-ledger:scan]', err) }
     finally { setBusy(null) }
   }
+  useScanAll(handleScan)
 
   async function handleFix() {
     if (!scan?.fixes.length) return

@@ -60,7 +60,7 @@ export function memFile(name: string, content: string, mimeType = 'text/csv') {
 
 /** CSV'yi Ayarlar → İçe aktar'dan önizleyerek içe aktarır. */
 export async function importCsv(page: Page, _testInfo: { outputPath: (n: string) => string }, csv: string, rows: number) {
-  await page.goto('/settings')
+  await page.goto('/settings#veri-yonetimi')
   await page.getByRole('button', { name: /Dosya Yükle/ }).click()
   await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles(memFile('import.csv', csv))
   await page.getByRole('button', { name: /Önizle/ }).click()

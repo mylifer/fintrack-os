@@ -6,7 +6,7 @@ import { test, expect, openApp } from './helpers'
 
 test('aile paylaşımı kartı: alan oluşturma ve oturumsuz davet', async ({ page }) => {
   await openApp(page)
-  await page.goto('/settings')
+  await page.goto('/settings#calisma-alanlari')
   await expect(page.getByText('Aile Paylaşımı')).toBeVisible()
 
   // Varsayılan dışında alan yok → önce paylaşılacak alan oluşturulur
