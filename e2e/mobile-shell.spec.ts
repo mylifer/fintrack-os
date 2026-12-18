@@ -57,35 +57,45 @@ test('telefonda hiçbir sayfa yatay kaymıyor', async ({ page }) => {
   expect(overflowing, 'yatay kayan sayfalar').toEqual([])
 })
 
-/* Telefonda Ayarlar (Ara 2026): 12 bölüm alt alta çok uzundu. Önce bölüm
-   listesi gelir, dokununca yalnız o bölüm açılır; geri tuşu ve "Tüm ayarlar"
-   listeye döner, #bölüm bağlantısı doğrudan o bölümü açar. */
+/* Telefonda Ayarlar (Ara 2026): bölümler 4 başlık altında bir liste; dokununca
+   yalnız o bölüm açılır. Geri tuşu ve "Tüm ayarlar" listeye döner, #bölüm
+   bağlantısı doğrudan o bölümü açar. Listenin üstünde ayarlarda arama var. */
 test('telefonda ayarlar: önce bölüm listesi, dokununca tek bölüm', async ({ page }) => {
   await openApp(page)
   await page.goto('/settings')
   const index = page.getByTestId('settings-index')
-  await expect(index.getByRole('link')).toHaveCount(12)
-  await expect(page.locator('#yedekleme')).toBeHidden()
+  await expect(index.getByRole('link')).toHaveCount(9)
+  await expect(page.locator('#veri-yonetimi')).toBeHidden()
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/settings-index-390.png` })
 
-  await index.getByRole('link', { name: 'Yedekleme' }).click()
-  await expect(page).toHaveURL(/#yedekleme$/)
-  await expect(page.locator('#yedekleme')).toBeVisible()
+  await index.getByRole('link', { name: 'İçe/dışa aktar ve yedek' }).click()
+  await expect(page).toHaveURL(/#veri-yonetimi$/)
+  await expect(page.locator('#veri-yonetimi')).toBeVisible()
   await expect(page.locator('#uygulama')).toBeHidden()
   await expect(index).toHaveCount(0)
-  await expect(page.getByTestId('settings-back')).toContainText('Yedekleme')
+  await expect(page.getByTestId('settings-back')).toContainText('İçe/dışa aktar ve yedek')
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/settings-section-390.png` })
 
   // Telefonun geri tuşu listeye döner
   await page.goBack()
   await expect(page.getByTestId('settings-index')).toBeVisible()
-  await expect(page.locator('#yedekleme')).toBeHidden()
+  await expect(page.locator('#veri-yonetimi')).toBeHidden()
 
-  // "Tüm ayarlar" da listeye döner; #bölüm bağlantısı doğrudan açar
+  // "Tüm ayarlar" da listeye döner; #bölüm bağlantısı (eski adlar da) doğrudan açar
+  await page.goto('/settings#yedekleme')
+  await expect(page.locator('#veri-yonetimi')).toBeVisible()
   await page.goto('/settings#gizlilik')
   await expect(page.locator('#gizlilik')).toBeVisible()
   await page.getByTestId('settings-back').click()
   await expect(page.getByTestId('settings-index')).toBeVisible()
+
+  // Arama: "pin" yazınca Gizlilik'teki uygulama kilidi bulunur ve açılır
+  await page.locator('[data-testid="settings-search"] >> visible=true').fill('pin')
+  await expect(page.getByTestId('settings-index')).toHaveCount(0)
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/settings-search-390.png` })
+  await page.getByTestId('settings-search-results').getByRole('button', { name: /Uygulama kilidi/ }).click()
+  await expect(page).toHaveURL(/#gizlilik$/)
+  await expect(page.locator('#gizlilik')).toBeVisible()
 })
 
 /* Pencereler telefonda sağa sola kaymaz (kullanıcı, Ara 2026). İki kaynak:

@@ -43,7 +43,7 @@ test('küçük logolarda beyaz çerçeve yok', async ({ page }) => {
   })
   await page.reload()
   // Logo indirme gizlilik ayarıyla açılır (varsayılan kapalı)
-  await page.goto('/settings')
+  await page.goto('/settings#gizlilik')
   await page.getByRole('switch', { name: /İnternetten logo getir/ }).check()
   await page.goto('/alicilar')
   await page.evaluate(() => document.documentElement.classList.add('dark'))

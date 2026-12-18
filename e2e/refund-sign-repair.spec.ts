@@ -9,7 +9,7 @@ import { test, expect, openApp } from './helpers'
    yoksa) tıklama anında patlar ve bu test konsol hatasıyla düşer. */
 test('onarım kartı taranır ve temiz veride "onarılacak iade yok" der', async ({ page }) => {
   await openApp(page)
-  await page.goto('/settings')
+  await page.goto('/settings#veri-sagligi')
   // Sayfa hidrasyonu bitmeden yapılan tıklama hiçbir şey yapmaz (olay bağlı değil)
   await page.waitForTimeout(2000)
   const card = page.locator('div.border-t', { hasText: 'Taksitli İadelerin İşaretini Onar' }).last()

@@ -1,9 +1,33 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 15 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 18 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
+
+## Ayarlar: menü + tek bölüm + arama (18 Aralık 2026)
+
+> **Durum: bitti, canlıya alındı.** Kullanıcı 5 HTML örneğinden
+> (`docs/design/ayarlar-demolar.html`) 3. öneriyi ("Menü + tek bölüm") seçti,
+> üstüne arama istedi.
+
+- 12 bölüm 9'a indi, 4 başlık altında: Hesap (Hesap ve güvenlik, Gizlilik),
+  Uygulama (Tercihler, Çalışma alanları), Veri (İçe/dışa aktar ve yedek, Veri
+  sağlığı, Geçmiş), Sistem (Tehlikeli işlemler, Hakkında). Liste tek kaynak:
+  `SETTINGS_SECTIONS` (`src/components/settings/SettingsSectionNav.tsx`).
+- Aynı anda yalnız seçilen bölüm görünür (adres `#bölüm`; bilgisayarda
+  varsayılan `#hesap`). Gizli bölümler kurulu kalır (açık formlar kaybolmaz).
+  Eski adresler (`#yedekleme`, `#demo-sifirlama`…) yeni bölümlere çevrilir.
+- Arama: bilgisayarda Ayarlar katmanının, telefonda giriş listesinin üstünde.
+  Kaynak `SETTINGS_SEARCH`; **yeni bir ayar eklenince oraya da satır eklenir**
+  (`anchor` verilirse seçilince o ayara kaydırıp vurgular).
+- 10 onarım "Veri sağlığı"nda; "Tümünü tara" hepsini birden tarar
+  (`ScanAllContext` + `useScanAll`, `scanAll.ts`). **Yeni onarım bileşeni
+  `useScanAll(handleScan)` çağırmalı.**
+- "Hesabı sil" Hesap'tan "Tehlikeli işlemler"e taşındı (`DeleteAccountRow`).
+- iPhone (SwiftUI) ayarları ayrı; bu değişiklik oraya geçmedi.
+- Test: `e2e/settings-layout.spec.ts` (bilgisayar), `e2e/mobile-shell.spec.ts`
+  (telefon).
 
 ## Net varlık her yerde "her şey dahil" (15 Aralık 2026)
 

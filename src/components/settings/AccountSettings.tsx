@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/Input'
 
-type Panel = 'password' | 'email' | 'delete' | null
+type Panel = 'password' | 'email' | null
 
 interface Enrollment {
   factorId: string
@@ -72,17 +72,33 @@ export function AccountSettings() {
 
           <SignOutOthersRow />
 
-          <Row
-            title="Hesabı Sil"
-            danger
-            description="Hesabını ve buluttaki tüm verini (yedekler dahil) kalıcı olarak siler. Geri alınamaz — önce Yedekler bölümünden bir yedek indir."
-            action={<Button size="sm" variant="secondary" className="rounded-xl" onClick={() => toggle('delete')}>{panel === 'delete' ? 'Kapat' : 'Hesabı Sil'}</Button>}
-          >
-            {panel === 'delete' && <DeleteAccountForm email={email} />}
-          </Row>
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+/* ── Hesabı sil (Ayarlar → Tehlikeli işlemler) ────────────────────────────── */
+
+export function DeleteAccountRow() {
+  const [email, setEmail] = useState('')
+  const [open, setOpen]   = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    supabase.auth.getUser().then(({ data: { user } }) => { if (alive) setEmail(user?.email ?? '') })
+    return () => { alive = false }
+  }, [])
+
+  return (
+    <Row
+      title="Hesabı Sil"
+      danger
+      description="Hesabını ve buluttaki tüm verini (yedekler dahil) kalıcı olarak siler. Geri alınamaz — önce İçe/dışa aktar ve yedek bölümünden bir yedek indir."
+      action={<Button size="sm" variant="secondary" className="rounded-xl" onClick={() => setOpen(o => !o)}>{open ? 'Kapat' : 'Hesabı Sil'}</Button>}
+    >
+      {open && <DeleteAccountForm email={email} />}
+    </Row>
   )
 }
 

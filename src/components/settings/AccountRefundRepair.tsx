@@ -9,6 +9,7 @@ import { findAccountRefundSignFixes, type AccountRefundScan } from '@/lib/statem
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { sumBy } from '@/lib/utils/money'
+import { useScanAll } from './scanAll'
 
 /* Vadesiz döküm yüklemesinde, daha önce iade olarak girilmiş karşı taraftan
    gelen paranın "artı gider" yazıldığı eski kayıtları onarır: tutar eksiye
@@ -42,6 +43,7 @@ export function AccountRefundRepair() {
       setScanning(false)
     }
   }
+  useScanAll(handleScan)
 
   async function handleFix() {
     if (!scan?.fixes.length) return

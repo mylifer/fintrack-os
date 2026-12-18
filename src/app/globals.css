@@ -357,3 +357,11 @@ section:has(.skel-beam) { position: relative; }
   }
 }
 html { touch-action: manipulation; }
+
+/* Ayarlarda aramadan seçilen ayar kısa süre vurgulanır (SettingsSectionNav). */
+.settings-hit {
+  outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  outline-offset: 6px;
+  border-radius: 12px;
+  transition: outline-color .4s;
+}
