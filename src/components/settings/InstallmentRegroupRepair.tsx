@@ -6,6 +6,8 @@ import { useTransactionStore, useAccountStore, useRecurringStore } from '@/store
 import { findInstallmentRegroups, type RegroupScan } from '@/lib/utils/installment-regroup'
 import { formatCurrency } from '@/lib/utils/currency'
 import { useScanAll } from './scanAll'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingRow, scanStatus } from './SettingRow'
 
 /* Tek çekim girilmiş taksitleri taksitli alıma çevirir. Bazı bankalar "dönem
    içi işlemler" listesine taksit bilgisi yazmaz; o ayın taksiti ayrı bir
@@ -73,36 +75,41 @@ export function InstallmentRegroupRepair() {
     }
   }
 
+  const status = scanStatus(scanned && !!scan, scan?.candidates.length ?? 0, done)
+
   return (
-    <div className="pt-4 border-t border-border" data-testid="installment-regroup">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="text-sm font-semibold">Tek Çekim Girilmiş Taksitleri Birleştir</div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Bazı bankalar “dönem içi işlemler” listesine taksit bilgisi yazmaz; o ayın taksiti tek çekim olarak
-            girilir ve aynı alımın taksitleri birbirine bağlanmaz. Aynı kartta, aynı işyerinden, aynı tutarda,
-            birer ay arayla tekrar eden harcamalar aday olarak listelenir. Tutar ve tarih değişmez, yalnız taksit
-            bağı kurulur. <span className="text-foreground font-medium">Her ay aynı tutarda gelen abonelikler de
-            aynı desene uyar</span> — bu yüzden hiçbiri işaretli gelmez, onaracaklarını sen seç.
-          </div>
-        </div>
-        <Button size="sm" variant="secondary" onClick={handleScan} className="flex-shrink-0 rounded-xl px-4 h-9">
+    <SettingRow
+      testId="installment-regroup"
+      icon={IC.link}
+      title="Tek çekim girilmiş taksitler"
+      short="Aynı alımın taksitlerini bağlar"
+      long={<>
+        Bazı bankalar “dönem içi işlemler” listesine taksit bilgisi yazmaz; o ayın taksiti tek çekim olarak
+        girilir ve aynı alımın taksitleri birbirine bağlanmaz. Aynı kartta, aynı işyerinden, aynı tutarda,
+        birer ay arayla tekrar eden harcamalar aday olarak listelenir. Tutar ve tarih değişmez, yalnız taksit
+        bağı kurulur. <span className="text-foreground font-medium">Her ay aynı tutarda gelen abonelikler de
+        aynı desene uyar</span> — bu yüzden hiçbiri işaretli gelmez, onaracaklarını sen seç.
+      </>}
+      value={status.text}
+      tone={status.tone}
+      action={
+        <Button size="sm" variant="secondary" onClick={handleScan} className="rounded-xl">
           Tara
         </Button>
-      </div>
-
+      }
+    >
       {done !== null && (
-        <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
+        <div className="text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
           {done} alım taksitli hale getirildi. Hemen ardından çıkan bildirimdeki “Geri al” ile birkaç saniye içinde geri alabilirsin.
         </div>
       )}
 
       {scanned && !ready && (
-        <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">Veriler yükleniyor…</div>
+        <div className="text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">Veriler yükleniyor…</div>
       )}
 
       {scan && (
-        <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
+        <div className="flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
           {scan.candidates.length === 0 ? (
             <div className="text-xs text-muted-foreground">
               Aday bulunamadı — {scan.scope.cards === 0
@@ -167,6 +174,6 @@ export function InstallmentRegroupRepair() {
           )}
         </div>
       )}
-    </div>
+    </SettingRow>
   )
 }

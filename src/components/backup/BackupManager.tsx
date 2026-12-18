@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { Card, CardHeader, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingRow } from '@/components/settings/SettingRow'
 import { getUserId } from '@/lib/auth'
 import { stampForRestore, externalIconHosts, stripExternalIcons, type BackupData } from '@/lib/backup-sync'
 import { restoreFromBackup } from '@/lib/backup-restore'
@@ -470,230 +472,214 @@ export function BackupManager() {
 
   /* ── Render ──────────────────────────────────────────────── */
 
+  // Bulut yedeklerinin yalnız son üçü görünür; gerisi "Tümünü göster" ile.
+  const CLOUD_PREVIEW = 3
+  const [showAllCloud, setShowAllCloud] = useState(false)
+  const lastCloud = cloudBackups?.[0]
+  const visibleCloud = cloudBackups ? (showAllCloud ? cloudBackups : cloudBackups.slice(0, CLOUD_PREVIEW)) : []
+
   return (
-    <Card className="overflow-hidden gap-0 py-0">
-      <CardHeader className="px-5 py-4 border-b border-border">
-        <span className="text-xs font-semibold text-muted-foreground">Yedekleme</span>
-      </CardHeader>
+    <>
+      <input ref={fileRef} type="file" accept=".json" onChange={handleFileChange} className="hidden" />
 
-      <CardContent className="p-5 flex flex-col gap-5">
-
-        {/* ── Export ── */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="text-sm font-semibold">Yedek Al</div>
-            <div className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-              Tüm verilerini (hesaplar, işlemler, kategoriler, bütçeler, borçlar, yatırımlar)
-              JSON dosyası olarak indir.
-            </div>
+      {/* ── Bulut yedekleri ── */}
+      <SettingRow
+        id="ayar-bulut-yedek"
+        icon={IC.cloud}
+        title="Bulut yedekleri"
+        short="Her gün kendiliğinden alınır"
+        long="Verilerin uygulama açıldığında günde bir kez otomatik olarak buluta yedeklenir; her geri yükleme öncesinde de güvenlik yedeği alınır. Son 14 otomatik yedek saklanır."
+        value={lastCloud
+          ? new Date(lastCloud.created_at).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+          : cloudBackups && !cloudError ? 'Henüz yok' : undefined}
+        tone={lastCloud ? 'ok' : 'off'}
+        action={
+          <Button size="sm" variant="secondary" className="rounded-xl" onClick={handleCloudBackupNow} disabled={cloudBusy !== '' || importing}>
+            {cloudBusy === 'create' ? 'Yedekleniyor...' : 'Şimdi Yedekle'}
+          </Button>
+        }
+      >
+        {cloudError ? (
+          <div className="text-xs text-muted-foreground px-3 py-2 bg-background rounded-lg leading-relaxed">
+            {cloudError} Otomatik yedekleme için Supabase&apos;de
+            0005_user_backups.sql migration&apos;ının uygulanmış olması gerekir.
           </div>
-          <button
-            onClick={handleExport}
-            disabled={exporting}
-            className="flex-shrink-0 px-4 h-9 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/85 disabled:opacity-40 transition-colors"
-          >
-            {exporting ? '...' : 'Dışa Aktar'}
-          </button>
-        </div>
-
-        <div className="border-t border-border" />
-
-        {/* ── Import ── */}
-        <div className="flex flex-col gap-3">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold">Yedekten Geri Yükle</div>
-              <div className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                Daha önce aldığın JSON yedeğini seç.{' '}
-                <span className="text-destructive font-medium">Mevcut tüm veriler silinir.</span>
-              </div>
-            </div>
-            <button
-              onClick={() => fileRef.current?.click()}
-              className="flex-shrink-0 px-4 h-9 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-accent transition-colors"
-            >
-              Dosya Seç
-            </button>
-          </div>
-
-          <input ref={fileRef} type="file" accept=".json" onChange={handleFileChange} className="hidden" />
-
-          {/* Preview card */}
-          {preview && (
-            <div className="rounded-xl border border-border overflow-hidden">
-              {/* File info */}
-              <div className="px-4 py-3 bg-background flex items-center justify-between gap-3">
+        ) : cloudBackups === null ? (
+          <div className="text-xs text-muted-foreground">Yükleniyor...</div>
+        ) : cloudBackups.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            {visibleCloud.map(b => (
+              <div key={b.id} className="flex items-center justify-between gap-3 rounded-lg bg-background px-3 py-2">
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-foreground truncate">{fileName}</div>
+                  <div className="text-xs font-semibold text-foreground truncate">{cloudDate(b.created_at)}</div>
                   <div className="text-xs text-muted-foreground mt-0.5">
-                    Yedek tarihi: {new Date(preview.exportedAt).toLocaleString('tr-TR', {
-                      day: '2-digit', month: 'long', year: 'numeric',
-                      hour: '2-digit', minute: '2-digit',
-                    })}
+                    {BACKUP_KIND_LABELS[b.kind]} · {totalRecords(b.counts)} kayıt
                   </div>
                 </div>
+                <div className="flex gap-2 flex-shrink-0">
+                  <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => handleCloudDownload(b)} disabled={cloudBusy !== ''}>
+                    İndir
+                  </Button>
+                  <Button size="sm" variant="secondary" className="rounded-lg" onClick={() => handleCloudRestore(b)} disabled={cloudBusy !== '' || importing}>
+                    {cloudBusy === b.id ? '...' : 'Geri Yükle'}
+                  </Button>
+                </div>
+              </div>
+            ))}
+            {cloudBackups.length > CLOUD_PREVIEW && (
+              <button
+                type="button"
+                onClick={() => setShowAllCloud(v => !v)}
+                className="self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                {showAllCloud ? 'Daha az göster' : `Tümünü göster (${cloudBackups.length})`}
+              </button>
+            )}
+          </div>
+        )}
+      </SettingRow>
+
+      {/* ── Dosyaya yedek ── */}
+      <SettingRow
+        id="ayar-yedek-al"
+        icon={IC.download}
+        title="Yedek dosyası indir"
+        short="Tüm verilerin tek JSON dosyasında"
+        long="Hesaplar, işlemler, kategoriler, bütçeler, borçlar ve yatırımlar tek bir JSON dosyasına yazılır. Bu dosyayla verilerini daha sonra geri yükleyebilirsin."
+        action={
+          <Button size="sm" variant="secondary" className="rounded-xl" onClick={handleExport} disabled={exporting}>
+            {exporting ? '...' : 'Dışa Aktar'}
+          </Button>
+        }
+      />
+
+      {/* ── Geri yükle ── */}
+      <SettingRow
+        id="ayar-geri-yukle"
+        icon={IC.restore}
+        title="Yedekten geri yükle"
+        short="Mevcut veriler yedektekiyle değişir"
+        long={<>
+          Daha önce aldığın JSON yedeğini seç.{' '}
+          <span className="text-destructive font-medium">Mevcut tüm veriler silinir</span> ve yedektekiyle
+          değiştirilir; öncesinde buluta güvenlik yedeği alınır.
+        </>}
+        action={
+          <Button size="sm" variant="secondary" className="rounded-xl" onClick={() => fileRef.current?.click()}>
+            Dosya Seç
+          </Button>
+        }
+      >
+        {/* Preview card */}
+        {preview && (
+          <div className="rounded-xl border border-border overflow-hidden">
+            {/* File info */}
+            <div className="px-4 py-3 bg-background flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-foreground truncate">{fileName}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  Yedek tarihi: {new Date(preview.exportedAt).toLocaleString('tr-TR', {
+                    day: '2-digit', month: 'long', year: 'numeric',
+                    hour: '2-digit', minute: '2-digit',
+                  })}
+                </div>
+              </div>
+              <button
+                onClick={() => { setPreview(null); setFileName('') }}
+                aria-label="Seçilen yedeği kapat"
+                className="w-6 h-6 flex-shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground text-xs transition-colors"
+              >✕</button>
+            </div>
+
+            {/* Record counts */}
+            <div className="px-4 py-3 flex flex-wrap gap-2">
+              {(Object.keys(TABLE_LABELS) as Array<keyof BackupFile['data']>).map(key => {
+                const count = preview.data[key]?.length ?? 0
+                if (count === 0) return null
+                return (
+                  <span
+                    key={key}
+                    className="text-xs font-semibold px-2.5 py-1 rounded-full bg-muted/50 text-foreground"
+                  >
+                    {count} {TABLE_LABELS[key]}
+                  </span>
+                )
+              })}
+            </div>
+
+            {/* F6 — dış adresli ikonlar */}
+            {(() => {
+              const hosts = externalIconHosts(preview.data as BackupData)
+              if (hosts.length === 0) return null
+              return (
+                <div className="px-4 py-3 border-t border-border flex flex-col gap-2">
+                  <p className="text-xs text-foreground">
+                    Bu yedekteki hesap ikonları dış adreslerden yükleniyor: <span className="font-semibold">{hosts.join(', ')}</span>.
+                    Güvenlik için bu ikonlar geri yüklemede kaldırılacak.
+                  </p>
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={keepExternalIcons}
+                      onChange={e => setKeepExternalIcons(e.target.checked)}
+                      className="rounded accent-primary"
+                    />
+                    Kaldırma — bu yedeği ben oluşturdum
+                  </label>
+                </div>
+              )
+            })()}
+
+            {/* Warning + confirm */}
+            <div className="px-4 py-3 border-t border-border bg-destructive/[0.06] flex flex-col gap-2">
+              <p className="text-xs text-destructive font-medium">
+                Bu işlem geri alınamaz. Mevcut tüm verilerin silinecek ve yedeğindeki veriler yüklenecek.
+              </p>
+              {sharedNames.length > 0 && (
+                <p className="text-xs text-destructive" data-testid="restore-shared-warning">
+                  Aileyle paylaştığın alanlar da ({sharedNames.join(', ')}) yedekteki hâline döner: aile üyelerinin
+                  yedekten sonra girdiği kayıtlar silinir.
+                </p>
+              )}
+              <div className="flex gap-2">
                 <button
                   onClick={() => { setPreview(null); setFileName('') }}
-                  className="w-6 h-6 flex-shrink-0 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground text-xs transition-colors"
-                >✕</button>
-              </div>
-
-              {/* Record counts */}
-              <div className="px-4 py-3 flex flex-wrap gap-2">
-                {(Object.keys(TABLE_LABELS) as Array<keyof BackupFile['data']>).map(key => {
-                  const count = preview.data[key]?.length ?? 0
-                  if (count === 0) return null
-                  return (
-                    <span
-                      key={key}
-                      className="text-xs font-semibold px-2.5 py-1 rounded-full bg-muted/50 text-foreground"
-                    >
-                      {count} {TABLE_LABELS[key]}
-                    </span>
-                  )
-                })}
-              </div>
-
-              {/* F6 — dış adresli ikonlar */}
-              {(() => {
-                const hosts = externalIconHosts(preview.data as BackupData)
-                if (hosts.length === 0) return null
-                return (
-                  <div className="px-4 py-3 border-t border-border flex flex-col gap-2">
-                    <p className="text-xs text-foreground">
-                      Bu yedekteki hesap ikonları dış adreslerden yükleniyor: <span className="font-semibold">{hosts.join(', ')}</span>.
-                      Güvenlik için bu ikonlar geri yüklemede kaldırılacak.
-                    </p>
-                    <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={keepExternalIcons}
-                        onChange={e => setKeepExternalIcons(e.target.checked)}
-                        className="rounded accent-primary"
-                      />
-                      Kaldırma — bu yedeği ben oluşturdum
-                    </label>
-                  </div>
-                )
-              })()}
-
-              {/* Warning + confirm */}
-              <div className="px-4 py-3 border-t border-border bg-destructive/[0.06] flex flex-col gap-2">
-                <p className="text-xs text-destructive font-medium">
-                  Bu işlem geri alınamaz. Mevcut tüm verilerin silinecek ve yedeğindeki veriler yüklenecek.
-                </p>
-                {sharedNames.length > 0 && (
-                  <p className="text-xs text-destructive" data-testid="restore-shared-warning">
-                    Aileyle paylaştığın alanlar da ({sharedNames.join(', ')}) yedekteki hâline döner: aile üyelerinin
-                    yedekten sonra girdiği kayıtlar silinir.
-                  </p>
-                )}
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => { setPreview(null); setFileName('') }}
-                    className="flex-1 h-9 rounded-xl border border-border bg-card text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    İptal
-                  </button>
-                  <button
-                    onClick={handleImport}
-                    disabled={importing}
-                    className="flex-1 h-9 rounded-xl bg-destructive text-white text-xs font-semibold hover:bg-destructive/80 disabled:opacity-40 transition-colors"
-                  >
-                    {importPhase === 'cloud'
-                      ? 'Buluta senkronize ediliyor...'
-                      : importPhase === 'local'
-                        ? 'Geri Yükleniyor...'
-                        : 'Evet, Geri Yükle'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="border-t border-border" />
-
-        {/* ── Cloud backups ── */}
-        <div className="flex flex-col gap-3">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold">Bulut Yedekleri</div>
-              <div className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                Verilerin uygulama açıldığında günde bir kez otomatik olarak buluta
-                yedeklenir; her geri yükleme öncesinde de güvenlik yedeği alınır.
-                Son 14 otomatik yedek saklanır.
-              </div>
-            </div>
-            <button
-              onClick={handleCloudBackupNow}
-              disabled={cloudBusy !== '' || importing}
-              className="flex-shrink-0 px-4 h-9 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-40 transition-colors"
-            >
-              {cloudBusy === 'create' ? 'Yedekleniyor...' : 'Şimdi Yedekle'}
-            </button>
-          </div>
-
-          {cloudError && (
-            <div className="text-xs text-muted-foreground px-4 py-2.5 bg-muted/40 rounded-xl leading-relaxed">
-              {cloudError} Otomatik yedekleme için Supabase&apos;de
-              0005_user_backups.sql migration&apos;ının uygulanmış olması gerekir.
-            </div>
-          )}
-
-          {cloudBackups === null ? (
-            <div className="text-xs text-muted-foreground px-1">Yükleniyor...</div>
-          ) : cloudBackups.length === 0 && !cloudError ? (
-            <div className="text-xs text-muted-foreground px-1">Henüz bulut yedeği yok.</div>
-          ) : (
-            <div className="flex flex-col gap-2">
-              {cloudBackups.map(b => (
-                <div
-                  key={b.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-2.5"
+                  className="flex-1 h-9 rounded-xl border border-border bg-card text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-foreground truncate">
-                      {cloudDate(b.created_at)}
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      {BACKUP_KIND_LABELS[b.kind]} · {totalRecords(b.counts)} kayıt
-                    </div>
-                  </div>
-                  <div className="flex gap-2 flex-shrink-0">
-                    <button
-                      onClick={() => handleCloudDownload(b)}
-                      disabled={cloudBusy !== ''}
-                      className="px-3 h-8 rounded-lg border border-border text-xs font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40 transition-colors"
-                    >
-                      İndir
-                    </button>
-                    <button
-                      onClick={() => handleCloudRestore(b)}
-                      disabled={cloudBusy !== '' || importing}
-                      className="px-3 h-8 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-40 transition-colors"
-                    >
-                      {cloudBusy === b.id ? '...' : 'Geri Yükle'}
-                    </button>
-                  </div>
-                </div>
-              ))}
+                  İptal
+                </button>
+                <button
+                  onClick={handleImport}
+                  disabled={importing}
+                  className="flex-1 h-9 rounded-xl bg-destructive text-white text-xs font-semibold hover:bg-destructive/80 disabled:opacity-40 transition-colors"
+                >
+                  {importPhase === 'cloud'
+                    ? 'Buluta senkronize ediliyor...'
+                    : importPhase === 'local'
+                      ? 'Geri Yükleniyor...'
+                      : 'Evet, Geri Yükle'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </SettingRow>
+
+      {/* Messages */}
+      {(error || success) && (
+        <div className="px-4 py-3" role="status">
+          {error && (
+            <div className="text-xs text-destructive font-medium px-3 py-2 bg-destructive/10 rounded-lg leading-relaxed">
+              {error}
+            </div>
+          )}
+          {success && (
+            <div className="text-xs text-green-600 font-medium px-3 py-2 bg-green-600/10 rounded-lg">
+              {success}
             </div>
           )}
         </div>
-
-        {/* Messages */}
-        {error && (
-          <div className="text-xs text-destructive font-medium px-4 py-2.5 bg-destructive/10 rounded-xl leading-relaxed">
-            {error}
-          </div>
-        )}
-        {success && (
-          <div className="text-xs text-green-600 font-medium px-4 py-2.5 bg-green-600/10 rounded-xl">
-            {success}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      )}
+    </>
   )
 }

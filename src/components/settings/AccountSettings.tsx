@@ -5,7 +5,8 @@ import type { Factor } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { verifyCurrentPassword, deleteMyAccount } from '@/lib/account'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingGroup, SettingRow } from './SettingRow'
 import { Input } from '@/components/ui/Input'
 
 type Panel = 'password' | 'email' | null
@@ -45,36 +46,39 @@ export function AccountSettings() {
   }
 
   return (
-    <Card>
-      <CardContent>
-        <div className="text-xs font-medium text-muted-foreground mb-3">Hesap</div>
-        <div className="text-sm font-semibold break-all">{email || '—'}</div>
-        <div className="text-xs text-muted-foreground mt-0.5">Giriş yaptığın e-posta adresi</div>
+    <>
+      <SettingGroup title="Giriş">
+        <SettingRow
+          id="ayar-eposta"
+          icon={IC.mail}
+          title="E-posta"
+          short={<span className="break-all">{email || '—'}</span>}
+          long={<>
+            <span className="break-all font-medium text-foreground">{email || '—'}</span> ile giriş yapıyorsun.
+            Yeni adrese onay bağlantısı gönderilir; onaylanınca adres değişir.
+          </>}
+          action={<Button size="sm" variant="secondary" className="rounded-xl" onClick={() => toggle('email')}>{panel === 'email' ? 'Kapat' : 'Değiştir'}</Button>}
+        >
+          {panel === 'email' && <ChangeEmailForm email={email} />}
+        </SettingRow>
 
-        <div className="flex flex-col gap-4 mt-4">
-          <Row
-            title="Şifre"
-            description="Şifreni değiştir. Mevcut şifren istenir."
-            action={<Button size="sm" variant="secondary" className="rounded-xl" onClick={() => toggle('password')}>{panel === 'password' ? 'Kapat' : 'Değiştir'}</Button>}
-          >
-            {panel === 'password' && <ChangePasswordForm email={email} onDone={() => setPanel(null)} />}
-          </Row>
+        <SettingRow
+          id="ayar-sifre"
+          icon={IC.key}
+          title="Şifre"
+          short="Değiştirmek için mevcut şifren istenir"
+          long="Şifreni değiştir. Güvenliğin için önce mevcut şifren sorulur; oturumun eskiyse e-postana bir doğrulama kodu da gönderilir."
+          action={<Button size="sm" variant="secondary" className="rounded-xl" onClick={() => toggle('password')}>{panel === 'password' ? 'Kapat' : 'Değiştir'}</Button>}
+        >
+          {panel === 'password' && <ChangePasswordForm email={email} onDone={() => setPanel(null)} />}
+        </SettingRow>
+      </SettingGroup>
 
-          <Row
-            title="E-posta Adresi"
-            description="Yeni adrese onay bağlantısı gönderilir; onaylanınca değişir."
-            action={<Button size="sm" variant="secondary" className="rounded-xl" onClick={() => toggle('email')}>{panel === 'email' ? 'Kapat' : 'Değiştir'}</Button>}
-          >
-            {panel === 'email' && <ChangeEmailForm email={email} />}
-          </Row>
-
-          <TwoFactorSection factors={factors} reload={loadFactors} />
-
-          <SignOutOthersRow />
-
-        </div>
-      </CardContent>
-    </Card>
+      <SettingGroup title="Güvenlik">
+        <TwoFactorSection factors={factors} reload={loadFactors} />
+        <SignOutOthersRow />
+      </SettingGroup>
+    </>
   )
 }
 
@@ -91,37 +95,17 @@ export function DeleteAccountRow() {
   }, [])
 
   return (
-    <Row
-      title="Hesabı Sil"
+    <SettingRow
+      id="ayar-hesabi-sil"
+      icon={IC.userMinus}
+      title="Hesabı sil"
       danger
-      description="Hesabını ve buluttaki tüm verini (yedekler dahil) kalıcı olarak siler. Geri alınamaz — önce İçe/dışa aktar ve yedek bölümünden bir yedek indir."
-      action={<Button size="sm" variant="secondary" className="rounded-xl" onClick={() => setOpen(o => !o)}>{open ? 'Kapat' : 'Hesabı Sil'}</Button>}
+      short="Hesabın ve buluttaki her şey silinir"
+      long="Hesabını ve buluttaki tüm verini (yedekler dahil) kalıcı olarak siler. Geri alınamaz; önce İçe/dışa aktar ve yedek bölümünden bir yedek indir."
+      action={<Button size="sm" variant={open ? 'secondary' : 'danger'} className="rounded-xl" onClick={() => setOpen(o => !o)}>{open ? 'Kapat' : 'Hesabı Sil'}</Button>}
     >
       {open && <DeleteAccountForm email={email} />}
-    </Row>
-  )
-}
-
-/* ── Satır iskeleti ───────────────────────────────────────────────────────── */
-
-function Row({ title, description, action, danger, children }: {
-  title: string
-  description: string
-  action?: React.ReactNode
-  danger?: boolean
-  children?: React.ReactNode
-}) {
-  return (
-    <div className="pt-4 border-t border-border">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className={`text-sm font-semibold ${danger ? 'text-destructive' : ''}`}>{title}</div>
-          <div className="text-xs text-muted-foreground mt-0.5">{description}</div>
-        </div>
-        {action && <div className="flex-shrink-0">{action}</div>}
-      </div>
-      {children}
-    </div>
+    </SettingRow>
   )
 }
 
@@ -175,7 +159,7 @@ function ChangePasswordForm({ email, onDone }: { email: string; onDone: () => vo
 
   if (done) {
     return (
-      <div className="mt-3 text-xs text-green-600">
+      <div className="text-xs text-green-600">
         Şifren güncellendi.{' '}
         <button type="button" onClick={onDone} className="underline">Kapat</button>
       </div>
@@ -183,7 +167,7 @@ function ChangePasswordForm({ email, onDone }: { email: string; onDone: () => vo
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-3">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3 max-w-md">
       <Input label="Mevcut Şifre" type="password" value={current} onChange={e => setCurrent(e.target.value)} autoComplete="current-password" required />
       <Input label="Yeni Şifre" type="password" value={next} onChange={e => setNext(e.target.value)} autoComplete="new-password" hint="En az 12 karakter" required />
       <Input label="Yeni Şifre Tekrar" type="password" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" required />
@@ -233,7 +217,7 @@ function ChangeEmailForm({ email }: { email: string }) {
 
   if (sentTo) {
     return (
-      <div className="mt-3 text-xs text-muted-foreground">
+      <div className="text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{sentTo}</span> adresine onay bağlantısı gönderildi.
         Güvenli e-posta değişikliği açıksa mevcut adresine de bir onay gelir; ikisi de onaylanınca adres değişir.
       </div>
@@ -241,7 +225,7 @@ function ChangeEmailForm({ email }: { email: string }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-3">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3 max-w-md">
       <Input label="Yeni E-posta" type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} autoComplete="email" required />
       <Input label="Mevcut Şifre" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
       {error && <p className="text-xs text-destructive">{error}</p>}
@@ -311,73 +295,71 @@ function TwoFactorSection({ factors, reload }: { factors: Factor[]; reload: () =
   const enabled = factors.length > 0
 
   return (
-    <div className="pt-4 border-t border-border">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="text-sm font-semibold">
-            İki Adımlı Doğrulama{' '}
-            <span className={`ml-1 text-xs font-medium ${enabled ? 'text-green-600' : 'text-muted-foreground'}`}>
-              {enabled ? '· Açık' : '· Kapalı'}
-            </span>
-          </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Girişte şifreye ek olarak doğrulama uygulamasındaki (Google Authenticator, Authy vb.) kod istenir.
-          </div>
-        </div>
-        {!enrollment && (
-          <Button size="sm" variant="secondary" className="rounded-xl flex-shrink-0" onClick={startEnroll} loading={busy}>
-            {enabled ? 'Cihaz Ekle' : 'Aç'}
-          </Button>
-        )}
-      </div>
-
-      {enabled && (
-        <div className="mt-3 flex flex-col gap-2">
-          {factors.map(f => (
-            <div key={f.id} className="flex items-center justify-between gap-3 text-xs">
-              <span className="text-foreground truncate">{f.friendly_name || 'Doğrulayıcı'}</span>
-              <Button size="sm" variant="ghost" className="h-7 rounded-lg text-destructive" loading={removingId === f.id} onClick={() => remove(f.id)}>
-                Kaldır
-              </Button>
+    <SettingRow
+      id="ayar-iki-adim"
+      icon={IC.shield}
+      title="İki adımlı doğrulama"
+      short="Girişte telefondan kod istenir"
+      long="Girişte şifreye ek olarak doğrulama uygulamasındaki (Google Authenticator, Authy vb.) 6 haneli kod istenir. Şifren ele geçse bile hesabına girilemez."
+      value={enabled ? 'Açık' : 'Kapalı'}
+      tone={enabled ? 'ok' : 'warn'}
+      action={!enrollment && (
+        <Button size="sm" variant="secondary" className="rounded-xl" onClick={startEnroll} loading={busy}>
+          {enabled ? 'Cihaz Ekle' : 'Aç'}
+        </Button>
+      )}
+    >
+      {(enabled || enrollment || error) && (
+        <div className="flex flex-col gap-2">
+          {enabled && (
+            <div className="flex flex-col gap-1">
+              {factors.map(f => (
+                <div key={f.id} className="flex items-center justify-between gap-3 text-xs">
+                  <span className="text-foreground truncate">{f.friendly_name || 'Doğrulayıcı'}</span>
+                  <Button size="sm" variant="ghost" className="h-7 rounded-lg text-destructive" loading={removingId === f.id} onClick={() => remove(f.id)}>
+                    Kaldır
+                  </Button>
+                </div>
+              ))}
+              {factors.length === 1 && (
+                <p className="text-xs text-muted-foreground">
+                  Telefonunu kaybedersen hesabına giremezsin. Yedek olarak ikinci bir cihaz eklemen önerilir.
+                </p>
+              )}
             </div>
-          ))}
-          {factors.length === 1 && (
-            <p className="text-xs text-muted-foreground">
-              Telefonunu kaybedersen hesabına giremezsin. Yedek olarak ikinci bir cihaz eklemen önerilir.
-            </p>
           )}
+
+          {enrollment && (
+            <form onSubmit={confirmEnroll} className="flex flex-col gap-3 rounded-lg bg-background px-3 py-3 max-w-md">
+              <div className="text-xs text-muted-foreground">
+                1. Doğrulama uygulamanla bu QR kodu okut.
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element -- Supabase'in ürettiği data: URI SVG; next/image optimizasyonu uygulanamaz */}
+              <img src={enrollment.qrCode} alt="İki adımlı doğrulama QR kodu" className="size-44 self-center rounded-lg bg-white p-2" />
+              <div className="text-xs text-muted-foreground">
+                Okutamıyorsan bu anahtarı elle gir:{' '}
+                <span className="font-mono text-foreground break-all select-all">{enrollment.secret}</span>
+              </div>
+              <Input
+                label="2. Uygulamadaki 6 haneli kod"
+                value={code}
+                onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="123456"
+                required
+              />
+              <div className="flex items-center gap-2">
+                <Button type="submit" size="sm" loading={busy} disabled={code.length !== 6} className="rounded-xl px-4">Doğrula ve Aç</Button>
+                <Button type="button" size="sm" variant="secondary" className="rounded-xl" onClick={cancelEnroll}>İptal</Button>
+              </div>
+            </form>
+          )}
+
+          {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
       )}
-
-      {enrollment && (
-        <form onSubmit={confirmEnroll} className="mt-3 flex flex-col gap-3 rounded-lg bg-background px-3 py-3">
-          <div className="text-xs text-muted-foreground">
-            1. Doğrulama uygulamanla bu QR kodu okut.
-          </div>
-          {/* eslint-disable-next-line @next/next/no-img-element -- Supabase'in ürettiği data: URI SVG; next/image optimizasyonu uygulanamaz */}
-          <img src={enrollment.qrCode} alt="İki adımlı doğrulama QR kodu" className="size-44 self-center rounded-lg bg-white p-2" />
-          <div className="text-xs text-muted-foreground">
-            Okutamıyorsan bu anahtarı elle gir:{' '}
-            <span className="font-mono text-foreground break-all select-all">{enrollment.secret}</span>
-          </div>
-          <Input
-            label="2. Uygulamadaki 6 haneli kod"
-            value={code}
-            onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="123456"
-            required
-          />
-          <div className="flex items-center gap-2">
-            <Button type="submit" size="sm" loading={busy} disabled={code.length !== 6} className="rounded-xl px-4">Doğrula ve Aç</Button>
-            <Button type="button" size="sm" variant="secondary" className="rounded-xl" onClick={cancelEnroll}>İptal</Button>
-          </div>
-        </form>
-      )}
-
-      {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-    </div>
+    </SettingRow>
   )
 }
 
@@ -393,21 +375,24 @@ function SignOutOthersRow() {
   }
 
   return (
-    <div className="pt-4 border-t border-border flex items-start justify-between gap-4">
-      <div>
-        <div className="text-sm font-semibold">Diğer Cihazlar</div>
-        <div className="text-xs text-muted-foreground mt-0.5">
-          {state === 'done'
-            ? 'Bu cihaz dışındaki tüm oturumlar kapatıldı.'
-            : state === 'error'
-              ? 'Oturumlar kapatılamadı. Tekrar dene.'
-              : 'Kaybolan bir telefon ya da paylaşılan bir bilgisayardaki oturumları kapat.'}
-        </div>
-      </div>
-      <Button size="sm" variant="secondary" className="rounded-xl flex-shrink-0" loading={state === 'busy'} disabled={state === 'done'} onClick={handleClick}>
-        Hepsinden Çıkış Yap
-      </Button>
-    </div>
+    <SettingRow
+      id="ayar-diger-cihazlar"
+      icon={IC.devices}
+      title="Diğer cihazlar"
+      short={state === 'done'
+        ? 'Bu cihaz dışındaki tüm oturumlar kapatıldı.'
+        : state === 'error'
+          ? 'Oturumlar kapatılamadı. Tekrar dene.'
+          : 'Başka yerlerdeki oturumları kapat'}
+      long={state === 'idle' || state === 'busy'
+        ? 'Kaybolan bir telefon ya da paylaşılan bir bilgisayardaki oturumları kapatır. Bu cihazda açık kalırsın.'
+        : undefined}
+      action={
+        <Button size="sm" variant="secondary" className="rounded-xl" loading={state === 'busy'} disabled={state === 'done'} onClick={handleClick}>
+          Hepsinden Çıkış Yap
+        </Button>
+      }
+    />
   )
 }
 
@@ -440,7 +425,7 @@ function DeleteAccountForm({ email }: { email: string }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-3 rounded-lg bg-background px-3 py-3">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3 rounded-lg bg-background px-3 py-3 max-w-md">
       <div className="text-xs text-muted-foreground">
         Onaylamak için <span className="font-mono font-bold text-destructive">{DELETE_PHRASE}</span> yaz:
       </div>

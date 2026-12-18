@@ -6,6 +6,8 @@ import { useDebtStore, useTransactionStore } from '@/store'
 import { findDebtPaidExcess, findDebtPaidFixes, type DebtPaidExcess, type DebtPaidFix } from '@/lib/utils/debt-ledger'
 import { formatCurrency } from '@/lib/utils/currency'
 import { useScanAll } from './scanAll'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingRow, scanStatus } from './SettingRow'
 
 /* Borçların "ödenen" toplamını defterdeki ödemelerle karşılaştırır. İki cihazdan
    aynı borca ödeme girildiğinde biri toplamdan düşebiliyordu. TARA → hangi borç
@@ -42,30 +44,34 @@ export function DebtPaidRepair() {
     }
   }
 
+  const status = scanStatus(!!scan, scan?.length ?? 0, done, excess.length)
+
   return (
-    <div className="pt-4 border-t border-border" data-testid="debt-paid-repair">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="text-sm font-semibold">Borç Ödemelerini Doğrula</div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Aynı borca iki cihazdan ödeme girildiğinde ödemelerden biri borcun “ödenen” toplamına yansımamış olabilir.
-            Toplam, borca bağlı ödeme işlemlerinin toplamına çekilir. Borcu eklerken girdiğin önceden ödenmiş tutara dokunulmaz.
-          </div>
-        </div>
-        <Button size="sm" variant="secondary" onClick={handleScan}
-          className="flex-shrink-0 rounded-xl px-4 h-9">
+    <SettingRow
+      testId="debt-paid-repair"
+      icon={IC.check}
+      title="Borç ödemeleri"
+      short="İki cihazdan girilen ödemeler"
+      long={<>
+        Aynı borca iki cihazdan ödeme girildiğinde ödemelerden biri borcun “ödenen” toplamına yansımamış olabilir.
+        Toplam, borca bağlı ödeme işlemlerinin toplamına çekilir. Borcu eklerken girdiğin önceden ödenmiş tutara dokunulmaz.
+      </>}
+      value={status.text}
+      tone={status.tone}
+      action={
+        <Button size="sm" variant="secondary" onClick={handleScan} className="rounded-xl">
           Tara
         </Button>
-      </div>
-
+      }
+    >
       {done !== null && (
-        <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
+        <div className="text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
           {done} borç düzeltildi. Hemen ardından çıkan bildirimdeki “Geri al” ile birkaç saniye içinde geri alabilirsin.
         </div>
       )}
 
       {scan && (
-        <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
+        <div className="flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
           {scan.length === 0 ? (
             <div className="text-xs text-muted-foreground">
               {excess.length === 0
@@ -115,6 +121,6 @@ export function DebtPaidRepair() {
           )}
         </div>
       )}
-    </div>
+    </SettingRow>
   )
 }

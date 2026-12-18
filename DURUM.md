@@ -5,6 +5,29 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Ayarlar içeriği: alt başlıklı liste (18 Aralık 2026)
+
+> **Durum: bitti, canlıya alındı.** Kullanıcı içerik için 5 HTML örneğinden
+> (`docs/design/ayarlar-icerik-demolar.html`) 2. öneriyi ("Alt başlıklı liste")
+> seçti. Şikâyet: sayfalar yazı yoğundu, ikon yoktu, aranan bulunmuyordu.
+
+- Ortak parçalar `src/components/settings/SettingRow.tsx`:
+  `SettingGroup` (küçük ara başlık + kart), `SettingRow` (34 px kutulu ikon,
+  ad, tek satırlık kısa açıklama, "Daha fazla" ile açılan uzun metin, sağda
+  durum + düğme, altta form/sonuç), `SettingSwitch` (açık/kapalı anahtarı;
+  `role="switch"` checkbox), `SettingNote`, `scanStatus` (Taranmadı / Sorun
+  yok / N kayıt / Onarıldı). **Yeni ayar bu parçalarla yazılır**; kısa
+  açıklama tek satır, ayrıntı `long`'a.
+- Telefonda durum yazısı açıklamanın altına iner, düğme satırın sağında kalır.
+- Bölümler ara başlıklara ayrıldı (Giriş/Güvenlik, Ekran/İnternet,
+  Görünüm/Hesaplama/Otomasyon, Alanların/Paylaşım, Aktarım/Yedek,
+  Taksitler/İşlemler/Yatırımlar, Örnek veri/Kalıcı silme).
+- Yatırımlar sayfası düzeni artık açılır listeden seçilir (önizleme kartları
+  kalktı). İşlem kaydı ve hata kayıtları "Göster" ile açılır; bulut
+  yedeklerinin son 3'ü görünür, gerisi "Tümünü göster".
+- Arama listesindeki adlar satır başlıklarıyla eşitlendi; Hesap ve Gizlilik
+  ayarları da artık doğrudan satıra kaydırır (`anchor`).
+
 ## Ayarlar: menü + tek bölüm + arama (18 Aralık 2026)
 
 > **Durum: bitti, canlıya alındı.** Kullanıcı 5 HTML örneğinden

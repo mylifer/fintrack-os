@@ -6,6 +6,8 @@ import { useTransactionStore, useAccountStore } from '@/store'
 import { debtDeltaByCurrency, findRefundSignFixes, type RefundSignScan } from '@/lib/utils/refund-installments'
 import { formatCurrency } from '@/lib/utils/currency'
 import { useScanAll } from './scanAll'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingRow, scanStatus } from './SettingRow'
 
 /* Taksit grubunda işareti bozulmuş iadeleri onarır: borca dönmüş taksitler ilk
    taksit tutarına (iadeye) çekilir. Önce TARA → ne değişecek, kart borcu ne
@@ -42,30 +44,35 @@ export function RefundSignRepair() {
   // Para birimine göre ayrı toplamlar (₺1.485,00 ve $20,00)
   const deltas = scan ? debtDeltaByCurrency(scan.fixes) : []
 
+  const status = scanStatus(!!scan, scan?.fixes.length ?? 0, done, scan?.unresolved.length ?? 0)
+
   return (
-    <div className="pt-4 border-t border-border">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="text-sm font-semibold">Taksitli İadelerin İşaretini Onar</div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Eski ekstre yüklemelerinde taksitli bir iadenin sonraki taksitleri borç olarak kaydedilebiliyordu
-            (ör. −495,00 TL’lik iadenin 2. ve 3. taksidi +990,00 TL). Kart borcu ve kullanılabilir limit bu yüzden
-            şişik görünür. Taksitler ekstrede basılı olan ilk taksit tutarına çekilir; başka hiçbir alan değişmez.
-          </div>
-        </div>
-        <Button size="sm" variant="secondary" onClick={handleScan} className="flex-shrink-0 rounded-xl px-4 h-9">
+    <SettingRow
+      testId="refund-sign-repair"
+      icon={IC.restore}
+      title="Taksitli iadelerin işareti"
+      short="Borç yazılmış iade taksitleri"
+      long={<>
+        Eski ekstre yüklemelerinde taksitli bir iadenin sonraki taksitleri borç olarak kaydedilebiliyordu
+        (ör. −495,00 TL’lik iadenin 2. ve 3. taksidi +990,00 TL). Kart borcu ve kullanılabilir limit bu yüzden
+        şişik görünür. Taksitler ekstrede basılı olan ilk taksit tutarına çekilir; başka hiçbir alan değişmez.
+      </>}
+      value={status.text}
+      tone={status.tone}
+      action={
+        <Button size="sm" variant="secondary" onClick={handleScan} className="rounded-xl">
           Tara
         </Button>
-      </div>
-
+      }
+    >
       {done !== null && (
-        <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
+        <div className="text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
           {done} taksitli iade onarıldı. Hemen ardından çıkan bildirimdeki “Geri al” ile birkaç saniye içinde geri alabilirsin.
         </div>
       )}
 
       {scan && (
-        <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
+        <div className="flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
           {scan.fixes.length === 0 ? (
             <div className="text-xs text-muted-foreground">Onarılacak iade yok — tüm taksit grupları tutarlı.</div>
           ) : (
@@ -116,6 +123,6 @@ export function RefundSignRepair() {
           )}
         </div>
       )}
-    </div>
+    </SettingRow>
   )
 }

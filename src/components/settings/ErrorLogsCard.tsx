@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingRow } from './SettingRow'
 import { supabase } from '@/lib/supabase'
 
 /* Ayarlar > Hata kayıtları ──────────────────────────────────────────────────
@@ -82,6 +84,7 @@ function formatWhen(iso: string): string {
 
 export function ErrorLogsCard() {
   const [state, setState] = useState<State>({ status: 'loading' })
+  const [open, setOpen]   = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -89,24 +92,25 @@ export function ErrorLogsCard() {
     return () => { alive = false }
   }, [])
 
+  const count = state.status === 'ready' ? state.groups.length : 0
   return (
-    <Card>
-      <CardContent>
-        <div className="text-xs font-medium text-muted-foreground mb-2">Hata Kayıtları</div>
-        <div className="text-xs text-muted-foreground mb-3">
-          Son {DAYS} günde bu hesapta yakalanan uygulama hataları. Kayıtlar {DAYS} gün sonra kendiliğinden silinir.
-        </div>
-
-        {state.status === 'loading' && (
-          <div className="text-sm text-muted-foreground">Yükleniyor…</div>
-        )}
-        {state.status === 'unavailable' && (
-          <div className="text-sm text-muted-foreground">Kayıt okunamadı.</div>
-        )}
-        {state.status === 'ready' && state.groups.length === 0 && (
-          <div className="text-sm text-muted-foreground">Son {DAYS} günde hata kaydı yok.</div>
-        )}
-        {state.status === 'ready' && state.groups.length > 0 && (
+    <SettingRow
+      icon={IC.bug}
+      title="Hata kayıtları"
+      short={`Son ${DAYS} günde yakalanan hatalar`}
+      long={`Son ${DAYS} günde bu hesapta yakalanan uygulama hataları. Kayıtlar ${DAYS} gün sonra kendiliğinden silinir.`}
+      value={state.status === 'loading' ? undefined
+        : state.status === 'unavailable' ? 'Okunamadı'
+          : count === 0 ? 'Hata yok' : `${state.total} kayıt`}
+      tone={state.status === 'ready' ? (count === 0 ? 'ok' : 'warn') : 'off'}
+      action={count > 0 && (
+        <Button size="sm" variant="secondary" className="rounded-xl" onClick={() => setOpen(v => !v)} aria-expanded={open}>
+          {open ? 'Gizle' : 'Göster'}
+        </Button>
+      )}
+    >
+      {open && state.status === 'ready' && state.groups.length > 0 && (
+        <div>
           <ul className="flex flex-col divide-y divide-border">
             {state.groups.slice(0, MAX_GROUPS).map(g => (
               <li key={g.message} className="py-2 first:pt-0 last:pb-0">
@@ -122,13 +126,13 @@ export function ErrorLogsCard() {
               </li>
             ))}
           </ul>
-        )}
-        {state.status === 'ready' && state.groups.length > MAX_GROUPS && (
-          <div className="text-xs text-muted-foreground mt-2">
-            +{state.groups.length - MAX_GROUPS} farklı hata daha (toplam {state.total} kayıt)
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          {state.groups.length > MAX_GROUPS && (
+            <div className="text-xs text-muted-foreground mt-2">
+              +{state.groups.length - MAX_GROUPS} farklı hata daha (toplam {state.total} kayıt)
+            </div>
+          )}
+        </div>
+      )}
+    </SettingRow>
   )
 }
