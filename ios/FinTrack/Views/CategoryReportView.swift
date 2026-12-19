@@ -254,11 +254,38 @@ struct CategoryTransactionsView: View {
 
     var body: some View {
         let list = txs
-        TransactionList(transactions: list, editing: $editing, pendingDelete: $pendingDelete)
+        TransactionList(transactions: list, editing: $editing, pendingDelete: $pendingDelete,
+                        header: list.isEmpty ? nil : AnyView(summary(list)))
             .overlay { if list.isEmpty { ContentUnavailableView("İşlem yok", systemImage: "tray") } }
             .navigationTitle(route.title)
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $editing) { TransactionFormView(editing: $0) }
             .deleteConfirmation($pendingDelete, errorMessage: $errorMessage)
+    }
+
+    /// İşlem · Ortalama · En büyük (web rapor kategori penceresi, 19 Ara 2026)
+    private func summary(_ list: [Transaction]) -> some View {
+        let s = CategoryDrilldown.summary(list, fx: model.fx) { c in
+            if let c { return route.categoryIds.contains(c) }
+            return route.uncategorized
+        }
+        return HStack(alignment: .top, spacing: 8) {
+            tile("İşlem", "\(s.count)", nil)
+            tile("Ortalama", Fmt.currency(s.average), nil)
+            tile("En büyük", s.largest.map { Fmt.currency($0.amount) } ?? "—", s.largest?.description)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func tile(_ label: String, _ value: String, _ sub: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.subheadline.weight(.semibold).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.7)
+            if let sub, !sub.isEmpty {
+                Text(sub).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

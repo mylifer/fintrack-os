@@ -152,9 +152,11 @@ struct CardStrip: View {
 struct AttentionList: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
+    /// Veri sağlığında "gizle" denince liste yenilensin
+    @AppStorage(HealthDismiss.key) private var healthDismissed = ""
 
     enum Tone { case danger, warn, info }
-    enum Action: Hashable { case budget(BudgetRoute), payments, recurring, approvals }
+    enum Action: Hashable { case budget(BudgetRoute), payments, recurring, approvals, dataHealth }
 
     struct Item: Identifiable {
         var id: String
@@ -223,6 +225,15 @@ struct AttentionList: View {
                             sub: "Tarihi geldi; onaylayınca bakiyeye girer",
                             action: .approvals, order: 2))
         }
+        // Veri sağlığı (web başlıktaki "N sorun" işareti): gizlenmemiş bulgular
+        let health = HealthDismiss.visible(HealthDismiss.findings(model),
+                                           UserDefaults.standard.string(forKey: HealthDismiss.key) ?? "")
+        if !health.isEmpty {
+            out.append(Item(id: "health", pill: "\(health.count) sorun", tone: .warn,
+                            title: health.count == 1 ? "Verilerinde bir sorun var" : "Verilerinde \(health.count) sorun var",
+                            sub: Array(Set(health.map(\.check.title))).sorted().joined(separator: " · "),
+                            action: .dataHealth, order: 3))
+        }
         // Sıra korunarak öncelik: gecikmiş/bugün ödeme, aşılan bütçe, yaklaşanlar, %80
         return Array(out.enumerated().sorted { ($0.element.order, $0.offset) < ($1.element.order, $1.offset) }
             .map(\.element).prefix(Self.maxItems))
@@ -286,6 +297,8 @@ struct AttentionList: View {
             Button { router.openPage(.recurring) } label: { content() }.buttonStyle(PressStyle())
         case .approvals:
             Button { router.showPendingTransactions() } label: { content() }.buttonStyle(PressStyle())
+        case .dataHealth:
+            NavigationLink(value: DataHealthRoute()) { content() }.buttonStyle(PressStyle())
         }
     }
 
@@ -296,6 +309,7 @@ struct AttentionList: View {
         case .payments: router.openPage(.payments)
         case .recurring: router.openPage(.recurring)
         case .approvals: router.showPendingTransactions()
+        case .dataHealth: router.push(DataHealthRoute())
         }
     }
 
@@ -359,6 +373,7 @@ struct AttentionList: View {
         case .payments: "calendar"
         case .recurring: "repeat"
         case .approvals: "checkmark.seal.fill"
+        case .dataHealth: "exclamationmark.shield.fill"
         }
         let tint = Self.color(item.tone)
         return Image(systemName: symbol)

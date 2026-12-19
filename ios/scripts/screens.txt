@@ -64,3 +64,5 @@
 39-gecis-hesaplar|-pushafter accounts
 40-gecis-raporlar|-openafter reports
 41-gecis-yatirimlar-push|-pushafter investments
+16-veri-sagligi|-datahealth
+03o-kategori-islemleri|-cattx c-market

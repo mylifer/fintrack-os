@@ -199,6 +199,16 @@ struct AccountRow: View {
         return "Son ödeme \(DateUtil.display(due, "d MMM")) · \(left)"
     }
 
+    /// Son mutabakat: "Mutabakat 3 Ara · 16 gün"; hiç yoksa not yazılmaz
+    private var reconcileNote: (text: String, stale: Bool)? {
+        guard let stamp = AccountReconcile.lastStamp(account.reconciliations) else { return nil }
+        guard let a = DateUtil.parseDay(String(stamp.through.prefix(10))), let b = DateUtil.parseDay(DateUtil.today()),
+              let d = DateUtil.calendar.dateComponents([.day], from: a, to: b).day else { return nil }
+        let days = max(0, d)
+        let ago = days == 0 ? "bugün" : "\(days) gün"
+        return ("Mutabakat \(DateUtil.display(stamp.through, "d MMM")) · \(ago)", days > AccountReconcile.staleDays)
+    }
+
     var body: some View {
         let balance = model.balances[account.id] ?? account.initialBalance
         // Kredi kartında TOPLAM borç yazar: bakiye + vadesi gelmemiş taksitler
@@ -222,6 +232,13 @@ struct AccountRow: View {
                                                    : "Vade \(DateUtil.display(t.end, "d MMM")) · %\(Deposit.rateText(t.rate))")
                         .font(.caption.weight(DateUtil.today() >= t.end ? .semibold : .regular))
                         .foregroundStyle(DateUtil.today() >= t.end ? Theme.warning : .secondary)
+                } else if let r = reconcileNote {
+                    // Mutabakat (web ReconcileLine): son doğrulama günü ve üstünden geçen gün
+                    Label(r.text, systemImage: r.stale ? "exclamationmark.triangle" : "checkmark.shield")
+                        .font(.caption.weight(r.stale ? .semibold : .regular))
+                        .foregroundStyle(r.stale ? Theme.warning : .secondary)
+                        .labelStyle(.titleAndIcon)
+                        .lineLimit(1)
                 }
             }
             Spacer()
