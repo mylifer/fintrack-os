@@ -45,7 +45,7 @@ export function useSidebarData() {
   const transactions = useTransactionStore(useShallow(s => s.transactions))
   const debts        = useDebtStore(useShallow(s => s.debts))
   // Rozet sayıları (tekrarlayan, ödeme, taslak) mobil "Diğer" sayfasıyla ortak.
-  const { dueCount, paymentAlertCount, draftCount } = useNavBadges()
+  const { dueCount, paymentAlertCount, draftCount, healthCount } = useNavBadges()
 
   /* "Net Varlık" şeridi borçtan arındırılmıştır — dashboard kartıyla aynı
      değer — ve kredi kartının vadesi gelmemiş taksitlerini de borç sayar
@@ -174,6 +174,7 @@ export function useSidebarData() {
     dueCount,
     paymentAlertCount,
     draftCount,
+    healthCount,
     totalWealth,
     animTotalWealth,
     valuationNote,

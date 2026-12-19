@@ -13,6 +13,7 @@ import { AppLockGate } from '@/components/layout/AppLockGate'
 import { PrivacyProvider } from '@/components/layout/PrivacyToggle'
 import { PrintSupport } from '@/components/layout/PrintSupport'
 import { CommandPalette } from '@/components/layout/command-palette/CommandPalette'
+import { DataHealthWatcher } from '@/lib/data-health/useDataHealth'
 
 // Pencereler yalnız açılınca yüklenir: işlem formu ağacı (~30 KB gz) ve
 // iade/mutabakat pencereleri her sayfanın açılış paketinden çıktı.
@@ -63,6 +64,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         <SyncStatusBanner />
         <PrintSupport />
         <CommandPalette />
+        <DataHealthWatcher />
       </div>
       </PrivacyProvider>
       </AppLockGate>
