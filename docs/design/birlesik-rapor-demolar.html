@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Birleşik rapor önerileri</title>
+<meta name="claude:search" content="FinTrack OS Raporlar sayfasında birden fazla çalışma alanını tek raporda birleştirmek için beş arayüz önerisi: alan çipleri, açılır seçim, Bu alan / Birleşik anahtarı, alan menüsünde Tüm alanlar ve alan karşılaştırma tablosu. Üstten öneri ve bilgisayar ya da telefon görünümü seçilir, alanlar açılıp kapatılınca rakamlar değişir. Sade, gri tonlu finans uygulaması taslağı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#f4f4f1; --app:#f7f7f5; --card:#ffffff; --line:#e3e3df; --soft:#efefec; --hover:#f3f3f0;
+  --fg:#151514; --muted:#64645f; --faint:#8a8a85;
+  --green:#15803d; --green-soft:#e7f5ec; --red:#c81e1e; --red-soft:#fdecec; --blue-soft:#e8eefc; --blue:#1d4ed8;
+  --w1:#2563eb; --w2:#d97706; --w3:#7c3aed;
+  --font:"Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f0f0e; --app:#141413; --card:#1d1d1b; --line:#2e2e2b; --soft:#262624; --hover:#222220;
+  --fg:#f1f1ee; --muted:#a3a39d; --faint:#7d7d77;
+  --green:#4ade80; --green-soft:#16301f; --red:#f87171; --red-soft:#3a1a1a; --blue-soft:#1b2540; --blue:#93b4ff;
+  --w1:#60a5fa; --w2:#fbbf24; --w3:#a78bfa; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f0f0e; --app:#141413; --card:#1d1d1b; --line:#2e2e2b; --soft:#262624; --hover:#222220;
+  --fg:#f1f1ee; --muted:#a3a39d; --faint:#7d7d77;
+  --green:#4ade80; --green-soft:#16301f; --red:#f87171; --red-soft:#3a1a1a; --blue-soft:#1b2540; --blue:#93b4ff;
+  --w1:#60a5fa; --w2:#fbbf24; --w3:#a78bfa; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+[hidden]{display:none!important}
+
+.wrap{max-width:1320px;margin:0 auto;padding:28px 16px 48px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:30px;line-height:1.1;font-weight:600;margin:0}
+.lead{color:var(--muted);margin:6px 0 0;max-width:80ch;font-size:15px}
+.ctrls{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pills button{border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:40px;padding:8px 14px;font-weight:500}
+.pills button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.about{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.about div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.about b{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-bottom:3px}
+.common{font-size:13px;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:12px 14px}
+.common b{color:var(--fg);font-weight:600}
+@media (max-width:720px){.about{grid-template-columns:minmax(0,1fr)} h1{font-size:26px}}
+
+/* Uygulama çerçevesi */
+.stage{display:flex;justify-content:center}
+.frame{width:100%;height:860px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--app);display:flex}
+.frame.phone{max-width:406px;border:8px solid #1b1b1a;border-radius:40px;height:860px}
+.rail{width:56px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0}
+.rail .logo{width:30px;height:30px;border-radius:9px;background:var(--fg);color:var(--bg);display:grid;place-items:center;font-weight:700;margin-bottom:10px}
+.rail span{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--faint);font-size:13px}
+.rail span.on{background:var(--soft);color:var(--fg)}
+.side{width:232px;flex:none;border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:relative}
+.side .nav{display:flex;align-items:center;gap:10px;border-radius:9px;padding:7px 10px;min-height:36px;color:var(--muted);font-weight:500;font-size:13px}
+.side .nav.on{background:var(--soft);color:var(--fg);font-weight:600}
+.app{flex:1;display:flex;flex-direction:column;min-width:0;container-type:inline-size;position:relative}
+.ahead{min-height:56px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:8px 20px;flex-wrap:wrap}
+.ahead h2{font-size:17px;font-weight:600;margin:0;margin-right:auto}
+.abody{flex:1;overflow-y:auto;overflow-x:hidden}
+.pane{padding:20px 24px 48px;display:flex;flex-direction:column;gap:14px}
+.phone .pane{padding:14px 12px 40px}
+.phone .ahead{padding:8px 12px}
+
+/* Ortak parçalar */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:36px;padding:6px 12px;font-weight:500;font-size:13px;color:var(--muted)}
+.chip[aria-pressed="true"]{color:var(--fg);border-color:var(--fg)}
+.chip.dark[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.chip[aria-pressed="false"] .dot{opacity:.35}
+.chip .ck{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--faint);display:grid;place-items:center;font-size:12px;line-height:1}
+.chip[aria-pressed="true"] .ck{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.sep{width:1px;height:22px;background:var(--line)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h3{font-size:14px;font-weight:600;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h3 small{margin-left:auto;font-size:12px;font-weight:500;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@container (max-width:620px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.kpi .l{font-size:12px;font-weight:500;color:var(--muted)}
+.kpi .v{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+@container (max-width:620px){.kpi .v{font-size:17px}}
+.pos{color:var(--green)} .neg{color:var(--red)}
+.split{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--soft);gap:1px}
+.split i{display:block;height:100%}
+.splitTxt{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 10px}
+.splitTxt span{display:inline-flex;align-items:center;gap:5px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}
+@container (max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.crow{display:grid;grid-template-columns:110px minmax(0,1fr) 88px;gap:10px;align-items:center;font-size:13px;min-height:30px}
+.crow .n{color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .a{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.crow .t{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--soft);gap:1px}
+.crow .t i{display:block;height:100%}
+.crow .sub{grid-column:2/4;font-size:12px;color:var(--muted);margin-top:-6px}
+@container (max-width:420px){.crow{grid-template-columns:92px minmax(0,1fr) 78px;gap:8px}}
+.cols{display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:6px}
+.mon{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}
+.mon .pair{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px}
+.mon .b{width:42%;max-width:22px;display:flex;flex-direction:column-reverse;border-radius:4px 4px 0 0;overflow:hidden;gap:1px}
+.mon .b i{display:block;width:100%}
+.mon span{font-size:12px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+.note{display:flex;gap:10px;align-items:flex-start;background:var(--blue-soft);border-radius:12px;padding:10px 12px;font-size:13px}
+.note b{font-weight:600}
+.note button{margin-left:auto;border:0;background:transparent;color:var(--blue);font-weight:600;font-size:13px;padding:2px 4px;min-height:28px;flex:none}
+.trlist{margin:6px 0 0;padding-left:16px;font-size:13px;color:var(--muted)}
+.banner{display:flex;align-items:center;gap:10px;background:var(--fg);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:13px}
+.banner b{font-weight:600}
+.banner button{margin-left:auto;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);background:transparent;color:var(--bg);border-radius:8px;padding:4px 10px;min-height:32px;font-weight:500;font-size:13px;flex:none}
+.pop{position:absolute;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:8px;min-width:250px;display:flex;flex-direction:column;gap:2px}
+.pop .opt{display:flex;align-items:center;gap:10px;border:0;background:transparent;border-radius:8px;padding:8px 10px;min-height:40px;text-align:left;font-size:13px;font-weight:500}
+.pop .opt:hover{background:var(--hover)}
+.pop .opt .ck{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--faint);display:grid;place-items:center;font-size:12px;flex:none}
+.pop .opt[aria-checked="true"] .ck{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.pop .opt .r{margin-left:auto;color:var(--muted);font-size:12px;font-weight:500}
+.pop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.pop .hint{font-size:12px;color:var(--muted);padding:4px 10px 6px}
+.ddbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:38px;padding:6px 12px;font-weight:500;font-size:13px}
+.ddbtn .dots{display:inline-flex}
+.ddbtn .dots .dot{margin-left:-3px;border:2px solid var(--card);width:13px;height:13px}
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;border-radius:8px;padding:6px 14px;min-height:34px;font-weight:500;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.wsbtn{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;min-height:44px;width:100%;text-align:left;font-weight:600;margin-bottom:10px}
+.wsbtn .lg{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700;flex:none}
+.wsbtn small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.wsbtn .ar{margin-left:auto;color:var(--faint)}
+table.mx{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+table.mx th,table.mx td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.mx th:first-child,table.mx td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+table.mx thead th{font-size:12px;font-weight:500;color:var(--muted);vertical-align:bottom}
+table.mx thead th button{border:0;background:transparent;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--muted);padding:4px 0;min-height:32px}
+table.mx thead th button[aria-pressed="true"]{color:var(--fg)}
+table.mx thead th button[aria-pressed="false"] .dot{opacity:.3}
+table.mx .tot{background:color-mix(in srgb,var(--soft) 60%,var(--card));font-weight:600}
+table.mx td.off{color:var(--faint);text-decoration:line-through}
+table.mx tr.grp td{font-size:12px;font-weight:500;color:var(--muted);padding-top:14px}
+table.mx tr.b td{font-weight:600}
+.scroll{overflow-x:auto}
+.mtop{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 12px;border-bottom:1px solid var(--line)}
+.mtop .wsbtn{margin:0;width:auto;flex:1;min-height:40px;padding:6px 10px}
+.mtab{display:flex;justify-content:space-around;border-top:1px solid var(--line);padding:6px 0 18px;font-size:12px;color:var(--faint)}
+.mtab span.on{color:var(--fg);font-weight:600}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Birleşik rapor: 5 öneri</h1>
+    <p class="lead">Raporlar sayfasında birden fazla çalışma alanını tek raporda görmek için beş farklı düzen. Alanları açıp kapatınca rakamlar değişir. Alanlar arası transferler (ör. Kişisel → Ev) iki tarafı da seçiliyse rapordan çıkar, böylece gelir ve gider şişmez. Kategoriler adına göre birleşir (iki alandaki "Kira" tek satır olur).</p>
+  </header>
+  <div class="ctrls">
+    <div class="pills" id="opts" role="group" aria-label="Öneri"></div>
+    <div class="pills" role="group" aria-label="Görünüm">
+      <button id="vDesk" aria-pressed="true">Bilgisayar</button>
+      <button id="vPhone" aria-pressed="false">Telefon</button>
+    </div>
+  </div>
+  <div class="about" id="about"></div>
+  <div class="stage"><div class="frame" id="frame"></div></div>
+  <p class="common"><b>Hepsinde ortak:</b> rakamlar örnektir. Birleşik görünüm yalnız rapor içindir; bir satıra tıklayınca o işlemin alanına gidilir, düzenleme orada yapılır. Dönem süzgeci (Bu ay, Son 3 ay…) bütün alanlara birlikte uygulanır. Seçim hatırlanır.</p>
+</div>
+
+<script>
+{
+const WS=[
+  {id:'k',name:'Kişisel',c:'var(--w1)',ini:'K'},
+  {id:'e',name:'Ev',c:'var(--w2)',ini:'E'},
+  {id:'i',name:'İş',c:'var(--w3)',ini:'İ'},
+];
+const D={
+  k:{inc:48000,nw:412000,cat:{'Market':6800,'Yeme içme':5450,'Sağlık':4800,'Giyim':4200,'Ulaşım':3900,'Abonelikler':1100}},
+  e:{inc:15000,nw:86500,cat:{'Kira':25000,'Market':11600,'Eğitim':7500,'Faturalar':6300,'Sağlık':2000}},
+  i:{inc:145000,nw:640000,cat:{'Personel':42000,'Kira':18000,'Ulaşım':7000,'Yazılım':6500,'Faturalar':4300}},
+};
+const TR=[{from:'k',to:'e',amt:15000},{from:'i',to:'k',amt:20000}];
+const MONTHS=['Tem','Ağu','Eyl','Eki','Kas','Ara'];
+const FI=[.9,.94,1.02,.97,1.05,1], FE=[.88,1.06,.95,1.12,.98,1];
+const OPTS=[
+  {t:'A · Alan çipleri',what:'Dönem süzgecinin yanında her alan için bir çip. Dokununca alan rapora girer ya da çıkar.',plus:'Her şey tek bakışta; hangi alanların dahil olduğu hep görünür. KPI kartlarının altında alanların payı ince bir çubukla durur.',minus:'Alan sayısı çoğalırsa (5+) şerit kalabalıklaşır; telefonda yatay kayar.'},
+  {t:'B · Açılır seçim',what:'Tek bir "Alanlar" düğmesi; açılınca işaret kutulu liste. Rapor sade toplam gösterir.',plus:'En az yer kaplar, mevcut sayfaya en az dokunan çözüm. Çok alanda da düzenli kalır.',minus:'Hangi alanların seçili olduğu yalnız düğmedeki renkli noktalardan anlaşılır; alan payları görünmez.'},
+  {t:'C · Bu alan / Birleşik',what:'Başlıkta iki konumlu anahtar. Birleşik\'e geçince bütün grafikler alan renkleriyle katmanlı çizilir.',plus:'Gündelik kullanımda sayfa bugünkü gibi kalır. Birleşik modda her çubukta hangi alanın ne kadar tuttuğu renkle görünür.',minus:'Renkli katmanlar grafikleri biraz yoğunlaştırır; alan rengi kategori rengiyle karışmasın diye kategori renkleri bu modda kullanılmaz.'},
+  {t:'D · Alan menüsünde "Tüm alanlar"',what:'Sol üstteki çalışma alanı menüsüne "Tüm alanlar" eklenir. Seçilince bütün uygulama birleşik ve salt okunur olur.',plus:'Raporlar, İstatistikler, Aylık Özet hepsi tek seçimle birleşir; ayrı ayrı ayar gerekmez.',minus:'En büyük iş. Diğer sayfalarda ekleme/düzenleme kapanmalı; "neden işlem ekleyemiyorum" karışıklığı olabilir.'},
+  {t:'E · Karşılaştırma tablosu',what:'Satırlarda gelir, gider, net ve kategoriler; sütunlarda her alan ve en sağda Toplam. Sütun başlığına dokununca alan toplama girer/çıkar.',plus:'Hem birleşik toplamı hem alanların ayrı rakamlarını aynı anda gösterir. Muhasebe tablosuna en yakın görünüm.',minus:'Grafikten çok tablo; telefonda yatay kaydırma gerekir (ilk sütun sabit kalır).'},
+];
+
+let opt=0, phone=false, sel=new Set(['k','e','i']), mode='all', popOpen=false, cur='k';
+
+const fmt=n=>(n<0?'−':'')+'₺'+Math.round(Math.abs(n)).toLocaleString('tr-TR');
+const kfmt=n=>'₺'+(n/1000).toLocaleString('tr-TR',{maximumFractionDigits:1})+'b';
+const wsOf=id=>WS.find(w=>w.id===id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function calc(s){
+  const by={}, cats={}, excluded=[];
+  for(const w of WS){ if(!s.has(w.id)) continue;
+    const d=D[w.id]; const exp=Object.values(d.cat).reduce((a,b)=>a+b,0);
+    by[w.id]={inc:d.inc,exp,nw:d.nw};
+    for(const [n,v] of Object.entries(d.cat)){ (cats[n]??={total:0,by:{}}); cats[n].total+=v; cats[n].by[w.id]=(cats[n].by[w.id]||0)+v; }
+  }
+  for(const t of TR){
+    const f=s.has(t.from), to=s.has(t.to);
+    if(f&&to){ excluded.push(t); continue; }
+    if(f){ by[t.from].exp+=t.amt; const n='Başka alana transfer'; (cats[n]??={total:0,by:{}}); cats[n].total+=t.amt; cats[n].by[t.from]=(cats[n].by[t.from]||0)+t.amt; }
+    if(to){ by[t.to].inc+=t.amt; }
+  }
+  const ids=Object.keys(by);
+  const sum=k=>ids.reduce((a,id)=>a+by[id][k],0);
+  const inc=sum('inc'), exp=sum('exp');
+  const months=MONTHS.map((m,i)=>({m,inc:ids.map(id=>[id,by[id].inc*FI[i]]),exp:ids.map(id=>[id,by[id].exp*FE[i]])}));
+  const catList=Object.entries(cats).map(([n,v])=>({n,...v})).sort((a,b)=>b.total-a.total);
+  return {by,ids,inc,exp,net:inc-exp,nw:sum('nw'),cats:catList,excluded,months};
+}
+
+/* ── Parçalar ── */
+function splitBar(r,key){
+  const tot=r.ids.reduce((a,id)=>a+r.by[id][key],0)||1;
+  return `<div class="split">${r.ids.map(id=>`<i style="width:${r.by[id][key]/tot*100}%;background:${wsOf(id).c}"></i>`).join('')}</div>`;
+}
+function splitTxt(r,key){
+  return `<div class="splitTxt">${r.ids.map(id=>`<span><i class="dot" style="background:${wsOf(id).c}"></i>${esc(wsOf(id).name)} ${kfmt(r.by[id][key])}</span>`).join('')}</div>`;
+}
+function kpis(r,withSplit){
+  const items=[['Gelir',r.inc,'inc','pos'],['Gider',r.exp,'exp','neg'],['Net',r.net,null,r.net>=0?'pos':'neg'],['Net varlık',r.nw,'nw','']];
+  return `<div class="kpis">${items.map(([l,v,k,c])=>`<div class="kpi"><span class="l">${l}</span><span class="v ${c}">${fmt(v)}</span>${withSplit&&k&&r.ids.length>1?splitBar(r,k):''}${withSplit&&k&&r.ids.length>1&&!phone?splitTxt(r,k):''}</div>`).join('')}</div>`;
+}
+function cats(r,stacked,showSub){
+  const top=r.cats.slice(0,phone?6:8), max=top[0]?.total||1;
+  return `<div class="card"><h3>Kategoriye göre gider<small>${r.cats.length} kategori</small></h3>${top.map(c=>{
+    const ids=Object.keys(c.by);
+    const segs=stacked?ids.map(id=>`<i style="width:${c.by[id]/max*100}%;background:${wsOf(id).c}"></i>`).join(''):`<i style="width:${c.total/max*100}%;background:var(--fg);opacity:.75"></i>`;
+    const sub=showSub&&ids.length>1?`<div class="sub">${ids.map(id=>`${esc(wsOf(id).name)} ${kfmt(c.by[id])}`).join(' · ')}</div>`:'';
+    return `<div class="crow"><span class="n">${esc(c.n)}</span><span class="t" style="background:transparent">${segs}</span><span class="a">${fmt(c.total)}</span>${sub}</div>`;
+  }).join('')}</div>`;
+}
+function flow(r,stacked){
+  const max=Math.max(...r.months.map(m=>Math.max(m.inc.reduce((a,x)=>a+x[1],0),m.exp.reduce((a,x)=>a+x[1],0))))||1;
+  const bar=(parts,col)=>`<div class="b" style="height:${parts.reduce((a,x)=>a+x[1],0)/max*100}%">${stacked?parts.map(([id,v])=>`<i style="flex:${v};background:${wsOf(id).c};opacity:${col==='e'?.55:1}"></i>`).join(''):`<i style="flex:1;background:${col==='i'?'var(--green)':'var(--red)'}"></i>`}</div>`;
+  const leg=stacked
+    ? `<div class="legend">${r.ids.map(id=>`<span><i class="sw" style="background:${wsOf(id).c}"></i>${esc(wsOf(id).name)}</span>`).join('')}<span>Sol çubuk gelir, sağdaki soluk çubuk gider</span></div>`
+    : `<div class="legend"><span><i class="sw" style="background:var(--green)"></i>Gelir</span><span><i class="sw" style="background:var(--red)"></i>Gider</span></div>`;
+  return `<div class="card"><h3>Nakit akışı<small>Son 6 ay</small></h3><div class="cols">${r.months.map(m=>`<div class="mon"><div class="pair">${bar(m.inc,'i')}${bar(m.exp,'e')}</div><span>${m.m}</span></div>`).join('')}</div>${leg}</div>`;
+}
+function note(r){
+  if(!r.excluded.length) return '';
+  const tot=r.excluded.reduce((a,t)=>a+t.amt,0);
+  return `<div class="note"><span><b>Alanlar arası ${r.excluded.length} transfer (${fmt(tot)}) rapordan çıkarıldı.</b> Para seçili alanların içinde el değiştirdi; gelir ve gider sayılmadı.<ul class="trlist">${r.excluded.map(t=>`<li>${esc(wsOf(t.from).name)} → ${esc(wsOf(t.to).name)}: ${fmt(t.amt)}</li>`).join('')}</ul></span></div>`;
+}
+const periods=()=>`<div class="bar">${['Bu ay','Geçen ay','Son 3 ay','Bu yıl'].map((p,i)=>`<button class="chip dark" aria-pressed="${i===0}">${p}</button>`).join('')}</div>`;
+const wsChips=()=>`<div class="bar" role="group" aria-label="Alanlar">${WS.map(w=>`<button class="chip" data-ws="${w.id}" aria-pressed="${sel.has(w.id)}"><i class="dot" style="background:${w.c}"></i>${esc(w.name)}</button>`).join('')}<button class="chip" data-act="all" aria-pressed="${sel.size===WS.length}">Tümü</button></div>`;
+const selLabel=()=>sel.size===WS.length?'Tüm alanlar':sel.size===1?wsOf([...sel][0]).name:[...sel].map(id=>wsOf(id).name).join(' + ');
+const emptyMsg='<div class="card muted">En az bir alan seç.</div>';
+
+/* ── Öneriler ── */
+function optA(){
+  const r=calc(sel);
+  return {title:'Raporlar',head:'',body:`
+    <div class="bar">${periods()}${phone?'':'<span class="sep"></span>'}${wsChips()}</div>
+    ${sel.size?kpis(r,true)+note(r)+`<div class="grid2">${cats(r,false,true)}${flow(r,false)}</div>`:emptyMsg}`};
+}
+function optB(){
+  const r=calc(sel);
+  const pop=popOpen?`<div class="pop" id="pop" style="top:${phone?96:104}px;${phone?'left:12px;right:12px':'left:24px'}">
+      ${WS.map(w=>`<button class="opt" role="menuitemcheckbox" data-ws="${w.id}" aria-checked="${sel.has(w.id)}"><span class="ck">${sel.has(w.id)?'✓':''}</span><i class="dot" style="background:${w.c}"></i>${esc(w.name)}<span class="r">${fmt(D[w.id].nw)}</span></button>`).join('')}
+      <hr><button class="opt" data-act="all" aria-checked="${sel.size===WS.length}"><span class="ck">${sel.size===WS.length?'✓':''}</span>Tüm alanlar</button>
+      <div class="hint">Esc ile kapanır. Seçim hatırlanır.</div></div>`:'';
+  return {title:'Raporlar',head:'',body:`
+    <div class="bar"><button class="ddbtn" data-act="pop" aria-expanded="${popOpen}"><span class="dots">${[...sel].map(id=>`<i class="dot" style="background:${wsOf(id).c}"></i>`).join('')}</span>${esc(selLabel())} ▾</button>${periods()}</div>
+    ${sel.size?kpis(r,false)+(r.excluded.length?`<div class="note"><span>Alanlar arası ${r.excluded.length} transfer (${fmt(r.excluded.reduce((a,t)=>a+t.amt,0))}) iç hareket sayıldı, rapora girmedi.</span><button>Göster</button></div>`:'')+`<div class="grid2">${cats(r,false,false)}${flow(r,false)}</div>`:emptyMsg}`,pop};
+}
+function optC(){
+  const s=mode==='one'?new Set(['k']):sel;
+  const r=calc(s);
+  const seg=`<div class="seg" role="group"><button data-mode="one" aria-pressed="${mode==='one'}">Bu alan</button><button data-mode="all" aria-pressed="${mode==='all'}">Birleşik</button></div>`;
+  const legend=mode==='all'?`<div class="bar">${WS.map(w=>`<button class="chip" data-ws="${w.id}" aria-pressed="${sel.has(w.id)}"><span class="ck">${sel.has(w.id)?'✓':''}</span><i class="dot" style="background:${w.c}"></i>${esc(w.name)}</button>`).join('')}</div>`:`<div class="muted" style="font-size:13px">Kişisel alanının raporu (bugünkü görünüm).</div>`;
+  return {title:'Raporlar',head:seg,body:`
+    ${periods()}${legend}
+    ${s.size?kpis(r,mode==='all')+(mode==='all'?note(r):'')+`<div class="grid2">${cats(r,mode==='all',false)}${flow(r,mode==='all')}</div>`:emptyMsg}`};
+}
+function optD(){
+  const all=mode==='all';
+  const s=all?sel:new Set([cur]);
+  const r=calc(s);
+  const menu=popOpen?`<div class="pop" id="pop" style="top:${phone?54:62}px;${phone?'left:12px;right:12px':'left:10px;width:300px'}">
+      ${WS.map(w=>`<button class="opt" data-pick="${w.id}" aria-checked="${!all&&w.id===cur}"><i class="dot" style="background:${w.c}"></i>${esc(w.name)}<span class="r">${!all&&w.id===cur?'açık':''}</span></button>`).join('')}
+      <hr><button class="opt" data-pick="all" aria-checked="${all}"><i class="dot" style="background:conic-gradient(var(--w1) 0 33%,var(--w2) 0 66%,var(--w3) 0)"></i><b>Tüm alanlar</b><span class="r">${all?'açık':'salt okunur'}</span></button>
+      <div class="hint">Tüm alanlarda raporlar birleşir; işlem ekleme ve düzenleme kapanır.</div></div>`:'';
+  const contrib=all&&r.ids.length>1?`<div class="card"><h3>Alanların payı</h3>${r.ids.map(id=>`<div class="crow"><span class="n"><i class="dot" style="background:${wsOf(id).c}"></i> ${esc(wsOf(id).name)}</span><span class="t"><i style="width:${r.by[id].exp/Math.max(...r.ids.map(x=>r.by[x].exp))*100}%;background:${wsOf(id).c}"></i></span><span class="a">${fmt(r.by[id].exp)}</span><div class="sub">Gelir ${fmt(r.by[id].inc)} · Net ${fmt(r.by[id].inc-r.by[id].exp)}</div></div>`).join('')}</div>`:'';
+  return {title:'Raporlar',head:'',body:`
+    ${all?`<div class="banner"><span><b>Tüm alanlar</b> · ${r.ids.length} alan birleşik, salt okunur</span><button data-pick="${cur}">${esc(wsOf(cur).name)}'e dön</button></div>`:''}
+    ${periods()}
+    ${s.size?kpis(r,false)+(all?note(r):'')+`<div class="grid2">${cats(r,false,all)}${all?contrib:flow(r,false)}</div>`+(all?flow(r,false):''):emptyMsg}`,pop:menu,side:true};
+}
+function optE(){
+  const r=calc(sel), rAll={};
+  for(const w of WS) rAll[w.id]=calc(new Set([w.id]));
+  const allCats=[...new Set(WS.flatMap(w=>Object.keys(D[w.id].cat)))].sort((a,b)=>(r.cats.find(c=>c.n===b)?.total||0)-(r.cats.find(c=>c.n===a)?.total||0));
+  const cell=(id,v)=>`<td class="${sel.has(id)?'':'off'}">${v?fmt(v):'–'}</td>`;
+  const rows=[
+    ['Gelir',w=>rAll[w].inc,r.inc,'b'],['Gider',w=>rAll[w].exp,r.exp,'b'],['Net',w=>rAll[w].inc-rAll[w].exp,r.net,'b'],
+  ];
+  const tr=r.excluded.reduce((a,t)=>a+t.amt,0);
+  const table=`<div class="card scroll" style="padding:4px 6px"><table class="mx"><thead><tr><th>Kalem</th>${WS.map(w=>`<th><button data-ws="${w.id}" aria-pressed="${sel.has(w.id)}"><i class="dot" style="background:${w.c}"></i>${esc(w.name)}</button></th>`).join('')}<th class="tot">Toplam</th></tr></thead><tbody>
+    ${rows.map(([l,f,t,c])=>`<tr class="${c}"><td>${l}</td>${WS.map(w=>cell(w.id,f(w.id))).join('')}<td class="tot ${l==='Net'?(t>=0?'pos':'neg'):''}">${fmt(t)}</td></tr>`).join('')}
+    <tr><td>Alanlar arası transfer</td>${WS.map(w=>{const v=r.excluded.filter(t=>t.from===w.id||t.to===w.id).reduce((a,t)=>a+t.amt,0);return `<td class="muted">${v?'↔ '+fmt(v):'–'}</td>`}).join('')}<td class="tot muted">${tr?'−'+fmt(tr)+' iki yandan':'–'}</td></tr>
+    <tr class="grp"><td>Kategoriler</td><td colspan="${WS.length+1}"></td></tr>
+    ${allCats.map(n=>`<tr><td>${esc(n)}</td>${WS.map(w=>cell(w.id,D[w.id].cat[n])).join('')}<td class="tot">${fmt(r.cats.find(c=>c.n===n)?.total||0)}</td></tr>`).join('')}
+    <tr class="b"><td>Net varlık</td>${WS.map(w=>cell(w.id,D[w.id].nw)).join('')}<td class="tot">${fmt(r.nw)}</td></tr>
+  </tbody></table></div>`;
+  return {title:'Raporlar',head:'',body:`${periods()}<div class="muted" style="font-size:13px">Sütun başlığına dokununca alan toplama girer ya da çıkar.</div>${sel.size?kpis(r,false):''}${table}${sel.size?flow(r,false):''}`};
+}
+
+/* ── Çizim ── */
+const frame=document.getElementById('frame');
+function draw(){
+  const o=[optA,optB,optC,optD,optE][opt]();
+  document.getElementById('opts').innerHTML=OPTS.map((x,i)=>`<button data-opt="${i}" aria-pressed="${i===opt}">${esc(x.t)}</button>`).join('');
+  const a=OPTS[opt];
+  document.getElementById('about').innerHTML=`<div><b>Ne var</b>${esc(a.what)}</div><div><b>Artısı</b>${esc(a.plus)}</div><div><b>Eksisi</b>${esc(a.minus)}</div>`;
+  frame.className='frame'+(phone?' phone':'');
+  const wsTrig=o.side?(()=>{const all=mode==='all';const lg=all?'<span class="lg" style="background:conic-gradient(var(--w1) 0 33%,var(--w2) 0 66%,var(--w3) 0)"></span>':`<span class="lg" style="background:${wsOf(cur).c}">${wsOf(cur).ini}</span>`;return `<button class="wsbtn" data-act="pop" aria-expanded="${popOpen}">${lg}<span>${all?'Tüm alanlar':esc(wsOf(cur).name)}<small>${all?'Birleşik · salt okunur':'Çalışma alanı'}</small></span><span class="ar">↕</span></button>`})():'';
+  const navs=['Ana sayfa','İşlemler','Hesaplar','Bütçe','Raporlar','İstatistikler','Yatırımlar','Ayarlar'];
+  const left=phone?'':(o.side
+    ? `<aside class="side">${wsTrig}${navs.map(n=>`<span class="nav ${n==='Raporlar'?'on':''}">${n}</span>`).join('')}</aside>`
+    : `<nav class="rail"><span class="logo">F</span>${['⌂','≡','▭','◔','▥','⚙'].map((c,i)=>`<span class="${i===4?'on':''}">${c}</span>`).join('')}</nav>`);
+  const top=phone&&o.side?`<div class="mtop">${wsTrig}</div>`:'';
+  frame.innerHTML=`${left}<div class="app">${top}<div class="ahead"><h2>${o.title}</h2>${o.head}</div><div class="abody"><div class="pane">${o.body}</div></div>${phone?'<div class="mtab"><span>Ana sayfa</span><span>İşlemler</span><span class="on">Raporlar</span><span>Yatırımlar</span><span>Bütçe</span></div>':''}${o.side?'':(o.pop||'')}</div>`;
+  if(o.side&&o.pop){ (phone?frame.querySelector('.app'):frame.querySelector('.side')).insertAdjacentHTML('beforeend',o.pop); }
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b){ if(popOpen&&!e.target.closest('.pop')){popOpen=false;draw()} return; }
+  if(b.dataset.opt!==undefined){ opt=+b.dataset.opt; popOpen=false; mode=opt===3?'one':'all'; sel=new Set(['k','e','i']); draw(); return; }
+  if(b.id==='vDesk'||b.id==='vPhone'){ phone=b.id==='vPhone'; document.getElementById('vDesk').setAttribute('aria-pressed',!phone); document.getElementById('vPhone').setAttribute('aria-pressed',phone); draw(); return; }
+  if(b.dataset.ws){ const id=b.dataset.ws; sel.has(id)?sel.delete(id):sel.add(id); draw(); return; }
+  if(b.dataset.act==='all'){ sel=sel.size===WS.length?new Set(['k']):new Set(WS.map(w=>w.id)); draw(); return; }
+  if(b.dataset.act==='pop'){ popOpen=!popOpen; draw(); return; }
+  if(b.dataset.mode){ mode=b.dataset.mode; draw(); return; }
+  if(b.dataset.pick){ mode=b.dataset.pick==='all'?'all':'one'; if(mode==='one') cur=b.dataset.pick; if(mode==='all') sel=new Set(WS.map(w=>w.id)); popOpen=false; draw(); return; }
+  if(popOpen&&!b.closest('.pop')){ popOpen=false; draw(); }
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&popOpen){ popOpen=false; draw(); } });
+draw();
+}
+</script>
+</body>
+</html>
