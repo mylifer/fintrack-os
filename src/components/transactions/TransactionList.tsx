@@ -15,6 +15,9 @@ import { accountFlowMinor } from '@/lib/utils/accountFlow'
 import { moveColumn, useColumnOrder } from '@/lib/hooks/useColumnOrder'
 import { computeRunningBalanceEntries, type RunningBalanceEntry } from '@/lib/utils/runningBalance'
 import { compareByAmount, splitFuture } from '@/components/transactions/views/shared'
+import { baseAmount } from '@/lib/utils/fx'
+import { useColumnSort, type ColumnSortHandle, type ColumnSpec } from '@/lib/hooks/useColumnSort'
+import { SortButton } from '@/components/ui/BoardBits'
 import { EmptyState } from '@/components/ui/EmptyState'
 import type { Transaction, PersonRole, Category, Account, Person, ModalType, ModalPayload, InvestmentTransaction } from '@/types'
 import { PersonAvatar, recipientIconDomain } from '@/components/people/PersonAvatar'
@@ -314,6 +317,12 @@ export const TX_SORT_OPTIONS: { value: TxSortOption; label: string }[] = [
   { value: 'amount-asc',  label: 'Tutar: Düşük → Yüksek' },
 ]
 
+const EMPTY_TXS: Transaction[] = []
+// Başlıktan sıralamada eşit değerler: yeni tarih önce, sonra eklenme sırası.
+function tieByDate(a: Transaction, b: Transaction) {
+  return b.date.localeCompare(a.date) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
+}
+
 // Flattened, virtualization-friendly row list. One entry per rendered row.
 type Row =
   | { kind: 'section'; id: 'future' | 'past'; count: number; first: boolean; hidden?: number }
@@ -508,6 +517,13 @@ function TxRowActions({ tx, projected, openModal, removeTx }: {
 // Varsayılan (ledger) TableTxRow'dur; bunlar yalnız hesap detayında
 // (primaryAccountId verildiğinde) kullanılır.
 export type TxTableStyle = 'ledger' | 'statement' | 'twoLine'
+
+/** Sıkı tablonun başlıktan sıralanabilen sütunları (sortableColumns). */
+export type TxSortCol = 'date' | 'desc' | 'acc' | 'cat' | 'amount'
+const TX_SORT_COLS: readonly TxSortCol[] = ['date', 'desc', 'acc', 'cat', 'amount']
+function isTxSortCol(c: string): c is TxSortCol {
+  return (TX_SORT_COLS as readonly string[]).includes(c)
+}
 
 // Sütun tanımları — sıra kullanıcıya göre değişir (başlık sürükle-bırak), seçim
 // kutusu en başta ve işlem düğmeleri (76 px) en sonda sabittir.
@@ -746,9 +762,11 @@ const AltTxRow = memo(function AltTxRow({
 })
 
 // ── Sürüklenebilir sütun başlıkları (ekstre / liste düzeni) ─────────────────
-function AltHeader({ variant, cols, onReorder, onReset, isDefault, selectAll, locked }: {
+function AltHeader({ variant, cols, onReorder, onReset, isDefault, selectAll, locked, sort }: {
   /** Sütun sırası sabit (sıkı tablo): sürükle-bırak ve sıfırlama yok. */
   locked?: boolean
+  /** Başlıktan sıralama (yalnız sıkı tablo, bkz. sortableColumns). */
+  sort?: ColumnSortHandle<TxSortCol>
   variant: 'statement' | 'twoLine'
   cols: readonly AltCol[]
   onReorder: (from: AltCol, to: AltCol, after: boolean) => void
@@ -780,14 +798,17 @@ function AltHeader({ variant, cols, onReorder, onReset, isDefault, selectAll, lo
             }}
             onDrop={e => { e.preventDefault(); if (drag && over) onReorder(drag, over.id, over.after); end() }}
             onDragEnd={end}
+            aria-sort={sort && sort.active?.id === c ? (sort.active.dir === 'asc' ? 'ascending' : 'descending') : undefined}
             className={[
-              'group/h relative flex h-full items-center gap-1 select-none text-xs font-medium text-muted-foreground/70',
+              'group/h group/head relative flex h-full items-center gap-1 select-none text-xs font-medium text-muted-foreground/70',
               locked ? '' : 'cursor-grab active:cursor-grabbing hover:text-foreground transition-colors',
               d.align === 'right' ? 'justify-end' : '', d.headPad, drag === c ? 'opacity-40' : '',
             ].join(' ')}
           >
             {!locked && <GripVertical aria-hidden className={`size-3 flex-shrink-0 opacity-0 group-hover/h:opacity-60 transition-opacity ${d.align === 'right' ? '' : '-ml-4'}`} />}
-            {d.label}
+            {sort && isTxSortCol(c)
+              ? <SortButton id={c} sort={sort} align={d.align}>{d.label}</SortButton>
+              : d.label}
             {mark && <span aria-hidden className={`pointer-events-none absolute inset-y-2.5 w-0.5 rounded-full bg-foreground ${mark === 'left' ? '-left-px' : '-right-px'}`} />}
           </div>
         )
@@ -1398,6 +1419,12 @@ interface Props {
    *  (kullanıcı geri bildirimi, Ara 2026: kutu içinde kaydırma sıkışık
    *  görünüyordu). Pencere/panel içindeki listeler vermez. */
   pageScroll?: boolean
+  /** Sütun başlığına tıklayınca sıralama (rapor kategori penceresi; kullanıcı
+   *  talebi, 19 Ara 2026). Yalnız sıkı tabloda (dense) — yürüyen bakiye ve gün
+   *  başlığı olmadığı için sıra serbestçe değişebilir. Kolon seçiliyken gün
+   *  gruplaması yerine düz liste; telefonda (kart düzeni, başlık yok) listenin
+   *  üstünde aynı sütunlar için düğme şeridi. */
+  sortableColumns?: boolean
 }
 
 export function TransactionList({
@@ -1421,6 +1448,7 @@ export function TransactionList({
   tableStyle: tableStyleProp,
   dense = false,
   pageScroll = false,
+  sortableColumns = false,
 }: Props) {
   // Uygulama genelinde TEK işlem listesi: masaüstünde çerçeveli tablo, stil
   // kullanıcının seçtiği Ekstre / Liste (İşlemler ve hesap detayıyla aynı).
@@ -1453,6 +1481,24 @@ export function TransactionList({
   }
   const accById    = useMemo(() => new Map(accounts.map(a => [a.id, a])), [accounts])
   const personById = useMemo(() => new Map(people.map(p => [p.id, p])), [people])
+
+  // Başlıktan sıralama: değerler satırda GÖRÜNEN değerlerdir (odaklı kategori,
+  // bölünmüş satırda o kategorinin payı). Tutar ₺ karşılığıyla kıyaslanır.
+  const sortColumns: Record<TxSortCol, ColumnSpec<Transaction>> = {
+    date:   { value: t => t.date.slice(0, 10) },
+    desc:   { value: t => t.description, text: true },
+    acc:    { value: t => accById.get(t.accountId)?.name ?? null, text: true },
+    cat:    { value: t => catFor(t)?.name ?? null, text: true },
+    amount: { value: t => {
+      const base = Math.abs(baseAmount(t))
+      const share = focusCategoryIds ? focusedSplitShare(t, focusCategoryIds) : undefined
+      return share === undefined || !t.amount ? base : base * Math.abs(share / t.amount)
+    } },
+  }
+  const { sort: colSort } = useColumnSort<Transaction, TxSortCol>(
+    sortableColumns ? transactions : EMPTY_TXS, sortColumns, { tiebreak: tieByDate },
+  )
+  const colCompare = sortableColumns ? colSort.compare : null
 
   const [showAllFuture, setShowAllFuture] = useState(false)
   const toggleAllFuture = useCallback(() => setShowAllFuture(v => !v), [])
@@ -1493,8 +1539,16 @@ export function TransactionList({
       })
     }
 
+    const pushColumnSorted = (txs: Transaction[], future: boolean, compact?: boolean) => {
+      const sorted = [...txs].sort(colCompare!)
+      sorted.forEach((tx, i) => {
+        out.push({ kind: 'tx', tx, isFirst: i === 0, isLast: i === sorted.length - 1, future, compact })
+      })
+    }
+
     const pushSection = (txs: Transaction[], future: boolean) => {
-      if (sort === 'amount-desc' || sort === 'amount-asc') pushAmountSorted(txs, future)
+      if (colCompare) pushColumnSorted(txs, future)
+      else if (sort === 'amount-desc' || sort === 'amount-asc') pushAmountSorted(txs, future)
       else pushDateGrouped(txs, future)
     }
 
@@ -1503,6 +1557,7 @@ export function TransactionList({
     // gün, gün içinde sortDay; ya da tutara göre), yalnızca gün etiketleri ve
     // ada kenarlıkları düşer. Tarih, satır içinde önek olarak görünür.
     const pushFutureCompact = (txs: Transaction[]) => {
+      if (colCompare) { pushColumnSorted(txs, true, true); return }
       let flat: Transaction[]
       if (sort === 'amount-desc' || sort === 'amount-asc') {
         flat = [...txs].sort((a, b) => compareByAmount(a, b, sort))
@@ -1535,7 +1590,7 @@ export function TransactionList({
     }
     pushSection(currentTxs, false)
     return out
-  }, [transactions, sort, view, tableStyle, showAllFuture])
+  }, [transactions, sort, view, tableStyle, showAllFuture, colCompare])
 
   // İki satırlı listede gün başlığının sağındaki gün toplamı (hesaba etkisi)
   const dayFlow = useMemo(() => {
@@ -1697,7 +1752,7 @@ export function TransactionList({
     const contentInsetLeft = (selectable ? SELECT_COL_W : 0) + 12
     // Tarih bazlı sıralamada satırlar "gün bloğu" adalarına gruplanır. Miktar
     // sıralamasında blok yoktur (başlık da basılmaz), satırlar sürekli akar.
-    const dateGrouped = sort === 'date-desc' || sort === 'date-asc'
+    const dateGrouped = !colCompare && (sort === 'date-desc' || sort === 'date-asc')
     // Gün etiketini bloğun içindeki açıklama metniyle hizala:
     // mx-2 (8px) + sol kenarlık (1px) + açıklama hücresi px-3 (12px).
     const dayLabelInset = (selectable ? SELECT_COL_W : 0) + 8 + 1 + 12
@@ -1735,7 +1790,7 @@ export function TransactionList({
                   </div>
                 ) : null
                 if (tableStyle !== 'ledger') {
-                  return <AltHeader variant={altVariant} cols={altCols} onReorder={reorderAlt} onReset={resetAlt} isDefault={altIsDefault} selectAll={selectAll} locked={dense} />
+                  return <AltHeader variant={altVariant} cols={altCols} onReorder={reorderAlt} onReset={resetAlt} isDefault={altIsDefault} selectAll={selectAll} locked={dense} sort={sortableColumns && dense ? colSort : undefined} />
                 }
                 return (
                   <>
@@ -1875,6 +1930,17 @@ export function TransactionList({
           üstünde duruyor; kart düzeninde listenin başında kalır — mobilde de
           dönemin toplamları görünsün diye. */}
       {summary && <div className="mx-4 mt-2 rounded-xl border border-border bg-card">{summary}</div>}
+      {/* Telefonda sütun başlığı yok: aynı sıralama sütunları düğme şeridinde. */}
+      {sortableColumns && (
+        <div role="group" aria-label="Sırala" className="group/head flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-xs font-medium text-muted-foreground/70">
+          <span>Sırala:</span>
+          {TX_SORT_COLS.filter(c => c !== 'acc' || showAccount).map(c => (
+            <span key={c} className={colSort.active?.id === c ? 'text-foreground' : ''}>
+              <SortButton id={c} sort={colSort}>{COL_DEFS.statement[c]!.label}</SortButton>
+            </span>
+          ))}
+        </div>
+      )}
       {/* Mobilde alt menü (56px + güvenli alan) ve hızlı ekleme düğmesi listenin
           üstünde durur; son satırlar onların altında kalmasın. */}
       <div className={framed ? 'px-2 py-2' : 'px-4 py-2 pb-28 lg:pb-2'}>
