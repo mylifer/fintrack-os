@@ -35,7 +35,13 @@ jobs:
 
       - name: FinTrackKit testleri
         working-directory: ios/FinTrackKit
-        run: swift test 2>&1 | tail -40; exit ${PIPESTATUS[0]}
+        # Son 40 satır özet; kırılan beklentilerin kendisi (dosya:satır ve
+        # değerler) bu özetin dışında kalıyordu — ayrıca basılır.
+        run: |
+          code=0; swift test > "$RUNNER_TEMP/swift-test.log" 2>&1 || code=$?
+          tail -40 "$RUNNER_TEMP/swift-test.log"
+          grep -n -A6 "recorded an issue\|error:" "$RUNNER_TEMP/swift-test.log" | head -120 || true
+          exit $code
 
       - name: Simülatör için derle
         working-directory: ios
