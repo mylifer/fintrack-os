@@ -32,6 +32,7 @@ struct SettingsView: View {
                             set: { model.setActiveWorkspace($0) }
                         )) {
                             ForEach(model.workspaces) { Text($0.name).tag($0.id) }
+                            Text("Tüm alanlar (birleşik, salt okunur)").tag(AllWorkspaces.id)
                         }
                         .pickerStyle(.inline)
                         .labelsHidden()

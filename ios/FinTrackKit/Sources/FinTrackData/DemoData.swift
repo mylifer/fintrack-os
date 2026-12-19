@@ -5,6 +5,35 @@ import FinTrackCore
 /// Simülatörde ekranları gerçek veriye dokunmadan doğrulamak için örnek veri
 /// (`-demo` başlatma argümanı; yalnız DEBUG derlemede var).
 enum DemoData {
+    /// `-allws`: ikinci alan ("Ev") — aynı adlı "Market" kategorisi ve Genel'den
+    /// gelen alanlar arası transfer; "Tüm alanlar" ekranının görüntüsü için.
+    static func withSecondWorkspace(_ base: Snapshot, today: Date = Date()) -> Snapshot {
+        var s = base
+        let ws = "ws-ev", d = DateUtil.day(today)
+        s.workspaces.append(Workspace(raw: ["id": .string(ws), "name": "Ev", "isDefault": .bool(false), "createdAt": "2026-02-01"]))
+        s.accounts.append(Account(raw: ["id": "acc-ev", "name": "Ev Ortak Hesap", "type": "checking", "currency": "TRY",
+                                        "initialBalance": 5_000, "color": "#F59E0B", "isArchived": .bool(false),
+                                        "createdAt": "2026-02-01", "workspaceId": .string(ws)]))
+        s.categories.append(Category(raw: ["id": "c-ev-market", "name": "Market", "icon": "shopping-cart", "color": "#22C55E",
+                                           "scope": "expense", "isSystem": .bool(true), "sortOrder": 2, "workspaceId": .string(ws)]))
+        func tx(_ id: String, _ type: String, _ amount: Double, _ acc: String, _ w: String, _ desc: String,
+                _ extra: JSONObject = [:]) -> Transaction {
+            var raw: JSONObject = ["id": .string(id), "type": .string(type), "amount": .number(amount), "currency": "TRY",
+                                   "date": .string(d), "accountId": .string(acc), "description": .string(desc),
+                                   "isInstallment": .bool(false), "createdAt": .string(d), "workspaceId": .string(w)]
+            for (k, v) in extra { raw[k] = v }
+            return Transaction(raw: raw)
+        }
+        s.transactions += [
+            tx("t-ev-market", "expense", 1_250, "acc-ev", ws, "Haftalık market", ["categoryId": "c-ev-market"]),
+            tx("t-ev-out", "expense", 15_000, "acc-bank", "ws-genel", "Ev hesabına aktarım",
+               ["workspaceTransferId": "demo-link", "peerWorkspaceId": .string(ws), "icon": "⇄"]),
+            tx("t-ev-in", "income", 15_000, "acc-ev", ws, "Genel'den aktarım",
+               ["workspaceTransferId": "demo-link", "peerWorkspaceId": "ws-genel", "icon": "⇄"]),
+        ]
+        return s
+    }
+
     static func snapshot(today: Date = Date()) -> Snapshot {
         let cal = DateUtil.calendar
         func day(_ offset: Int) -> String { DateUtil.day(cal.date(byAdding: .day, value: offset, to: today)!) }

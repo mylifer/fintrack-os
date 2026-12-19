@@ -55,7 +55,12 @@ struct BudgetsTabView: View {
         }
         .background(Theme.background.ignoresSafeArea())
         .overlay {
-            if model.budgets.isEmpty {
+            if model.isAllWorkspaces {
+                // Bütçeler alan başınadır; birleşik görünümde gösterilmez (AppModel.rescope)
+                ContentUnavailableView("Bütçeler alan başına tutulur", systemImage: "chart.pie",
+                                       description: Text("Tüm alanlar görünümünde bütçe gösterilmez. Bir alanın bütçesini görmek için alan menüsünden o alanı seç."))
+                    .allowsHitTesting(false)
+            } else if model.budgets.isEmpty {
                 ContentUnavailableView("Bütçe yok", systemImage: "chart.pie",
                                        description: Text("Bir kategoriye aylık sınır koy; harcadıkça halka dolar."))
                     .allowsHitTesting(false)

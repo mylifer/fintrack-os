@@ -23,6 +23,9 @@ public final class AppModel {
 
     public private(set) var workspaces: [Workspace] = []
     public private(set) var activeWorkspaceId: String?
+    /// "Tüm alanlar"a geçmeden önce açık olan alan: birleşik görünümün
+    /// "… alanına dön" düğmesi buraya döner (yoksa varsayılan alana).
+    public private(set) var lastSingleWorkspaceId: String?
     private var defaultWorkspaceId: String?
     private var memberIds: [String] = []
 
@@ -135,7 +138,9 @@ public final class AppModel {
             auth = .signedIn(userId: "demo", email: "demo@fintrack.local")
             prices = DemoData.prices()
             fx = FX(rates: prices.fxRates)
-            apply(DemoData.snapshot())
+            let allWs = ProcessInfo.processInfo.arguments.contains("-allws")
+            apply(allWs ? DemoData.withSecondWorkspace(DemoData.snapshot()) : DemoData.snapshot())
+            if allWs { setActiveWorkspace(AllWorkspaces.id) }
             phase = .ready
             return
         }
@@ -364,7 +369,17 @@ public final class AppModel {
         recomputeBalances()
     }
 
+    /// "Tüm alanlar" birleşik, salt okunur görünümü seçili mi (web ALL_WORKSPACES)
+    public var isAllWorkspaces: Bool { activeWorkspaceId == AllWorkspaces.id }
+
+    /// Birleşik görünümden dönülecek alan: önceki alan, yoksa varsayılan
+    public var returnWorkspace: Workspace? {
+        workspaces.first { $0.id == lastSingleWorkspaceId }
+            ?? workspaces.first { $0.id == defaultWorkspaceId } ?? workspaces.first
+    }
+
     public func setActiveWorkspace(_ id: String) {
+        if id == AllWorkspaces.id, let cur = activeWorkspaceId, cur != AllWorkspaces.id { lastSingleWorkspaceId = cur }
         activeWorkspaceId = id
         derivedStore = nil   // eski alanın özeti bir an bile görünmesin
         UserDefaults.standard.set(id, forKey: Self.activeKey)
@@ -379,23 +394,40 @@ public final class AppModel {
         workspaces = live
         defaultWorkspaceId = (live.first { $0.isDefault } ?? live.first)?.id
         let persisted = UserDefaults.standard.string(forKey: Self.activeKey)
-        activeWorkspaceId = live.contains { $0.id == persisted } ? persisted : defaultWorkspaceId
+        // "Tüm alanlar" yalnız birden çok alan varken geçerli (tek alan kalınca ona dönülür)
+        let validAll = persisted == AllWorkspaces.id && live.count > 1
+        activeWorkspaceId = validAll || live.contains { $0.id == persisted } ? persisted : defaultWorkspaceId
         rescope()
     }
 
     /// workspaceId taşımayan (eski) satırlar varsayılan alana aittir (web rowInWorkspace).
     private func inActive<T: SyncRecord>(_ r: T) -> Bool {
-        r.isLive && (r.workspaceId ?? defaultWorkspaceId) == activeWorkspaceId
+        r.isLive && (isAllWorkspaces || (r.workspaceId ?? defaultWorkspaceId) == activeWorkspaceId)
     }
 
     private func rescope() {
         accounts = all.accounts.filter(inActive).sorted { $0.createdAt < $1.createdAt }
-        categories = all.categories.filter(inActive).sorted { $0.sortOrder < $1.sortOrder }
-        budgets = all.budgets.filter(inActive)
-        transactions = all.transactions.filter(inActive).sorted(by: Self.txOrder)
+        let liveCategories = all.categories.filter(inActive)
+        var txs = all.transactions.filter(inActive)
+        var recs = all.recurring.filter(inActive)
+        if isAllWorkspaces {
+            // Birleşik görünüm (bkz. FinTrackCore/AllWorkspaces): alanlar arası transfer
+            // tek satır, aynı adlı kategoriler tek kategori. Bütçeler alan başınadır:
+            // birleşen kategoride iki alanın bütçesi aynı harcamayı iki kez sayardı.
+            let merged = AllWorkspaces.mergeCategories(liveCategories, order: workspaces.map(\.id),
+                                                       defaultWorkspaceId: defaultWorkspaceId)
+            categories = merged.categories.sorted { $0.sortOrder < $1.sortOrder }
+            txs = AllWorkspaces.remapCategories(AllWorkspaces.mergeTransfers(txs), alias: merged.alias)
+            recs = AllWorkspaces.remapCategories(recs, alias: merged.alias)
+            budgets = []
+        } else {
+            categories = liveCategories.sorted { $0.sortOrder < $1.sortOrder }
+            budgets = all.budgets.filter(inActive)
+        }
+        transactions = txs.sorted(by: Self.txOrder)
         investments = all.investments.filter(inActive)
         debts = all.debts.filter(inActive)
-        recurring = all.recurring.filter(inActive)
+        recurring = recs
             .sorted { $0.name.compare($1.name, locale: Locale(identifier: "tr_TR")) == .orderedAscending }
         goals = all.goals.filter(inActive)
         paymentPlans = all.paymentPlans.filter(inActive)
@@ -818,6 +850,7 @@ public final class AppModel {
     /// Görseli (önceden küçültülmüş JPEG) ya da PDF'i yükle, işleme bağla; eskisi silinir.
     public func attachReceipt(_ t: Transaction, data: Data, name: String, contentType: String) async throws {
         guard let service, let uid = userId, !isDemo else { throw ServiceError.message("Örnek veri modunda fiş eklenemez.") }
+        if isAllWorkspaces { throw ServiceError.message(AllWorkspaces.readOnlyMessage) }   // dosya boşuna yüklenmesin
         guard data.count <= 5 * 1024 * 1024 else { throw ServiceError.message("Dosya çok büyük (en çok 5 MB).") }
         let ext = contentType == "application/pdf" ? "pdf" : contentType == "image/png" ? "png" : "jpg"
         let path = "\(uid)/\(t.id)-\(UUID().uuidString.lowercased().prefix(8)).\(ext)"
@@ -946,6 +979,8 @@ public final class AppModel {
         guard let current = self.account(account.id), current.isLive, !current.isArchived else {
             throw ServiceError.message("Hesap web'de silinmiş ya da arşivlenmiş.")
         }
+        // Vade güncellemesi write() dışından gider: salt okuma kilidi burada da
+        if isAllWorkspaces { throw ServiceError.message(AllWorkspaces.readOnlyMessage) }
         guard let t = Deposit.terms(current), DateUtil.today() >= t.end
         else { throw ServiceError.message("Vade henüz dolmamış ya da koşullar web'de değişmiş; ekran güncellendi.") }
         let balance = balances[current.id] ?? current.initialBalance
@@ -1153,6 +1188,9 @@ public final class AppModel {
     /// İlk satır kalıcı olarak reddedilirse hiçbiri yazılmaz ve hata fırlatılır.
     private func writeUnit(_ rows: [UnitRow]) async throws {
         guard let uid = userId else { throw ServiceError.notSignedIn }
+        if isAllWorkspaces && rows.contains(where: { $0.table != Workspace.table }) {
+            throw ServiceError.message(AllWorkspaces.readOnlyMessage)
+        }
         guard !rows.isEmpty else { return }
         // Yerele yazılacak sürüm (nil: sunucu kalıcı olarak reddetti, yazılmaz)
         var local: [JSONObject?] = rows.map(\.row)
@@ -1269,6 +1307,8 @@ public final class AppModel {
     /// gelince gönderilir. Sunucu reddederse (yetki, doğrulama) hata fırlatılır.
     private func write<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) async throws {
         guard let uid = userId else { throw ServiceError.notSignedIn }
+        // "Tüm alanlar" salt okunur: yeni satır hangi alana yazılırdı? (web assertWritable)
+        if isAllWorkspaces && T.table != Workspace.table { throw ServiceError.message(AllWorkspaces.readOnlyMessage) }
         let row = record.rowForWrite(updatedAt: Self.stamp(after: record.updatedAt, now: Self.nowISO()))
         var kept: SupabaseService.KeptRow?
         if !isDemo {

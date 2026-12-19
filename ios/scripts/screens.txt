@@ -10,6 +10,10 @@
 03i-kategori-raporu|-catreport
 03j-kategori-raporu-tumu|-catreport -catperiod allTime
 03c-butce-detay|-tab budgets -budgetdetail
+03k-tum-alanlar-ana-sayfa|-allws
+03l-tum-alanlar-islemler|-allws -tab transactions
+03m-tum-alanlar-raporlar|-allws -tab reports
+03n-tum-alanlar-butce|-allws -tab budgets
 04-odemeler|-page payments
 05-menu|-menu
 06-hesaplar|-page accounts
