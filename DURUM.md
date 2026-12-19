@@ -5,6 +5,24 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Raporlar: kategori işlemleri pencerede, sütundan sıralama (19 Aralık 2026)
+
+> **Durum: bitti.** Kullanıcı, rapordaki kategori grafiğine tıklayınca altta
+> açılan işlem listesinin pencere olmasını ve sütunlara tıklayınca
+> sıralanmasını istedi.
+
+- `CategoryDrilldowns.tsx`: satır içi kart yerine pencere (`Dialog`; Esc / ✕
+  kapatır, dışarı tıklama titretir). Başlıkta renk, ad, işlem sayısı, toplam.
+- `TransactionList` yeni `sortableColumns` seçeneği (yalnız `dense` ile):
+  Tarih, Açıklama, Hesap, Kategori, Tutar başlıkları `useColumnSort` +
+  `SortButton` ile sıralanır (aynı 3 tık döngüsü). Kolon seçiliyken liste düz.
+  Tutar ₺ karşılığıyla ve bölünmüş işlemde o kategorinin payıyla kıyaslanır.
+  Telefonda başlık olmadığından listenin üstünde "Sırala:" düğmeleri.
+  Diğer `TransactionList` kullanımları değişmedi (yürüyen bakiye nedeniyle
+  bilerek sıralanmıyor, bkz. aşağıdaki "Tüm kolonlu tablolarda" notu).
+- e2e: `e2e/report-category-drilldown.spec.ts` (bilgisayar + telefon).
+- iPhone uygulamasına geçmedi.
+
 ## "Tüm alanlar": birleşik, salt okunur görünüm (19 Aralık 2026)
 
 > **Durum: bitti, canlıya alındı.** Kullanıcı birden çok alanın raporunu
@@ -29,7 +47,12 @@
   salt okunur" + "… alanına dön" (önceki alan: `lastSingleId`).
 - Test: `src/lib/all-workspaces.test.ts`, `workspace.store.test.ts`,
   `engine.test.ts`; e2e `e2e/all-workspaces.spec.ts` (bilgisayar + telefon).
-- iPhone (SwiftUI) uygulamasına geçmedi.
+- **iPhone (19 Ara 2026):** aynı görünüm `ios/` tarafına da eklendi.
+  `FinTrackCore/AllWorkspaces.swift` (web'deki birleştirmenin eşi, testleri
+  `AllWorkspacesTests.swift`); `AppModel.rescope()` birleşik modda bütün
+  alanları birleştirir, `write()`/`writeUnit()` yazmayı reddeder. Alan
+  menüsünde ve Ayarlar'da "Tüm alanlar"; + düğmesi gizli; her sekmenin üstünde
+  koyu şerit. Ekran görüntüleri `screens.txt` → `03k…03n` (`-allws`).
 
 ## Dışa aktarmada tarih aralığı (18 Aralık 2026)
 
