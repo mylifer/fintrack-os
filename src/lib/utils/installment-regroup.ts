@@ -2,6 +2,7 @@ import type { Account, CurrencyCode, RecurringTransaction, Transaction } from '@
 import { toMinor } from '@/lib/utils/money'
 import { merchantKey } from '@/lib/statement-import/merchant'
 import { addMonthsIso } from '@/lib/statement-import/classify'
+import { detectBrand, hasSubscriptionTag } from '@/lib/subscriptions/brands'
 
 /* ── Taksitleri geri gruplama taraması ───────────────────────────────────────
    Bazı bankalar "dönem içi işlemler" listesine taksit bilgisi yazmaz (Odeabank,
@@ -19,9 +20,28 @@ import { addMonthsIso } from '@/lib/statement-import/classify'
    kategori payı olan kayıt. Bunlara otomatik dokunulmaz (AGENTS.md).
 
    YANLIŞ POZİTİF: her ay aynı tutarda gelen abonelik de "aynı işyeri + aynı
-   tutar + bir ay ara" desenine uyar. İki koruma var: (1) aynı hesapta, aynı
-   tutarda, aylık ve etkin bir tekrarlayan şablon varsa grup hiç önerilmez,
-   (2) arayüzde hiçbir kutu işaretli gelmez; kullanıcı onaylamadan yazılmaz. */
+   tutar + bir ay ara" desenine uyar. Korumalar (kart + işyeri düzeyinde, tutar
+   farkı gözetmeden — abonelik zamlanınca tutar değişir):
+   (1) aynı kartta o işyerine aylık ve etkin bir tekrarlayan şablon varsa,
+   (2) o işyerinin herhangi bir harcaması "abonelik" etiketliyse (Abonelikler
+       sayfasının kaynağı; kullanıcı 19 Ara 2026'da 10 aboneliğin taksit
+       sanıldığını bildirdi — etiket bakılmıyordu),
+   (3) işyeri bilinen bir abonelik markasıysa (Netflix, Spotify…; Apple,
+       Google, Amazon, Microsoft gibi taksitli alım da yapılan genel markalar
+       hariç),
+   (4) zincir 12 aydan uzunsa (kartta taksit bu kadar sürmez),
+   (5) kullanıcı "Taksit değil" dediyse (`ignored`, cihazda saklanır),
+   grup önerilmez. Ayrıca arayüzde hiçbir kutu işaretli gelmez. */
+
+/** Taksitli alım da yapılan genel markalar: abonelik sayılmaz. */
+const GENERIC_BRANDS = new Set(['apple', 'google', 'amazon', 'microsoft', 'primevideo', 'playstation', 'steam'])
+
+/** Kartta taksit bu kadardan uzun sürmez; daha uzun aylık zincir aboneliktir. */
+const MAX_INSTALLMENTS = 12
+
+/** "Taksit değil" gizlemesinin ve abonelik korumalarının anahtarı: kart + işyeri. */
+export const regroupIgnoreKey = (t: Pick<Transaction, 'accountId' | 'merchant' | 'description'>) =>
+  `${t.accountId}|${merchantKey(t.merchant ?? t.description)}`
 
 /** Taksit tarihi kaymasına izin verilen gün (banka vade günü oynatabilir). */
 const DAY_SLACK = 4
@@ -43,6 +63,8 @@ export interface RegroupCandidate {
   total: number
   /** Tarih sırasında; sırası taksit numarasıdır */
   txs: Transaction[]
+  /** "Taksit değil" gizlemesinin anahtarı (kart + işyeri) */
+  ignoreKey: string
 }
 
 export interface RegroupManual {
@@ -81,16 +103,21 @@ export function findInstallmentRegroups(
   transactions: readonly Transaction[],
   accounts: readonly Pick<Account, 'id' | 'name' | 'type'>[],
   recurring: readonly Pick<RecurringTransaction, 'accountId' | 'amount' | 'description' | 'isActive' | 'frequency'>[] = [],
+  opts: { ignored?: ReadonlySet<string> } = {},
 ): RegroupScan {
   const cards = new Map(accounts.filter(a => a.type === 'credit_card').map(a => [a.id, a.name]))
   if (cards.size === 0) return { candidates: [], manual: [], scope: { cards: 0, rows: 0 } }
 
-  // Aylık ve etkin tekrarlayan şablonlar: abonelik deseni taksit sanılmasın
+  // Abonelik korumaları (kart + işyeri): aylık etkin şablon, "abonelik" etiketi
   const subs = new Set(
     recurring
       .filter(r => r.isActive && r.frequency === 'monthly')
-      .map(r => `${r.accountId}|${merchantKey(r.description)}|${toMinor(r.amount)}`),
+      .map(r => `${r.accountId}|${merchantKey(r.description)}`),
   )
+  for (const t of transactions) {
+    if (!t.deleted_at && t.type === 'expense' && hasSubscriptionTag(t.tags)) subs.add(regroupIgnoreKey(t))
+  }
+  const ignored = opts.ignored ?? new Set<string>()
 
   const buckets = new Map<string, TxLike[]>()
   const manual: RegroupManual[] = []
@@ -121,13 +148,16 @@ export function findInstallmentRegroups(
   for (const [k, list] of buckets) {
     if (list.length < 2) continue
     const [accountId, merch] = k.split('|')
-    if (subs.has(`${accountId}|${merch}|${toMinor(list[0].amount)}`)) continue
+    const ignoreKey = `${accountId}|${merch}`
+    if (subs.has(ignoreKey) || ignored.has(ignoreKey)) continue
+    const brand = detectBrand(list[0].merchant, list[0].description)
+    if (brand && !GENERIC_BRANDS.has(brand.key)) continue
     const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
 
     // Birer ay arayla giden en uzun zincirleri ayır
     let run: TxLike[] = [sorted[0]]
     const flush = () => {
-      if (run.length < 2) return
+      if (run.length < 2 || run.length > MAX_INSTALLMENTS) return
       const first = run[0]
       candidates.push({
         key: `${k}|${first.id}`,
@@ -138,6 +168,7 @@ export function findInstallmentRegroups(
         amount: first.amount,
         total: Number((first.amount * run.length).toFixed(2)),
         txs: run,
+        ignoreKey,
       })
     }
     for (let i = 1; i < sorted.length; i++) {
