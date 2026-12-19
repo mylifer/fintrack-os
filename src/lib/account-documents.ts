@@ -1,4 +1,6 @@
 import { supabase } from '@/lib/supabase'
+import { isAllWorkspaces } from '@/lib/workspace-context'
+import { ALL_WORKSPACES_READ_ONLY_MESSAGE } from '@/lib/workspace-permissions'
 import type { ParsedStatement } from '@/lib/statement-import/statement'
 
 /* ── Hesap belge arşivi (Supabase, migration 0032) ──────────────────────────
@@ -209,6 +211,8 @@ export async function archiveDocument(input: ArchiveInput): Promise<ArchiveResul
   const { file } = input
   const invalid = documentFileError(file)
   if (invalid) throw new Error(invalid)
+  // "Tüm alanlar" birleşik görünümü salt okunur: belge hangi alana ait olurdu?
+  if (isAllWorkspaces(input.workspaceId)) throw new Error(ALL_WORKSPACES_READ_ONLY_MESSAGE)
   if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Bağlantı yok. Belge arşivi için internet gerekli.')
   const userId = await currentUserId()
   const type = documentTypeOf(file)!

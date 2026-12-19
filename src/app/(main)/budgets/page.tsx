@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Header } from '@/components/layout/Header'
-import { useBudgetStore, useTransactionStore, useCategoryStore, useUIStore, useWorkspaceStore, selectActiveReadOnly } from '@/store'
+import { useBudgetStore, useTransactionStore, useCategoryStore, useUIStore, useWorkspaceStore, selectActiveReadOnly, selectAllWorkspaces } from '@/store'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { Button } from '@/components/ui/button'
@@ -170,6 +170,7 @@ export default function BudgetsPage() {
   // Salt okuma alanı (0028): düzenleme düğmeleri gizlenir — yalnız ipucu;
   // kilit yerel yazma katmanında ve sunucuda.
   const readOnly = useWorkspaceStore(selectActiveReadOnly)
+  const allWorkspaces = useWorkspaceStore(selectAllWorkspaces)
 
   // collapseInstallments: taksitli alışverişler Raporlar/İstatistikler ile aynı
   // "satın alma ayına toplu yaz" kuralıyla sayılır (bkz. installments.ts) — aksi
@@ -306,6 +307,14 @@ export default function BudgetsPage() {
 
       {/* Grid */}
       <div className="p-4 lg:p-6 flex flex-col gap-4">
+        {allWorkspaces ? (
+          /* Bütçeler alan başınadır; birleşik görünümde gösterilmez (budgets.store) */
+          <EmptyState
+            icon="◎"
+            title="Bütçeler alan başına tutulur"
+            description="Tüm alanlar görünümünde bütçe gösterilmez. Bir alanın bütçesini görmek için alan menüsünden o alanı seç."
+          />
+        ) : <>
         {/* Telefonda toplam limit kartı halkaların altında: üstte "kalan" özeti */}
         {!(isMobile && budgets.length > 0) && (
           <TotalBudgetCard ledger={reportTxs} period={selectedPeriod} budgets={rawBudgets} readOnly={readOnly} />
@@ -337,6 +346,7 @@ export default function BudgetsPage() {
             ))}
           </div>
         )}
+        </>}
       </div>
 
       {/* ── Add / Edit form modal ────────────────────────────────────────────── */}

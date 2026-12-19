@@ -381,6 +381,21 @@ describe('salt okuma alanı — yazma yerel katmanda reddedilir', () => {
 
 /* ── Flush ──────────────────────────────────────────────────────────────── */
 
+describe('"Tüm alanlar" birleşik görünümü — hiçbir veri yazılmaz', () => {
+  it('yeni kayıt, düzenleme ve silme reddedilir; bildirim çıkar, outbox boş kalır', async () => {
+    const { ALL_WORKSPACES } = await import('@/lib/workspace-context')
+    await txTable.put(tx('t1', { workspaceId: 'ws-a' }))
+    setActiveWorkspaceId(ALL_WORKSPACES)
+    await expect(localUpsert('transactions', tx('t2'))).rejects.toMatchObject({ name: 'ReadOnlyWorkspaceError' })
+    await expect(localPatch('transactions', 't1', { amount: 1 })).rejects.toThrow(/Tüm alanlar/)
+    await expect(softDelete('transactions', 't1')).rejects.toThrow(/Tüm alanlar/)
+    expect(await txTable.get('t2')).toBeUndefined()
+    expect((await txTable.get('t1'))!.amount).toBe(250)
+    expect(await pendingCount()).toBe(0)
+    expect(notifications.some(n => /Tüm alanlar görünümü salt okunur/.test(n))).toBe(true)
+  })
+})
+
 describe('flushOutbox — ACK, hata ve kimlik koruması', () => {
   it('başarılı push girdiyi siler ve user_id\'yi oturumdan basar', async () => {
     await localUpsert('transactions', tx('t1'))

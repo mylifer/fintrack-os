@@ -10,6 +10,7 @@ import { runCategoryRestructurePass } from '@/lib/category-restructure'
 import { withLocalOnlyPulls, type SyncTable } from '@/lib/sync/engine'
 import { pruneActivityLog } from '@/store/activity-log.store'
 import { resetChartsReady } from '@/lib/hooks/useChartsReady'
+import { isAllWorkspaces } from '@/lib/workspace-context'
 
 /* Tüm veri store'larını (fiyat feed'i / sync altyapısı HARİÇ — bunlar
    workspace'e özgü değil, uygulama ömrü boyunca bir kez kurulur) yeniden
@@ -109,7 +110,15 @@ export async function reloadTable(table: SyncTable): Promise<void> {
       await useAccountStore.getState().load()
       recompute()
       break
-    case 'categories':             await useCategoryStore.getState().load(); break
+    case 'categories':
+      await useCategoryStore.getState().load()
+      // "Tüm alanlar": kategori birleştirme eşlemesi değişmiş olabilir; ona
+      // bağlı işlem ve tekrarlayanlar yeniden yönlendirilsin.
+      if (isAllWorkspaces()) {
+        await Promise.all([useTransactionStore.getState().load(), useRecurringStore.getState().load()])
+        recompute()
+      }
+      break
     case 'budgets':                await useBudgetStore.getState().load(); break
     case 'debts':                  await useDebtStore.getState().load(); break
     case 'investment_transactions': await useInvestmentStore.getState().load(); break

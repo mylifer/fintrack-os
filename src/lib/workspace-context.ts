@@ -15,6 +15,25 @@ const ACTIVE_KEY = 'fintrack.activeWorkspaceId'
 let activeWorkspaceId: string | null = null
 let defaultWorkspaceId: string | null = null
 
+/* ── Tüm alanlar (birleşik, salt okunur görünüm) ─────────────────────────
+   Alan menüsündeki "Tüm alanlar" seçimi gerçek bir alan değildir: aktif alan
+   bu işarete ayarlanınca her satır "aktif alanda" sayılır (store'lar bütün
+   alanların verisini yükler) ve yerel yazma katmanı (sync/engine
+   assertWritable) workspaces dışındaki HER yazmayı reddeder. Yeni satır bu
+   işaretle damgalanamaz; bakım yazmaları da (maintenanceWritesAllowed) koşmaz.
+   Alan kimlikleri UUID olduğu için gerçek bir alanla çakışmaz. */
+export const ALL_WORKSPACES = 'all-workspaces'
+
+/** Alanların sırası (varsayılan önce) — birleşik görünümde aynı adlı
+ *  kategorilerden hangisinin kalacağını belirler. workspace.store yazar. */
+let workspaceOrder: string[] = []
+export function getWorkspaceOrder(): string[] { return workspaceOrder }
+export function setWorkspaceOrder(ids: string[]): void { workspaceOrder = [...ids] }
+
+export function isAllWorkspaces(id: string | null | undefined = activeWorkspaceId): boolean {
+  return id === ALL_WORKSPACES
+}
+
 export function getActiveWorkspaceId(): string | null {
   return activeWorkspaceId
 }
@@ -48,6 +67,7 @@ export function setDefaultWorkspaceId(id: string | null): void {
 /** Bir satırın VERİLEN çalışma alanına ait olup olmadığını söyler. workspaceId
  *  taşımayan (legacy) satırlar varsayılan çalışma alanına ait sayılır. */
 export function rowInWorkspace(row: { workspaceId?: string | null }, workspaceId: string | null): boolean {
+  if (workspaceId === ALL_WORKSPACES) return true
   const owner = row.workspaceId ?? defaultWorkspaceId
   return owner === workspaceId
 }
@@ -121,5 +141,5 @@ export function isWorkspaceReadOnly(id: string | null | undefined): boolean {
  *  denenmez — kullanıcı eylemi olmadığından bildirim de çıkmamalı. Kullanıcı
  *  yazmaları bu kapıdan geçmez; onları engine'deki kilit reddeder ve bildirir. */
 export function maintenanceWritesAllowed(): boolean {
-  return !isWorkspaceReadOnly(activeWorkspaceId)
+  return !isAllWorkspaces() && !isWorkspaceReadOnly(activeWorkspaceId)
 }
