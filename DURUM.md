@@ -41,6 +41,13 @@
   ayrıldı; `buildImportPlan` tek büyük kapanış (paylaşılan çok durum) olduğu
   için bölünmedi. Eski dışa aktarımlar yeniden dışa aktarılıyor; golden
   anlık görüntüleri değişmedi.
+- **Kod bakımı sırası (kullanıcı kararı, 19 Ara 2026):** ayrı temizlik turu
+  yok; bir alanda iş yapılırken o alanın büyük dosyası da bölünür. Sıradaki
+  aday `components/statement-import/StatementImport.tsx` (1245 satır, düşük
+  risk) — bir sonraki ekstre yükleme işinde. `store/transactions.store.ts`
+  (1390) orta risk. `ios/.../AppModel.swift` (2205) yalnız paralel iPhone
+  sohbeti boştayken (çakışma). `lib/sync/engine.ts` dokunulmaz (veri kaybı
+  riski). `tabler-icon-names.ts` hazır liste, bölünmez.
 
 ## Veri sağlığı: arka plan taraması + başlıkta işaret (19 Aralık 2026)
 
