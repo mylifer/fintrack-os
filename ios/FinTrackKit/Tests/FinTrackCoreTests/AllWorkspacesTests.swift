@@ -12,7 +12,7 @@ private func tx(_ id: String, _ type: String, _ amount: Double, account: String,
     return Transaction(raw: raw)
 }
 
-private func cat(_ id: String, _ name: String = "Market", ws: String? = nil, scope: String = "expense",
+private func wsCat(_ id: String, _ name: String = "Market", ws: String? = nil, scope: String = "expense",
                  parent: String? = nil) -> Category {
     Category(raw: ["id": .string(id), "name": .string(name), "icon": "x", "color": "#000", "scope": .string(scope),
                    "parentId": JSONValue(parent), "isSystem": false, "sortOrder": 0, "workspaceId": JSONValue(ws)])
@@ -63,7 +63,7 @@ struct AllWorkspacesCategoryTests {
     let order = ["K", "E"]
 
     @Test func sameNameMerges() {
-        let r = AllWorkspaces.mergeCategories([cat("mE", "market ", ws: "E"), cat("kira", "Kira", ws: "E"), cat("mK", ws: "K")],
+        let r = AllWorkspaces.mergeCategories([wsCat("mE", "market ", ws: "E"), wsCat("kira", "Kira", ws: "E"), wsCat("mK", ws: "K")],
                                               order: order, defaultWorkspaceId: "K")
         #expect(Set(r.categories.map(\.id)) == ["kira", "mK"])
         #expect(r.alias == ["mE": "mK"])
@@ -71,24 +71,24 @@ struct AllWorkspacesCategoryTests {
 
     @Test func differentScopeOrParentStaysApart() {
         let r = AllWorkspaces.mergeCategories([
-            cat("e1", "Diğer", ws: "K"), cat("i1", "Diğer", ws: "E", scope: "income"),
-            cat("p1", "Ev", ws: "K"), cat("p2", "Araç", ws: "E"),
-            cat("c1", "Bakım", ws: "K", parent: "p1"), cat("c2", "Bakım", ws: "E", parent: "p2"),
+            wsCat("e1", "Diğer", ws: "K"), wsCat("i1", "Diğer", ws: "E", scope: "income"),
+            wsCat("p1", "Ev", ws: "K"), wsCat("p2", "Araç", ws: "E"),
+            wsCat("c1", "Bakım", ws: "K", parent: "p1"), wsCat("c2", "Bakım", ws: "E", parent: "p2"),
         ], order: order, defaultWorkspaceId: "K")
         #expect(r.alias.isEmpty)
     }
 
     @Test func childrenFollowMergedParent() {
         let r = AllWorkspaces.mergeCategories([
-            cat("pE", "Ulaşım", ws: "E"), cat("yE", "Yakıt", ws: "E", parent: "pE"), cat("oE", "Otopark", ws: "E", parent: "pE"),
-            cat("pK", "Ulaşım", ws: "K"), cat("yK", "Yakıt", ws: "K", parent: "pK"),
+            wsCat("pE", "Ulaşım", ws: "E"), wsCat("yE", "Yakıt", ws: "E", parent: "pE"), wsCat("oE", "Otopark", ws: "E", parent: "pE"),
+            wsCat("pK", "Ulaşım", ws: "K"), wsCat("yK", "Yakıt", ws: "K", parent: "pK"),
         ], order: order, defaultWorkspaceId: "K")
         #expect(r.alias["pE"] == "pK" && r.alias["yE"] == "yK")
         #expect(r.categories.first { $0.id == "oE" }?.parentId == "pK")
     }
 
     @Test func legacyRowCountsAsDefault() {
-        let r = AllWorkspaces.mergeCategories([cat("mE", ws: "E"), cat("old")], order: order, defaultWorkspaceId: "K")
+        let r = AllWorkspaces.mergeCategories([wsCat("mE", ws: "E"), wsCat("old")], order: order, defaultWorkspaceId: "K")
         #expect(r.alias == ["mE": "old"])
         #expect(Set(r.categories.map(\.id)) == ["old"])
     }
