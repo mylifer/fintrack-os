@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useTransactionStore, useAccountStore, useRecurringStore } from '@/store'
 import { findInstallmentRegroups, type RegroupScan } from '@/lib/utils/installment-regroup'
 import { formatCurrency } from '@/lib/utils/currency'
+import { ignoreRegroup, clearRegroupIgnored, useRegroupIgnored } from '@/lib/data-health/dismiss'
 import { useScanAll } from './scanAll'
 import { IC } from '@/components/layout/sidebar/icons'
 import { SettingRow, scanStatus } from './SettingRow'
@@ -25,6 +26,7 @@ export function InstallmentRegroupRepair() {
   const regroup = useTransactionStore(s => s.regroupInstallments)
   const accounts = useAccountStore(s => s.accounts)
   const recurring = useRecurringStore(s => s.recurring)
+  const ignoredList = useRegroupIgnored()
 
   const [scanned, setScanned] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set())
@@ -36,8 +38,8 @@ export function InstallmentRegroupRepair() {
      Böylece veri gelince liste kendiliğinden dolar, onarımdan sonra da düzelen
      gruplar listeden kendiliğinden çıkar. */
   const scan: RegroupScan | null = useMemo(
-    () => (scanned && ready ? findInstallmentRegroups(transactions, accounts, recurring) : null),
-    [scanned, ready, transactions, accounts, recurring],
+    () => (scanned && ready ? findInstallmentRegroups(transactions, accounts, recurring, { ignored: new Set(ignoredList) }) : null),
+    [scanned, ready, transactions, accounts, recurring, ignoredList],
   )
 
   const allPicked = !!scan && scan.candidates.length > 0 && picked.size === scan.candidates.length
@@ -88,7 +90,9 @@ export function InstallmentRegroupRepair() {
         girilir ve aynı alımın taksitleri birbirine bağlanmaz. Aynı kartta, aynı işyerinden, aynı tutarda,
         birer ay arayla tekrar eden harcamalar aday olarak listelenir. Tutar ve tarih değişmez, yalnız taksit
         bağı kurulur. <span className="text-foreground font-medium">Her ay aynı tutarda gelen abonelikler de
-        aynı desene uyar</span> — bu yüzden hiçbiri işaretli gelmez, onaracaklarını sen seç.
+        aynı desene uyar</span> — bu yüzden hiçbiri işaretli gelmez, onaracaklarını sen seç. “Abonelik”
+        etiketli işyerleri, bilinen abonelik servisleri ve 12 aydan uzun süren aylık ödemeler önerilmez.
+        Taksit olmayan bir öneriyi “Taksit değil” ile kalıcı olarak listeden çıkarabilirsin (bu cihazda).
       </>}
       value={status.text}
       tone={status.tone}
@@ -137,8 +141,8 @@ export function InstallmentRegroupRepair() {
               )}
               <ul className="max-h-72 overflow-y-auto flex flex-col gap-2 text-xs">
                 {scan.candidates.map(c => (
-                  <li key={c.key}>
-                    <label className="flex items-start gap-2.5 cursor-pointer">
+                  <li key={c.key} className="flex items-start gap-2">
+                    <label className="flex-1 min-w-0 flex items-start gap-2.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={picked.has(c.key)}
@@ -157,10 +161,29 @@ export function InstallmentRegroupRepair() {
                         </span>
                       </span>
                     </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        ignoreRegroup(c.ignoreKey)
+                        setPicked(prev => { const next = new Set(prev); next.delete(c.key); return next })
+                      }}
+                      title="Bu işyerinin bu karttaki ödemelerini bir daha önerme"
+                      className="flex-shrink-0 h-7 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+                    >
+                      Taksit değil
+                    </button>
                   </li>
                 ))}
               </ul>
             </>
+          )}
+          {ignoredList.length > 0 && (
+            <div className="text-xs text-muted-foreground">
+              {ignoredList.length} işyeri “taksit değil” diye gizli.{' '}
+              <button type="button" onClick={clearRegroupIgnored} className="font-medium text-primary underline-offset-2 hover:underline cursor-pointer">
+                Yeniden göster
+              </button>
+            </div>
           )}
           {scan.manual.length > 0 && (
             <div className="text-xs text-muted-foreground border-t border-border pt-2">

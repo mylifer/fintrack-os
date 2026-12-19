@@ -51,9 +51,11 @@ export interface HealthInput {
   accounts: readonly Account[]
   recurring: readonly RecurringTransaction[]
   debts: readonly Debt[]
+  /** "Taksit değil" denmiş kart + işyeri ikilileri */
+  regroupIgnored?: ReadonlySet<string>
 }
 
-export function scanDataHealth({ transactions, accounts, recurring, debts }: HealthInput): HealthFinding[] {
+export function scanDataHealth({ transactions, accounts, recurring, debts, regroupIgnored }: HealthInput): HealthFinding[] {
   const out: HealthFinding[] = []
   const add = (check: HealthCheckId, keys: Iterable<string>) => {
     const seen = new Set<string>()
@@ -73,7 +75,7 @@ export function scanDataHealth({ transactions, accounts, recurring, debts }: Hea
   const refunds = findRefundSignFixes(transactions)
   add('iade-isaret', [...refunds.fixes, ...refunds.unresolved].map(f => f.groupId))
 
-  const regroup = findInstallmentRegroups(transactions, accounts, recurring)
+  const regroup = findInstallmentRegroups(transactions, accounts, recurring, { ignored: regroupIgnored })
   add('tek-cekim', [...regroup.candidates, ...regroup.manual].map(c => c.key))
 
   const dups = findDuplicateTransactions(transactions, accounts)

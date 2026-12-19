@@ -100,3 +100,61 @@ test.describe('telefon', () => {
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/health-settings-390.png` })
   })
 })
+
+/* Kullanıcı bildirimi (19 Ara 2026): 10 abonelik "Tek çekim girilmiş taksit"
+   diye işaretlendi. "abonelik" etiketli işyeri hiç önerilmez; etiketsiz olanı
+   "Taksit değil" kalıcı olarak listeden ve başlıktaki sayıdan çıkarır. */
+test.describe('abonelikler taksit sanılmaz', () => {
+  test.use({ viewport: { width: 1440, height: 1000 } })
+
+  test('etiketli abonelik önerilmez, "Taksit değil" gizler', async ({ page }) => {
+    await openApp(page)
+    const dlg = await createAccount(page, 'E2E Kart', { type: 'Kredi Kartı' })
+    await dlg.locator('[id="kredi-limiti"]').fill('50000')
+    await dlg.getByRole('button', { name: 'Kaydet' }).click()
+    await expect(dlg).toHaveCount(0)
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+      const acc = await new Promise<{ id: string; workspaceId?: string }>(r => {
+        const q = db.transaction('accounts').objectStore('accounts').getAll()
+        q.onsuccess = () => r((q.result as { id: string; name: string; workspaceId?: string }[]).find(a => a.name === 'E2E Kart')!)
+      })
+      const p2 = (n: number) => String(n).padStart(2, '0')
+      const now = new Date()
+      const ts = now.toISOString()
+      await new Promise((res, rej) => {
+        const t = db.transaction('transactions', 'readwrite')
+        for (const [name, amount, tags] of [['Spor Salonu', 899, ['abonelik']], ['Bulut Depolama', 49.99, []]] as const) {
+          for (let i = 0; i < 3; i++) {
+            const d = new Date(now.getFullYear(), now.getMonth() - 3 + i, 5)
+            t.objectStore('transactions').put({
+              id: `e2e-sub-${name}-${i}`, type: 'expense', amount, currency: 'TRY', accountId: acc.id, description: name,
+              merchant: name.toUpperCase(), date: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`,
+              tags: [...tags], isInstallment: false, createdAt: ts, updatedAt: ts, workspaceId: acc.workspaceId,
+            })
+          }
+        }
+        t.oncomplete = res; t.onerror = rej
+      })
+    })
+    await page.goto('/dashboard')
+    // Yalnız etiketsiz olan (Bulut Depolama) aday
+    const pill = page.locator('header').getByTestId('data-health-pill')
+    await expect(pill).toHaveText(/1 sorun/)
+    await pill.click()
+    const row = page.getByTestId('installment-regroup')
+    await expect(row).toContainText('Bulut Depolama')
+    await expect(row).not.toContainText('Spor Salonu')
+    if (process.env.SHOT_DIR) await row.screenshot({ path: `${process.env.SHOT_DIR}/regroup-row.png` })
+
+    await row.getByRole('button', { name: 'Taksit değil' }).click()
+    await expect(row).not.toContainText('Bulut Depolama')
+    await expect(row).toContainText('1 işyeri “taksit değil” diye gizli')
+    await expect(page.getByTestId('data-health-pill')).toHaveCount(0)
+
+    // Yenilemeden sonra da gizli kalır
+    await page.reload()
+    await page.waitForTimeout(2500)
+    await expect(page.getByTestId('data-health-pill')).toHaveCount(0)
+  })
+})

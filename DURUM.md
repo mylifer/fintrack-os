@@ -38,6 +38,15 @@
   girilmiş planlar da çıkar; kullanıcı gizler. Kontrol sayısı 10 → 11.
 - Test: `installment-anomalies.test.ts`, `data-health/scan.test.ts`; e2e
   `e2e/data-health.spec.ts` (bilgisayar + telefon).
+- **Düzeltme (aynı gün):** kullanıcı 10 "Tek çekim girilmiş taksit" uyarısı
+  gördü, hepsi abonelikti. Tarama "abonelik" etiketine bakmıyordu (yalnız aynı
+  tutarlı aylık tekrarlayan şablon koruyordu). `findInstallmentRegroups` artık
+  kart + işyeri düzeyinde (tutardan bağımsız, zam olsa da) şunları önermez:
+  işyerinin herhangi bir harcaması "abonelik" etiketli; aylık etkin şablon var;
+  bilinen abonelik markası (`detectBrand`; Apple/Google/Amazon/Microsoft/
+  Steam/PlayStation hariç); 12 aydan uzun aylık zincir; kullanıcı "Taksit
+  değil" dedi (`ignoreRegroup`, localStorage `fintrack:regroup-ignored`,
+  cihaza özel; "Yeniden göster" ile geri). e2e: `data-health.spec.ts` 3. test.
 - iPhone uygulamasına geçmedi.
 - **Belirsiz:** gerçek veride kaç "sapan taksit" çıkacağı görülmedi (bu
   ortamdan kullanıcı verisine erişim yok). Çok çıkarsa eşik gözden geçirilir.
