@@ -5,6 +5,23 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## iOS CI: ekran görüntüsü süresi ve "takıldı" uyarısı (19 Aralık 2026)
+
+> **Durum: bitti.**
+
+- Ekran görüntüsü adımı 20 dk sınırına takılıyordu (16 Ara'dan beri liste
+  uzadı; "31-arama" civarında kesiliyordu). Simülatör artık testler/derleme
+  sürerken arka planda açılıyor (`Simülatörü erken başlat`, `SIM_UDID`);
+  adım 30 dk, iş 60 dk. İlk denemede 66 ekranın hepsi çekildi.
+- "GERİ DÖNÜŞ DENEMESİ -stress: TAKILDI" ve `-stress` PERF satırlarının
+  gelmemesi **uygulama hatası değildi**: zaman aşımı ekran görüntüsü adımını
+  bir uygulama açılırken öldürüyor, simülatör o hâlde kalıyordu (sonraki
+  "stres" görüntüsü bile eski arama ekranını gösteriyordu). 15 ve 16 Ara
+  çalıştırmalarında iOS kodu ve Mac ortamı aynıydı; fark yalnız zaman aşımı.
+  Süre düzelince stres denemesi TAMAM (4/4), PERF turları tam.
+- Geri dönüş denemesi takılırsa artık uygulamanın ana akış çağrı yığını
+  (`sample`) günlüğe "--- takılma örneği" diye düşer.
+
 ## iPhone: veri sağlığı, kategori özeti, mutabakat notu + kod bakımı (19 Aralık 2026)
 
 > **Durum: bitti.** Kullanıcı "iPhone'u web'e yaklaştır" (madde 2) ve "kod
@@ -41,6 +58,13 @@
   ayrıldı; `buildImportPlan` tek büyük kapanış (paylaşılan çok durum) olduğu
   için bölünmedi. Eski dışa aktarımlar yeniden dışa aktarılıyor; golden
   anlık görüntüleri değişmedi.
+- **Kod bakımı sırası (kullanıcı kararı, 19 Ara 2026):** ayrı temizlik turu
+  yok; bir alanda iş yapılırken o alanın büyük dosyası da bölünür. Sıradaki
+  aday `components/statement-import/StatementImport.tsx` (1245 satır, düşük
+  risk) — bir sonraki ekstre yükleme işinde. `store/transactions.store.ts`
+  (1390) orta risk. `ios/.../AppModel.swift` (2205) yalnız paralel iPhone
+  sohbeti boştayken (çakışma). `lib/sync/engine.ts` dokunulmaz (veri kaybı
+  riski). `tabler-icon-names.ts` hazır liste, bölünmez.
 
 ## Veri sağlığı: arka plan taraması + başlıkta işaret (19 Aralık 2026)
 

@@ -21,7 +21,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -32,6 +32,17 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)"
           xcodebuild -version
           xcrun simctl list runtimes | tail -5
+
+      # Simülatör açılışı ~4 dk sürüyordu: testler ve derleme sürerken arka planda açılır
+      - name: Simülatörü erken başlat
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          c=[x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone 16")]
+          print((c or [x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")])[0]["udid"])')
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid" 2>/dev/null || true
 
       - name: FinTrackKit testleri
         working-directory: ios/FinTrackKit
@@ -54,7 +65,8 @@ jobs:
 
       - name: Ekran görüntüleri
         working-directory: ios
-        timeout-minutes: 20
+        # ~70 ekran × ~17 sn; 20 dk sınırı listenin sonunu (31-arama sonrası) kesiyordu
+        timeout-minutes: 30
         continue-on-error: true
         run: |
           set -u
@@ -145,7 +157,28 @@ jobs:
           for extra in "" "-stress"; do
             xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
             rm -f "$data/Documents/son-donma.txt" "$data/Documents/onceki-donma.txt"
-            to 60 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo $extra -smallstack -tab budgets -budgetdetail -budgetback > nav.txt 2>&1 || true
+            to 60 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo $extra -smallstack -tab budgets -budgetdetail -budgetback > nav.txt 2>&1 &
+            navpid=$!
+            for _ in $(seq 1 50); do grep -aq "DEBUGNAV.*bitti" nav.txt 2>/dev/null && break; sleep 1; done
+            # Takıldıysa uygulamanın o anki çağrı yığını (Mac'te simülatör uygulaması
+            # sıradan bir süreçtir; `sample` ana akışın nerede beklediğini gösterir)
+            if ! grep -aq "DEBUGNAV.*bitti" nav.txt; then
+              apppid=$(pgrep -n -f "FinTrack.app/FinTrack" || true)
+              echo "--- takılma örneği (pid ${apppid:-yok})"
+              if [ -n "$apppid" ]; then
+                to 30 sample "$apppid" 3 -file sample.txt >/dev/null 2>&1 || true
+                python3 - <<'PY' || true
+          import re
+          t = open("sample.txt", errors="replace").read()
+          # Ana akış bölümü: en çok örneklenen yol, kısaltılmış
+          m = re.search(r"Thread_\d+\s+DispatchQueue_1: com.apple.main-thread.*?(?=\n\s*\d+ Thread_|\nTotal number)", t, re.S)
+          part = m.group(0) if m else t[:6000]
+          lines = [l for l in part.splitlines() if l.strip()]
+          print("\n".join(l[:220] for l in lines[:140]))
+          PY
+              fi
+            fi
+            wait $navpid 2>/dev/null || true
             grep -a "DEBUGNAV\|DEBUGSTACK" nav.txt || true
             if grep -aq "DEBUGNAV.*bitti" nav.txt; then r="TAMAM (4/4)"; else r="TAKILDI"; fi
             echo "=== GERİ DÖNÜŞ DENEMESİ $extra: $r · rapor $before → $(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | wc -l)"
