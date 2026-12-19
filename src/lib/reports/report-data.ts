@@ -207,6 +207,8 @@ export function buildCategoryTrendData(
   // Hesap filtresi: yanındaki karşılaştırma tablosuyla (buildPeriodComparison)
   // aynı kural — "Garanti Kart" seçiliyken trend de yalnız o kartı gösterir.
   accountId: string = 'all',
+  // Gelir kategorisi penceresi de aynı 6 aylık çizgiyi gösterir.
+  type: 'expense' | 'income' = 'expense',
 ): CategoryTrendPoint[] {
   const now = new Date()
   // Çoklu kategori: bölünmüş satırlar paylarına açılır → trend, kategoriye
@@ -218,7 +220,7 @@ export function buildCategoryTrendData(
     const mTo   = format(endOfMonth(mDate),   'yyyy-MM-dd')
     const matching = sliced
       .filter(tx => {
-        if (tx.type !== 'expense' || tx.icon) return false
+        if (tx.type !== type || tx.icon) return false
         if (isReconciliation(tx)) return false  // ghost reconciliation — exclude from trend
         if (accountId !== 'all' && tx.accountId !== accountId) return false
         const d = tx.date.slice(0, 10)          // gün-sınırı toleransı (bkz. buildCashFlowData)
@@ -227,4 +229,37 @@ export function buildCategoryTrendData(
       })
     return { label: format(mDate, 'MMM yy', { locale: tr }), amount: sumBy(matching, baseAmount) }
   })
+}
+
+export interface DrilldownSummary {
+  /** Kategoriye düşen işlem sayısı (bölünmüş işlem bir kez sayılır). */
+  count: number
+  /** Kategoriye düşen toplam (₺, bölünmüş işlemde yalnız o kategorinin payı). */
+  total: number
+  /** total / count, kuruşa yuvarlanmış. */
+  average: number
+  /** Kategoriye düşen en büyük tek tutar ve işlemin açıklaması. */
+  largest: { amount: number; description: string } | null
+}
+
+/** Rapor kategori penceresinin özet kartları (kullanıcı seçimi C, 19 Ara 2026).
+ *  Satırlar pencerede listelenenlerdir; bölünmüş işlemde yalnız bu kategorinin
+ *  payı sayılır (pencere satırındaki ana tutarla aynı). */
+export function buildDrilldownSummary(transactions: readonly Transaction[], categoryId: string | null): DrilldownSummary {
+  const rows = expandByCategory(transactions).filter(t => categoryId === null ? !t.categoryId : t.categoryId === categoryId)
+  let totalMinor = 0
+  let largest: DrilldownSummary['largest'] = null
+  let largestMinor = -1
+  for (const r of rows) {
+    const m = Math.abs(toMinor(baseAmount(r)))
+    totalMinor += m
+    if (m > largestMinor) { largestMinor = m; largest = { amount: toMajor(m), description: r.description } }
+  }
+  const count = new Set(rows.map(r => r.id)).size
+  return {
+    count,
+    total: toMajor(totalMinor),
+    average: count ? toMajor(Math.round(totalMinor / count)) : 0,
+    largest,
+  }
 }

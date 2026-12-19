@@ -40,7 +40,8 @@ async function seed(page: Page) {
 /** Penceredeki açıklamaların ekrandaki sırası. */
 async function order(dialog: Locator) {
   const names = ['Bakkal', 'Carrefour', 'Asya Gıda']
-  const ys = await Promise.all(names.map(async n => (await dialog.getByText(n, { exact: true }).first().boundingBox())!.y))
+  const list = dialog.getByTestId('drilldown-list')
+  const ys = await Promise.all(names.map(async n => (await list.getByText(n, { exact: true }).first().boundingBox())!.y))
   return names.map((n, i) => [n, ys[i]] as const).sort((a, b) => a[1] - b[1]).map(([n]) => n)
 }
 
@@ -64,6 +65,13 @@ test.describe('bilgisayar', () => {
     await openApp(page)
     await seed(page)
     const dialog = await openDrilldown(page)
+
+    // Özet (seçim C): işlem sayısı, ortalama, en büyük, son 6 ay
+    const summary = dialog.getByTestId('drilldown-summary')
+    await expect(summary).toContainText('İşlem3')
+    await expect(summary).toContainText('Ortalama₺396,67')
+    await expect(summary).toContainText('En büyük₺900,00Carrefour')
+    await expect(summary).toContainText('Son 6 ay')
 
     // Varsayılan: yeni tarih önce
     await expect.poll(() => order(dialog)).toEqual(['Bakkal', 'Asya Gıda', 'Carrefour'])
@@ -95,6 +103,11 @@ test.describe('telefon', () => {
     await openApp(page)
     await seed(page)
     const dialog = await openDrilldown(page)
+    // Telefonda özetin yalnız ilk iki kartı
+    const summary = dialog.getByTestId('drilldown-summary')
+    await expect(summary.getByText('Ortalama')).toBeVisible()
+    await expect(summary.getByText('En büyük')).toBeHidden()
+    await expect(summary.getByText('Son 6 ay')).toBeHidden()
     await dialog.getByRole('button', { name: 'Tutar' }).click()
     await expect.poll(() => order(dialog)).toEqual(['Carrefour', 'Bakkal', 'Asya Gıda'])
     const box = (await dialog.boundingBox())!
