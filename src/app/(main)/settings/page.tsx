@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Header } from '@/components/layout/Header'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -19,6 +19,9 @@ import { ErrorLogsCard } from '@/components/settings/ErrorLogsCard'
 import { InstallmentSplitRepair } from '@/components/settings/InstallmentSplitRepair'
 import { RefundSignRepair } from '@/components/settings/RefundSignRepair'
 import { InstallmentRegroupRepair } from '@/components/settings/InstallmentRegroupRepair'
+import { InstallmentAnomalyCheck } from '@/components/settings/InstallmentAnomalyCheck'
+import { HealthHeaderRow } from '@/components/settings/HealthHeaderRow'
+import { HEALTH_SCAN_EVENT, takeHealthScanRequest } from '@/lib/data-health/useDataHealth'
 import { DuplicateTransactionRepair } from '@/components/settings/DuplicateTransactionRepair'
 import { AccountRefundRepair } from '@/components/settings/AccountRefundRepair'
 import { DebtPaidRepair } from '@/components/settings/DebtPaidRepair'
@@ -228,6 +231,17 @@ export default function SettingsPage() {
     void handleDemoScan()
   }
 
+  // Başlıktaki "N sorun" işaretinden gelindiyse Tümünü tara kendiliğinden
+  // çalışır (sayfa açılırken ya da Ayarlar zaten açıkken olayla).
+  const scanAllRef = useRef(handleScanAll)
+  useEffect(() => { scanAllRef.current = handleScanAll })
+  useEffect(() => {
+    const run = () => { if (takeHealthScanRequest()) scanAllRef.current() }
+    run()
+    window.addEventListener(HEALTH_SCAN_EVENT, run)
+    return () => window.removeEventListener(HEALTH_SCAN_EVENT, run)
+  }, [])
+
   const roundingStatus = scanStatus(!!roundingScan, roundingScan?.fixes.length ?? 0, roundingDone, roundingScan?.unresolved.length ?? 0)
   const demoStatus = scanStatus(!!demoScan, demoScan?.total ?? 0, null)
 
@@ -391,7 +405,7 @@ export default function SettingsPage() {
               <SettingRow
                 id="ayar-tumunu-tara"
                 icon={IC.pulse}
-                title="10 kontrol"
+                title="11 kontrol"
                 short="Tarama hiçbir şeyi değiştirmez; bulunanları önizleyip onarırsın"
                 long="Hepsini birden tarayabilir ya da aşağıdan tek tek tarayabilirsin. Tarama hiçbir şeyi değiştirmez; onarım ayrı bir adımdır ve geri alınabilir. Borca bağlı ve çok kategorili kayıtlara otomatik dokunulmaz, “elle kontrol et” diye listelenir."
                 action={
@@ -400,6 +414,7 @@ export default function SettingsPage() {
                   </Button>
                 }
               />
+              <HealthHeaderRow />
             </SettingGroup>
 
             <SettingGroup title="Taksitler">
@@ -489,6 +504,9 @@ export default function SettingsPage() {
 
               {/* Dönem içi listeden tek çekim girilmiş taksitler */}
               <div id="ayar-onar-taksit-birlestir"><InstallmentRegroupRepair /></div>
+
+              {/* Eksik, iki kez girilmiş ya da tutarı sapan taksitler (elle kontrol) */}
+              <div id="ayar-onar-taksit-tutar"><InstallmentAnomalyCheck /></div>
             </SettingGroup>
 
             <SettingGroup title="İşlemler">

@@ -3,6 +3,7 @@
 import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
 import { PrivacyToggle } from '@/components/layout/PrivacyToggle'
 import { NotificationBell } from '@/components/layout/NotificationBell'
+import { DataHealthPill } from '@/components/layout/DataHealthPill'
 import { Icon, IC } from '@/components/layout/sidebar/icons'
 import { openCommandPalette } from '@/components/layout/command-palette/useCommandPalette'
 import { usePathname } from 'next/navigation'
@@ -34,7 +35,9 @@ export function MobileTopBar() {
       <div className="w-5 h-5 rounded-md bg-primary flex items-center justify-center text-primary-foreground font-black text-xs select-none flex-shrink-0">
         F
       </div>
-      <div className="flex-1 min-w-0 max-w-64">
+      {/* Alan adı boşluğun çoğunu alır (flex-[4]): sağdaki düğmeler çoğalınca
+          (veri sağlığı işareti) ad "G…" diye kısalmasın. */}
+      <div className="flex-[4] min-w-0 max-w-64">
         <WorkspaceSwitcher />
       </div>
       <span className="flex-1" />
@@ -58,6 +61,7 @@ export function MobileTopBar() {
           <Icon d="M12 4.5v15m7.5-7.5h-15" size={22} />
         </button>
       )}
+      <DataHealthPill compact />
       <NotificationBell />
       <PrivacyToggle className="w-10 h-10 rounded-xl" />
     </div>

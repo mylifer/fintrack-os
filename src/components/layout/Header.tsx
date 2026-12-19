@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { useWorkspaceStore, selectActiveReadOnly } from '@/store'
 import { NotificationBell } from '@/components/layout/NotificationBell'
 import { PrivacyToggle } from '@/components/layout/PrivacyToggle'
+import { DataHealthPill } from '@/components/layout/DataHealthPill'
 
 interface HeaderProps {
   title: string
@@ -32,6 +33,8 @@ export function Header({ title, action, below }: HeaderProps) {
               olmayan sayfalarda da görünsünler ve telefonda aynı düğme iki kez
               çıkmasın. Masaüstünde yeri burası. */}
           <div className="hidden lg:flex items-center gap-2">
+            {/* Veri sağlığı işareti: sorun yokken görünmez */}
+            <DataHealthPill />
             <PrivacyToggle className="w-9 h-9 rounded-xl" />
             <NotificationBell />
           </div>

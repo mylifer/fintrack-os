@@ -12,7 +12,7 @@ export interface NavItem {
   expand?: 'accounts' | 'budgets'
   /** 'due': vadesi gelen tekrarlayan sayısı · 'payments': gecikmiş ya da
    *  bugün son günü olan kart/borç ödemesi sayısı */
-  badge?: 'due' | 'payments' | 'drafts'
+  badge?: 'due' | 'payments' | 'drafts' | 'health'
   /** Bir önceki öğenin alt sayfası: girintili, ikonsuz gösterilir */
   sub?: boolean
   /** Açılır panelde, başlığın hemen altındaki ilk satır: bölümün kendi ana
@@ -67,7 +67,7 @@ export const NAV_GROUPS: NavGroup[] = [
 
 /** Ayarlar kenar çubuğunda alt şeritte durur; mobil "Diğer" sayfası ve komut
  *  paleti de onu listelesin diye burada tanımlı (tek kaynak). */
-export const SETTINGS_ITEM: NavItem = { href: '/settings', label: 'Ayarlar', icon: IC.settings }
+export const SETTINGS_ITEM: NavItem = { href: '/settings', label: 'Ayarlar', icon: IC.settings, badge: 'health' }
 
 /** Mobil alt menüde doğrudan duran sayfalar; kalanlar "Menü" sayfasında.
  *  Kullanıcının telefonda en çok yaptığı üç iş (Ara 2026): durum kontrolü,

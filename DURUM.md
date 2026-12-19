@@ -5,6 +5,43 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Veri sağlığı: arka plan taraması + başlıkta işaret (19 Aralık 2026)
+
+> **Durum: bitti.** "Uygulamada geliştirilmesi gereken yön" sorusuna öneri:
+> rakamlara güven. Kullanıcı 5 tasarımdan (canvas:
+> https://claude.ai/artifact/7suGDnn86AHuGSYEqaovrf) **C**'yi ("Başlıkta küçük
+> işaret") seçti.
+
+- **Arka plan taraması** (`src/lib/data-health/`): `scan.ts` Veri sağlığı
+  onarımlarının TARAMA adımlarını yazmadan çalıştırır (kuruş, pay, iade
+  işareti, tek çekim, mükerrer, borç ödemesi eksik, taksit tutarları). Her
+  bulgunun kararlı kimliği var (`check:key`). `DataHealthWatcher` (ana
+  yerleşimde) veri değişince 1,5 sn sonra tarar; sonuç bellekte
+  (`useDataHealthStore`). Ağ/veritabanı ya da canlı kur isteyenler (vadesiz
+  döküm iadeleri, döviz yatırım, satış kâr/zarar, demo) burada YOK; yalnız
+  "Tümünü tara"da. Borç "fazla ödenmiş" meşru olabildiği için sayılmaz.
+- **İşaret:** bilgisayarda başlıkta "N sorun" (`DataHealthPill`, Header'da her
+  sayfada), kenar çubuğunda Ayarlar'ın yanında sayı; telefonda üst çubukta
+  kalkan ikonu + sayı rozeti (diğer düğmelerle aynı 40 px; alan adı
+  `flex-[4]` ile öncelikli, yoksa "G…" diye kısalıyordu). Sorun yokken
+  hiçbir şey görünmez. Salt okunur alanda (Tüm alanlar) gizli.
+- Basınca `/settings#veri-sagligi` açılır ve "Tümünü tara" kendiliğinden
+  çalışır (`requestHealthScan`: sessionStorage + olay; Ayarlar açıksa da).
+- **Gizleme:** Veri sağlığı → "Başlıktaki işaret" satırı: "Başlıkta gösterme"
+  o anki bulguları gizler (`dismiss.ts`, localStorage, cihaza özel); yeni
+  bulgu çıkınca işaret geri gelir; "Yeniden göster" geri alır.
+- **Yeni kontrol "Taksit tutarları"** (`lib/utils/installment-anomalies.ts`,
+  `InstallmentAnomalyCheck.tsx`): işareti tutarlı gruplarda eksik taksit, çift
+  taksit, tutmayan taksit sayısı ve banka kuralından sapan tutar (fark ≥
+  taksit sayısı kadar kuruş). Alım toplamı saklanmadığı için doğru tutar
+  bilinemez → **onarım yok**, "Aç" ile işlem penceresi. Elle bilerek farklı
+  girilmiş planlar da çıkar; kullanıcı gizler. Kontrol sayısı 10 → 11.
+- Test: `installment-anomalies.test.ts`, `data-health/scan.test.ts`; e2e
+  `e2e/data-health.spec.ts` (bilgisayar + telefon).
+- iPhone uygulamasına geçmedi.
+- **Belirsiz:** gerçek veride kaç "sapan taksit" çıkacağı görülmedi (bu
+  ortamdan kullanıcı verisine erişim yok). Çok çıkarsa eşik gözden geçirilir.
+
 ## Raporlar: kategori işlemleri pencerede, sütundan sıralama (19 Aralık 2026)
 
 > **Durum: bitti.** Kullanıcı, rapordaki kategori grafiğine tıklayınca altta
