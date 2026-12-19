@@ -28,7 +28,8 @@
   sütun sıralaması yok (web telefonda da yalnız iki kutu gösteriyor).
   Ekran görüntüsü `03o-kategori-islemleri` (`-cattx c-market`).
 - **iPhone hesap listesi mutabakat notu** (web `ReconcileLine`): son
-  mutabakatı olan hesapta "Mutabakat 3 Ara · 16 gün"; 45 günden eskiyse
+  mutabakatı olan hesapta kalkan ikonu + "3 Ara · 16 gün" (uzun metin
+  satıra sığmıyordu); 45 günden eskiyse
   sarı. Hiç mutabakatı olmayanda not yok (web "Mutabakat yok" yazıyor).
   "Mutabakattan bu yana" raporu ve tüm hesapların mutabakat görünümü hâlâ
   yalnız web'de. Tarih aralığıyla dışa aktarma da iPhone'da yok (iPhone
