@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  buildCategoryData, buildIncomeCategoryData, buildTagExpenseData, buildPeriodComparison, buildCategoryTrendData, FUND_GAIN_SLICE_ID,
+  buildCategoryData, buildIncomeCategoryData, buildTagExpenseData, buildPeriodComparison, buildCategoryTrendData, FUND_GAIN_SLICE_ID, buildDrilldownSummary,
 } from './report-data'
 import { format } from 'date-fns'
 import type { Transaction } from '@/types'
@@ -69,5 +69,41 @@ describe('buildCategoryTrendData', () => {
     const d = format(new Date(), 'yyyy-MM-dd')
     const txs = [0.1, 0.2].map(amount => tx({ categoryId: 'c1', amount, date: d }))
     expect(buildCategoryTrendData(txs, 'c1').at(-1)!.amount).toBe(0.3)
+  })
+})
+
+describe('buildDrilldownSummary', () => {
+  it('sayı, toplam, kuruşa yuvarlanmış ortalama ve en büyük tutar', () => {
+    const s = buildDrilldownSummary([
+      tx({ id: 'a', categoryId: 'c1', amount: 10.1, description: 'Bakkal' }),
+      tx({ id: 'b', categoryId: 'c1', amount: 0.2, description: 'Simit' }),
+      tx({ id: 'c', categoryId: 'c1', amount: 20, description: 'Migros' }),
+    ], 'c1')
+    expect(s).toEqual({ count: 3, total: 30.3, average: 10.1, largest: { amount: 20, description: 'Migros' } })
+  })
+
+  it('bölünmüş işlemde yalnız kategorinin payı sayılır, işlem bir kez', () => {
+    const s = buildDrilldownSummary([
+      tx({ id: 'a', categoryId: 'c2', amount: 100, description: 'Karışık',
+        categorySplits: [{ categoryId: 'c2', amount: 70 }, { categoryId: 'c1', amount: 30 }] }),
+      tx({ id: 'b', categoryId: 'c1', amount: 25, description: 'Market' }),
+    ], 'c1')
+    expect(s).toEqual({ count: 2, total: 55, average: 27.5, largest: { amount: 30, description: 'Karışık' } })
+  })
+
+  it('kategorisiz ve boş liste', () => {
+    expect(buildDrilldownSummary([tx({ amount: 40 }), tx({ categoryId: 'c1', amount: 9 })], null).total).toBe(40)
+    expect(buildDrilldownSummary([], 'c1')).toEqual({ count: 0, total: 0, average: 0, largest: null })
+  })
+})
+
+describe('buildCategoryTrendData — gelir', () => {
+  it('type income yalnız gelirleri toplar', () => {
+    const d = format(new Date(), 'yyyy-MM-dd')
+    const pts = buildCategoryTrendData([
+      tx({ type: 'income', categoryId: 'c1', amount: 500, date: d }),
+      tx({ type: 'expense', categoryId: 'c1', amount: 80, date: d }),
+    ], 'c1', 'all', 'income')
+    expect(pts.at(-1)!.amount).toBe(500)
   })
 })

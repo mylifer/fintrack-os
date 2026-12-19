@@ -20,6 +20,13 @@
   Telefonda başlık olmadığından listenin üstünde "Sırala:" düğmeleri.
   Diğer `TransactionList` kullanımları değişmedi (yürüyen bakiye nedeniyle
   bilerek sıralanmıyor, bkz. aşağıdaki "Tüm kolonlu tablolarda" notu).
+- **Özet (19 Ara 2026, kullanıcı seçimi C):** 5 tasarım örneğinden
+  (canvas: https://claude.ai/artifact/Nq2o2S8Fk6tEmxQQR6nyrs) C seçildi.
+  Listenin üstünde İşlem · Ortalama · En büyük (açıklamasıyla) · Son 6 ay
+  çubukları. Hesap `buildDrilldownSummary` (`lib/reports/report-data.ts`;
+  bölünmüş işlemde yalnız kategorinin payı, kuruş üzerinden); 6 ay
+  `buildCategoryTrendData` (gelir için `type: 'income'`). Telefonda yalnız
+  İşlem ve Ortalama.
 - e2e: `e2e/report-category-drilldown.spec.ts` (bilgisayar + telefon).
 - iPhone uygulamasına geçmedi.
 

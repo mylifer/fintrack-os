@@ -299,6 +299,17 @@ export default function ReportsPage() {
     })
   }, [filteredTxs, selectedIncomeCat])
 
+  // Kategori penceresindeki "Son 6 ay" çubukları: aynı hesap kapsamı, dönemden
+  // bağımsız son 6 takvim ayı (Gelişmiş Analiz'deki trendle aynı hesap).
+  const drillTrend = useMemo(
+    () => selectedCat ? buildCategoryTrendData(postedTxs, selectedCat.categoryId, accountId) : [],
+    [postedTxs, selectedCat, accountId],
+  )
+  const incomeDrillTrend = useMemo(
+    () => selectedIncomeCat ? buildCategoryTrendData(postedTxs, selectedIncomeCat.categoryId, accountId, 'income') : [],
+    [postedTxs, selectedIncomeCat, accountId],
+  )
+
   const isLoading = !txsReady || !accountsReady
 
   // Nakit akışı kartındaki açıklama notu yalnız dönemde taksitli bir satın alma
@@ -407,10 +418,12 @@ export default function ReportsPage() {
           isLoading={isLoading}
           selectedCat={selectedCat}
           catFilteredTxs={catFilteredTxs}
+          catTrend={drillTrend}
           setSelectedCat={setSelectedCat}
           setActiveSliceIdx={setActiveSliceIdx}
           selectedIncomeCat={selectedIncomeCat}
           incomeCatFilteredTxs={incomeCatFilteredTxs}
+          incomeCatTrend={incomeDrillTrend}
           setSelectedIncomeCat={setSelectedIncomeCat}
           setActiveIncomeSliceIdx={setActiveIncomeSliceIdx}
         />
