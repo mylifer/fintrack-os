@@ -58,6 +58,17 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink { DataHealthView() } label: {
+                        LabeledContent {
+                            let n = HealthDismiss.findings(model).count
+                            if n > 0 { Text("\(n) sorun").foregroundStyle(Theme.warning) }
+                        } label: {
+                            Label("Veri sağlığı", systemImage: "checkmark.shield")
+                        }
+                    }
+                }
+
+                Section {
                     // Kilidi kapatmak ve süreyi uzatmak korumayı zayıflatır: önce kimlik sorulur
                     Toggle("\(lock.biometryName) kilidi", isOn: Binding(
                         get: { self.lock.isEnabled },

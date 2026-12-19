@@ -5,6 +5,43 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## iPhone: veri sağlığı, kategori özeti, mutabakat notu + kod bakımı (19 Aralık 2026)
+
+> **Durum: bitti.** Kullanıcı "iPhone'u web'e yaklaştır" (madde 2) ve "kod
+> bakımı" (madde 4) dedi; "daha az elle iş" için öne çıkan banka yok.
+
+- **iPhone veri sağlığı** (`FinTrackCore/DataHealth.swift`, testleri
+  `DataHealthTests.swift`): web taramasının yalnız işlem satırlarından kesin
+  hesaplanan alt kümesi: taksit kuruşları, taksitli iadelerin işareti, taksit
+  tutarları (eksik/çift/sayı/sapan). Kimlikler web'dekiyle aynı biçimde
+  (`check:key`). `Derived.dataHealth` arka planda hesaplanır. Ana sayfa
+  "Dikkat" listesinde "Verilerinde N sorun var" satırı → `DataHealthView`
+  (Ayarlar → Veri sağlığı'ndan da açılır): bulgular kontrol başına, satıra
+  dokununca işlem penceresi. **Onarım iPhone'da yok** (web'de). "Ana sayfada
+  gösterme" o anki bulguları gizler (UserDefaults `fintrack.healthDismissed`);
+  yeni bulgu çıkınca geri gelir. Mükerrer, tek çekim taksit, kategori payı ve
+  borç kontrolleri iPhone'a geçmedi. Demo verideki 2/6 satırlık "Kulaklık"
+  grubu "4 taksit eksik" diye çıkar (ekran görüntüsü `16-veri-sagligi`).
+- **iPhone kategori işlemleri özeti** (`FinTrackCore/CategoryDrilldown.swift`,
+  web `buildDrilldownSummary`): Raporlar → Kategori raporu → kategori
+  ekranının üstünde İşlem · Ortalama · En büyük. "Son 6 ay" çubukları ve
+  sütun sıralaması yok (web telefonda da yalnız iki kutu gösteriyor).
+  Ekran görüntüsü `03o-kategori-islemleri` (`-cattx c-market`).
+- **iPhone hesap listesi mutabakat notu** (web `ReconcileLine`): son
+  mutabakatı olan hesapta kalkan ikonu + "3 Ara · 16 gün" (uzun metin
+  satıra sığmıyordu); 45 günden eskiyse
+  sarı. Hiç mutabakatı olmayanda not yok (web "Mutabakat yok" yazıyor).
+  "Mutabakattan bu yana" raporu ve tüm hesapların mutabakat görünümü hâlâ
+  yalnız web'de. Tarih aralığıyla dışa aktarma da iPhone'da yok (iPhone
+  süzülmüş listeyi CSV paylaşıyor).
+- **Kod bakımı (davranış aynı):** `TransactionList.tsx` 1989 → 680 satır;
+  satır bileşenleri, sütunlar, yardımcılar, silme penceresi
+  `components/transactions/list/` altında. `statement-import/classify.ts`
+  türleri `classify-types.ts`, saf yardımcıları `classify-helpers.ts`'e
+  ayrıldı; `buildImportPlan` tek büyük kapanış (paylaşılan çok durum) olduğu
+  için bölünmedi. Eski dışa aktarımlar yeniden dışa aktarılıyor; golden
+  anlık görüntüleri değişmedi.
+
 ## Veri sağlığı: arka plan taraması + başlıkta işaret (19 Aralık 2026)
 
 > **Durum: bitti.** "Uygulamada geliştirilmesi gereken yön" sorusuna öneri:

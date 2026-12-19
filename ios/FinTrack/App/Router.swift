@@ -74,6 +74,15 @@ final class Router {
             select(.reports)
             stacks[.reports]?.path.append(CategoryReportRoute())
         }
+        // `-cattx <kategori id>`: Raporlar > Kategori raporu > kategorinin işlemleri (tüm zamanlar)
+        if let i = args.firstIndex(of: "-cattx"), i + 1 < args.count {
+            select(.reports)
+            stacks[.reports]?.path.append(CategoryReportRoute())
+            stacks[.reports]?.path.append(CategoryTxRoute(title: "Kategori", categoryIds: [args[i + 1]], uncategorized: false,
+                                                          from: "2000-01-01", to: "2100-12-31", type: .expense))
+        }
+        // `-datahealth`: Ana sayfa > Veri sağlığı
+        if args.contains("-datahealth") { stacks[.home]?.path.append(DataHealthRoute()) }
         if args.contains("-menu") { menuOpen = true }
         if args.contains("-searchsheet") { searchOpen = true }
         #endif
