@@ -31,7 +31,9 @@ struct AllWorkspacesTransferTests {
         let t = merged[0]
         #expect(t.type == .transfer && t.accountId == "kisisel" && t.toAccountId == "ev" && t.amount == 15_000)
         #expect(t.categoryId == nil && t.workspaceTransferId == nil)
-        #expect(!Calc.isFlow(t, asOf: "2026-12-31"))
+        // Transfer gelir/gider sayılmaz: dönemin gideri yalnız market.
+        let flow = Calc.periodFlow(merged, from: "2026-12-01", to: "2026-12-31", fx: fx, asOf: "2026-12-31")
+        #expect(flow.expense == 500 && flow.income == 0)
     }
 
     @Test func balancesUnchanged() {
@@ -87,7 +89,8 @@ struct AllWorkspacesCategoryTests {
 
     @Test func legacyRowCountsAsDefault() {
         let r = AllWorkspaces.mergeCategories([cat("mE", ws: "E"), cat("old")], order: order, defaultWorkspaceId: "K")
-        #expect(r.alias["mE"] == "old")
+        #expect(r.alias == ["mE": "old"])
+        #expect(Set(r.categories.map(\.id)) == ["old"])
     }
 
     @Test func remapTransactions() {
