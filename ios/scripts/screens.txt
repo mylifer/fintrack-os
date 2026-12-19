@@ -9,6 +9,7 @@
 03e-raporlar-alt|-tab reports -reportsscroll bottom
 03i-kategori-raporu|-catreport
 03j-kategori-raporu-tumu|-catreport -catperiod allTime
+03o-kategori-islemleri|-cattx c-market
 03c-butce-detay|-tab budgets -budgetdetail
 03k-tum-alanlar-ana-sayfa|-allws
 03l-tum-alanlar-islemler|-allws -tab transactions
@@ -35,6 +36,7 @@
 10-hizli-ekle|-quickadd
 11-tahmin|-page forecast
 12-ayarlar|-settings
+12b-veri-sagligi|-datahealth
 13-istatistik|-page statistics
 14-kart-takvimi|-page cardCalendar
 15-yeni-hesap|-page accounts -newaccount
@@ -64,5 +66,3 @@
 39-gecis-hesaplar|-pushafter accounts
 40-gecis-raporlar|-openafter reports
 41-gecis-yatirimlar-push|-pushafter investments
-16-veri-sagligi|-datahealth
-03o-kategori-islemleri|-cattx c-market
