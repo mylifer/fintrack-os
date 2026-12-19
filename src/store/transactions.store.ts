@@ -8,13 +8,14 @@ import { addMonths, format, parseISO } from 'date-fns'
 import { useAccountStore } from './accounts.store'
 import { useDebtStore, debtPaymentPatches } from './debts.store'
 import { usePeopleStore } from './people.store'
-import { useCategoryStore } from './categories.store'
+import { useCategoryStore, getCategoryAlias } from './categories.store'
+import { mergeCrossWorkspaceTransfers, remapCategoryIds } from '@/lib/all-workspaces'
 import { makeTxSearchMatcher } from '@/lib/utils/txSearch'
 import { useUndoStore, type RemoveOptions } from './undo.store'
 import { isLive } from '@/lib/sync/tombstone'
 import { classifyCrossWsLegs } from '@/lib/cross-workspace'
 import { localUpsert, localBulkUpsert, localPatch, softDeleteMany, reconcilingPull, localBatch, type BatchOp } from '@/lib/sync/engine'
-import { rowInActiveWorkspace, rowInWorkspace } from '@/lib/workspace-context'
+import { rowInActiveWorkspace, rowInWorkspace, isAllWorkspaces } from '@/lib/workspace-context'
 import { useWorkspaceStore } from './workspace.store'
 import { toBaseTry, fromBaseTry, baseAmount, baseSnapshot } from '@/lib/utils/fx'
 import { txTouchesAccount, listTypeOf } from '@/lib/utils/calculations'
@@ -335,14 +336,20 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
 
   load: async () => {
     set({ loading: true })
+    // "Tüm alanlar" birleşik görünümü: alanlar arası transfer çiftleri tek
+    // transfere, birleşen kategoriler kalan kategoriye (bkz. lib/all-workspaces).
+    // Yalnız bellekte; görünüm salt okunur olduğu için hiç yazılmaz.
+    const view = (rows: Transaction[]) => isAllWorkspaces()
+      ? remapCategoryIds(mergeCrossWorkspaceTransfers(rows), getCategoryAlias())
+      : rows
     // Reconciling pull (C2) + pagination (C6): merge the full live cloud set
     // into Dexie without clobbering pending local writes; never truncate.
     try {
-      const txs = (await reconcilingPull<Transaction>('transactions')).sort(txSortComparator)
+      const txs = view(await reconcilingPull<Transaction>('transactions')).sort(txSortComparator)
       set({ transactions: txs, loading: false, ready: true })
     } catch (err) {
       console.error('[transactions:load]', err)
-      const txs = (await db.transactions.toArray()).filter(isLive).filter(rowInActiveWorkspace).sort(txSortComparator)
+      const txs = view((await db.transactions.toArray()).filter(isLive).filter(rowInActiveWorkspace) as Transaction[]).sort(txSortComparator)
       set({ transactions: txs, loading: false, ready: true })
     }
   },

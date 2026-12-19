@@ -49,12 +49,17 @@ export const READ_ONLY_MESSAGE =
   'Bu çalışma alanı seninle salt okuma olarak paylaşılıyor — değişiklik kaydedilmedi. ' +
   'Düzenlemek için alanın sahibinden düzenleme yetkisi iste.'
 
+/** "Tüm alanlar" (birleşik görünüm) seçiliyken yapılan yazmanın bildirimi. */
+export const ALL_WORKSPACES_READ_ONLY_MESSAGE =
+  'Tüm alanlar görünümü salt okunur — değişiklik kaydedilmedi. ' +
+  'Kayıt eklemek ya da düzenlemek için alan menüsünden bir alan seç.'
+
 /** Yerel yazma katmanının fırlattığı hata — çağıran yakalamasa da hata
  *  kaydına (error_logs) düşmez (bkz. error-reporter.ts). */
 export class ReadOnlyWorkspaceError extends Error {
   readonly workspaceId: string
-  constructor(workspaceId: string) {
-    super(READ_ONLY_MESSAGE)
+  constructor(workspaceId: string, message: string = READ_ONLY_MESSAGE) {
+    super(message)
     this.name = 'ReadOnlyWorkspaceError'
     this.workspaceId = workspaceId
   }

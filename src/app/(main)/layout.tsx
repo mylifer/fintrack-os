@@ -3,6 +3,7 @@
 import { Sidebar }      from '@/components/layout/Sidebar'
 import { MobileNav }    from '@/components/layout/MobileNav'
 import { MobileTopBar } from '@/components/layout/MobileTopBar'
+import { AllWorkspacesBanner } from '@/components/layout/AllWorkspacesBanner'
 import { DataProvider } from '@/components/layout/DataProvider'
 import dynamic from 'next/dynamic'
 import { UndoToaster } from '@/components/layout/UndoToaster'
@@ -41,6 +42,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         {/* data-content-area: grafik tooltip'leri kenar çubuğunun altına girmesin diye sınır (useKeepInViewport) */}
         <div data-content-area className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
           <MobileTopBar />
+          <AllWorkspacesBanner />
           {children}
         </div>
         <MobileNav />

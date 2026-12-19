@@ -1,9 +1,35 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 18 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 19 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
+
+## "Tüm alanlar": birleşik, salt okunur görünüm (19 Aralık 2026)
+
+> **Durum: bitti, canlıya alındı.** Kullanıcı birden çok alanın raporunu
+> birlikte görmek istedi; 5 HTML örneğinden (`docs/design/birlesik-rapor-demolar.html`)
+> D'yi ("Alan menüsünde Tüm alanlar") seçti.
+
+- Alan menüsünde (en az 2 alan varken) "Tüm alanlar". Aktif alan
+  `ALL_WORKSPACES` işaretine ayarlanır (`src/lib/workspace-context.ts`):
+  `rowInWorkspace` her satırı kabul eder, store'lar bütün alanları yükler.
+  Seçim sayfa yenilenince korunur.
+- **Salt okunur:** `sync/engine assertWritable` workspaces dışındaki her
+  yazmayı reddeder ve bildirir; `selectActiveReadOnly` true olduğu için ekleme
+  düğmeleri gizlenir; `maintenanceWritesAllowed` false. Belge arşivi ve Ekstre
+  Yükle de kapalı (açıklama gösterir).
+- **Birleştirme** (`src/lib/all-workspaces.ts`, yalnız bellekte): alanlar arası
+  transfer çifti tek `transfer` satırına çevrilir (gelir/gidere girmez, bakiye
+  aynı kalır; kur farklıysa gelen tutar canlı kurla); aynı tür + aynı üst +
+  aynı adlı kategoriler birleşir, kalan varsayılan alanınki; işlem ve
+  tekrarlayanların kategori bağları `getCategoryAlias()` ile yönlenir.
+- Bütçeler alan başına: birleşik görünümde yüklenmez, sayfa açıklama gösterir.
+- Her sayfanın üstünde koyu şerit (`AllWorkspacesBanner`): "N alan birleşik,
+  salt okunur" + "… alanına dön" (önceki alan: `lastSingleId`).
+- Test: `src/lib/all-workspaces.test.ts`, `workspace.store.test.ts`,
+  `engine.test.ts`; e2e `e2e/all-workspaces.spec.ts` (bilgisayar + telefon).
+- iPhone (SwiftUI) uygulamasına geçmedi.
 
 ## Dışa aktarmada tarih aralığı (18 Aralık 2026)
 
