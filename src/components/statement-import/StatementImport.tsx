@@ -11,7 +11,7 @@ import { useAccountStore, useCategoryStore, usePaymentsStore, usePeopleStore, us
 import { planIdFor } from '@/lib/payments/ids'
 import { cardCalendarUpdate, type CalendarUpdate } from '@/lib/statement-import/card-calendar'
 import { draftIdCandidates, draftIdFor, isCommitted, statementKind, useStatementDraftsStore, type StatementDraft } from '@/store/statement-drafts.store'
-import { alreadyCovered, statementCoverage } from '@/lib/utils/account-reconcile'
+import { alreadyCovered, pushStamp, statementCoverage } from '@/lib/utils/account-reconcile'
 import { rowInWorkspace } from '@/lib/workspace-context'
 import { localBatch, lastPullWasAuthoritative } from '@/lib/sync/engine'
 import { foldText, recipientCategory } from '@/lib/auto-category'
@@ -29,7 +29,7 @@ import { isLegacyXls, isZip, readXlsxRows } from '@/lib/utils/xlsx'
 import { useRulesStore } from '@/store/rules.store'
 import { buildImportPlan, txIdFromSeed, type ImportPlan, type PlanRow, type RowOption } from '@/lib/statement-import/classify'
 import { buildAccountPlan } from '@/lib/statement-import/classify-account'
-import { bankDiff } from '@/lib/statement-import/bank-diff'
+import { bankDiff, statementStamp } from '@/lib/statement-import/bank-diff'
 import { sortNewestFirst, withManualOptions } from '@/lib/statement-import/manual-options'
 import { StatementBankIcon } from './StatementCardHeader'
 import { StatementDiffExplainer, type DiffPreview } from './StatementDiffExplainer'
@@ -66,6 +66,8 @@ interface DoneState {
   unskippedKeys: string[]
   accountId: string
   undone: boolean
+  /** Banka rakamı tuttuğu için kendiliğinden atılan mutabakat damgasının tarihi */
+  stamped: string | null
   /** Onaylanan ekstrenin kimliği ve onaydan önceki hali (geri almada geri konur) */
   draftId: string | null
   draftBefore?: StatementDraft
@@ -652,10 +654,12 @@ export function StatementImport() {
         ...(cal?.ops.length ? [useAccountStore.getState().load(), usePaymentsStore.getState().load()] : []),
       ])
       useAccountStore.getState().recomputeBalances(useTransactionStore.getState().transactions)
+      const stampUndo = await autoStamp(statement, accountId)
       setDone({
+        stamped: stampUndo?.through ?? null,
         calendar: cal?.changes.length ?? 0,
         created: res.createdTxIds.length, people: res.createdPeople.length, deleted: res.deletedTxIds.length,
-        patched: res.patchedTxIds.length, undo: [...res.undo, ...debtUndo, ...(cal?.undo ?? [])], skippedKeys: res.skippedKeys, unskippedKeys: res.unskippedKeys, accountId, undone: false,
+        patched: res.patchedTxIds.length, undo: [...res.undo, ...debtUndo, ...(cal?.undo ?? []), ...(stampUndo ? [stampUndo.op] : [])], skippedKeys: res.skippedKeys, unskippedKeys: res.unskippedKeys, accountId, undone: false,
         draftId, draftBefore,
       })
       setStep('done')
@@ -685,6 +689,27 @@ export function StatementImport() {
     }
   }
 
+  /* Otomatik mutabakat: onaydan sonra sistem bakiyesi bankanın rakamıyla
+     kuruşu kuruşuna tutuyorsa hesaba "şu tarihte tuttu" damgası atılır
+     (kullanıcı bunu Bakiye Eşitle ile elle yapıyordu). Tutmuyorsa hiçbir şey
+     yazılmaz; fark ekranda nedenleriyle açıklanır. Geri al damgayı da kaldırır.
+     Kayıtlar zaten yazılmış olduğundan buradaki bir hata onayı bozmaz. */
+  async function autoStamp(st: ParsedStatement, accId: string): Promise<{ through: string; op: BatchOp } | null> {
+    try {
+      const acc = useAccountStore.getState().accounts.find(a => a.id === accId)
+      const stamp = statementStamp(acc ? bankDiff(st, acc, useTransactionStore.getState().transactions, 0) : null, new Date().toISOString())
+      if (!acc || !stamp) return null
+      const before = acc.reconciliations
+      const after = pushStamp(before, stamp)
+      await localBatch([{ kind: 'patch', table: 'accounts', id: acc.id, patch: { reconciliations: after } }], { source: 'import' })
+      useAccountStore.setState(s => ({ accounts: s.accounts.map(a => a.id === acc.id ? { ...a, reconciliations: after } : a) }))
+      return { through: stamp.through, op: { kind: 'patch', table: 'accounts', id: acc.id, patch: { reconciliations: before ?? null } } }
+    } catch (err) {
+      console.error('[statement-import:auto-stamp]', err)
+      return null
+    }
+  }
+
   async function handleUndo() {
     if (!done) return
     setUndoing(true)
@@ -697,6 +722,7 @@ export function StatementImport() {
       await Promise.all([
         useTransactionStore.getState().load(), usePeopleStore.getState().load(), useDebtStore.getState().load(),
         ...(done.calendar ? [useAccountStore.getState().load(), usePaymentsStore.getState().load()] : []),
+        ...(done.stamped && !done.calendar ? [useAccountStore.getState().load()] : []),
       ])
       useAccountStore.getState().recomputeBalances(useTransactionStore.getState().transactions)
       setDone({ ...done, undone: true })
@@ -830,6 +856,11 @@ export function StatementImport() {
               : <>{done.created} kayıt eklendi{done.people ? `, ${done.people} yeni alıcı` : ''}{done.deleted ? `, ${done.deleted} kayıt silindi` : ''}{done.patched ? `, ${done.patched} kayıt güncellendi (onay / karşı taraf adı)` : ''}{done.calendar ? '; kartın ekstre tarihleri güncellendi' : ''}.</>}
           </div>
         </div>
+        {!done.undone && done.stamped && (
+          <div data-testid="statement-auto-stamp" className="text-sm text-green-600">
+            Bakiye bankayla kuruşu kuruşuna tuttu; {formatDate(done.stamped, 'd MMMM')} için mutabakat kaydı eklendi.
+          </div>
+        )}
         {explain && <div className="w-full"><StatementDiffExplainer statement={statement} account={account} /></div>}
         {!done.undone && archive && (
           <div data-testid="statement-archive-status" className={`text-sm ${archive.state === 'failed' ? 'text-destructive' : archive.state === 'saving' || archive.state === 'none' ? 'text-muted-foreground' : 'text-green-600'}`}>

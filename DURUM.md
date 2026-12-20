@@ -1,9 +1,35 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 19 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 20 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
+
+## Daha az elle iş: otomatik mutabakat, bütçe önerisi, tutar değişikliği (20 Aralık 2026)
+
+> **Durum: bitti.** Kullanıcı "5 6 7 yap" dedi. Yalnız web; iPhone'a geçmedi.
+
+- **Ekstre sonrası otomatik mutabakat** (`statementStamp` in
+  `lib/statement-import/bank-diff.ts`, `StatementImport.tsx` → `autoStamp`):
+  onaydan sonra `bankDiff` farkı kuruşu kuruşuna 0 ise hesaba damga atılır
+  (`through` = kesim/dönem sonu, `balance` işaretli: kartta borcun eksisi,
+  `diff: 0`). Kayıtlardan ayrı bir `localBatch`'te yazılır; hata onayı bozmaz.
+  Geri al damgayı da eski listeye döndürür (`done.undo`). Bitti ekranında yeşil
+  "Bakiye bankayla kuruşu kuruşuna tuttu" satırı. Fark varsa hiçbir şey
+  yazılmaz (fark açıklayıcı eskisi gibi).
+- **Bütçe önerisi** (`lib/utils/budget-suggest.ts`): bütçe penceresinde seçili
+  kategorilerin son 3 TAM ay ortalaması (`calcBudgetSpent` ile — bütçe çubuğuyla
+  aynı ölçü), defterin ilk ayından önceki aylar sayılmaz; 1.000 altı 50'ye,
+  üstü 100'e yukarı yuvarlanır. "₺X kullan" limiti doldurur.
+- **Tutarı değişen tekrarlayan** (`lib/utils/recurring-price-change.ts`):
+  etkin şablonun son 60 gündeki son gerçek ödemesi (aynı hesap/tür/para;
+  alıcı ya da açıklama kelime kelime önek eşleşmesi: "Netflix" ↔ "NETFLIX.COM
+  4412") şablonun o aydaki tutarından farklıysa ve 0,5–2 kat arasındaysa
+  Tekrarlayan sayfasında "Tutarı değişen" bölümü. "Şablonu güncelle" tutar
+  takvimine ödeme ayından itibaren yeni tutarı ekler; "Gizle" anahtarı
+  `şablon|ay|kuruş` (yeni bir zam yeniden sorulur), öneri gizleme listesini
+  paylaşır. Telefonda satır düğmeleri alt satıra iner (Önerilen satırı da).
+- e2e: `e2e/less-manual-work.spec.ts` (1440 + 390).
 
 ## iOS CI: ekran görüntüsü süresi ve "takıldı" uyarısı (19 Aralık 2026)
 

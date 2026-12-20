@@ -1,4 +1,4 @@
-import type { Account, Transaction } from '@/types'
+import type { Account, ReconcileStamp, Transaction } from '@/types'
 import { toMajor, toMinor } from '@/lib/utils/money'
 import { systemBalance } from './classify-account'
 import type { ParsedStatement } from './statement'
@@ -59,4 +59,13 @@ export function bankDiff(
   const after = before - fx
   const bank = toMinor(info.closingBalance)
   return { kind: 'checking', date, before: toMajor(before), after: toMajor(after), bank: toMajor(bank), diff: toMajor(bank - after) }
+}
+
+/** Banka rakamı birebir tuttuysa atılacak mutabakat damgası; tutmadıysa null.
+ *  Bakiye hesabın İŞARETLİ bakiyesidir (kartta borç eksi), Bakiye Eşitle'nin
+ *  yazdığıyla aynı biçim. Fark sıfır olduğu için düzeltme işlemi yazılmaz. */
+export function statementStamp(d: BankDiff | null, nowIso: string): ReconcileStamp | null {
+  if (!d || toMinor(d.diff) !== 0) return null
+  const balance = d.kind === 'card' ? toMajor(-toMinor(d.after)) : d.after
+  return { at: nowIso, through: d.date, balance, diff: 0 }
 }

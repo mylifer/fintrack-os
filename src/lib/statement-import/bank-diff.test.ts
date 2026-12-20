@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Transaction } from '@/types'
-import { bankDiff } from './bank-diff'
+import { bankDiff, statementStamp } from './bank-diff'
 
 const card = { id: 'card', type: 'credit_card' as const, initialBalance: 0, currency: 'TRY' as const }
 const bank = { id: 'bank', type: 'checking' as const, initialBalance: 1000, currency: 'TRY' as const }
@@ -69,5 +69,19 @@ describe('bankDiff — vadesiz', () => {
 
   it('bakiye sütunu okunmayan elle eşlenmiş dökümde kıyas yok', () => {
     expect(bankDiff(stmt(700, { signature: 'x', hasBalance: false }), bank, txs, 0)).toBeNull()
+  })
+})
+
+describe('statementStamp — otomatik mutabakat', () => {
+  const at = '2026-12-20T10:00:00.000Z'
+  it('fark sıfırsa damga; kartta bakiye borcun eksisi', () => {
+    expect(statementStamp({ kind: 'card', date: '2026-12-10', before: 0, after: 4250.5, bank: 4250.5, diff: 0 }, at))
+      .toEqual({ at, through: '2026-12-10', balance: -4250.5, diff: 0 })
+    expect(statementStamp({ kind: 'checking', date: '2026-11-30', before: 0, after: 1200, bank: 1200, diff: 0 }, at))
+      .toEqual({ at, through: '2026-11-30', balance: 1200, diff: 0 })
+  })
+  it('fark varsa ya da kıyas yapılamıyorsa damga yok', () => {
+    expect(statementStamp({ kind: 'card', date: '2026-12-10', before: 0, after: 100, bank: 100.01, diff: 0.01 }, at)).toBeNull()
+    expect(statementStamp(null, at)).toBeNull()
   })
 })
