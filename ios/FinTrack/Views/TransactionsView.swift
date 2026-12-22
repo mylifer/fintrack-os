@@ -484,7 +484,7 @@ extension AppModel {
     /// işlemler"). Bugünkiler Özet'teki onay kartında. `accountId` verilirse o
     /// hesabı etkileyenler (kaynak ya da hedef).
     func plannedRecurringRows(accountId: String? = nil, days: Int = 60) -> [Transaction] {
-        let templates = accountId.map { id in recurring.filter { $0.accountId == id || $0.toAccountId == id } } ?? recurring
+        let templates = accountId.map { id in settledRecurring.filter { $0.accountId == id || $0.toAccountId == id } } ?? settledRecurring
         guard !templates.isEmpty,
               let t = DateUtil.parseDay(DateUtil.today()),
               let tomorrow = DateUtil.calendar.date(byAdding: .day, value: 1, to: t),

@@ -37,7 +37,7 @@ export interface InstallmentsInRange {
   byMonth: { month: string; total: number }[]
 }
 
-const stripSuffix = (d: string) => d.replace(/\s*\(\s*\d+\s*\/\s*\d+\s*\)\s*$/, '').trim()
+export const stripInstallmentSuffix = (d: string) => d.replace(/\s*\(\s*\d+\s*\/\s*\d+\s*\)\s*$/, '').trim()
 
 export function installmentsInRange(
   transactions: readonly Transaction[],
@@ -73,7 +73,7 @@ export function installmentsInRange(
     const first = inRange[0], last = inRange.at(-1)!
     plans.push({
       groupId,
-      name: stripSuffix(first.description || first.merchant || '') || 'Taksitli alım',
+      name: stripInstallmentSuffix(first.description || first.merchant || '') || 'Taksitli alım',
       accountId: first.accountId,
       installTotal: first.installTotal ?? null,
       fromIndex: first.installIndex ?? null,

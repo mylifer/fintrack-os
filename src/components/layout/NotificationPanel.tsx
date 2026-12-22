@@ -4,13 +4,15 @@ import { amountAt } from '@/lib/utils/recurring-amount'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useShallow } from 'zustand/react/shallow'
-import { useAccountStore, useCategoryStore, useTransactionStore } from '@/store'
+import { useAccountStore, useCategoryStore, useTransactionStore, useUIStore } from '@/store'
 import type { AppNotification } from '@/store/notifications.store'
 import { approveRecurring, skipRecurring } from '@/lib/utils/recurring-actions'
 import { approvePaymentRow, quickApproveBlocker, setRowStatus } from '@/lib/payments/actions'
 import { paymentDescription, type PaymentRow } from '@/lib/payments/schedule'
 import { formatCurrency } from '@/lib/utils/currency'
-import { formatDate } from '@/lib/utils/date'
+import { formatDate, today } from '@/lib/utils/date'
+import type { ExpectedRefund } from '@/lib/utils/expected-refund'
+import { saveExpectedRefund } from '@/lib/utils/expected-refund-actions'
 import { resolveBudgetCategories } from '@/lib/utils/calculations'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -86,14 +88,16 @@ export function NotificationPanel({
   const categories = useCategoryStore(s => s.categories)
   const updateTx   = useTransactionStore(s => s.update)
   const removeTx   = useTransactionStore(s => s.remove)
+  const openModal  = useUIStore(s => s.openModal)
 
   // Aynı öğede çift tık / eşzamanlı aksiyon koruması
   const [busyKey, setBusyKey] = useState<string | null>(null)
   // Başarısız aksiyon sessizce yutulmasın (öğe listede kalır, neden görünmez)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const due = notifications.filter(n => n.kind === 'recurring-due' || n.kind === 'future-tx-due' || n.kind === 'payment-due' || n.kind === 'deposit-matured')
+  const due = notifications.filter(n => n.kind === 'recurring-due' || n.kind === 'future-tx-due' || n.kind === 'payment-due' || n.kind === 'deposit-matured' || n.kind === 'refund-late')
   const upcoming = notifications.filter(n => n.kind === 'recurring-upcoming' || n.kind === 'future-tx-upcoming' || n.kind === 'payment-upcoming' || n.kind === 'deposit-upcoming')
+  const refundsWaiting = notifications.filter(n => n.kind === 'refund-waiting')
   const budgetAlerts = notifications
     .filter((n): n is Extract<AppNotification, { kind: 'budget-alert' }> => n.kind === 'budget-alert')
     .sort((a, b) => b.budget.percentUsed - a.budget.percentUsed)
@@ -125,6 +129,38 @@ export function NotificationPanel({
   const paymentRoute = (row: PaymentRow) => {
     const from = accountName(row.fromAccountId)
     return from ? `${from} → ${row.target.name}` : row.target.name
+  }
+
+  /** Beklenen iade satırı: geciken "Onay bekleyen"de, süresi dolmayan kendi bölümünde. */
+  function renderRefund(r: ExpectedRefund) {
+    const key = `rf:${r.tx.id}`
+    const save = (expected: { since: string; amount: number } | null) =>
+      run(key, () => saveExpectedRefund(r.tx, expected))
+    return (
+      <RowShell key={key}>
+        <div className="flex-1 min-w-0" data-testid="notif-refund">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-sm font-semibold text-foreground truncate">{r.tx.description}</span>
+            {r.late && <Badge variant="amber">İade gelmedi</Badge>}
+          </div>
+          <div className="text-xs text-muted-foreground mt-0.5">
+            {accountName(r.tx.accountId)} · {r.days === 0 ? 'bugünden beri' : `${r.days} gündür`} iade bekleniyor
+          </div>
+          <RowActions>
+            <button className={r.late ? primaryBtn : ghostBtn} disabled={busyKey !== null} onClick={() => { onClose(); openModal('refund-transaction', { id: r.tx.id }) }}>
+              İade geldi
+            </button>
+            {r.late && (
+              <button className={ghostBtn} disabled={busyKey !== null} onClick={() => save({ since: today(), amount: r.remaining })} title="Süreyi bugünden yeniden başlatır">
+                14 gün daha bekle
+              </button>
+            )}
+            <button className={ghostBtn} disabled={busyKey !== null} onClick={() => save(null)}>Beklemeyi bırak</button>
+          </RowActions>
+        </div>
+        <AmountText type="income" amount={r.remaining} currency={r.tx.currency} />
+      </RowShell>
+    )
   }
 
   function renderDue(n: AppNotification) {
@@ -291,6 +327,9 @@ export function NotificationPanel({
           </RowShell>
         )
 
+      case 'refund-late':
+        return renderRefund(n.refund)
+
       default:
         return null
     }
@@ -422,7 +461,7 @@ export function NotificationPanel({
         {actionError && (
           <div role="alert" className="px-4 py-2 text-xs text-destructive border-b border-border">{actionError}</div>
         )}
-        {due.length === 0 && upcoming.length === 0 && budgetAlerts.length === 0 && (
+        {due.length === 0 && upcoming.length === 0 && refundsWaiting.length === 0 && budgetAlerts.length === 0 && (
           <EmptyState icon="🔔" title="Bekleyen bildirim yok" description="Onay bekleyen veya yaklaşan işlemin bulunmuyor." />
         )}
 
@@ -451,9 +490,21 @@ export function NotificationPanel({
           </section>
         )}
 
+        {/* ── Beklenen iadeler (süresi dolmamış) ───────────────────── */}
+        {refundsWaiting.length > 0 && (
+          <section className={due.length > 0 || upcoming.length > 0 ? 'border-t border-border' : ''}>
+            <div className="px-4 pt-3 pb-1 text-xs font-semibold text-muted-foreground">
+              Beklenen iadeler — {refundsWaiting.length}
+            </div>
+            <div className="divide-y divide-border">
+              {refundsWaiting.map(n => renderRefund(n.refund))}
+            </div>
+          </section>
+        )}
+
         {/* ── Bütçe uyarıları (bu ay) ──────────────────────────────── */}
         {budgetAlerts.length > 0 && (
-          <section className={due.length > 0 || upcoming.length > 0 ? 'border-t border-border' : ''}>
+          <section className={due.length > 0 || upcoming.length > 0 || refundsWaiting.length > 0 ? 'border-t border-border' : ''}>
             <div className="px-4 pt-3 pb-1 text-xs font-semibold text-muted-foreground">
               Bütçe uyarıları — {budgetAlerts.length}
             </div>

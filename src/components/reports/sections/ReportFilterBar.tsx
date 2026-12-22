@@ -6,6 +6,12 @@ import { SelectField } from '@/components/ui/Select'
 import { PRESETS, type Preset } from '@/lib/reports/period'
 import type { Account } from '@/types'
 
+const SUMMARY_LINKS = [
+  { href: '/reports/monthly',   label: 'Aylık Özet' },
+  { href: '/reports/yearly',    label: 'Yıl Özeti' },
+  { href: '/reports/bank-fees', label: 'Banka Masrafları' },
+]
+
 /* ── Filter bar: dönem seçici, ‹ › gezinti, fon anahtarı, hesap ───── */
 export function ReportFilterBar({
   preset, setPreset, setNavState, canNavigate, presetOffset, setPresetOffset, periodLabel,
@@ -120,13 +126,18 @@ export function ReportFilterBar({
         ]}
         className="w-fit bg-card text-xs"
       />
-      <Link
-        href="/reports/monthly"
-        className="print:hidden inline-flex items-center px-3 h-8 rounded-lg border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-      >
-        Aylık Özet
-      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+      {SUMMARY_LINKS.map(l => (
+        <Link
+          key={l.href}
+          href={l.href}
+          className="print:hidden inline-flex items-center px-3 h-8 rounded-lg border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors whitespace-nowrap"
+        >
+          {l.label}
+        </Link>
+      ))}
       <PrintButton />
+      </div>
     </div>
   )
 }

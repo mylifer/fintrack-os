@@ -58,6 +58,12 @@ public final class AppModel {
     /// Net varlık grafiği için geçmiş fiyat serileri (web /api/prices/history)
     public private(set) var priceHistories: [String: [PricePoint]] = [:]
     public private(set) var recurring: [RecurringTransaction] = []
+    /// Şablonların, defterdeki ödemeler düşülmüş hâli (web useSettledRecurring):
+    /// nextDueDate ilk ÖDENMEMİŞ dönemdir. Bekleyen/yaklaşan sayan her yer bunu okur;
+    /// şablonu düzenleyen yerler ham `recurring`i kullanır (türetilmiş tarih yazılmasın).
+    public private(set) var settledRecurring: [RecurringTransaction] = []
+    /// Elle ya da ekstreyle ödenmiş sayılan dönem sayısı (şablon kimliği → dönem)
+    public private(set) var settledPeriods: [String: Int] = [:]
     public private(set) var goals: [SavingsGoal] = []
     public private(set) var paymentPlans: [PaymentPlan] = []
     public private(set) var paymentOccurrences: [PaymentOccurrence] = []
@@ -444,6 +450,9 @@ public final class AppModel {
     }
 
     private func recomputeBalances() {
+        let settled = RecurringSettle.settle(recurring, transactions: transactions, asOf: DateUtil.today())
+        settledRecurring = settled.recurring
+        settledPeriods = settled.periods
         reportTransactions = Installments.collapse(transactions, fx: fx)
         let posted = Calc.excludeFuture(transactions)
         var out: [String: Double] = [:]
@@ -1443,7 +1452,7 @@ public final class AppModel {
 
     // MARK: Tekrarlayanlar
 
-    public var dueRecurring: [RecurringTransaction] { recurring.filter { Recurrence.isDue($0) } }
+    public var dueRecurring: [RecurringTransaction] { settledRecurring.filter { Recurrence.isDue($0) } }
 
     /// Kaçırılan tüm dönemler için işlem yaz, sonra imleci ilerlet (web approveRecurring).
     /// Kimlikler deterministik: aynı dönem web'de de onaylandıysa kopya oluşmaz.
@@ -1502,7 +1511,7 @@ public final class AppModel {
               let h = DateUtil.calendar.date(byAdding: .day, value: days, to: t) else { return [] }
         let horizon = DateUtil.day(h)
         var out: [Upcoming] = []
-        for r in recurring where r.isActive {
+        for r in settledRecurring where r.isActive {
             for d in Recurrence.occurrences(r, asOf: horizon) where d > today {
                 out.append(.init(id: "r:\(r.id):\(d)", kind: .recurring, title: r.name, date: d,
                                  amount: r.amount, currency: r.currency, type: r.type, refId: r.id))

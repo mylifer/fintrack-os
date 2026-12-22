@@ -17,6 +17,8 @@ import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
 import { FORECAST_VIEWS, type ForecastViewId } from '@/components/forecast/board/views'
 import { InstallmentsCard } from '@/components/forecast/InstallmentsCard'
+import { InstallmentEndsCard } from '@/components/forecast/InstallmentEndsCard'
+import { PurchaseSimModal } from '@/components/forecast/PurchaseSimModal'
 
 type Horizon = number | 'all'
 
@@ -92,6 +94,7 @@ export default function ForecastPage() {
 
   const [horizon, setHorizon] = useState<Horizon>(6)
   const [mode, setMode] = useState<ForecastMode>('total')
+  const [simOpen, setSimOpen] = useState(false)
   const view = useSyncExternalStore(subscribeView, getSavedView, getServerView)
   const todayStr = today()
 
@@ -151,7 +154,7 @@ export default function ForecastPage() {
 
   return (
     <>
-      <Header title="Nakit Akışı Tahmini" />
+      <Header title="Nakit Akışı Tahmini" action={{ label: 'Bunu alsam ne olur?', onClick: () => setSimOpen(true), plain: true }} />
 
       <div className="p-6 flex flex-col gap-6">
 
@@ -218,6 +221,14 @@ export default function ForecastPage() {
             </div>
           </div>
         </div>
+
+        {simOpen && (
+          <PurchaseSimModal
+            onClose={() => setSimOpen(false)}
+            ready={!isLoading}
+            data={{ accounts, recurring, transactions, debts, prices, investmentsTry, fundsTry, todayStr }}
+          />
+        )}
 
         {isLoading ? (
           <Card>
@@ -306,6 +317,8 @@ export default function ForecastPage() {
 
             {/* ── Aralıktaki taksitler: Projeksiyon kendi sağ sütununa koyar ── */}
             {view !== 'projection' && installments}
+
+            <InstallmentEndsCard transactions={transactions} todayStr={todayStr} />
           </>
         )}
       </div>
