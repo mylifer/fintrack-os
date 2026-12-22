@@ -5,6 +5,12 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## CI: uçtan uca testler dört makinede (22 Aralık 2026)
+
+> `ci.yml` `e2e` işi `--shard=N/4` ile bölündü; test çıkarılmadı. Merge öncesi
+> **dört** `e2e (N)` işi de yeşil olmalı. Depo herkese açık, dakika sınırı yok;
+> gizliye alınırsa ayda 2.000 dk sınırı gelir (Aralık kullanımı ~12.000 dk).
+
 ## Hesap detayı: Gelir/Gider aramaya uyar (22 Aralık 2026)
 
 > **Durum: bitti.** Üstteki Gelir/Gider artık arama ve filtre sonucuna göre

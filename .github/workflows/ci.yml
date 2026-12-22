@@ -83,13 +83,19 @@ jobs:
   # Uçtan uca testler (e2e/): uygulama AUTH_BYPASS=1 ile `next dev` üzerinde
   # girişsiz açılır, her test kendi tarayıcı bağlamında (IndexedDB) çalışır.
   # Supabase değişkenleri sahte — buluta hiç yazılmaz.
+  # Tek sırada 20–28 dk sürüyordu; dört makineye bölündü (kullanıcı onayı,
+  # 22 Ara 2026). Depo herkese açık olduğu için dakika sınırı yok; depo gizliye
+  # alınırsa (ayda 2.000 dk) yeniden düşünülmeli. Hiçbir test çıkarılmadı.
   e2e:
     runs-on: ubuntu-latest
-    # Suite 20–25 dk sürüyor ve büyüyor; 25 dk sınırı sürekli sıyrılıyordu.
-    # Zaman aşımına uğrayan iş GitHub'da "cancelled" görünür, kırmızı değil —
-    # 14 ve 15 Ara 2026'da iki koşu böyle sessizce düştü. Pay bırakıldı; sınır
-    # gerçek bir takılmayı yine yakalar.
-    timeout-minutes: 45
+    strategy:
+      # Biri kırılınca ötekiler sürsün: bütün hatalar tek seferde görünür
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # Zaman aşımına uğrayan iş GitHub'da "cancelled" görünür, kırmızı değil;
+    # bu yüzden sınır bol tutulur, gerçek bir takılmayı yine yakalar.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -104,13 +110,13 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Uçtan uca testler
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
 
       - name: Hata raporu
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
