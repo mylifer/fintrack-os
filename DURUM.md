@@ -5,6 +5,20 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Bakım: kod sağlığı ve ortak kural testleri (22 Ara 2026)
+
+> **Durum: bitti.** #287 canlıda; bu iş onun ardından.
+
+- **Ortak test seti:** `Golden/girdi.json` + `sonuc.json`; web
+  `ortak-kurallar.test.ts`, iPhone `SharedRulesTests.swift` aynı sonucu bekler.
+- Setin bulduğu fark düzeltildi: tek bir kur gelmezse (0) iPhone dövizi 0 ₺
+  sayıyor, `amountTry`ye kalıcı 0 yazabiliyordu; artık web gibi "kur yok".
+- Kullanılmayan paketler kaldırıldı (`@iconify/react`, `zod`, `shadcn`,
+  `@types/recharts`); geliştirme paketlerindeki güvenlik uyarıları kapatıldı.
+- **Yapılamadı:** Supabase sızmış parola kontrolü yalnız ücretli planda.
+- Sonraya: büyük dosyalar (kayıt deposu, ekstre yükleme, eşitleme, iOS
+  `AppModel`) o alanda iş oldukça bölünür.
+
 ## Beş yeni özellik (22 Aralık 2026)
 
 > **Durum: bitti.** Ekranlar yalnız web'de. Kullanıcı kararı: iPhone'a yalnız
