@@ -37,6 +37,7 @@ describe('detectPriceChanges', () => {
     expect(detectPriceChanges([tx({ description: 'Kira', accountId: 'b', amount: 17500 })], [r], { asOf })).toEqual([])
     expect(detectPriceChanges([tx({ description: 'Kira', date: '2026-09-01', amount: 17500 })], [r], { asOf })).toEqual([])
     expect(detectPriceChanges([tx({ description: 'Kira', amount: 45000 })], [r], { asOf })).toEqual([])
+    expect(detectPriceChanges([tx({ description: 'Kira', amount: 30000 })], [r], { asOf })).toEqual([])   // iki dönem birden
   })
 
   it('pasif, silinmiş şablon ve başlangıçtan önceki ödeme atlanır', () => {

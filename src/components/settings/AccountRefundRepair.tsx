@@ -12,6 +12,7 @@ import { sumBy } from '@/lib/utils/money'
 import { useScanAll } from './scanAll'
 import { IC } from '@/components/layout/sidebar/icons'
 import { SettingRow, scanStatus } from './SettingRow'
+import { NotProblemButton, NotProblemNote, useNotProblem } from './HealthIgnore'
 
 /* Vadesiz döküm yüklemesinde, daha önce iade olarak girilmiş karşı taraftan
    gelen paranın "artı gider" yazıldığı eski kayıtları onarır: tutar eksiye
@@ -26,7 +27,9 @@ export function AccountRefundRepair() {
   const workspaceId = useWorkspaceStore(s => s.activeId)
   const accName = useMemo(() => new Map(accounts.map(a => [a.id, a.name])), [accounts])
 
-  const [scan, setScan] = useState<AccountRefundScan | null>(null)
+  const [raw, setScan] = useState<AccountRefundScan | null>(null)
+  const np = useNotProblem('vadesiz-iade')
+  const scan = raw && { ...raw, fixes: np.visible(raw.fixes, f => f.tx.id), manual: np.visible(raw.manual, m => m.tx.id) }
   const [scanning, setScanning] = useState(false)
   const [fixing, setFixing] = useState(false)
   const [done, setDone] = useState<number | null>(null)
@@ -121,11 +124,12 @@ export function AccountRefundRepair() {
               <ul className="max-h-60 overflow-y-auto overflow-x-hidden flex flex-col gap-2 text-xs">
                 {fixes.map(f => (
                   <li key={f.tx.id} className="flex flex-col gap-0.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="truncate font-medium">{f.tx.description || f.line}</span>
+                    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2">
+                      <span className="truncate font-medium basis-full sm:basis-0 flex-1 min-w-0">{f.tx.description || f.line}</span>
                       <span className="flex-shrink-0 tabular-nums">
                         {formatCurrency(f.tx.amount, f.tx.currency)} → <span className="text-foreground">{formatCurrency(f.to, f.tx.currency)}</span>
                       </span>
+                      <NotProblemButton check="vadesiz-iade" itemKey={f.tx.id} />
                     </div>
                     <div className="truncate text-muted-foreground">
                       {formatDate(f.tx.date, 'd MMM yyyy')} · {accName.get(f.tx.accountId) ?? 'Hesap'} · {f.fileName}
@@ -141,13 +145,15 @@ export function AccountRefundRepair() {
               İşlemler’den açıp elle kontrol etmen gerekir:
               <ul className="mt-1 flex flex-col gap-0.5">
                 {scan.manual.map(m => (
-                  <li key={m.tx.id} className="truncate">
-                    · {m.tx.description} · {formatDate(m.tx.date, 'd MMM yyyy')} · {formatCurrency(m.tx.amount, m.tx.currency)} ({m.reason})
+                  <li key={m.tx.id} className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 break-words">· {m.tx.description} · {formatDate(m.tx.date, 'd MMM yyyy')} · {formatCurrency(m.tx.amount, m.tx.currency)} ({m.reason})</span>
+                    <NotProblemButton check="vadesiz-iade" itemKey={m.tx.id} />
                   </li>
                 ))}
               </ul>
             </div>
           )}
+          <NotProblemNote check="vadesiz-iade" keys={raw ? [...raw.fixes.filter(f => live.has(f.tx.id)), ...raw.manual].map(f => f.tx.id) : []} />
         </div>
       )}
     </SettingRow>

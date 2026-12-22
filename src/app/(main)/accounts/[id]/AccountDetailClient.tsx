@@ -1,12 +1,13 @@
 'use client'
 
+import { useSettledRecurring } from '@/store/recurring-settled'
 import { useState, useMemo } from 'react'
 import { notFound, useRouter } from 'next/navigation'
 import { Header }             from '@/components/layout/Header'
 import { PeriodTabs }         from '@/components/ui/PeriodTabs'
 import { AccountAvatar }      from '@/components/accounts/AccountAvatar'
 import { AccountInsights }    from '@/components/accounts/AccountInsights'
-import { useAccountStore, useTransactionStore, useUIStore, usePeopleStore, useRecurringStore, useCategoryStore, useSettingsStore } from '@/store'
+import { useAccountStore, useTransactionStore, useUIStore, usePeopleStore, useCategoryStore, useSettingsStore } from '@/store'
 import { makeTxSearchMatcher } from '@/lib/utils/txSearch'
 import { compareCategoriesByName } from '@/lib/utils/categories'
 import { useShallow }         from 'zustand/react/shallow'
@@ -73,7 +74,7 @@ export default function AccountDetailClient({ id }: { id: string }) {
      İşlemler/Raporlar'ın global dönemini değiştirmez. */
   const [periodType, setPeriodType]         = useState<PeriodType>('all')
 
-  const recurring = useRecurringStore(s => s.recurring)
+  const recurring = useSettledRecurring().recurring
 
   // Dönem türü değişince gezinti sıfırlanır (Aylık'ta Ağustos'a gidip Yıllık'a
   // geçmek 2027'de bırakmasın). Render sırasında ayarlanır — effect'te

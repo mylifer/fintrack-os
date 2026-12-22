@@ -6,7 +6,7 @@ import {
   useAccountStore, useDebtStore, useRecurringStore, useTransactionStore, useWorkspaceStore, selectActiveReadOnly,
 } from '@/store'
 import { scanDataHealth, findingId, type HealthFinding } from './scan'
-import { useHealthDismissed, useRegroupIgnored } from './dismiss'
+import { useHealthDismissed, useHealthIgnored, useRegroupIgnored } from './dismiss'
 
 /* Arka plan taramasının sonucu (yalnız bellekte). DataHealthWatcher yazar;
    başlıktaki işaret ve menü rozeti okur. */
@@ -31,12 +31,13 @@ export function DataHealthWatcher() {
   const recurring    = useRecurringStore(s => s.recurring)
   const debts        = useDebtStore(s => s.debts)
   const ignoredList  = useRegroupIgnored()
+  const notProblems  = useHealthIgnored()
 
   useEffect(() => {
     if (!txReady) return
     const id = setTimeout(() => {
       try {
-        const findings = scanDataHealth({ transactions, accounts, recurring, debts, regroupIgnored: new Set(ignoredList) })
+        const findings = scanDataHealth({ transactions, accounts, recurring, debts, regroupIgnored: new Set(ignoredList), ignored: new Set(notProblems) })
         useDataHealthStore.setState({ findings, scannedAt: Date.now() })
       } catch (err) {
         // Tarama asla uygulamayı bozmamalı: işaret yalnız görünmez kalır
@@ -44,7 +45,7 @@ export function DataHealthWatcher() {
       }
     }, DEBOUNCE_MS)
     return () => clearTimeout(id)
-  }, [transactions, txReady, accounts, recurring, debts, ignoredList])
+  }, [transactions, txReady, accounts, recurring, debts, ignoredList, notProblems])
 
   return null
 }

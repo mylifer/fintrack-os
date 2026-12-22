@@ -301,14 +301,14 @@ interface TransactionState {
   ) => Promise<void>
   /** Eski yuvarlamayla bölünmüş taksit gruplarını banka kuralına çevirir
    *  (kuruş kalanı 1. taksite). Tek undo ile geri alınır. Düzeltilen grup sayısını döner. */
-  fixInstallmentRounding: () => Promise<number>
+  fixInstallmentRounding: (skip?: ReadonlySet<string>) => Promise<number>
   /** Taksitli + bölünmüş alışverişlerde kuruş kaymış kategori paylarını onarır
    *  (bkz. findInstallmentSplitFixes). Onarılan grup sayısını döner; geri alınabilir. */
-  fixInstallmentSplits: () => Promise<number>
+  fixInstallmentSplits: (skip?: ReadonlySet<string>) => Promise<number>
   /** Taksit grubunda işareti bozulmuş iadeleri onarır: borca dönmüş taksitler
    *  ilk taksit tutarına (iadeye) çekilir (bkz. findRefundSignFixes).
    *  Onarılan grup sayısını döner; geri alınabilir. */
-  fixRefundSignGroups: () => Promise<number>
+  fixRefundSignGroups: (skip?: ReadonlySet<string>) => Promise<number>
   /** Tek çekim girilmiş taksitleri seçilen gruplar için taksitli alıma çevirir
    *  (bkz. installment-regroup.ts). Tutar ve tarih değişmez; dönen sayı
    *  onarılan grup sayısıdır. */
@@ -855,8 +855,9 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
   // (kur yeniden okunmaz: kuruş kaydırması satırı bugünkü kura taşımasın).
   // Borca bağlı ve çoklu paylı gruplar buraya hiç gelmez (findInstallmentRoundingFixes
   // onları "elle kontrol et" listesine ayırır); aşağıdaki pay dağıtımı savunmadır.
-  fixInstallmentRounding: async () => {
-    const fixes = findInstallmentRoundingFixes(get().transactions)
+  // skip: "Sorun değil" denmiş grup kimlikleri (Veri sağlığı) — onarılmaz
+  fixInstallmentRounding: async skip => {
+    const fixes = findInstallmentRoundingFixes(get().transactions).filter(f => !skip?.has(f.groupId))
     if (fixes.length === 0) return 0
     const now = new Date().toISOString()
     type PatchOp = Extract<BatchOp, { kind: 'patch' }>
@@ -913,8 +914,8 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
     return fixes.length
   },
 
-  fixInstallmentSplits: async () => {
-    const { fixes } = findInstallmentSplitFixes(get().transactions)
+  fixInstallmentSplits: async skip => {
+    const fixes = findInstallmentSplitFixes(get().transactions).fixes.filter(f => !skip?.has(f.groupId))
     if (fixes.length === 0) return 0
     const now = new Date().toISOString()
     type PatchOp = Extract<BatchOp, { kind: 'patch' }>
@@ -956,8 +957,8 @@ export const useTransactionStore = create<TransactionState>()((set, get) => ({
     return fixes.length
   },
 
-  fixRefundSignGroups: async () => {
-    const { fixes } = findRefundSignFixes(get().transactions)
+  fixRefundSignGroups: async skip => {
+    const fixes = findRefundSignFixes(get().transactions).fixes.filter(f => !skip?.has(f.groupId))
     if (fixes.length === 0) return 0
     const now = new Date().toISOString()
     type PatchOp = Extract<BatchOp, { kind: 'patch' }>

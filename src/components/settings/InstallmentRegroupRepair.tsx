@@ -9,6 +9,7 @@ import { ignoreRegroup, clearRegroupIgnored, useRegroupIgnored } from '@/lib/dat
 import { useScanAll } from './scanAll'
 import { IC } from '@/components/layout/sidebar/icons'
 import { SettingRow, scanStatus } from './SettingRow'
+import { NotProblemButton, NotProblemNote, useNotProblem } from './HealthIgnore'
 
 /* Tek çekim girilmiş taksitleri taksitli alıma çevirir. Bazı bankalar "dönem
    içi işlemler" listesine taksit bilgisi yazmaz; o ayın taksiti ayrı bir
@@ -29,7 +30,7 @@ export function InstallmentRegroupRepair() {
   const ignoredList = useRegroupIgnored()
 
   const [scanned, setScanned] = useState(false)
-  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [pickedRaw, setPicked] = useState<Set<string>>(new Set())
   const [fixing, setFixing] = useState(false)
   const [done, setDone] = useState<number | null>(null)
 
@@ -37,9 +38,21 @@ export function InstallmentRegroupRepair() {
      "Tara"ya basılırsa eskiden boş sonuç donup kalıyordu ("aday bulunamadı").
      Böylece veri gelince liste kendiliğinden dolar, onarımdan sonra da düzelen
      gruplar listeden kendiliğinden çıkar. */
-  const scan: RegroupScan | null = useMemo(
+  const raw: RegroupScan | null = useMemo(
     () => (scanned && ready ? findInstallmentRegroups(transactions, accounts, recurring, { ignored: new Set(ignoredList) }) : null),
     [scanned, ready, transactions, accounts, recurring, ignoredList],
+  )
+  // "Sorun değil" denmiş adaylar ve elle kontrol satırları listeden düşer
+  const np = useNotProblem('tek-cekim')
+  const scan = useMemo(
+    () => raw && { ...raw, candidates: np.visible(raw.candidates, c => c.key), manual: np.visible(raw.manual, m => m.key) },
+    [raw, np],
+  )
+
+  // Seçildikten sonra gizlenen aday onarıma girmez
+  const picked = useMemo(
+    () => new Set((scan?.candidates ?? []).map(c => c.key).filter(k => pickedRaw.has(k))),
+    [scan, pickedRaw],
   )
 
   const allPicked = !!scan && scan.candidates.length > 0 && picked.size === scan.candidates.length
@@ -150,8 +163,8 @@ export function InstallmentRegroupRepair() {
                         className="mt-0.5 size-4 shrink-0 accent-primary cursor-pointer"
                       />
                       <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-                        <span className="flex items-center justify-between gap-3">
-                          <span className="truncate font-medium">{c.description}</span>
+                        <span className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2">
+                          <span className="truncate font-medium basis-full sm:basis-0 flex-1 min-w-0">{c.description}</span>
                           <span className="flex-shrink-0 tabular-nums text-muted-foreground">
                             {c.txs.length} × {formatCurrency(c.amount, c.currency)} = <span className="text-foreground">{formatCurrency(c.total, c.currency)}</span>
                           </span>
@@ -190,11 +203,15 @@ export function InstallmentRegroupRepair() {
               <span className="font-semibold text-foreground">{scan.manual.length} kayıt</span> otomatik onarılmaz; elle kontrol et:
               <ul className="mt-1 flex flex-col gap-0.5">
                 {scan.manual.map(m => (
-                  <li key={m.key} className="truncate">· {m.description} — {m.accountName} · {m.why}</li>
+                  <li key={m.key} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2">
+                    <span className="truncate basis-full sm:basis-0 flex-1 min-w-0">· {m.description} — {m.accountName} · {m.why}</span>
+                    <NotProblemButton check="tek-cekim" itemKey={m.key} />
+                  </li>
                 ))}
               </ul>
             </div>
           )}
+          <NotProblemNote check="tek-cekim" keys={raw ? [...raw.candidates, ...raw.manual].map(c => c.key) : []} />
         </div>
       )}
     </SettingRow>

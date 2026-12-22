@@ -1,11 +1,12 @@
 'use client'
 
+import { dueRecurring, useSettledRecurring } from '@/store/recurring-settled'
 import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useShallow } from 'zustand/react/shallow'
 import {
   useAccountStore, useBudgetStore, useCategoryStore, useDebtStore, usePaymentsStore,
-  useRecurringStore, useTransactionStore,
+  useTransactionStore,
 } from '@/store'
 import { calcAvailableCredit, calcPendingInstallments, calcPeriodFlow, resolveBudgetCategories, topLevelBudgets } from '@/lib/utils/calculations'
 import { assignCardPayments, buildSchedule, buildTargets, isActionable, monthOf, shiftMonth } from '@/lib/payments/schedule'
@@ -238,7 +239,7 @@ function Alerts({ budgets }: { budgets: ReturnType<ReturnType<typeof useBudgetSt
   const debts        = useDebtStore(s => s.debts)
   const plans        = usePaymentsStore(s => s.plans)
   const occurrences  = usePaymentsStore(s => s.occurrences)
-  const dueCount     = useRecurringStore(s => s.getDue(today()).length)
+  const dueCount     = dueRecurring(useSettledRecurring()).length
 
   const payments = useMemo(() => {
     const todayStr = today()

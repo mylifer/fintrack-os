@@ -53,14 +53,16 @@ export interface HealthInput {
   debts: readonly Debt[]
   /** "Taksit değil" denmiş kart + işyeri ikilileri */
   regroupIgnored?: ReadonlySet<string>
+  /** "Sorun değil" denmiş bulgular (`check:key`) — sayılmaz */
+  ignored?: ReadonlySet<string>
 }
 
-export function scanDataHealth({ transactions, accounts, recurring, debts, regroupIgnored }: HealthInput): HealthFinding[] {
+export function scanDataHealth({ transactions, accounts, recurring, debts, regroupIgnored, ignored }: HealthInput): HealthFinding[] {
   const out: HealthFinding[] = []
   const add = (check: HealthCheckId, keys: Iterable<string>) => {
     const seen = new Set<string>()
     for (const key of keys) {
-      if (seen.has(key)) continue
+      if (seen.has(key) || ignored?.has(`${check}:${key}`)) continue
       seen.add(key)
       out.push({ check, key })
     }

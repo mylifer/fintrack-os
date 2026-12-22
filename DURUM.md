@@ -1,9 +1,36 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 20 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 22 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
+
+## Veri sağlığı "Sorun değil" + tekrarlayanda ödenmiş dönemler (22 Aralık 2026)
+
+> **Durum: bitti.** Yalnız web; iPhone'a geçmedi.
+
+- **"Sorun değil"** (kullanıcı: "sorun diye bulduğu şeyler sorun değil"): Veri
+  sağlığındaki her bulguda düğme, listede birden çok varsa "Hepsi sorun değil
+  (N)". Bulgu listeden, "Onar"dan ve başlıktaki sayıdan çıkar; "Yeniden göster"
+  geri getirir. Ortak parça `components/settings/HealthIgnore.tsx`, kimlikler
+  `lib/data-health/dismiss.ts` (`check:key`, localStorage
+  `fintrack:health-ignored`, **cihaza özel**). Mağazadaki onarımlar gizlenen
+  grupları `skip` ile atlar. Demo kalıntılarında yok (onlar bulgu değil).
+- **Ödenmiş dönemler** (`lib/utils/recurring-settle.ts`): bekleyen dönem yalnız
+  "Onayla/Atla" ile kapanıyordu; kullanıcı iki aylık muhasebe ücretini 11
+  Aralık'ta tek ödeme girdi, "3 dönem birikti" kalkmadı (Onayla'ya bassa çift
+  yazılırdı). Artık defterdeki ödemeler en eski dönemden başlayarak dağıtılır;
+  tutarı tam denk tek ödeme birden çok dönemi kapatır. Türetilir, veriye
+  yazılmaz: ödeme silinirse dönem geri açılır. Güçlü eşleşme alıcı/ad, zayıf
+  eşleşme kategori/ortak kelime + tam tutar. Bekleyen sayan her yer
+  `store/recurring-settled.ts` okur (`useSettledRecurring`, `dueRecurring`);
+  şablonu düzenleyen yer ham kaydı kullanır.
+- Tutar değişikliği önerisi iki dönemlik ödemeyi "%100 zam" sanabiliyordu; üst
+  sınır 2 → 1,8 kat.
+- **Belirsiz:** kullanıcının gerçek muhasebe kaydı görülmedi (veriye erişim
+  yok); tutar tam denk değilse ya da ad/kategori/alıcı hiç ortak değilse
+  tanınmaz.
+- e2e: `data-health.spec.ts`, `less-manual-work.spec.ts`.
 
 ## Daha az elle iş: otomatik mutabakat, bütçe önerisi, tutar değişikliği (20 Aralık 2026)
 

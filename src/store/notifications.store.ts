@@ -6,6 +6,7 @@ import { persist } from 'zustand/middleware'
 import { addDays, format, parseISO } from 'date-fns'
 import type { Account, BudgetWithSpent, MonthYear, RecurringTransaction, Transaction } from '@/types'
 import { useRecurringStore } from './recurring.store'
+import { dueRecurring, getSettledRecurring } from './recurring-settled'
 import { useTransactionStore } from './transactions.store'
 import { useAccountStore } from './accounts.store'
 import { useDebtStore } from './debts.store'
@@ -97,8 +98,9 @@ export function getNotifications(): AppNotification[] {
   const horizon = format(addDays(parseISO(todayStr), UPCOMING_DAYS), 'yyyy-MM-dd')
   const out: AppNotification[] = []
 
-  const recurringStore = useRecurringStore.getState()
-  for (const r of recurringStore.getDue(todayStr)) {
+  // Defterde ödemesi bulunan dönemler bekleyen sayılmaz
+  const settled = getSettledRecurring()
+  for (const r of dueRecurring(settled, todayStr)) {
     out.push({
       kind: 'recurring-due',
       recurring: r,
@@ -106,7 +108,7 @@ export function getNotifications(): AppNotification[] {
       missedCount: recurringOccurrences(r, todayStr).length,
     })
   }
-  for (const r of recurringStore.recurring) {
+  for (const r of settled.recurring) {
     if (!r.isActive) continue
     // Sıradaki dönem bitişten sonraysa şablon bitmiştir — yaklaşan da yok
     if (r.endDate && r.nextDueDate > r.endDate) continue

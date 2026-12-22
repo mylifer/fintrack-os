@@ -8,6 +8,7 @@ import { formatCurrency } from '@/lib/utils/currency'
 import { useScanAll } from './scanAll'
 import { IC } from '@/components/layout/sidebar/icons'
 import { SettingRow, scanStatus } from './SettingRow'
+import { NotProblemButton, NotProblemNote, useNotProblem } from './HealthIgnore'
 
 /* Borçların "ödenen" toplamını defterdeki ödemelerle karşılaştırır. İki cihazdan
    aynı borca ödeme girildiğinde biri toplamdan düşebiliyordu. TARA → hangi borç
@@ -18,9 +19,14 @@ export function DebtPaidRepair() {
   const repair = useDebtStore(s => s.repairPaidAmounts)
   const transactions = useTransactionStore(s => s.transactions)
 
-  const [scan, setScan] = useState<DebtPaidFix[] | null>(null)
+  const [rawScan, setScan] = useState<DebtPaidFix[] | null>(null)
   // Ödenen toplamı ödemelerden fazla olanlar: otomatik onarılmaz, gösterilir
-  const [excess, setExcess] = useState<DebtPaidExcess[]>([])
+  const [rawExcess, setExcess] = useState<DebtPaidExcess[]>([])
+  // "Sorun değil": eksik kalan toplam (borc) ve fazla görünen toplam (borc-fazla) ayrı anahtarlarla
+  const np = useNotProblem('borc')
+  const npx = useNotProblem('borc-fazla')
+  const scan = rawScan && np.visible(rawScan, f => f.debt.id)
+  const excess = npx.visible(rawExcess, x => x.debt.id)
   const [fixing, setFixing] = useState(false)
   const [done, setDone] = useState<number | null>(null)
 
@@ -88,12 +94,13 @@ export function DebtPaidRepair() {
               </div>
               <ul className="max-h-60 overflow-y-auto flex flex-col gap-1 text-xs">
                 {scan.map(f => (
-                  <li key={f.debt.id} className="flex items-center justify-between gap-3">
-                    <span className="truncate font-medium">{f.debt.name}</span>
+                  <li key={f.debt.id} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2">
+                    <span className="truncate font-medium basis-full sm:basis-0 flex-1 min-w-0">{f.debt.name}</span>
                     <span className="flex-shrink-0 tabular-nums text-muted-foreground">
                       {formatCurrency(f.from, 'TRY')} → <span className="text-foreground">{formatCurrency(f.ledger, 'TRY')}</span>
                       {' '}({f.count} ödeme)
                     </span>
+                    <NotProblemButton check="borc" itemKey={f.debt.id} />
                   </li>
                 ))}
               </ul>
@@ -108,17 +115,20 @@ export function DebtPaidRepair() {
               </div>
               <ul className="max-h-60 overflow-y-auto overflow-x-hidden flex flex-col gap-1 text-xs">
                 {excess.map(x => (
-                  <li key={x.debt.id} className="flex items-center justify-between gap-3">
-                    <span className="truncate font-medium">{x.debt.name}</span>
+                  <li key={x.debt.id} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2">
+                    <span className="truncate font-medium basis-full sm:basis-0 flex-1 min-w-0">{x.debt.name}</span>
                     <span className="flex-shrink-0 tabular-nums text-muted-foreground">
                       {formatCurrency(x.debt.paidAmount, 'TRY')} ödendi · ödemeler {formatCurrency(x.ledger, 'TRY')}
                       {' '}(<span className="text-foreground">+{formatCurrency(x.excess, 'TRY')}</span>)
                     </span>
+                    <NotProblemButton check="borc-fazla" itemKey={x.debt.id} />
                   </li>
                 ))}
               </ul>
             </div>
           )}
+          <NotProblemNote check="borc" keys={(rawScan ?? []).map(f => f.debt.id)} />
+          <NotProblemNote check="borc-fazla" keys={rawExcess.map(x => x.debt.id)} />
         </div>
       )}
     </SettingRow>

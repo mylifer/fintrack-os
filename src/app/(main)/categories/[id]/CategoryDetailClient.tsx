@@ -1,8 +1,9 @@
 'use client'
 
+import { useSettledRecurring } from '@/store/recurring-settled'
 import { useState, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { useCategoryStore, useTransactionStore, useRecurringStore, useSettingsStore } from '@/store'
+import { useCategoryStore, useTransactionStore, useSettingsStore } from '@/store'
 import { projectPlannedTransactions } from '@/lib/utils/planned'
 import { isFutureDate } from '@/components/transactions/views/shared'
 import { today } from '@/lib/utils/date'
@@ -35,7 +36,7 @@ export default function CategoryDetailClient({ id }: Props) {
   const ready        = useCategoryStore(s => s.ready)
   const update       = useCategoryStore(s => s.update)
   const transactions = useTransactionStore(s => s.transactions)
-  const recurring    = useRecurringStore(s => s.recurring)
+  const recurring    = useSettledRecurring().recurring
   // İşlemler ve hesap detayıyla ORTAK ayar: bir yerde açılan kutu her yerde açık
   const showFuture    = useSettingsStore(s => s.showFutureTxs)
   const setShowFuture = useSettingsStore(s => s.setShowFutureTxs)

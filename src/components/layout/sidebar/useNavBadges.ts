@@ -1,10 +1,11 @@
 'use client'
 
+import { dueRecurring, useSettledRecurring } from '@/store/recurring-settled'
 import { rowInWorkspace } from '@/lib/workspace-context'
 import { useEffect, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import {
-  useAccountStore, useRecurringStore, useTransactionStore, useDebtStore, usePaymentsStore, useWorkspaceStore,
+  useAccountStore, useTransactionStore, useDebtStore, usePaymentsStore, useWorkspaceStore,
 } from '@/store'
 import { isCommitted, useStatementDraftsStore } from '@/store/statement-drafts.store'
 import { assignCardPayments, buildTargets, countPaymentAlerts } from '@/lib/payments/schedule'
@@ -29,7 +30,7 @@ export function useNavBadges(): NavBadgeCounts {
   const debts        = useDebtStore(useShallow(s => s.debts))
   // Sayaç selector İÇİNDE hesaplanır: getDue fonksiyonunu seçmek (sabit referans)
   // tekrarlayanlar değişince yeniden render tetiklemiyor, rozet eskiyordu.
-  const dueCount     = useRecurringStore(s => s.getDue(today()).length)
+  const dueCount     = dueRecurring(useSettledRecurring()).length
 
   // Yarım kalan ekstreler (bu cihazdaki taslaklar, aktif çalışma alanı)
   const activeWorkspace = useWorkspaceStore(s => s.activeId)

@@ -1,8 +1,9 @@
 'use client'
 
+import { useSettledRecurring } from '@/store/recurring-settled'
 import { useMemo, useState } from 'react'
 import { notFound, useRouter } from 'next/navigation'
-import { usePeopleStore, useTransactionStore, useRecurringStore, useSettingsStore } from '@/store'
+import { usePeopleStore, useTransactionStore, useSettingsStore } from '@/store'
 import { PersonAvatar } from '@/components/people/PersonAvatar'
 import { PersonEditModal } from '@/components/people/board/PersonEditModal'
 import { BOARDS } from '@/components/people/board/shared'
@@ -32,7 +33,7 @@ export default function PersonDetailClient({ id, role, backHref, backLabel }: Pr
   const peopleReady = usePeopleStore(s => s.ready)
   const transactions = useTransactionStore(s => s.transactions)
   const txsReady    = useTransactionStore(s => s.ready)
-  const recurring   = useRecurringStore(s => s.recurring)
+  const recurring   = useSettledRecurring().recurring
   // İşlemler, hesap ve kategori detayıyla ORTAK ayar
   const showFuture    = useSettingsStore(s => s.showFutureTxs)
   const setShowFuture = useSettingsStore(s => s.setShowFutureTxs)

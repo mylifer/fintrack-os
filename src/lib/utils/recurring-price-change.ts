@@ -1,6 +1,6 @@
 import { addDays, format, parseISO } from 'date-fns'
 import { amountAt } from './recurring-amount'
-import { recurringKeyText } from './recurring-detect'
+import { recurringKeyText, templateTextMatches } from './recurring-detect'
 import { isReconciliation } from './reconciliation'
 import { toMinor } from './money'
 import type { RecurringTransaction, Transaction } from '@/types'
@@ -14,7 +14,7 @@ import type { RecurringTransaction, Transaction } from '@/types'
    Eşleşme (hepsi): aynı tür, hesap ve para birimi; şablonun başlangıcından
    sonra; son 60 gün içinde; alıcı aynı ya da sadeleştirilmiş açıklama şablonun
    adı/açıklamasıyla kelime kelime başlıyor. Taksit, borç, mutabakat ve simgeli satırlar sayılmaz.
-   Farkın büyüğü (yarısından az, iki katından çok) başka bir ödeme sayılır,
+   Farkın büyüğü (yarısından az, 1,8 katından çok) başka bir ödeme sayılır,
    önerilmez. Şablon bir sonraki dönem için zaten yeni tutarı biliyorsa
    (kullanıcı güncellemiş) öneri çıkmaz. Saf fonksiyon. */
 
@@ -32,20 +32,7 @@ export interface RecurringPriceChange {
 
 const LOOKBACK_DAYS = 60
 const MIN_RATIO = 0.5
-const MAX_RATIO = 2
-
-/** Kelime kelime önek eşleşmesi: şablon "Netflix", banka satırı "NETFLIX.COM 9921"
- *  ("netflix com") — biri ötekinin başıysa aynı ödeme sayılır. */
-function textMatches(templateTexts: ReadonlySet<string>, text: string): boolean {
-  if (!text) return false
-  const words = text.split(' ')
-  for (const tt of templateTexts) {
-    const tw = tt.split(' ')
-    const n = Math.min(tw.length, words.length)
-    if (n > 0 && tw.slice(0, n).join(' ') === words.slice(0, n).join(' ')) return true
-  }
-  return false
-}
+const MAX_RATIO = 1.8   // 2 kat = iki dönem tek seferde ödenmiş (recurring-settle), zam değil
 
 export function detectPriceChanges(
   transactions: readonly Transaction[],
@@ -74,7 +61,7 @@ export function detectPriceChanges(
     const matches = candidates.filter(t =>
       t.type === r.type && t.accountId === r.accountId && t.currency === r.currency
       && t.date.slice(0, 10) >= start
-      && ((r.recipientId && t.recipientId === r.recipientId) || textMatches(texts, recurringKeyText(t.description))))
+      && ((r.recipientId && t.recipientId === r.recipientId) || templateTextMatches([...texts], recurringKeyText(t.description))))
     if (!matches.length) continue
 
     const last = [...matches].sort((a, b) =>
