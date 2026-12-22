@@ -5,6 +5,19 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Vadesiz döküm: kendi başka bankandan gelen para (22 Aralık 2026)
+
+> **Durum: bitti.** Yalnız web.
+
+- Odeabank dökümünde Yapı Kredi'den gelen 5.950 ₺ "Takip dışı" sayılıp
+  girilmiyordu: gelen parada o bankanın **kartları** aday sayılmıyor, başka hesap
+  yoksa satır sessizce atlanıyordu. Artık her zaman transfer ve sorulur; o
+  bankadaki hesaplar önce, kartlar sonra listelenir. Tek vadesiz hesap varsa
+  önerilir, kart önerilmez. Elle seçilen kaynak da karşı taraf adıyla yazılır,
+  sonraki dökümde hatırlanır (`classify-account.ts`, `manual-options.ts`).
+- Karar gerektirmeyen bilgi satırları (Oksijen aktarımı) "Karar bekliyor"
+  yazıyordu; şimdi "Kayda girmez".
+
 ## Veri sağlığı "Sorun değil" + tekrarlayanda ödenmiş dönemler (22 Aralık 2026)
 
 > **Durum: bitti.** Yalnız web; iPhone'a geçmedi.

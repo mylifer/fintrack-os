@@ -81,15 +81,37 @@ describe('buildAccountPlan', () => {
     expect(row(plan([['2026-11-06', '10:00', 67000, 'Banka: 0010 SN: 99 Mehmet Ali Kaya Açk: Kira']], [learned, imported]), 0).status).toBe('exists')
   })
 
-  it('Oksijen aktarımı ve fon alımı kayda girmez; takip dışı hesaptan gelen para da', () => {
+  it('Oksijen aktarımı ve fon alımı kayda girmez', () => {
     const p = plan([
       ['2026-10-05', '01:18', 4747.59, 'Oksijen Devam Faizi - Vadesizden Vadeliye Aktarım'],
       ['2026-10-06', '02:54', -4747.59, 'Oksijen Devam Faizi - Vadesize Dönen Anapara'],
       ['2026-10-07', '10:49', 49992.31, 'Fon Alış:9,488Pay x 5.269004000000-ZBJ-ZİRAAT PORTFÖY BAŞAK PARA PİYASASI (TL) FONU'],
-      ['2026-10-08', '17:05', -50000, 'Banka: 0157 SN: 48005 Ayşe Yılmaz Açk:'],
     ], [])
-    expect(p.rows.map(r => r.status)).toEqual(['info', 'info', 'info', 'info'])
-    expect(row(p, 3).kind).toBe('untracked')
+    expect(p.rows.map(r => r.status)).toEqual(['info', 'info', 'info'])
+  })
+
+  it('kendi başka bankandan gelen para takip dışı değil transferdir: hesap önerilir, yalnız kart varsa sorulur', () => {
+    const yk: L = ['2026-10-16', '14:17', -5950, 'Banka: 0067 SN: 3614 AYŞE YILMAZ Açk:']
+    const other: L = ['2026-10-08', '17:05', -50000, 'Banka: 0157 SN: 48005 Ayşe Yılmaz Açk:']
+    const p = plan([yk, other], [])
+    expect(row(p, 0)).toMatchObject({ status: 'review', kind: 'transfer-in', recommended: null, defaultOption: null })
+    expect(row(p, 0).options.map(o => o.label)).toEqual(['Transfer: Yapı Kredi Platinum', 'Girme'])
+    expect(draftOf(row(p, 0), 0)).toMatchObject({ type: 'transfer', amount: 5950, fromAccountId: 'card-yk' })
+    // O bankada hiç hesap yok: yine sorulur (elle transfer seçeneği sonradan eklenir)
+    expect(row(p, 1)).toMatchObject({ status: 'review', kind: 'transfer-in' })
+    expect(row(p, 1).options.map(o => o.key)).toEqual(['skip'])
+    // Vadesiz hesap da kayıtlıysa o önce gelir ve önerilir
+    const withDeposit = buildAccountPlan({
+      statement: statement([yk]), account, transactions: [], people, categories, todayStr: '2026-11-03',
+      accounts: [...accounts, { id: 'dep-yk', name: 'Yapı Kredi Vadesiz', type: 'checking', isArchived: false }] as typeof accounts,
+    })
+    expect(row(withDeposit, 0).recommended).toBe(0)
+    expect(draftOf(row(withDeposit, 0)).fromAccountId).toBe('dep-yk')
+    // Elle aynı gün girilmiş transfer: yeniden sorulmaz
+    const manual = tx({ type: 'transfer', amount: 5950, date: '2026-10-16', accountId: 'card-yk', toAccountId: A })
+    expect(row(plan([yk], [manual]), 0).status).toBe('exists')
+    // Aynı bankadaki öteki hesaptan virman
+    expect(row(plan([['2026-10-09', '10:00', -100, '9990-123 hesaptan virman']], []), 0).status).toBe('review')
   })
 
   it('aracı kurum girişi = satış + kâr − stopaj; karşılığı yoksa girilmez', () => {
