@@ -78,6 +78,24 @@ test.describe('bilgisayar', () => {
     // Yeniden göster → geri gelir
     await page.getByTestId('health-header-row').getByRole('button', { name: 'Yeniden göster' }).click()
     await expect(page.locator('header').getByTestId('data-health-pill')).toHaveText(/1 sorun/)
+
+    // "Sorun değil" → bulgu listeden, başlıktan ve rozetten kalıcı olarak çıkar
+    await check.getByRole('button', { name: 'Sorun değil' }).click()
+    await expect(check).not.toContainText('Teknosa')
+    await expect(check).toContainText('1 bulgu “sorun değil” diye gizli')
+    await expect(page.getByTestId('data-health-pill')).toHaveCount(0)
+    await expect(page.getByTestId('settings-health-badge')).toHaveCount(0)
+    await expect(page.getByTestId('health-header-row')).toContainText('Sorun yok')
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/health-not-problem.png` })
+    // Sayfa yenilense de gizli kalır
+    await page.reload()
+    await page.waitForTimeout(2500)
+    await expect(page.getByTestId('data-health-pill')).toHaveCount(0)
+    // Yeniden göster → bulgu geri gelir
+    await page.getByTestId('installment-anomaly-check').getByRole('button', { name: 'Tara' }).click()
+    await page.getByTestId('installment-anomaly-check').getByRole('button', { name: 'Yeniden göster' }).click()
+    await expect(page.getByTestId('installment-anomaly-check')).toContainText('Teknosa')
+    await expect(page.locator('header').getByTestId('data-health-pill')).toHaveText(/1 sorun/)
   })
 })
 
@@ -96,8 +114,18 @@ test.describe('telefon', () => {
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/health-390.png` })
 
     await pill.click()
-    await expect(page.getByTestId('installment-anomaly-check')).toContainText('1 elle kontrol')
+    const check = page.getByTestId('installment-anomaly-check')
+    await expect(check).toContainText('1 elle kontrol')
+    await check.scrollIntoViewIfNeeded()
+    // Telefonda "Aç" ve "Sorun değil" ekrana sığar, yatay kayma yok
+    const btn = check.getByRole('button', { name: 'Sorun değil' })
+    const bb = (await btn.boundingBox())!
+    expect(bb.x + bb.width).toBeLessThanOrEqual(390)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/health-settings-390.png` })
+    await btn.click()
+    await expect(check).toContainText('1 bulgu “sorun değil” diye gizli')
+    await expect(page.getByTestId('data-health-pill').filter({ visible: true })).toHaveCount(0)
   })
 })
 
@@ -158,3 +186,76 @@ test.describe('abonelikler taksit sanılmaz', () => {
     await expect(page.getByTestId('data-health-pill')).toHaveCount(0)
   })
 })
+
+/* "Sorun değil" (kullanıcı talebi, 22 Ara 2026): bulgu tek tek ya da toplu
+   gizlenir; gizlenen bulgu onarıma da girmez. */
+for (const [name, viewport] of [['bilgisayar', { width: 1440, height: 1000 }], ['telefon', { width: 390, height: 844 }]] as const) {
+  test.describe(`sorun değil · ${name}`, () => {
+    test.use({ viewport })
+    test('mükerrerler toplu gizlenir; gizlenen kuruş grubu düzeltilmez', async ({ page }) => {
+      await openApp(page)
+      const dlg = await createAccount(page, 'E2E Kart', { type: 'Kredi Kartı' })
+      await dlg.locator('[id="kredi-limiti"]').fill('50000')
+      await dlg.getByRole('button', { name: 'Kaydet' }).click()
+      await expect(dlg).toHaveCount(0)
+      await page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+        const acc = await new Promise<{ id: string; workspaceId?: string }>(r => {
+          const q = db.transaction('accounts').objectStore('accounts').getAll()
+          q.onsuccess = () => r((q.result as { id: string; name: string; workspaceId?: string }[]).find(a => a.name === 'E2E Kart')!)
+        })
+        const ts = new Date().toISOString()
+        const day = (back: number, d: number) => {
+          const x = new Date(); const y = new Date(x.getFullYear(), x.getMonth() - back, d)
+          return `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+        }
+        const base = { type: 'expense', currency: 'TRY', accountId: acc.id, workspaceId: acc.workspaceId, tags: [], isInstallment: false, approvalStatus: 'approved', createdAt: ts, updatedAt: ts }
+        const rows: Record<string, unknown>[] = []
+        for (const shop of ['Migros', 'Kahve']) for (const n of [1, 2]) rows.push({ ...base, id: `dup-${shop}-${n}`, amount: 412.5, description: shop, merchant: shop, date: day(1, 5) })
+        // 15.413 / 9, kalan 5 kuruş ilk beş taksite dağıtılmış (eski yuvarlama)
+        for (const g of ['Buzdolabı', 'Televizyon']) for (let i = 0; i < 9; i++) rows.push({
+          ...base, id: `${g}-${i + 1}`, amount: i < 5 ? 1712.56 : 1712.55, description: g, date: day(12 - i, 12),
+          isInstallment: true, installGroupId: `g-${g}`, installIndex: i + 1, installTotal: 9,
+        })
+        await new Promise((res, rej) => {
+          const t = db.transaction('transactions', 'readwrite')
+          for (const r of rows) t.objectStore('transactions').put(r)
+          t.oncomplete = res; t.onerror = rej
+        })
+      })
+      await page.goto('/settings#veri-sagligi')
+      await page.reload()
+      // Arka plan taraması bitti = veriler yüklendi
+      await expect(page.getByTestId('health-header-row')).toContainText('4 olası sorun')
+      await page.getByRole('button', { name: 'Tümünü tara' }).click()
+
+      const dup = page.getByTestId('duplicate-transactions')
+      await expect(dup).toContainText('Migros')
+      await dup.scrollIntoViewIfNeeded()
+      if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/np-dup-${name}.png` })
+      await dup.getByRole('button', { name: 'Hepsi sorun değil (2)' }).click()
+      await expect(dup).not.toContainText('Migros')
+      await expect(dup.getByRole('button', { name: /^Sil/ })).toHaveCount(0)
+      await expect(dup).toContainText('2 bulgu “sorun değil” diye gizli')
+
+      const kurus = page.locator('#ayar-onar-kurus')
+      await kurus.scrollIntoViewIfNeeded()
+      if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/np-kurus-${name}.png` })
+      for (const b of await kurus.getByRole('button', { name: 'Sorun değil', exact: true }).all()) {
+        const box = (await b.boundingBox())!
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+      }
+      await kurus.getByRole('listitem').filter({ hasText: 'Buzdolabı' }).getByRole('button', { name: 'Sorun değil' }).click()
+      await expect(kurus).toContainText('1 taksitli işlem')
+      await kurus.getByRole('button', { name: 'Düzelt' }).click()
+      await expect(kurus).toContainText('1 taksitli işlem düzeltildi')
+      const first = await page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+        const get = (id: string) => new Promise<number>(r => { const q = db.transaction('transactions').objectStore('transactions').get(id); q.onsuccess = () => r(q.result.amount) })
+        return [await get('Buzdolabı-1'), await get('Televizyon-1')]
+      })
+      expect(first).toEqual([1712.56, 1712.6])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
+    })
+  })
+}

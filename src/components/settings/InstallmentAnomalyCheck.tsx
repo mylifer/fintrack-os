@@ -7,6 +7,7 @@ import { findInstallmentAnomalies, type InstallmentAnomaly } from '@/lib/utils/i
 import { useScanAll } from './scanAll'
 import { IC } from '@/components/layout/sidebar/icons'
 import { SettingRow, scanStatus } from './SettingRow'
+import { NotProblemButton, NotProblemNote, useNotProblem } from './HealthIgnore'
 
 /* Tutarı tutarsız taksit grupları: eksik ya da iki kez girilmiş taksit,
    taksit sayısı tutmayan satırlar, banka kuralından sapan taksit tutarı.
@@ -20,10 +21,14 @@ export function InstallmentAnomalyCheck() {
 
   const [scanned, setScanned] = useState(false)
   // Tarama düğmeden sonra veri değişirse (işlem düzeltilince) liste kendiliğinden yenilenir
-  const scan: InstallmentAnomaly[] | null = useMemo(
+  const all: InstallmentAnomaly[] | null = useMemo(
     () => (scanned ? findInstallmentAnomalies(transactions) : null),
     [scanned, transactions],
   )
+  const np = useNotProblem('taksit-tutar')
+  const keyOf = (a: InstallmentAnomaly) => `${a.groupId}|${a.kind}`
+  const scan = all && np.visible(all, keyOf)
+  const hidden = all ? np.hiddenKeys(all.map(keyOf)) : []
 
   function handleScan() { setScanned(true) }
   useScanAll(handleScan)
@@ -40,8 +45,8 @@ export function InstallmentAnomalyCheck() {
         Bankada bir alımın taksitleri eşittir; kuruş farkı yalnız bir taksitte durur. Bu kontrol eksik ya da iki kez
         girilmiş taksiti, taksit sayısı tutmayan satırları ve diğerlerinden belirgin biçimde farklı tutarlı taksiti
         bulur. Hangi tutarın doğru olduğunu uygulama bilemez, bu yüzden kendiliğinden onarmaz: işlemi açıp
-        ekstreyle karşılaştırarak düzeltirsin. Taksitlerini bilerek farklı girdiysen bulguyu yukarıdaki
-        “Başlıkta gösterme” ile gizleyebilirsin.
+        ekstreyle karşılaştırarak düzeltirsin. Taksitlerini bilerek farklı girdiysen bulgunun yanındaki
+        “Sorun değil” ile listeden kaldırabilirsin.
       </>}
       value={status.text}
       tone={status.tone}
@@ -54,7 +59,9 @@ export function InstallmentAnomalyCheck() {
       {scan && (
         <div className="flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
           {scan.length === 0 ? (
-            <div className="text-xs text-muted-foreground">Sorun yok — bütün taksit gruplarının tutarı tutarlı.</div>
+            <div className="text-xs text-muted-foreground">
+              {hidden.length ? 'Gösterilecek sorun yok.' : 'Sorun yok — bütün taksit gruplarının tutarı tutarlı.'}
+            </div>
           ) : (
             <>
               <div className="text-xs text-muted-foreground">
@@ -65,8 +72,8 @@ export function InstallmentAnomalyCheck() {
                 {scan.map(a => {
                   const head = a.rows.find(t => t.installIndex === 1) ?? a.rows[0]
                   return (
-                    <li key={`${a.groupId}|${a.kind}`} className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
+                    <li key={keyOf(a)} className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
                         <div className="text-sm truncate">{a.description}</div>
                         <div className="text-xs text-muted-foreground truncate">
                           {accName.get(a.accountId) ?? 'Hesap'} · {a.detail}
@@ -80,12 +87,14 @@ export function InstallmentAnomalyCheck() {
                       >
                         Aç
                       </Button>
+                      <NotProblemButton check="taksit-tutar" itemKey={keyOf(a)} />
                     </li>
                   )
                 })}
               </ul>
             </>
           )}
+          <NotProblemNote check="taksit-tutar" keys={(all ?? []).map(keyOf)} />
         </div>
       )}
     </SettingRow>

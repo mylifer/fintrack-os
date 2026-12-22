@@ -53,6 +53,7 @@ export function useHealthDismissed(): readonly string[] {
 export function _resetHealthDismissCache() {
   cache = null
   regroupCache = null
+  ignoreCache = null
 }
 
 /* ── "Taksit değil" (Tek çekim girilmiş taksitler) ──────────────────────
@@ -91,4 +92,51 @@ export function clearRegroupIgnored() {
 
 export function useRegroupIgnored(): readonly string[] {
   return useSyncExternalStore(subscribe, readRegroup, () => EMPTY)
+}
+
+/* ── "Sorun değil" (tek tek bulgu) ──────────────────────────────────────
+   Kullanıcının bulgu bulgu "bu sorun değil" dediği kayıtlar (`check:key`,
+   bkz. scan.ts findingId). Başlıktaki toptan gizlemeden farkı: kalıcıdır —
+   bulgu Veri sağlığı listelerinden, "Onar"dan ve başlıktaki sayıdan çıkar,
+   yeniden çıkmaz. Kayıtlara dokunmaz; cihaza özeldir. Kaybolan bulguların
+   kimlikleri silinmez: tarama alan değişince eksik görünebilir (Tüm alanlar). */
+
+const IGNORE_STORAGE = 'fintrack:health-ignored'
+const MAX_IGNORED = 2000
+let ignoreCache: readonly string[] | null = null
+
+function readIgnored(): readonly string[] {
+  if (ignoreCache) return ignoreCache
+  try {
+    const raw = typeof window === 'undefined' ? null : localStorage.getItem(IGNORE_STORAGE)
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    ignoreCache = Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : EMPTY
+  } catch {
+    ignoreCache = EMPTY
+  }
+  return ignoreCache
+}
+
+function writeIgnored(next: readonly string[]) {
+  ignoreCache = next.slice(-MAX_IGNORED)
+  try { localStorage.setItem(IGNORE_STORAGE, JSON.stringify(ignoreCache)) } catch { /* yalnız bu oturumda */ }
+  for (const l of listeners) l()
+}
+
+/** Bulgu kimliği: kontrol + kontrol içindeki anahtar. */
+export const healthId = (check: string, key: string) => `${check}:${key}`
+
+/** Bulguları "sorun değil" diye kalıcı gizler. */
+export function ignoreFindings(ids: readonly string[]) {
+  writeIgnored([...new Set([...readIgnored(), ...ids])])
+}
+
+/** Verilen bulguları yeniden gösterir. */
+export function unignoreFindings(ids: readonly string[]) {
+  const drop = new Set(ids)
+  writeIgnored(readIgnored().filter(id => !drop.has(id)))
+}
+
+export function useHealthIgnored(): readonly string[] {
+  return useSyncExternalStore(subscribe, readIgnored, () => EMPTY)
 }

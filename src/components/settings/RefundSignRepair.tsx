@@ -8,6 +8,7 @@ import { formatCurrency } from '@/lib/utils/currency'
 import { useScanAll } from './scanAll'
 import { IC } from '@/components/layout/sidebar/icons'
 import { SettingRow, scanStatus } from './SettingRow'
+import { NotProblemButton, NotProblemNote, useNotProblem } from './HealthIgnore'
 
 /* Taksit grubunda işareti bozulmuş iadeleri onarır: borca dönmüş taksitler ilk
    taksit tutarına (iadeye) çekilir. Önce TARA → ne değişecek, kart borcu ne
@@ -19,7 +20,10 @@ export function RefundSignRepair() {
   const accounts = useAccountStore(s => s.accounts)
   const accName = useMemo(() => new Map(accounts.map(a => [a.id, a.name])), [accounts])
 
-  const [scan, setScan] = useState<RefundSignScan | null>(null)
+  const [raw, setScan] = useState<RefundSignScan | null>(null)
+  const np = useNotProblem('iade-isaret')
+  const scan = raw && { fixes: np.visible(raw.fixes, f => f.groupId), unresolved: np.visible(raw.unresolved, u => u.groupId) }
+  const hidden = raw ? np.hiddenKeys([...raw.fixes, ...raw.unresolved].map(f => f.groupId)) : []
   const [fixing, setFixing] = useState(false)
   const [done, setDone] = useState<number | null>(null)
 
@@ -32,7 +36,7 @@ export function RefundSignRepair() {
   async function handleFix() {
     setFixing(true)
     try {
-      setDone(await fixSigns())
+      setDone(await fixSigns(new Set(hidden)))
       setScan(null)
     } catch (err) {
       console.error('[settings:refund-signs]', err)
@@ -74,7 +78,7 @@ export function RefundSignRepair() {
       {scan && (
         <div className="flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
           {scan.fixes.length === 0 ? (
-            <div className="text-xs text-muted-foreground">Onarılacak iade yok — tüm taksit grupları tutarlı.</div>
+            <div className="text-xs text-muted-foreground">{hidden.length ? 'Onarılacak iade yok.' : 'Onarılacak iade yok — tüm taksit grupları tutarlı.'}</div>
           ) : (
             <>
               <div className="flex items-center justify-between gap-3">
@@ -93,11 +97,12 @@ export function RefundSignRepair() {
               <ul className="max-h-60 overflow-y-auto flex flex-col gap-2 text-xs">
                 {scan.fixes.map(f => (
                   <li key={f.groupId} className="flex flex-col gap-0.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="truncate font-medium">{f.description}</span>
+                    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2">
+                      <span className="truncate font-medium basis-full sm:basis-0 flex-1 min-w-0">{f.description}</span>
                       <span className="flex-shrink-0 tabular-nums text-muted-foreground">
                         {accName.get(f.accountId) ?? 'Hesap'} · {f.count} taksit
                       </span>
+                      <NotProblemButton check="iade-isaret" itemKey={f.groupId} />
                     </div>
                     {f.changes.map(c => (
                       <div key={c.tx.id} className="flex items-center justify-between gap-3 pl-3 text-muted-foreground">
@@ -117,10 +122,16 @@ export function RefundSignRepair() {
               <span className="font-semibold text-foreground">{scan.unresolved.length} taksitli iade</span> otomatik
               onarılmaz; bunları açıp tutarları elle düzeltmen gerekir:
               <ul className="mt-1 flex flex-col gap-0.5">
-                {scan.unresolved.map(u => <li key={u.groupId} className="truncate">· {u.description} ({u.reason})</li>)}
+                {scan.unresolved.map(u => (
+                  <li key={u.groupId} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2">
+                    <span className="truncate basis-full sm:basis-0 flex-1 min-w-0">· {u.description} ({u.reason})</span>
+                    <NotProblemButton check="iade-isaret" itemKey={u.groupId} />
+                  </li>
+                ))}
               </ul>
             </div>
           )}
+          <NotProblemNote check="iade-isaret" keys={raw ? [...raw.fixes, ...raw.unresolved].map(f => f.groupId) : []} />
         </div>
       )}
     </SettingRow>

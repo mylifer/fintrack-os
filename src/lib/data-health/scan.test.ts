@@ -54,4 +54,15 @@ describe('scanDataHealth', () => {
     const checks = scanDataHealth({ transactions: [a, b], accounts, recurring: [], debts: [] }).map(f => f.check)
     expect(checks).toContain('mukerrer')
   })
+
+  it('"sorun değil" denmiş bulgu sayılmaz, diğerleri kalır', () => {
+    const debts = [{ id: 'd1', name: 'Kredi', totalAmount: 1000, paidAmount: 0, isSettled: false }] as unknown as Debt[]
+    const transactions = [
+      ...group([400, 1400, 400], 'g3'),
+      tx({ description: 'Kredi taksiti', amount: 200, debtId: 'd1', accountId: 'vadesiz' }),
+    ]
+    const ids = scanDataHealth({ transactions, accounts, recurring: [], debts, ignored: new Set(['taksit-tutar:g3|amount']) }).map(findingId)
+    expect(ids).not.toContain('taksit-tutar:g3|amount')
+    expect(ids).toContain('borc:d1')
+  })
 })

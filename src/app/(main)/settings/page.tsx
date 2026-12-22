@@ -21,6 +21,7 @@ import { RefundSignRepair } from '@/components/settings/RefundSignRepair'
 import { InstallmentRegroupRepair } from '@/components/settings/InstallmentRegroupRepair'
 import { InstallmentAnomalyCheck } from '@/components/settings/InstallmentAnomalyCheck'
 import { HealthHeaderRow } from '@/components/settings/HealthHeaderRow'
+import { NotProblemButton, NotProblemNote, useNotProblem } from '@/components/settings/HealthIgnore'
 import { HEALTH_SCAN_EVENT, takeHealthScanRequest } from '@/lib/data-health/useDataHealth'
 import { DuplicateTransactionRepair } from '@/components/settings/DuplicateTransactionRepair'
 import { AccountRefundRepair } from '@/components/settings/AccountRefundRepair'
@@ -159,7 +160,14 @@ export default function SettingsPage() {
   // Taksit kuruş düzeltmesi: eski yuvarlamayla (kalan ilk taksitlere dağıtılmış)
   // bölünmüş grupları bankanın kuralına (kalan tamamen 1. taksite) çevirir.
   const fixInstallmentRounding = useTransactionStore(s => s.fixInstallmentRounding)
-  const [roundingScan, setRoundingScan] = useState<InstallmentRoundingScan | null>(null)
+  const [roundingRaw, setRoundingScan] = useState<InstallmentRoundingScan | null>(null)
+  // "Sorun değil" denmiş gruplar listeden ve düzeltmeden düşer
+  const roundingNp = useNotProblem('kurus')
+  const roundingScan = roundingRaw && {
+    fixes: roundingNp.visible(roundingRaw.fixes, f => f.groupId),
+    unresolved: roundingNp.visible(roundingRaw.unresolved, u => u.groupId),
+  }
+  const roundingHidden = roundingRaw ? roundingNp.hiddenKeys([...roundingRaw.fixes, ...roundingRaw.unresolved].map(f => f.groupId)) : []
   const [roundingFixing, setRoundingFixing] = useState(false)
   const [roundingDone, setRoundingDone]   = useState<number | null>(null)
 
@@ -171,7 +179,7 @@ export default function SettingsPage() {
   async function handleRoundingFix() {
     setRoundingFixing(true)
     try {
-      const n = await fixInstallmentRounding()
+      const n = await fixInstallmentRounding(new Set(roundingHidden))
       setRoundingDone(n)
       setRoundingScan(null)
     } catch (err) {
@@ -448,7 +456,7 @@ export default function SettingsPage() {
                       <div className="text-xs text-muted-foreground">
                         {roundingScan.unresolved.length > 0
                           ? 'Otomatik düzeltilecek taksitli işlem yok.'
-                          : 'Düzeltilecek taksitli işlem yok — hepsi banka kuralıyla bölünmüş.'}
+                          : roundingHidden.length ? 'Düzeltilecek taksitli işlem yok.' : 'Düzeltilecek taksitli işlem yok — hepsi banka kuralıyla bölünmüş.'}
                       </div>
                     ) : (
                       <>
@@ -470,12 +478,13 @@ export default function SettingsPage() {
                           {roundingScan.fixes.map(f => {
                             const first = f.changes.find(c => c.tx.installIndex === 1)
                             return (
-                              <li key={f.groupId} className="flex items-center justify-between gap-3">
-                                <span className="truncate">{f.description || 'Taksitli işlem'}</span>
+                              <li key={f.groupId} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2">
+                                <span className="truncate basis-full sm:basis-0 flex-1 min-w-0">{f.description || 'Taksitli işlem'}</span>
                                 <span className="flex-shrink-0 tabular-nums text-muted-foreground">
                                   {formatCurrency(f.total, f.changes[0].tx.currency)} / {f.changes[0].tx.installTotal}
                                   {first && <> · 1. taksit {formatCurrency(first.tx.amount, first.tx.currency)} → {formatCurrency(first.amount, first.tx.currency)}</>}
                                 </span>
+                                <NotProblemButton check="kurus" itemKey={f.groupId} />
                               </li>
                             )
                           })}
@@ -488,10 +497,16 @@ export default function SettingsPage() {
                         <span className="font-semibold text-foreground">{roundingScan.unresolved.length} taksitli işlem</span> otomatik
                         düzeltilmez; bunları açıp taksit tutarlarını elle kontrol et:
                         <ul className="mt-1 flex flex-col gap-0.5">
-                          {roundingScan.unresolved.map(u => <li key={u.groupId} className="truncate">· {u.description} ({u.reason})</li>)}
+                          {roundingScan.unresolved.map(u => (
+                            <li key={u.groupId} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2">
+                              <span className="truncate basis-full sm:basis-0 flex-1 min-w-0">· {u.description} ({u.reason})</span>
+                              <NotProblemButton check="kurus" itemKey={u.groupId} />
+                            </li>
+                          ))}
                         </ul>
                       </div>
                     )}
+                    <NotProblemNote check="kurus" keys={roundingRaw ? [...roundingRaw.fixes, ...roundingRaw.unresolved].map(f => f.groupId) : []} />
                   </div>
                 )}
               </SettingRow>

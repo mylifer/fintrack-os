@@ -100,6 +100,50 @@ for (const [name, viewport] of VIEWPORTS) {
       expect(changes).toEqual([{ from: paid.slice(0, 7), amount: 279.99 }])
     })
 
+    /* Kullanıcı bildirimi (22 Ara 2026): iki aylık ücreti tek ödeme olarak girdi,
+       "3 dönem birikti" uyarısı kalkmadı. Ödeme en eski iki dönemi kapatır. */
+    test('bekleyen dönem: iki ücrete denk tek ödeme iki dönemi kapatır, Onayla yalnız kalanı üretir', async ({ page }) => {
+      await newAccount(page, 'E2E Ofis Banka')
+      const ts = new Date().toISOString()
+      const first = iso(addDays(new Date(), -66))   // aylık: 66, ~36 ve ~5 gün önce
+      await seed(page, 'E2E Ofis Banka', acc => ({
+        recurringTransactions: [{
+          id: 'e2e-rec-muh', name: 'Muhasebe ücreti', type: 'expense', amount: 5000, currency: 'TRY', accountId: acc.id,
+          description: 'Muhasebe ücreti', frequency: 'monthly', startDate: first, nextDueDate: first,
+          isActive: true, createdAt: ts, updatedAt: ts, workspaceId: acc.workspaceId,
+        }],
+        transactions: [{
+          id: 'e2e-muh-odeme', type: 'expense', amount: 10000, currency: 'TRY', accountId: acc.id, description: 'Muhasebe ödemesi',
+          date: iso(addDays(new Date(), -11)), tags: [], createdAt: ts, updatedAt: ts, workspaceId: acc.workspaceId, isInstallment: false,
+        }],
+      }))
+      await page.goto('/recurring')
+      const row = page.getByTestId('recurring-row').filter({ hasText: 'Muhasebe ücreti' })
+      await expect(row).toContainText('2 dönem ödendi')
+      await expect(row).toContainText('bekliyor')
+      await expect(row).not.toContainText('dönem bekliyor')
+      await expect(page.getByText(/Tutarı değişen/)).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
+      if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/recurring-settled-${name}.png` })
+      await page.getByRole('button', { name: /Bildirimler/ }).filter({ visible: true }).first().click()
+      const panel = page.getByRole('dialog', { name: 'Bildirimler' })
+      await expect(panel).toContainText('Onay bekleyen — 1')
+      await expect(panel).toContainText('Muhasebe ücreti')
+      await expect(panel).not.toContainText('dönem birikti')
+      if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/recurring-notif-${name}.png` })
+      await page.keyboard.press('Escape')
+      await row.getByRole('button', { name: 'Onayla' }).click()
+      await expect(row.getByRole('button', { name: 'Onayla' })).toHaveCount(0)
+      const amounts = await page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+        return new Promise<number[]>(r => {
+          const q = db.transaction('transactions').objectStore('transactions').getAll()
+          q.onsuccess = () => r((q.result as { amount: number; description: string }[]).filter(t => t.description.startsWith('Muhasebe')).map(t => t.amount).sort((a, b) => a - b))
+        })
+      })
+      expect(amounts).toEqual([5000, 10000])
+    })
+
     test('ekstre: bakiye bankayla tutunca mutabakat damgası atılır, geri al kaldırır', async ({ page }) => {
       await newAccount(page, 'E2E Mutabakat Banka', '10.000')
       const d = addDays(new Date(), -3)

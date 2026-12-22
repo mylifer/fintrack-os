@@ -48,7 +48,10 @@ export function manualOptionsFor(row: PlanRow): RowOption[] {
     const draft: DraftTx = { ...base, type: 'expense', amount: -Math.abs(row.amount), recipientId: row.recipientId ?? null, categoryId: row.categoryId }
     opts.push({ key: MANUAL_KEYS.refund, label: 'İade (gider) olarak gir', actions: [{ type: 'create', draft }] })
   }
-  const transfer: DraftTx = { ...base, type: 'transfer', description: 'Transfer', ...(out ? { transferMode: 'account' as const } : {}) }
+  const transfer: DraftTx = { ...base, type: 'transfer', description: 'Transfer',
+    // Kendi hesabından giriş: başlık karşı tarafın adıdır; yazılmazsa seçilen kaynak bir dahaki dökümde hatırlanmaz
+    ...(row.kind === 'transfer-in' ? { merchant: row.title } : {}),
+    ...(out ? { transferMode: 'account' as const } : {}) }
   opts.push({ key: MANUAL_KEYS.transfer, label: out ? 'Transfer: hedefi seç (hesap, borç, diğer alan)' : 'Transfer: kaynak hesabı seç', actions: [{ type: 'create', draft: transfer }] })
   return opts
 }

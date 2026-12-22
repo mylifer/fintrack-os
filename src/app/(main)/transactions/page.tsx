@@ -1,5 +1,6 @@
 'use client'
 
+import { useSettledRecurring } from '@/store/recurring-settled'
 import { useState, useMemo, useCallback, useDeferredValue } from 'react'
 import { Header }          from '@/components/layout/Header'
 import { PeriodTabs }      from '@/components/ui/PeriodTabs'
@@ -8,7 +9,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { TX_SORT_OPTIONS, type TxSortOption } from '@/components/transactions/TransactionList'
 import { ListStyleToggle, TableView } from '@/components/transactions/views/TableView'
 import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
-import { useTransactionStore, useUIStore, usePeopleStore, useCategoryStore, useRecurringStore, useAccountStore, useSettingsStore } from '@/store'
+import { useTransactionStore, useUIStore, usePeopleStore, useCategoryStore, useAccountStore, useSettingsStore } from '@/store'
 import { getPeriodRangeAt, formatPeriodLabel, today } from '@/lib/utils/date'
 import { sumByType, isFlowTx, txTouchesAccount, listTypeOf, isWorkspaceTransferTx, isPosted } from '@/lib/utils/calculations'
 import { isReconciliation } from '@/lib/utils/reconciliation'
@@ -37,7 +38,7 @@ export default function TransactionsPage() {
   const categories   = useCategoryStore(s => s.categories)
   const accounts     = useAccountStore(s => s.accounts)
 
-  const recurring = useRecurringStore(s => s.recurring)
+  const recurring = useSettledRecurring().recurring
 
   const [searchInput, setSearch]    = useState('')
   // Liste ertelenmiş değerle süzülür: yazarken kutu anında güncellenir, büyük

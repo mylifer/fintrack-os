@@ -11,6 +11,7 @@ import { formatDate } from '@/lib/utils/date'
 import { useScanAll } from './scanAll'
 import { IC } from '@/components/layout/sidebar/icons'
 import { SettingRow, scanStatus } from './SettingRow'
+import { NotProblemButton, NotProblemNote, useNotProblem } from './HealthIgnore'
 
 /* Döviz hesabından yapılmış eski yatırım kayıtları TL tutarıyla yazılmış
    olabilir (ör. dolar hesabından 10.000 TL'lik altın alımı −10.000 $ görünür).
@@ -18,7 +19,9 @@ import { SettingRow, scanStatus } from './SettingRow'
    Eskiden açılışta sessizce yapılıyordu. */
 export function InvestmentLedgerRepair() {
   const accounts = useAccountStore(s => s.accounts)
-  const [scan, setScan] = useState<LedgerScanRow[] | null>(null)
+  const [raw, setScan] = useState<LedgerScanRow[] | null>(null)
+  const np = useNotProblem('doviz-yatirim')
+  const scan = raw && np.visible(raw, r => r.tx.id)
   const [busy, setBusy] = useState<'scan' | 'fix' | null>(null)
   const [done, setDone] = useState<number | null>(null)
 
@@ -84,21 +87,31 @@ export function InvestmentLedgerRepair() {
               )}
               <ul className="max-h-60 overflow-y-auto flex flex-col gap-1 text-xs">
                 {fixable.map(({ tx, patch }) => (
-                  <li key={tx.id} className="flex items-center justify-between gap-3">
-                    <span className="truncate">{formatDate(tx.date.slice(0, 10), 'd MMM yyyy')} · {tx.description} · {accName(tx.accountId)}</span>
+                  <li key={tx.id} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2">
+                    <span className="truncate basis-full sm:basis-0 flex-1 min-w-0">{formatDate(tx.date.slice(0, 10), 'd MMM yyyy')} · {tx.description} · {accName(tx.accountId)}</span>
                     <span className="flex-shrink-0 tabular-nums text-muted-foreground">
                       {formatCurrency(tx.amount, patch!.currency)} → <span className="text-foreground">{formatCurrency(patch!.amount, patch!.currency)}</span>
                     </span>
+                    <NotProblemButton check="doviz-yatirim" itemKey={tx.id} />
                   </li>
                 ))}
               </ul>
               {missing.length > 0 && (
                 <div className="text-xs text-muted-foreground border-t border-border pt-2">
                   {missing.length} kaydın işlem günü kuru bulunamadı; bunlara dokunulmadı. Daha sonra yeniden tarayabilirsin.
+                  <ul className="mt-1 flex flex-col gap-0.5">
+                    {missing.map(({ tx }) => (
+                      <li key={tx.id} className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 break-words">· {formatDate(tx.date.slice(0, 10), 'd MMM yyyy')} · {tx.description} · {accName(tx.accountId)}</span>
+                        <NotProblemButton check="doviz-yatirim" itemKey={tx.id} />
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </>
           )}
+          <NotProblemNote check="doviz-yatirim" keys={(raw ?? []).map(r => r.tx.id)} />
         </div>
       )}
     </SettingRow>

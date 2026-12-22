@@ -1,5 +1,6 @@
 'use client'
 
+import { useSettledRecurring } from '@/store/recurring-settled'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useShallow } from 'zustand/react/shallow'
@@ -70,7 +71,7 @@ function saveView(id: ForecastViewId) {
 export default function ForecastPage() {
   const accounts       = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
   const accountsReady  = useAccountStore(s => s.ready)
-  const recurring      = useRecurringStore(s => s.recurring)
+  const recurring      = useSettledRecurring().recurring
   const recurringReady = useRecurringStore(s => s.ready)
   const transactions   = useTransactionStore(s => s.transactions)
   const txReady        = useTransactionStore(s => s.ready)

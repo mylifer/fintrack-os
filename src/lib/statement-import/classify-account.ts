@@ -542,13 +542,21 @@ export function buildAccountPlan(input: PlanInput): ImportPlan {
     if (it.type === 'own' || it.type === 'virman') {
       const bankAccounts = it.bankCode ? otherAccounts.filter(a => bankMatches(a.name, it.bankCode!)) : []
       if (incoming) {
-        const tracked = otherAccounts.filter(a => a.type !== 'credit_card' && (it.type === 'own' ? bankAccounts.includes(a) : false))
-        if (!tracked.length) {
-          rows.push({ ...rowBase([l], 'untracked', it.label), status: 'info', note: 'Takip dışı', reason: `Kendi ${it.type === 'virman' ? 'diğer Odeabank hesabından' : 'hesabından'} gelen para; kaynak hesap sistemde takip edilmiyor, kayda girmez.`, options: [], recommended: null, defaultOption: null, sideEffects: [] })
-          continue
-        }
-        const opts = tracked.map((a, i) => createOpt(`t${i}`, `Transfer: ${a.name}`, draft(l, { type: 'transfer', otherAccountId: a.id, description: 'Transfer' }, it.label)))
-        rows.push({ ...rowBase([l], 'transfer-in', it.label), status: 'review', issue: 'Kendi hesabından giriş', reason: `${it.label} hesabından gelen para.`, options: [...opts, skip()], recommended: opts.length === 1 ? 0 : null, defaultOption: null, sideEffects: [] })
+        // Kendi hesaplar arası para girişi her zaman transferdir; "takip dışı"
+        // sayılıp sessizce atlanmaz (kullanıcı bildirimi, 22 Ara 2026: Yapı
+        // Kredi'den gelen 5.950 ₺, orada yalnız kart kayıtlı diye girilmemişti).
+        // Kart da kaynak olabilir (fazla ödemenin iadesi) ama önerilmez, sorulur.
+        const same = it.type === 'virman' ? otherAccounts.filter(a => bankMatches(a.name, '0146')) : bankAccounts
+        const deposits = same.filter(a => a.type !== 'credit_card')
+        const opts = [...deposits, ...same.filter(a => a.type === 'credit_card')].slice(0, 6)
+          .map((a, i) => createOpt(`t${i}`, `Transfer: ${a.name}`, draft(l, { type: 'transfer', otherAccountId: a.id, description: 'Transfer' }, it.label)))
+        rows.push({
+          ...rowBase([l], 'transfer-in', it.label), status: 'review', issue: 'Kendi hesabından giriş',
+          reason: opts.length
+            ? `${it.label}: para kendi hesabından gelmiş. Kaynağı listede yoksa Transfer ile başka hesap seçebilirsin. Seçimin bir dahaki dökümde hatırlanır.`
+            : `${it.label}: para kendi hesabından gelmiş ama sistemde o bankada bir hesabın ya da kartın yok. Transfer ile kaynağını seçebilirsin; seçimin bir dahaki dökümde hatırlanır.`,
+          options: [...opts, skip()], recommended: deposits.length === 1 ? 0 : null, defaultOption: null, sideEffects: [],
+        })
         continue
       }
       // Kendi hesabına giden: çoğunlukla o bankadaki kartın ödemesi
