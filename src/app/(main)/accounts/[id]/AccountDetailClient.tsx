@@ -1,7 +1,7 @@
 'use client'
 
 import { useSettledRecurring } from '@/store/recurring-settled'
-import { useState, useMemo } from 'react'
+import { useCallback, useState, useMemo } from 'react'
 import { notFound, useRouter } from 'next/navigation'
 import { Header }             from '@/components/layout/Header'
 import { PeriodTabs }         from '@/components/ui/PeriodTabs'
@@ -14,7 +14,7 @@ import { useShallow }         from 'zustand/react/shallow'
 import { formatCurrency }     from '@/lib/utils/currency'
 import { calcAvailableCredit, calcPendingInstallments, calcPeriodFlow, listTypeOf } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
-import { txHasCategory } from '@/lib/utils/categorySplits'
+import { expandByCategory, txHasCategory } from '@/lib/utils/categorySplits'
 import { useCountUp }         from '@/lib/hooks/useCountUp'
 import { useIsMobile }        from '@/lib/hooks/useIsMobile'
 import { getPeriodRangeAt, formatPeriodLabel, periodOffsetFor, today } from '@/lib/utils/date'
@@ -125,6 +125,16 @@ export default function AccountDetailClient({ id }: { id: string }) {
     [search, people, categories, accounts],
   )
 
+  // Arama + filtreler (dönem hariç): hem liste hem üstteki Gelir/Gider aynı kuralı kullanır
+  const matchesFilters = useCallback((t: Transaction) => {
+    if (familyFilter    && t.familyMemberId !== familyFilter.id)    return false
+    if (recipientFilter && t.recipientId    !== recipientFilter.id) return false
+    if (typeFilter && listTypeOf(t) !== typeFilter) return false
+    // Bölünmüş işlem ikincil payının kategorisinde de listelenir
+    if (categoryFilter && !txHasCategory(t, categoryFilter)) return false
+    return !search || searchMatcher(t)
+  }, [familyFilter, recipientFilter, typeFilter, categoryFilter, search, searchMatcher])
+
   // Transactions filtered by period + person + search + type + category (planlananlar dahil)
   const filteredTxs = useMemo(
     () => [...accountTxs, ...projectedTxs].filter(t => {
@@ -135,15 +145,9 @@ export default function AccountDetailClient({ id }: { id: string }) {
       if (!showFuture && isFutureDate(t.date)) return false
       if (from && t.date < from) return false
       if (to   && t.date > to)   return false
-      if (familyFilter    && t.familyMemberId !== familyFilter.id)   return false
-      if (recipientFilter && t.recipientId    !== recipientFilter.id) return false
-      if (typeFilter && listTypeOf(t) !== typeFilter) return false
-      // Bölünmüş işlem ikincil payının kategorisinde de listelenir
-      if (categoryFilter && !txHasCategory(t, categoryFilter)) return false
-      if (search && !searchMatcher(t)) return false
-      return true
+      return matchesFilters(t)
     }),
-    [accountTxs, projectedTxs, showFuture, from, to, familyFilter, recipientFilter, typeFilter, categoryFilter, search, searchMatcher],
+    [accountTxs, projectedTxs, showFuture, from, to, matchesFilters],
   )
 
   // Toplu düzenleme seçimi — filtre/dönem değişince temizlenir
@@ -190,9 +194,16 @@ export default function AccountDetailClient({ id }: { id: string }) {
   // bloke olur.
   const reportAccountTxs = useMemo(() => collapseInstallments(accountTxs), [accountTxs])
 
+  // Gelir/Gider arama ve filtrelere uyar (kullanıcı talebi, 22 Ara 2026); kategori
+  // filtresinde bölünmüş işlemin yalnız o kategorideki payı sayılır (İşlemler'le aynı).
+  const flowTxs = useMemo(() => {
+    const rows = reportAccountTxs.filter(matchesFilters)
+    return categoryFilter ? expandByCategory(rows).filter(t => t.categoryId === categoryFilter) : rows
+  }, [reportAccountTxs, matchesFilters, categoryFilter])
+
   // These must be called unconditionally before any early return (Rules of Hooks)
   const { income: periodIncome, expense: periodExpense } =
-    account ? calcPeriodFlow(reportAccountTxs, from, to) : { income: 0, expense: 0 }
+    account ? calcPeriodFlow(flowTxs, from, to) : { income: 0, expense: 0 }
   const available   = account?.type === 'credit_card' ? calcAvailableCredit(account, accountTxs) : null
   /* Kartın başlığı TOPLAM borcu gösterir: bakiye + vadesi gelmemiş taksitler
      (kullanıcı talebi, 15 Ara 2026 — kenar çubuğu zaten böyle, bkz.
@@ -383,7 +394,7 @@ export default function AccountDetailClient({ id }: { id: string }) {
             account.currency ile basılıyordu: USD hesabında 1.000 $ gelir
             "+34.500 $" görünüyordu (kurun katı kadar şişme). Sembol ₺ olmalı;
             hesap TRY dışıysa etiket bunu açıkça söyler. */}
-        <div className="flex gap-6 pt-4 border-t border-border">
+        <div className="flex gap-6 pt-4 border-t border-border" data-testid="account-period-stats">
           <div>
             <div className="text-xs font-medium text-muted-foreground mb-0.5">
               Gelir{account.currency !== 'TRY' && ' (₺)'}

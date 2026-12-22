@@ -5,6 +5,12 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Hesap detayı: Gelir/Gider aramaya uyar (22 Aralık 2026)
+
+> **Durum: bitti.** Üstteki Gelir/Gider artık arama ve filtre sonucuna göre
+> hesaplanır (işlem sayısı zaten uyuyordu). Kural İşlemler özetiyle aynı.
+> Test: `e2e/tx-search-footer.spec.ts`.
+
 ## Vadesiz döküm: kendi başka bankandan gelen para (22 Aralık 2026)
 
 > **Durum: bitti.** Yalnız web.
