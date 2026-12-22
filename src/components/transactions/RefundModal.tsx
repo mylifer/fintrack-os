@@ -14,7 +14,8 @@ import { dedupeTags } from '@/lib/utils/tags'
 import { rescaleSplits } from '@/lib/utils/categorySplits'
 import { toMinor } from '@/lib/utils/money'
 import { refundTarget } from '@/lib/utils/refund-target'
-import { expectedRefundOf, REFUND_LATE_DAYS, withExpectedRefund } from '@/lib/utils/expected-refund'
+import { expectedRefundOf, REFUND_LATE_DAYS } from '@/lib/utils/expected-refund'
+import { saveExpectedRefund } from '@/lib/utils/expected-refund-actions'
 import { X } from 'lucide-react'
 import type { Transaction } from '@/types'
 
@@ -37,7 +38,6 @@ export function RefundModal() {
   const closeModal   = useUIStore(s => s.closeModal)
   const transactions = useTransactionStore(s => s.transactions)
   const addTx        = useTransactionStore(s => s.add)
-  const updateTx     = useTransactionStore(s => s.update)
 
   const open = modal === 'refund-transaction'
   const original: Transaction | undefined = open && modalPayload?.id
@@ -89,8 +89,7 @@ export function RefundModal() {
     if (loading || (expected && !validate())) return
     setLoading(true)
     try {
-      const holder = waiting?.tx ?? anchor
-      await updateTx(holder.id, { notes: withExpectedRefund(holder.notes, expected) }, 'refund')
+      await saveExpectedRefund(anchor, expected)
       closeModal()
     } catch (err) {
       console.error('[refund:wait]', err)

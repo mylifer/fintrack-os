@@ -24,7 +24,7 @@ struct ForecastView: View {
     private func compute() -> ForecastResult {
         let funds = Money.sum(model.holdings.filter { $0.kind == .fund }) { $0.currentValue }
         return Forecast.build(accounts: model.accounts.filter { !$0.isArchived }, balances: model.balances,
-                              recurring: model.recurring, transactions: model.transactions, debts: model.debts,
+                              recurring: model.settledRecurring, transactions: model.transactions, debts: model.debts,
                               fx: model.fx, investmentsTry: model.investValue, fundsTry: funds,
                               horizonMonths: horizon, today: DateUtil.today(), mode: mode)
     }

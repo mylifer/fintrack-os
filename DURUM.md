@@ -7,8 +7,15 @@
 
 ## Beş yeni özellik (22 Aralık 2026)
 
-> **Durum: bitti.** Yalnız web; iPhone'a geçmedi.
+> **Durum: bitti.** Ekranlar yalnız web'de. Kullanıcı kararı: iPhone'a yalnız
+> **veri tutarlılığını** etkileyen kurallar taşınır, gösterim özellikleri değil.
 
+- **iPhone'a taşınan:** ödenmiş tekrarlayan dönemleri tanıma
+  (`FinTrackCore/RecurringSettle.swift` = web `recurring-settle.ts`; **biri
+  değişirse öteki de değişir**, testleri aynı girdilerle). Yoktu: iPhone'da
+  "Kaydet" elle ödenmiş dönemi ikinci kez yazabiliyordu.
+- Taksitli alımda iade notu bütün taksitlere yazılır (`expected-refund-actions.ts`);
+  grup iPhone'da düzenlenince bekleme kaybolmaz.
 - **Bunu alsam ne olur?** Tahmin başlığındaki düğme (`PurchaseSimModal`,
   `purchase-sim.ts`): kart limiti, ay ay taksit yükü, tahmini varlık. Kayıt yok.
 - **Taksitlerin ne zaman bitiyor?** Tahmin'in altında (`InstallmentEndsCard`,

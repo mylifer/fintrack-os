@@ -7,8 +7,8 @@ import { toMajor, toMinor } from './money'
    "İade bekliyorum" bilgisi alımın NOTUNA tek satır olarak yazılır:
        İade bekleniyor: 22.12.2026 · 1.250,00
    Not zaten bütün cihazlara eşitlenir; ayrı alan/tablo gerekmez, kullanıcı da
-   satırı görür (silerse beklemeyi kaldırmış olur). Taksitli alımda 1. taksit
-   taşır (iadenin bağlandığı satırla aynı, bkz. refund-target).
+   satırı görür (silerse beklemeyi kaldırmış olur). Taksitli alımda bütün
+   taksitler taşır (bkz. expected-refund-actions); alım bir kez sayılır.
 
    Kapanma TÜRETİLİR: işaretlendikten sonra girilen iadeler beklenen tutara
    ulaşınca liste dışı kalır. Bağlı iadeler (refundOfId) sayılır; bağsız iadede
@@ -56,7 +56,7 @@ export function expectedRefunds(transactions: readonly Transaction[], todayStr: 
   const groups = new Set<string>()
   const out: ExpectedRefund[] = []
   for (const tx of waiting) {
-    // Grup düzenlenince not bütün taksitlere yazılabilir: alım bir kez sayılır
+    // Not bütün taksitlerde durur: alım bir kez sayılır
     if (tx.installGroupId) {
       if (groups.has(tx.installGroupId)) continue
       groups.add(tx.installGroupId)

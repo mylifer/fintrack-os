@@ -11,7 +11,8 @@ import { approvePaymentRow, quickApproveBlocker, setRowStatus } from '@/lib/paym
 import { paymentDescription, type PaymentRow } from '@/lib/payments/schedule'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
-import { withExpectedRefund, type ExpectedRefund } from '@/lib/utils/expected-refund'
+import type { ExpectedRefund } from '@/lib/utils/expected-refund'
+import { saveExpectedRefund } from '@/lib/utils/expected-refund-actions'
 import { resolveBudgetCategories } from '@/lib/utils/calculations'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -134,7 +135,7 @@ export function NotificationPanel({
   function renderRefund(r: ExpectedRefund) {
     const key = `rf:${r.tx.id}`
     const save = (expected: { since: string; amount: number } | null) =>
-      run(key, () => updateTx(r.tx.id, { notes: withExpectedRefund(r.tx.notes, expected) }, 'refund'))
+      run(key, () => saveExpectedRefund(r.tx, expected))
     return (
       <RowShell key={key}>
         <div className="flex-1 min-w-0" data-testid="notif-refund">
