@@ -5,6 +5,24 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Beş yeni özellik (22 Aralık 2026)
+
+> **Durum: bitti.** Yalnız web; iPhone'a geçmedi.
+
+- **Bunu alsam ne olur?** Tahmin başlığındaki düğme (`PurchaseSimModal`,
+  `purchase-sim.ts`): kart limiti, ay ay taksit yükü, tahmini varlık. Kayıt yok.
+- **Taksitlerin ne zaman bitiyor?** Tahmin'in altında (`InstallmentEndsCard`,
+  `installment-ends.ts`); süre seçiminden bağımsız.
+- **Banka Masrafları** `/reports/bank-fees` (`lib/reports/bank-fees.ts`): "Banka
+  Giderleri" kategorisi ya da bankaya özgü açıklama. Yalın "ücret"/"aidat"
+  sayılmaz (muhasebe ücreti, apartman aidatı).
+- **Yıl Özeti** `/reports/yearly` (`lib/reports/year-summary.ts`), kurallar Aylık
+  Özet ile aynı; Ocak ayında biten yıl açılır. Ortak parçalar `summary-bits.tsx`.
+- **Beklenen iade** (`expected-refund.ts`): İade İşle → "Bekliyorum". Bilgi alımın
+  **notuna** tek satır yazılır (eşitlenir, DB değişikliği yok); iade girilince
+  türetilerek kapanır, 14 günden sonra bildirimde "İade gelmedi".
+- Test: `money-insights.test.ts`, `e2e/money-insights.spec.ts`.
+
 ## CI: uçtan uca testler dört makinede (22 Aralık 2026)
 
 > `ci.yml` `e2e` işi `--shard=N/4` ile bölündü; test çıkarılmadı. Merge öncesi

@@ -17,6 +17,7 @@ import { recurringOccurrences } from '@/lib/utils/recurrence'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { today, currentMonthYear } from '@/lib/utils/date'
 import { awaitsApproval, enrichTotalBudget, isTotalBudget } from '@/lib/utils/calculations'
+import { expectedRefunds, type ExpectedRefund } from '@/lib/utils/expected-refund'
 import { depositTerms, projectDeposit } from '@/lib/utils/deposit'
 import { budgetPace, type BudgetPace } from '@/lib/utils/budget-pace'
 import { assignCardPayments, buildSchedule, buildTargets, monthOf, type PaymentRow } from '@/lib/payments/schedule'
@@ -52,6 +53,8 @@ export type AppNotification =
   | { kind: 'budget-alert'; budget: BudgetWithSpent; month: MonthYear; pace?: BudgetPace }
   | { kind: 'deposit-matured'; account: Account; end: string; net: number }   // vade doldu, faiz işlenmedi
   | { kind: 'deposit-upcoming'; account: Account; end: string; net: number }  // vade 7 gün içinde
+  | { kind: 'refund-late'; refund: ExpectedRefund }     // beklenen iade 14 günde gelmedi
+  | { kind: 'refund-waiting'; refund: ExpectedRefund }  // beklenen iade (salt bilgi)
 
 const UPCOMING_DAYS = 7
 
@@ -152,6 +155,11 @@ export function getNotifications(): AppNotification[] {
     out.push({ kind: terms.end <= todayStr ? 'deposit-matured' : 'deposit-upcoming', account: a, end: terms.end, net })
   }
 
+  // Beklenen iadeler — iade deftere girince kendiliğinden düşer
+  for (const refund of expectedRefunds(transactions, todayStr)) {
+    out.push({ kind: refund.late ? 'refund-late' : 'refund-waiting', refund })
+  }
+
   // Bütçeler — Bütçeler sayfasıyla AYNI taban (taksitler satın alma ayına
   // toplu yazılır), yoksa sayfa "ok" derken bildirim "aşıldı" diyebilirdi.
   const month = currentMonthYear()
@@ -182,10 +190,10 @@ export function currentBudgetAlertKeys(list: AppNotification[]): string[] {
   return list.flatMap(n => (n.kind === 'budget-alert' ? [budgetAlertKey(n)] : []))
 }
 
-/** Rozet sayısı = aksiyon bekleyenler (recurring-due + future-tx-due + payment-due + deposit-matured). */
+/** Rozet sayısı = aksiyon bekleyenler (recurring-due + future-tx-due + payment-due + deposit-matured + refund-late). */
 export function getActionableCount(list: AppNotification[] = getNotifications()): number {
   return list.reduce(
-    (n, x) => n + (x.kind === 'recurring-due' || x.kind === 'future-tx-due' || x.kind === 'payment-due' || x.kind === 'deposit-matured' ? 1 : 0),
+    (n, x) => n + (x.kind === 'recurring-due' || x.kind === 'future-tx-due' || x.kind === 'payment-due' || x.kind === 'deposit-matured' || x.kind === 'refund-late' ? 1 : 0),
     0,
   )
 }

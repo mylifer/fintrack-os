@@ -11,6 +11,8 @@ interface HeaderProps {
   action?: {
     label: string
     onClick: () => void
+    /** Kayıt eklemeyen düğme (ör. deneme): "+" yok, salt okumada da görünür */
+    plain?: boolean
   }
   /** Başlık satırının ALTINDA, aynı yapışkan şeridin içinde duran alan
    *  (ör. Ayarlar'ın mobil bölüm gezintisi). Yapışkanlığı Header'dan
@@ -39,12 +41,12 @@ export function Header({ title, action, below }: HeaderProps) {
             <NotificationBell />
           </div>
           {/* h-11 (44px) dokunmatikte; masaüstünde eski h-9 yoğunluğu korunur. */}
-          {action && !readOnly && (
+          {action && (action.plain || !readOnly) && (
             <button
               onClick={action.onClick}
-              className="flex items-center gap-1.5 px-4 h-11 lg:h-9 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+              className="flex items-center gap-1.5 px-4 h-11 lg:h-9 rounded-xl whitespace-nowrap bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
             >
-              <span className="text-base leading-none">+</span>
+              {!action.plain && <span className="text-base leading-none">+</span>}
               {action.label}
             </button>
           )}

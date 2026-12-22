@@ -7,20 +7,21 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
-import { formatCurrency, parseCurrencyInput } from '@/lib/utils/currency'
-import { today } from '@/lib/utils/date'
+import { formatCurrency, formatNumberForInput, parseCurrencyInput } from '@/lib/utils/currency'
+import { formatDate, today } from '@/lib/utils/date'
 import { cn } from '@/lib/utils'
 import { dedupeTags } from '@/lib/utils/tags'
 import { rescaleSplits } from '@/lib/utils/categorySplits'
 import { toMinor } from '@/lib/utils/money'
 import { refundTarget } from '@/lib/utils/refund-target'
+import { expectedRefundOf, REFUND_LATE_DAYS, withExpectedRefund } from '@/lib/utils/expected-refund'
 import { X } from 'lucide-react'
 import type { Transaction } from '@/types'
 
 // Tag automatically appended to every refund so they can be filtered/summed apart.
 const REFUND_TAG = '#İade'
 
-type RefundMode = 'full' | 'partial'
+type RefundMode = 'full' | 'partial' | 'wait'
 
 /**
  * RefundModal — "İade İşle"
@@ -36,6 +37,7 @@ export function RefundModal() {
   const closeModal   = useUIStore(s => s.closeModal)
   const transactions = useTransactionStore(s => s.transactions)
   const addTx        = useTransactionStore(s => s.add)
+  const updateTx     = useTransactionStore(s => s.update)
 
   const open = modal === 'refund-transaction'
   const original: Transaction | undefined = open && modalPayload?.id
@@ -59,14 +61,16 @@ export function RefundModal() {
   // — banka iadeyi tek seferde yapar (bkz. refundTarget).
   const target = refundTarget(original, transactions)
   const { anchor, total: originalAmount, remaining } = target
-  const refundAmount = mode === 'full' ? remaining : parseCurrencyInput(amountStr)
+  const waiting = expectedRefundOf(original, transactions, today())
+  // Beklerken tutar boş bırakılırsa kalanın tamamı beklenir
+  const refundAmount = mode === 'full' || (mode === 'wait' && !amountStr) ? remaining : parseCurrencyInput(amountStr)
 
   function validate(): boolean {
     if (remaining <= 0) {
       setError('Bu işlem zaten tamamen iade edilmiş')
       return false
     }
-    if (mode === 'partial') {
+    if (mode !== 'full') {
       if (!refundAmount || refundAmount <= 0) {
         setError('Geçerli bir tutar gir')
         return false
@@ -78,6 +82,22 @@ export function RefundModal() {
     }
     setError('')
     return true
+  }
+
+  /** Beklemeyi yazar ya da (null) kaldırır; yalnız alımın notu değişir. */
+  async function saveWaiting(expected: { since: string; amount: number } | null) {
+    if (loading || (expected && !validate())) return
+    setLoading(true)
+    try {
+      const holder = waiting?.tx ?? anchor
+      await updateTx(holder.id, { notes: withExpectedRefund(holder.notes, expected) }, 'refund')
+      closeModal()
+    } catch (err) {
+      console.error('[refund:wait]', err)
+      setError('Kaydedilemedi, tekrar dene')
+    } finally {
+      setLoading(false)
+    }
   }
 
   async function handleConfirm() {
@@ -150,11 +170,23 @@ export function RefundModal() {
         {/* Body */}
         <div className="flex flex-col gap-5 px-6 py-5">
 
+          {waiting && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-sm" data-testid="refund-waiting">
+              <span>
+                {formatDate(waiting.since, 'd MMMM')} tarihinden beri {formatCurrency(waiting.remaining, anchor.currency)} iade bekliyorsun.
+              </span>
+              <button type="button" onClick={() => saveWaiting(null)} disabled={loading} className="min-h-9 text-xs font-medium text-muted-foreground hover:text-foreground underline underline-offset-2">
+                Beklemeyi bırak
+              </button>
+            </div>
+          )}
+
           {/* Full / Partial choice — Bauhaus segmented control */}
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
             {([
               { key: 'full',    label: 'Tam İade'   },
               { key: 'partial', label: 'Kısmi İade' },
+              { key: 'wait',    label: 'Bekliyorum' },
             ] as const).map(({ key, label }) => (
               <button
                 key={key}
@@ -173,18 +205,22 @@ export function RefundModal() {
           </div>
 
           {/* Amount */}
-          {mode === 'partial' ? (
+          {mode !== 'full' ? (
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium">İade Tutarı</label>
+              <label htmlFor="refund-amount" className="text-sm font-medium">{mode === 'wait' ? 'Beklenen tutar' : 'İade Tutarı'}</label>
               <CurrencyInput
+                id="refund-amount"
                 currency={anchor.currency}
                 value={amountStr}
+                placeholder={mode === 'wait' ? formatNumberForInput(remaining) : undefined}
                 onChange={v => { setAmountStr(v); if (error) setError('') }}
                 error={error || undefined}
                 autoFocus
               />
               <p className="text-xs text-muted-foreground">
-                Kalan iade edilebilir: {formatCurrency(remaining, anchor.currency)}
+                {mode === 'wait'
+                  ? 'Boş bırakırsan tamamı beklenir.'
+                  : <>Kalan iade edilebilir: {formatCurrency(remaining, anchor.currency)}</>}
               </p>
             </div>
           ) : (
@@ -197,7 +233,11 @@ export function RefundModal() {
           )}
 
           {/* İade tarihi — dönem ataması kullanıcı kontrolünde (S4) */}
-          <div className="flex flex-col gap-1.5">
+          {mode === 'wait' ? (
+            <p className="text-sm text-muted-foreground">
+              Şimdi kayıt girilmez. İade geldiğinde (ekstreyle ya da elle) kendiliğinden kapanır; {REFUND_LATE_DAYS} gün içinde gelmezse bildirimlerde hatırlatılır.
+            </p>
+          ) : <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium">İade Tarihi</label>
             <input
               type="date"
@@ -205,7 +245,7 @@ export function RefundModal() {
               onChange={e => { setDateStr(e.target.value); if (error) setError('') }}
               className="h-10 rounded-md border border-input bg-background px-3 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
             />
-          </div>
+          </div>}
 
           {error && mode === 'full' && (
             <p className="text-xs text-destructive">{error}</p>
@@ -217,8 +257,8 @@ export function RefundModal() {
           <Button variant="outline" onClick={closeModal} disabled={loading}>
             İptal
           </Button>
-          <Button onClick={handleConfirm} loading={loading} disabled={loading}>
-            İadeyi Onayla
+          <Button onClick={mode === 'wait' ? () => saveWaiting({ since: today(), amount: refundAmount }) : handleConfirm} loading={loading} disabled={loading}>
+            {mode === 'wait' ? 'İadeyi Bekle' : 'İadeyi Onayla'}
           </Button>
         </DialogFooter>
 
