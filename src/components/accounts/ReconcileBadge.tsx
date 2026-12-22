@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import * as AlertDialog from '@radix-ui/react-alert-dialog'
+import { AlertDialog } from 'radix-ui'
 import { AlertTriangle, FileText, ShieldCheck, ShieldQuestion, Trash2 } from 'lucide-react'
 import { deleteReconcileStamp } from '@/lib/reconcile-actions'
 import { formatCurrency, formatSigned } from '@/lib/utils/currency'

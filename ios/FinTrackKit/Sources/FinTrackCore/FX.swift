@@ -23,12 +23,15 @@ public struct FX: Sendable {
     public func rate(_ currency: CurrencyCode) -> Double? {
         if currency == .TRY { return 1 }
         guard let r = rates else { return nil }
-        switch currency {
-        case .USD: return r.usdTry
-        case .EUR: return r.eurTry
-        case .GBP: return r.gbpTry
-        case .TRY: return 1
+        let v = switch currency {
+        case .USD: r.usdTry
+        case .EUR: r.eurTry
+        case .GBP: r.gbpTry
+        case .TRY: 1.0
         }
+        // 0/negatif kur (yalnız o kur gelmediyse) "kur yok" sayılır (web rateIn):
+        // yoksa döviz 0 ₺ görünür ve amountTry damgası kalıcı 0 yazılırdı
+        return v > 0 ? v : nil
     }
 
     /// Kur yoksa ham tutar (okuma için kasıtlı degrade — web toBaseTry).

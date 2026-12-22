@@ -25,7 +25,7 @@ let package = Package(
                 .product(name: "Supabase", package: "supabase-swift"),
             ]
         ),
-        .testTarget(name: "FinTrackCoreTests", dependencies: ["FinTrackCore"]),
+        .testTarget(name: "FinTrackCoreTests", dependencies: ["FinTrackCore"], exclude: ["Golden"]),
         .testTarget(name: "FinTrackDataTests", dependencies: ["FinTrackData"]),
     ]
 )

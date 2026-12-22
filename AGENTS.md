@@ -121,6 +121,13 @@ başlamadan önce o dosya ve `README.md` okunur.
 
 ### Test
 
+- **Web ve iPhone aynı kuralı iki dilde yazar.** Ortak hesaplar (bakiye, net
+  varlık, aylık akış, kategori, bütçe, vadeli faiz, stopaj, kart döngüsü,
+  tekrarlayanlar) tek girdi/sonuç setiyle sınanır:
+  `ios/FinTrackKit/Tests/FinTrackCoreTests/Golden/`. Kural değişirse
+  `npx vitest run src/lib/ortak-kurallar.test.ts -u` ile sonuç yenilenir ve
+  Swift karşılığı **aynı PR'da** güncellenir; iOS denetimi yeşil olmadan merge
+  edilmez. Yeni ortak kural bu sete eklenir.
 - `npm test`, `npm run lint`, `npm run typecheck` merge öncesi temiz olmalı.
 - Test çıktısı boruya verilmez (`| tail` çıkış kodunu gizler); dosyaya yazılıp
   çıkış kodu okunur.
