@@ -1919,11 +1919,9 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 
 ## 8. Riskler ve açık sorular
 
-- **iOS 27 SDK zorunluluğu (Apple uyarısı ITMS-90725, 8 Ara 2026):** Nisan
-  2027'den itibaren App Store'a yükleme iOS 27 SDK (Xcode 27) ister. TestFlight
-  iş akışı runner'daki en yeni kararlı Xcode'u kendisi seçiyor; `macos-26`
-  imajında şu an en yenisi 26.6. GitHub Xcode 27'yi ekleyince kendiliğinden
-  geçer; Mart 2027'ye kadar gelmezse `runs-on` daha yeni imaja çevrilmeli.
+- **iOS 27 SDK (Apple ITMS-90725, Nisan 2027 şartı):** 24 Ara 2026'da iki iş
+  akışı da GitHub'ın `xcode-27` makinesine geçti (`macos-27` etiketi yok). En
+  yeni kararlı Xcode seçilir; "Release Candidate" ve beta atlanır.
 
 **Kullanıcıya sorulacaklar**
 
