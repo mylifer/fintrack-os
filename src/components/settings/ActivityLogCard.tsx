@@ -1,12 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertDialog } from 'radix-ui'
-import { ChevronDown } from 'lucide-react'
-import { IC } from '@/components/layout/sidebar/icons'
+import { ChevronRight } from 'lucide-react'
+import { IC, Icon } from '@/components/layout/sidebar/icons'
+import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { SettingRow } from './SettingRow'
+import { ActivityDetail } from './ActivityDetail'
 import { Button } from '@/components/ui/button'
-import { useAccountStore, useCategoryStore, usePeopleStore } from '@/store'
+import { useAccountStore, useCategoryStore, usePeopleStore, useTransactionStore } from '@/store'
 import { loadActivityLog, ACTIVITY_RETENTION_DAYS } from '@/store/activity-log.store'
 import { planUndo, undoneBatches, type UndoPlan } from '@/lib/activity-undo'
 import { localBatch, localRowOf, isSyncTable, type BatchOp, type SyncTable } from '@/lib/sync/engine'
@@ -15,53 +17,29 @@ import { isReadOnlyWorkspaceError } from '@/lib/workspace-permissions'
 import { formatDate } from '@/lib/utils/date'
 import { formatCurrency } from '@/lib/utils/currency'
 import { cn } from '@/lib/utils'
-import type { ActivityLogEntry, TxHistoryAction } from '@/types'
+import { groupActivities, describeActivity, type ActivityGroup, type ActivityNames } from '@/lib/activity-view'
+import type { ActivityLogEntry } from '@/types'
 
 /* ────────────────────────────────────────────────────────────────────────
    Ayarlar → İşlem Kaydı
 
-   Uygulamada yapılan her oluşturma / düzenleme / silme (son 90 gün). Aynı
-   anda yazılan kayıtlar (ör. ekstre içe aktarma, toplu düzenleme) TEK satırda
-   toplanır ve tek tıkla birlikte geri alınır. Geri alma da kayda girer.
+   Uygulamada yapılan her oluşturma / düzenleme / silme (son 90 gün).
+   Görünüm: solda eylemler, sağda seçilenin ayrıntısı (kullanıcı seçimi D,
+   23 Ara 2026); dar ekranda ayrıntı listenin yerine açılır. Satırların okunur
+   hâli lib/activity-view.ts'te: aynı anda yazılanlar TEK eylemdir ve birlikte
+   geri alınır. Geri alma da kayda girer.
    Yazma yolu: sync engine (recordActivity). Okuma: activity-log.store.ts.
    Geri alma planı: lib/activity-undo.ts.
 ──────────────────────────────────────────────────────────────────────── */
 
-const PAGE = 40
+const PAGE = 20
 
-const ENTITY_LABEL: Record<string, string> = {
-  accounts:                'Hesap',
-  transactions:            'İşlem',
-  categories:              'Kategori',
-  budgets:                 'Bütçe',
-  debts:                   'Borç',
-  investment_transactions: 'Yatırım işlemi',
-  people:                  'Kişi',
-  recurring_transactions:  'Tekrarlayan işlem',
-  payment_plans:           'Ödeme planı',
-  payment_occurrences:     'Ödeme',
-  savings_goals:           'Hedef',
-  transaction_rules:       'Kural',
+/** Hesabı olmayan kayıtların ikonu */
+const ENTITY_ICON: Record<string, string> = {
+  accounts: IC.accounts, transactions: IC.tx, categories: IC.categories, budgets: IC.budgets, debts: IC.debts,
+  investment_transactions: IC.investments, people: IC.recipient, recurring_transactions: IC.recurring,
+  payment_plans: IC.payments, payment_occurrences: IC.payments, savings_goals: IC.goals, transaction_rules: IC.wand,
 }
-
-const ACTION_VERB: Record<TxHistoryAction, string> = {
-  create:  'eklendi',
-  update:  'düzenlendi',
-  delete:  'silindi',
-  restore: 'geri getirildi',
-}
-
-const SOURCE_LABEL: Record<string, string> = {
-  form:      'Form',
-  import:    'Ekstre',
-  refund:    'İade',
-  batch:     'Toplu düzenleme',
-  recurring: 'Tekrarlayan',
-  approval:  'Onay',
-  undo:      'Geri alma',
-}
-
-const HIDDEN_FIELDS = new Set(['id', 'createdAt', 'workspaceId', 'user_id', 'updatedAt'])
 
 const FIELD_LABEL: Record<string, string> = {
   name:            'Ad',
@@ -99,6 +77,7 @@ const FIELD_LABEL: Record<string, string> = {
   asset:           'Varlık',
   frequency:       'Sıklık',
   limitAmount:     'Limit',
+  reconciliations: 'Bakiye kontrolü',
 }
 
 const MAX_TEXT = 60
@@ -106,57 +85,23 @@ const clip = (t: string) => (t.length > MAX_TEXT ? `${t.slice(0, MAX_TEXT)}…` 
 const isIsoDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
 
-interface Group {
-  key: string
-  at: string
-  entries: ActivityLogEntry[]
-}
-
-function groupEntries(rows: ActivityLogEntry[]): Group[] {
-  const map = new Map<string, Group>()
-  for (const r of rows) {
-    const key = r.batchId ?? r.id
-    const g = map.get(key)
-    if (g) {
-      g.entries.push(r)
-      if (r.at > g.at) g.at = r.at
-    } else {
-      map.set(key, { key, at: r.at, entries: [r] })
-    }
-  }
-  return [...map.values()].sort((a, b) => b.at.localeCompare(a.at))
-}
-
-/** Grubun tek satırlık özeti: "İşlem eklendi — Migros" ya da "12 kayıt değişti". */
-function summaryOf(g: Group): { title: string; detail: string | null } {
-  const first = g.entries[0]
-  if (g.entries.length === 1) {
-    return {
-      title: `${ENTITY_LABEL[first.entity] ?? first.entity} ${ACTION_VERB[first.action] ?? first.action}`,
-      detail: first.label ?? null,
-    }
-  }
-  const actions = new Set(g.entries.map(e => e.action))
-  const entities = new Set(g.entries.map(e => e.entity))
-  const verb = actions.size === 1 ? ACTION_VERB[first.action] : 'değişti'
-  const what = entities.size === 1 ? (ENTITY_LABEL[first.entity] ?? first.entity).toLocaleLowerCase('tr-TR') : 'kayıt'
-  return { title: `${g.entries.length} ${what} ${verb}`, detail: null }
-}
-
-type Pending = { group: Group; plan: UndoPlan }
+type Pending = { group: ActivityGroup; plan: UndoPlan }
 
 export function ActivityLogCard() {
   const [rows, setRows]       = useState<ActivityLogEntry[] | null>(null)
   const [limit, setLimit]     = useState(PAGE)
-  const [open, setOpen]       = useState<Set<string>>(new Set())
+  /** Seçili eylem; yoksa geniş ekranda en yenisi, dar ekranda yalnız liste */
+  const [picked, setPicked]   = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const [busy, setBusy]       = useState(false)
   const [notice, setNotice]   = useState<string | null>(null)
-  const [showList, setShowList] = useState(false)
+  const boxRef  = useRef<HTMLDivElement>(null)
+  const backRef = useRef<HTMLButtonElement>(null)
 
   const categories = useCategoryStore(s => s.categories)
   const accounts   = useAccountStore(s => s.accounts)
   const people     = usePeopleStore(s => s.people)
+  const transactions = useTransactionStore(s => s.transactions)
 
   const refresh = useCallback(async () => {
     setRows(await loadActivityLog())
@@ -168,7 +113,12 @@ export function ActivityLogCard() {
     return () => { alive = false }
   }, [])
 
-  const groups = useMemo(() => groupEntries(rows ?? []), [rows])
+  const rowOf = useMemo(() => {
+    const txs = new Map(transactions.map(t => [t.id, t as unknown as Record<string, unknown>]))
+    return (entity: string, id: string) => (entity === 'transactions' ? txs.get(id) : undefined)
+  }, [transactions])
+  const groups = useMemo(() => groupActivities(rows ?? [], rowOf), [rows, rowOf])
+  const byKey  = useMemo(() => new Map(groups.map(g => [g.key, g])), [groups])
   const undone = useMemo(() => undoneBatches(rows ?? []), [rows])
 
   const nameOf = useMemo(() => {
@@ -193,7 +143,7 @@ export function ActivityLogCard() {
     return clip(String(value))
   }, [nameOf])
 
-  async function askUndo(group: Group) {
+  async function askUndo(group: ActivityGroup) {
     setNotice(null)
     const current = new Map<string, Record<string, unknown> | undefined>()
     for (const e of group.entries) {
@@ -229,16 +179,53 @@ export function ActivityLogCard() {
     }
   }
 
-  function toggle(key: string) {
-    setOpen(prev => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
+  const names = useMemo<ActivityNames>(() => ({
+    row: rowOf, name: id => nameOf.get(id), value: formatValue, fieldLabel: f => FIELD_LABEL[f] ?? f,
+  }), [rowOf, nameOf, formatValue])
+  const accountById = useMemo(() => new Map(accounts.map(a => [a.id, a])), [accounts])
+
+  const visible = groups.slice(0, limit)
+  const views = useMemo(
+    () => new Map(groups.slice(0, limit).map(g => [g.key, describeActivity(g, byKey, names)])),
+    [groups, limit, byKey, names],
+  )
+  const selected = (picked && byKey.get(picked)) || groups[0]
+  /** Dar ekranda listenin yerine ayrıntı açık */
+  const inDetail = !!picked && byKey.has(picked)
+
+  function pick(key: string) {
+    setNotice(null)
+    setPicked(key)
+    // Dar ekranda ayrıntı listenin yerini alır: başına kay, odak "geri"ye geçsin
+    requestAnimationFrame(() => {
+      if (!backRef.current?.offsetParent) return
+      backRef.current.focus({ preventScroll: true })
+      boxRef.current?.scrollIntoView({ block: 'start' })
     })
   }
 
-  const visible = groups.slice(0, limit)
+  function back() {
+    const key = picked
+    setPicked(null)
+    requestAnimationFrame(() => {
+      const el = boxRef.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key ?? '')}"]`)
+      el?.focus({ preventScroll: true })
+      el?.scrollIntoView({ block: 'center' })
+    })
+  }
+
+  function avatar(accountId: string | null, entity: string, size: 'sm' | 'md') {
+    const account = accountId ? accountById.get(accountId) : undefined
+    // Hesabın adı başlıkta zaten var; ekran okuyucu iki kez okumasın
+    if (account) return <span aria-hidden className="flex-none"><AccountAvatar account={account} size={size} /></span>
+    return (
+      <span aria-hidden className={cn('grid flex-none place-items-center rounded-[10px] bg-muted text-foreground', size === 'sm' ? 'size-8' : 'size-10')}>
+        <Icon d={ENTITY_ICON[entity] ?? IC.list} size={18} />
+      </span>
+    )
+  }
+
+  const selectedView = selected ? views.get(selected.key) ?? describeActivity(selected, byKey, names) : null
 
   return (
     <>
@@ -248,127 +235,83 @@ export function ActivityLogCard() {
       short={`Son ${ACTIVITY_RETENTION_DAYS} gün; buradan geri alınır`}
       long={`Son ${ACTIVITY_RETENTION_DAYS} günde yaptığın her ekleme, düzenleme ve silme. Bir eylemi buradan geri alabilirsin; aynı anda yapılan toplu değişiklikler birlikte geri alınır.`}
       value={rows === null ? undefined : groups.length === 0 ? 'Kayıt yok' : `${groups.length} eylem`}
-      action={groups.length > 0 && (
-        <Button size="sm" variant="secondary" className="rounded-xl" onClick={() => setShowList(v => !v)} aria-expanded={showList}>
-          {showList ? 'Gizle' : 'Göster'}
-        </Button>
+    />
+    <div ref={boxRef} className="@container min-w-0 scroll-mt-36 px-4 pb-4 empty:hidden">
+      {notice && (
+        <div role="status" className="mb-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">{notice}</div>
       )}
-    >
-      {(notice || (rows !== null && groups.length === 0) || showList) && (
-      <div>
-        {notice && (
-          <div role="status" className="mb-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">{notice}</div>
-        )}
-
-        {rows !== null && groups.length === 0 && (
-          <div className="text-xs text-muted-foreground">Henüz kayıt yok. Bundan sonra yaptığın değişiklikler burada görünecek.</div>
-        )}
-
-        {showList && visible.length > 0 && (
-          <ul className="flex flex-col" data-testid="activity-log">
-            {visible.map((g, i) => {
-              const day = g.at.slice(0, 10)
-              const showDay = i === 0 || visible[i - 1].at.slice(0, 10) !== day
-              const { title, detail } = summaryOf(g)
-              const isOpen = open.has(g.key)
-              const isUndo = g.entries.some(e => e.source === 'undo')
-              const wasUndone = undone.has(g.key)
-              const source = g.entries[0].source
-              return (
-                <li key={g.key}>
-                  {showDay && (
-                    <div className="text-xs font-medium text-muted-foreground pt-3 pb-1 first:pt-0">
-                      {isIsoDay(g.at) ? formatDate(day) : g.at}
-                    </div>
-                  )}
-                  <div className="border-t border-border py-2">
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => toggle(g.key)}
-                        aria-expanded={isOpen}
-                        className="flex min-w-0 flex-1 items-baseline gap-2 text-left"
-                      >
-                        <span className="text-sm tabular-nums text-muted-foreground flex-shrink-0">{timeOf(g.at)}</span>
-                        <span className="min-w-0 break-words text-sm sm:truncate">
-                          <span className="font-medium">{title}</span>
-                          {detail && <span className="text-muted-foreground"> · {detail}</span>}
-                        </span>
-                        <ChevronDown className={cn('size-3.5 shrink-0 self-center text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
-                      </button>
-                      {source && source !== 'app' && SOURCE_LABEL[source] && (
-                        <span className="hidden sm:inline flex-shrink-0 text-xs font-medium text-muted-foreground">{SOURCE_LABEL[source]}</span>
-                      )}
-                      {wasUndone ? (
-                        <span className="flex-shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">Geri alındı</span>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          className="flex-shrink-0 h-8 rounded-lg px-3"
-                          onClick={() => void askUndo(g)}
-                        >
-                          {isUndo ? 'Yeniden uygula' : 'Geri al'}
-                        </Button>
-                      )}
-                    </div>
-
-                    {isOpen && (
-                      <div className="mt-2 flex flex-col gap-2 rounded-md bg-muted/40 px-3 py-2">
-                        {g.entries.slice(0, 50).map(e => {
-                          const changes = Object.entries(e.changes ?? {}).filter(([f]) => !HIDDEN_FIELDS.has(f))
-                          const currency = (e.changes?.currency as [unknown, unknown] | undefined)?.[1]
-                          return (
-                            <div key={e.id} className="flex flex-col gap-0.5">
-                              {g.entries.length > 1 && (
-                                <div className="text-xs font-medium">
-                                  {ENTITY_LABEL[e.entity] ?? e.entity} {ACTION_VERB[e.action] ?? e.action}
-                                  {e.label && <span className="text-muted-foreground font-normal"> · {e.label}</span>}
-                                </div>
-                              )}
-                              {e.action === 'create' ? (
-                                <div className="text-xs text-muted-foreground">Yeni kayıt oluşturuldu.</div>
-                              ) : changes.length === 0 ? null : changes.map(([field, pair]) => {
-                                const [before, after] = pair as [unknown, unknown]
-                                return (
-                                  <div key={field} className="text-xs text-muted-foreground">
-                                    <span className="font-medium text-foreground/80">{FIELD_LABEL[field] ?? field}:</span>{' '}
-                                    {field === 'deleted_at'
-                                      ? <span>{after ? 'kayıt silindi' : 'kayıt geri getirildi'}</span>
-                                      : <>
-                                          <span>{formatValue(field, before, currency)}</span>
-                                          <span className="mx-1">→</span>
-                                          <span className="text-foreground">{formatValue(field, after, currency)}</span>
-                                        </>}
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          )
-                        })}
-                        {g.entries.length > 50 && (
-                          <div className="text-xs text-muted-foreground">ve {g.entries.length - 50} kayıt daha</div>
-                        )}
-                        {g.entries[0].device && (
-                          <div className="text-xs text-muted-foreground">Cihaz: {g.entries[0].device}</div>
-                        )}
+      {rows !== null && groups.length === 0 && (
+        <div className="text-xs text-muted-foreground">Henüz kayıt yok. Bundan sonra yaptığın değişiklikler burada görünecek.</div>
+      )}
+      {selected && selectedView && (
+        <div className="@2xl:grid @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @2xl:gap-5">
+          <div className={cn('min-w-0', inDetail && 'hidden @2xl:block')}>
+            <ul className="flex flex-col" data-testid="activity-log">
+              {visible.map((g, i) => {
+                const view = views.get(g.key)!
+                const on = g.key === selected.key
+                return (
+                  <li key={g.key}>
+                    {(i === 0 || visible[i - 1].day !== g.day) && (
+                      <div className={cn('px-2 pb-1 text-xs font-medium text-muted-foreground', i > 0 && 'pt-4')}>
+                        {formatDate(g.day, 'd MMMM EEEE')}
                       </div>
                     )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+                    <button
+                      type="button"
+                      data-key={g.key}
+                      onClick={() => pick(g.key)}
+                      aria-current={on || undefined}
+                      className={cn(
+                        'flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring',
+                        on && '@2xl:bg-muted @2xl:hover:bg-muted',
+                      )}
+                    >
+                      {avatar(view.accountId, view.entity, 'sm')}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium break-words">{view.title}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground break-words">
+                          <span className="tabular-nums">{timeOf(g.at)}</span>{view.sub && ` · ${view.sub}`}
+                        </span>
+                        {undone.has(g.key) && (
+                          <span className="mt-1 inline-block rounded-md border bg-background px-1.5 py-0.5 text-xs font-medium text-muted-foreground">Geri alındı</span>
+                        )}
+                      </span>
+                      <ChevronRight aria-hidden className="size-4 flex-none text-muted-foreground" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            {groups.length > limit && (
+              <Button variant="ghost" size="sm" className="mt-2 w-full" onClick={() => setLimit(l => l + PAGE)}>
+                Daha fazla göster
+              </Button>
+            )}
+          </div>
 
-        {showList && groups.length > limit && (
-          <Button variant="ghost" size="sm" className="mt-2 w-full" onClick={() => setLimit(l => l + PAGE)}>
-            Daha fazla göster
-          </Button>
-        )}
-      </div>
+          <div className={cn('min-w-0', !inDetail && 'hidden @2xl:block')}>
+            <button
+              ref={backRef}
+              type="button"
+              onClick={back}
+              className="mb-2 flex h-11 items-center gap-1.5 rounded-lg pr-3 text-sm text-muted-foreground hover:text-foreground @2xl:hidden"
+            >
+              <Icon d={IC.back} size={16} /> Tüm kayıtlar
+            </button>
+            <ActivityDetail
+              key={selected.key}
+              group={selected}
+              view={selectedView}
+              names={names}
+              avatar={avatar(selectedView.accountId, selectedView.entity, 'md')}
+              undone={undone.has(selected.key)}
+              onUndo={() => void askUndo(selected)}
+            />
+          </div>
+        </div>
       )}
-    </SettingRow>
+    </div>
 
         <AlertDialog.Root open={!!pending} onOpenChange={o => { if (!o && !busy) setPending(null) }}>
           <AlertDialog.Portal>

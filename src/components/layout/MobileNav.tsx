@@ -44,6 +44,7 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Ana menü"
+      data-orbit-hide
       className="lg:hidden print:hidden fixed bottom-0 left-0 right-0 z-40 bg-background border-t border-border pb-[var(--safe-bottom)]"
     >
       <div className="flex h-14">

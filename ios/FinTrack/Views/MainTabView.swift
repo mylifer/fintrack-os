@@ -8,6 +8,7 @@ import FinTrackData
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Açılışta sekmeler örtünün altında bir kez kuruldu mu (süreç başına bir kez)
     @State private var warmed = MainTabView.didWarm
@@ -96,6 +97,22 @@ struct MainTabView: View {
         .sheet(isPresented: $router.searchOpen) { SearchSheet() }
         .sheet(isPresented: $router.settingsOpen) { SettingsView() }
         .sheet(isPresented: $router.quickAdd) { QuickAddSheet() }
+        .fullScreenCover(isPresented: $router.statementImport) { StatementImportView() }
+        // "Paylaş → Orbit" ile gelen dosya: uygulama öne gelince ya da açık form kapanınca
+        .onChange(of: scenePhase, initial: true) { _, p in if p == .active { router.checkShares() } }
+        .onChange(of: router.quickAdd || router.settingsOpen || router.searchOpen) { _, busy in
+            guard !busy else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(650))   // kapanış animasyonu
+                router.checkShares()
+            }
+        }
+        #if DEBUG
+        // `-sharepreview`: paylaşım ekranının görünümü (eklenti simülatörde açılamıyor)
+        .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-sharepreview"))) {
+            ShareStatusView(phase: .ready(["Dönem içi harcamalar.pdf"], notified: true), close: {})
+        }
+        #endif
     }
 
 
