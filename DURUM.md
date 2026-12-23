@@ -5,6 +5,17 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## İşlem kaydı: liste ve ayrıntı (23 Aralık 2026)
+
+- Ayarlar → Geçmiş. Dört örnekten kullanıcı **D**'yi seçti: solda eylemler
+  (banka logosu, ne olduğu, gün), sağda ayrıntı (eklenenler, eski → yeni, geri
+  alınca ne olacağı). Dar ekranda ayrıntı listenin yerine açılır.
+- Anlatım `lib/activity-view.ts` (saf): ekstreden sonraki 5 dk içinde aynı
+  hesaba atılan mutabakat damgası ekstre satırına katılır ve birlikte geri
+  alınır. Gün artık yerel (`localDay`); eskiden 00:00–03:00 arası önceki güne
+  düşüyordu.
+- Test: `activity-view.test.ts`, `e2e/activity-log.spec.ts`.
+
 ## iPhone: "Paylaş → Orbit" ile ekstre yükleme (23 Aralık 2026)
 
 > Kullanıcının asıl derdi işlem girmek. SMS'ten kayıt önerildi, "her harcamada
