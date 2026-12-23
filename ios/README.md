@@ -52,7 +52,7 @@ Apple Developer hesabıyla kurulan uygulama **1 yıl** çalışır (ücretsiz he
    Apple kimliğini ekleyin.
 5. Sol panelde **FinTrack** projesi → **FinTrack** hedefi → **Signing & Capabilities** →
    *Automatically manage signing* açık, **Team** = Developer ekibiniz (Personal Team DEĞİL).
-   Aynısını **FinTrackWidget** hedefinde yapın.
+   Aynısını **FinTrackWidget** ve **FinTrackShare** hedeflerinde yapın.
    - "*… identifier is not available*" hatası çıkarsa (kimlik daha önce başka ekiple/ücretsiz
      hesapla alınmışsa): `cp ios/Config/Local.example.xcconfig ios/Config/Local.xcconfig`, içinde
      `FT_BUNDLE_ID = com.adiniz.fintrack` satırını açın; Xcode'u kapatıp açın. Widget ve App Group
@@ -118,7 +118,11 @@ Bildirimler (Ayarlar → Hatırlatmalar): kart son ödeme günü, tekrarlayan ve
 bütçe uyarı eşiği geçilince / aşılınca. Hızlı erişim: simgeye basılı tut, widget'lar, Denetim Merkezi
 düğmesi (iOS 18), Siri ("Orbit ile harcama ekle", "Orbit bu ay ne kadar harcadım").
 
-Web'de kalanlar: banka ekstresi / CSV **içe aktarma**, **yedekleme / geri yükleme**, kategori ağacını
+**Ekstre yükleme:** banka uygulamasında ya da Fotoğraflar'da **Paylaş → Orbit** (`FinTrackShare` eklentisi) ya da
+Menü → Ekstre Yükle. Dosya ortak keychain'de bekler (`ShareInbox`), uygulama sitenin `/ekstre-yukle` sayfasını kendi
+içinde açıp dosyayı verir (`StatementImportView` ↔ web `src/lib/orbit-bridge.ts`). İlk seferde orada bir kez giriş gerekir.
+
+Web'de kalanlar: **yedekleme / geri yükleme**, kategori ağacını
 toplu yeniden düzenleme, PIN kilidi (iPhone'da Face ID).
 
 ## Simülatörde örnek veriyle çalıştırma

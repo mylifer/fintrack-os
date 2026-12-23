@@ -123,6 +123,7 @@ jobs:
           {
             echo "FT_PROFILE_FinTrack = $PROFILE_APP"
             echo "FT_PROFILE_FinTrackWidget = $PROFILE_WIDGET"
+            echo "FT_PROFILE_FinTrackShare = $PROFILE_SHARE"
             echo 'PROVISIONING_PROFILE_SPECIFIER = $(FT_PROFILE_$(TARGET_NAME))'
           } >> Config/Local.xcconfig
           extra=()
@@ -167,6 +168,7 @@ jobs:
             <key>provisioningProfiles</key><dict>
               <key>$FT_BUNDLE_ID</key><string>$PROFILE_APP</string>
               <key>$FT_BUNDLE_ID.widget</key><string>$PROFILE_WIDGET</string>
+              <key>$FT_BUNDLE_ID.share</key><string>$PROFILE_SHARE</string>
             </dict>
             <key>testFlightInternalTestingOnly</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>

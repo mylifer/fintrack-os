@@ -7,6 +7,7 @@ enum MenuTarget: Hashable {
     case tab(MainTabView.Tab)
     case page(MenuPage)
     case settings
+    case statementImport
 }
 
 struct MenuItem: Identifiable {
@@ -32,6 +33,8 @@ enum MenuCatalog {
                 MenuItem(label: "Ana Sayfa", icon: "house", target: .tab(.home)),
                 MenuItem(label: "Hesaplar", icon: "building.columns", target: .page(.accounts)),
                 MenuItem(label: "İşlemler", icon: "list.bullet.rectangle", target: .tab(.transactions)),
+                MenuItem(label: "Ekstre Yükle", icon: "square.and.arrow.down.on.square", target: .statementImport,
+                         badge: Router.shared.hasShares ? 1 : 0),
                 MenuItem(label: "Kategoriler", icon: "square.grid.2x2", target: .page(.categories)),
                 MenuItem(label: "Etiketler", icon: "tag", target: .page(.tags)),
                 MenuItem(label: "Kişiler", icon: "person.2", target: .page(.people)),
@@ -67,6 +70,7 @@ enum MenuCatalog {
             router.menuOpen = false
             router.searchOpen = false
             router.settingsOpen = true
+        case .statementImport: router.openStatementImport()
         }
     }
 }
@@ -216,7 +220,7 @@ struct MenuDrawer: View {
         switch item.target {
         case .tab(let t): router.highlighted == nil && router.tab == t
         case .page(let p): router.highlighted == p
-        case .settings: false
+        case .settings, .statementImport: false
         }
     }
 

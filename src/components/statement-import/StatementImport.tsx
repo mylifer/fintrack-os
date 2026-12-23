@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { archiveDocument, statementDocMeta } from '@/lib/account-documents'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { IconFileTypePdf, IconLoader2, IconCircleCheck, IconAlertTriangle, IconArrowBackUp } from '@tabler/icons-react'
@@ -113,7 +113,11 @@ function bestAccount(st: ParsedStatement, plan: (st: ParsedStatement, accId: str
   return scored[0] ?? null
 }
 
-export function StatementImport() {
+export function StatementImport({ incoming, onIncomingRead }: {
+  /** iPhone uygulamasından paylaşılan dosyalar (useOrbitInbox) */
+  incoming?: { id: string; files: File[] } | null
+  onIncomingRead?: (id: string) => void
+}) {
   const accounts     = useAccountStore(s => s.accounts)
   const transactions = useTransactionStore(s => s.transactions)
   const people       = usePeopleStore(s => s.people)
@@ -347,6 +351,19 @@ export function StatementImport() {
     await openQueueItem(items, 0)
   }
 
+  // iPhone'dan paylaşılan dosyalar: seçilmiş gibi okunur. Açık bir önizleme varsa
+  // kapanır; kararları zaten taslakta kayıtlı.
+  const openIncoming = useEffectEvent(async (pack: { id: string; files: File[] }) => {
+    reset()
+    if (pack.files.length) await readFiles(pack.files)
+    else setError('Paylaşılan dosya okunamadı. Dosyayı aşağıdan seçerek yükle.')
+    onIncomingRead?.(pack.id)
+  })
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- bilinçli: uygulamadan (dış durum) gelen dosya, kullanıcı seçmiş gibi okunur
+    if (incoming) void openIncoming(incoming)
+  }, [incoming])
+
   /** Sıradaki belgeyi açar (onaylandıktan ya da kapatıldıktan sonra) */
   async function openQueueItem(items: QueueItem[], i: number) {
     const it = items[i]
@@ -558,8 +575,8 @@ export function StatementImport() {
     if (step !== 'preview' || draftWs === undefined || !workspaceId) return
     if (rowInWorkspace({ workspaceId: draftWs }, workspaceId)) return
     const name = wsName(draftWs)
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- bilinçli: çalışma alanı (dış durum) değişince açık ekstre kapatılır
     reset()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- bilinçli: çalışma alanı (dış durum) değişince açık ekstre kapatılır
     setNotice(`Çalışma alanı değişti. Açık ekstre “${name}” alanına ait; o alana dönünce Yarım Kalanlar'dan kaldığın yerden devam edebilirsin.`)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız alan değişince
   }, [workspaceId])

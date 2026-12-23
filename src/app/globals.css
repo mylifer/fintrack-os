@@ -210,6 +210,9 @@
 /* ─────────────────────────────────────────────────────────────────
    GLOBAL UTILITIES
    ───────────────────────────────────────────────────────────────── */
+/* iPhone uygulamasının içinde açılınca (Ekstre Yükle) uygulamanın kendi menüsü
+   var; sitenin alt menüsü gizlenir. İşareti useOrbitInbox.ts koyar. */
+html[data-orbit-app] [data-orbit-hide] { display: none; }
 .tabular { font-variant-numeric: tabular-nums; }
 
 /* KPI tutarı — kapsayıcı genişliğine göre ölçeklenen punto.

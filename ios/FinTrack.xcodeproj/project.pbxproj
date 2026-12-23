@@ -10,7 +10,9 @@
 		F1A000000000000000000011 /* FinTrackCore in Frameworks */ = {isa = PBXBuildFile; productRef = F1A000000000000000000021 /* FinTrackCore */; };
 		F1A000000000000000000012 /* FinTrackData in Frameworks */ = {isa = PBXBuildFile; productRef = F1A000000000000000000022 /* FinTrackData */; };
 		F1A000000000000000000013 /* FinTrackCore in Frameworks */ = {isa = PBXBuildFile; productRef = F1A000000000000000000024 /* FinTrackCore */; };
+		F1A000000000000000000015 /* FinTrackCore in Frameworks */ = {isa = PBXBuildFile; productRef = F1A000000000000000000025 /* FinTrackCore */; };
 		F1A000000000000000000014 /* FinTrackWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F1A000000000000000000036 /* FinTrackWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F1A000000000000000000016 /* FinTrackShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F1A000000000000000000236 /* FinTrackShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -20,6 +22,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = F1A000000000000000000171;
 			remoteInfo = FinTrackWidget;
+		};
+		F1A000000000000000000211 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F1A000000000000000000081 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F1A000000000000000000271;
+			remoteInfo = FinTrackShare;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -31,6 +40,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				F1A000000000000000000014 /* FinTrackWidget.appex in Embed Foundation Extensions */,
+				F1A000000000000000000016 /* FinTrackShare.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -44,9 +54,12 @@
 		F1A000000000000000000034 /* Secrets.example.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.example.xcconfig; sourceTree = "<group>"; };
 		F1A000000000000000000035 /* FinTrackKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = FinTrackKit; sourceTree = "<group>"; };
 		F1A000000000000000000036 /* FinTrackWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FinTrackWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F1A000000000000000000236 /* FinTrackShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FinTrackShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F1A000000000000000000037 /* FinTrack.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FinTrack.entitlements; sourceTree = "<group>"; };
 		F1A000000000000000000038 /* FinTrackWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FinTrackWidget.entitlements; sourceTree = "<group>"; };
+		F1A000000000000000000238 /* FinTrackShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FinTrackShare.entitlements; sourceTree = "<group>"; };
 		F1A000000000000000000039 /* Widget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Widget-Info.plist"; sourceTree = "<group>"; };
+		F1A000000000000000000239 /* Share-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Share-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -58,6 +71,11 @@
 		F1A000000000000000000042 /* FinTrackWidget */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = FinTrackWidget;
+			sourceTree = "<group>";
+		};
+		F1A000000000000000000242 /* FinTrackShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FinTrackShare;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -80,6 +98,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F1A000000000000000000252 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F1A000000000000000000015 /* FinTrackCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -88,6 +114,7 @@
 			children = (
 				F1A000000000000000000041 /* FinTrack */,
 				F1A000000000000000000042 /* FinTrackWidget */,
+				F1A000000000000000000242 /* FinTrackShare */,
 				F1A000000000000000000035 /* FinTrackKit */,
 				F1A000000000000000000062 /* Config */,
 				F1A000000000000000000063 /* Products */,
@@ -101,8 +128,10 @@
 				F1A000000000000000000034 /* Secrets.example.xcconfig */,
 				F1A000000000000000000033 /* Info.plist */,
 				F1A000000000000000000039 /* Widget-Info.plist */,
+				F1A000000000000000000239 /* Share-Info.plist */,
 				F1A000000000000000000037 /* FinTrack.entitlements */,
 				F1A000000000000000000038 /* FinTrackWidget.entitlements */,
+				F1A000000000000000000238 /* FinTrackShare.entitlements */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -112,6 +141,7 @@
 			children = (
 				F1A000000000000000000031 /* FinTrack.app */,
 				F1A000000000000000000036 /* FinTrackWidget.appex */,
+				F1A000000000000000000236 /* FinTrackShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -132,6 +162,7 @@
 			);
 			dependencies = (
 				F1A000000000000000000131 /* PBXTargetDependency */,
+				F1A000000000000000000231 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				F1A000000000000000000041 /* FinTrack */,
@@ -168,6 +199,29 @@
 			productReference = F1A000000000000000000036 /* FinTrackWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		F1A000000000000000000271 /* FinTrackShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F1A000000000000000000293 /* Build configuration list for PBXNativeTarget "FinTrackShare" */;
+			buildPhases = (
+				F1A000000000000000000272 /* Sources */,
+				F1A000000000000000000252 /* Frameworks */,
+				F1A000000000000000000273 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F1A000000000000000000242 /* FinTrackShare */,
+			);
+			name = FinTrackShare;
+			packageProductDependencies = (
+				F1A000000000000000000025 /* FinTrackCore */,
+			);
+			productName = FinTrackShare;
+			productReference = F1A000000000000000000236 /* FinTrackShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -182,6 +236,9 @@
 						CreatedOnToolsVersion = 27.0;
 					};
 					F1A000000000000000000171 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					F1A000000000000000000271 = {
 						CreatedOnToolsVersion = 27.0;
 					};
 				};
@@ -205,6 +262,7 @@
 			targets = (
 				F1A000000000000000000071 /* FinTrack */,
 				F1A000000000000000000171 /* FinTrackWidget */,
+				F1A000000000000000000271 /* FinTrackShare */,
 			);
 		};
 /* End PBXProject section */
@@ -218,6 +276,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		F1A000000000000000000173 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F1A000000000000000000273 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -241,6 +306,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F1A000000000000000000272 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -248,6 +320,11 @@
 			isa = PBXTargetDependency;
 			target = F1A000000000000000000171 /* FinTrackWidget */;
 			targetProxy = F1A000000000000000000111 /* PBXContainerItemProxy */;
+		};
+		F1A000000000000000000231 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F1A000000000000000000271 /* FinTrackShare */;
+			targetProxy = F1A000000000000000000211 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -372,6 +449,33 @@
 			};
 			name = Debug;
 		};
+		F1A000000000000000000305 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F1A000000000000000000032 /* Base.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = NO;
+				CODE_SIGN_ENTITLEMENTS = Config/FinTrackShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Share-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Orbit;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(FT_BUNDLE_ID).share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
 		F1A000000000000000000106 /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = F1A000000000000000000032 /* Base.xcconfig */;
@@ -390,6 +494,33 @@
 				);
 				MARKETING_VERSION = 0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FT_BUNDLE_ID).widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		F1A000000000000000000306 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F1A000000000000000000032 /* Base.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = NO;
+				CODE_SIGN_ENTITLEMENTS = Config/FinTrackShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Share-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Orbit;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(FT_BUNDLE_ID).share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -428,6 +559,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		F1A000000000000000000293 /* Build configuration list for PBXNativeTarget "FinTrackShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F1A000000000000000000305 /* Debug */,
+				F1A000000000000000000306 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -449,6 +589,11 @@
 			productName = FinTrackData;
 		};
 		F1A000000000000000000024 /* FinTrackCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1A000000000000000000023 /* XCLocalSwiftPackageReference "FinTrackKit" */;
+			productName = FinTrackCore;
+		};
+		F1A000000000000000000025 /* FinTrackCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = F1A000000000000000000023 /* XCLocalSwiftPackageReference "FinTrackKit" */;
 			productName = FinTrackCore;

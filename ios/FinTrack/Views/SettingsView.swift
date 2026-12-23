@@ -148,7 +148,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Web")
                 } footer: {
-                    Text("Toplu içe aktarma (banka ekstresi), yedekleme / geri yükleme ve kategori yeniden düzenleme web'de.")
+                    Text("Yedekleme / geri yükleme ve kategori yeniden düzenleme web'de. Banka ekstresi: Menü → Ekstre Yükle ya da banka uygulamasında Paylaş → Orbit.")
                 }
 
                 PerfLogSection()

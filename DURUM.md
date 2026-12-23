@@ -1,9 +1,33 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 22 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 23 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
+
+## iPhone: "Paylaş → Orbit" ile ekstre yükleme (23 Aralık 2026)
+
+> Kullanıcının asıl derdi işlem girmek. SMS'ten kayıt önerildi, "her harcamada
+> SMS gelmiyor" diye elendi. Üç adımlı plandan (1 paylaş, 2 yalnız şüphelileri
+> sor, 3 düzenli ödemeleri kendisi yazsın) **1'i** seçti; 2 ve 3 başlanmadı.
+
+- **Akış:** banka uygulaması → Paylaş → Orbit (`FinTrackShare` eklentisi) →
+  dosya ortak keychain'e (`ShareInbox`, 512 KB parçalar; TestFlight imzasında
+  App Group yok) → uygulama açılır, `StatementImportView` sitenin
+  `/ekstre-yukle` sayfasını WKWebView'da açar → `window.__orbitImport` ile
+  dosyayı verir. Okuyucu tek yerde (web) kalır, dosya sunucuya uğramaz.
+- **Web:** `lib/orbit-bridge.ts`, `useOrbitInbox.ts` (kayıtlar yüklenmeden
+  'ready' demez; iPhone'da açık alana geçer; aynı paket iki kez okunmaz),
+  `StatementImport` `incoming`. Alt menü uygulama içinde gizli
+  (`data-orbit-hide`). Girişten sonra ekstre sayfasına dönülür.
+- **Oturum ayrı:** sayfada bir kez giriş gerekir (uygulamanın oturumu
+  paylaşılmaz; aynı yenileme anahtarını iki taraf kullanırsa ikisi de düşer).
+  WebKit'in 7 günlük çerez sınırı için kapanışta süre uzatılır (`keepSession`).
+  Çıkışta sayfa verisi ve bekleyen dosya silinir.
+- **Yalnız gerçek telefonda görülebilir:** paylaşım listesinde Orbit, keychain
+  aktarımı, eklentinin uygulamayı kendiliğinden açması (olmazsa "Şimdi Orbit'i
+  aç" yazar). Simülatörde imza olmadığı için denenemedi.
+- Test: `ShareInboxTests.swift`, `orbit-bridge.test.ts`, `e2e/orbit-share.spec.ts`.
 
 ## Bakım: kod sağlığı ve ortak kural testleri (22 Ara 2026)
 

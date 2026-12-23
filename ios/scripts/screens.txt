@@ -36,6 +36,8 @@
 10-hizli-ekle|-quickadd
 11-tahmin|-page forecast
 12-ayarlar|-settings
+12c-ekstre-yukle|-ekstre
+12d-paylasim|-sharepreview
 12b-veri-sagligi|-datahealth
 13-istatistik|-page statistics
 14-kart-takvimi|-page cardCalendar

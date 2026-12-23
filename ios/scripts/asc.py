@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """App Store Connect hazırlığı (TestFlight iş akışı için).
 
-Paket kimliklerini (uygulama + widget) Apple hesabına kaydeder ve App Store
+Paket kimliklerini (uygulama + widget + paylaşım) Apple hesabına kaydeder ve App Store
 Connect'te uygulama kaydı olup olmadığına bakar; yoksa ne yapılacağını söyler.
 Apple uygulama kaydının API ile açılmasına izin vermiyor — o tek adım elle.
 
@@ -105,6 +105,7 @@ def main():
     bid = os.environ["FT_BUNDLE_ID"]
     team = ensure_bundle_id(bid, "FinTrack")
     ensure_bundle_id(bid + ".widget", "FinTrack Widget")
+    ensure_bundle_id(bid + ".share", "FinTrack Share")
     st, res = call("GET", f"/apps?filter[bundleId]={urllib.parse.quote(bid)}&limit=1")
     if not res.get("data"):
         fail(f"App Store Connect'te uygulama kaydı yok. appstoreconnect.apple.com → Apps → + → New App: "
