@@ -501,7 +501,7 @@ public final class AppModel {
     // MARK: Widget
 
     /// Ana ekran widget'ının okuduğu özet (App Group). Widget ağa çıkmaz.
-    func writeWidgetSnapshot() {
+    private func writeWidgetSnapshot() {
         guard userId != nil, !isDemo else { return }   // örnek veri gerçek widget'ın üzerine yazmasın
         let my = MonthYear.current()
         let flow = derived?.monthFlow ?? Calc.monthlyFlow(reportTransactions, my, fx: fx)
@@ -1284,7 +1284,7 @@ public final class AppModel {
     /// Tek kayıt yaz: buluta upsert, sonra yerel kopya (user_id oturumdan).
     /// Ağ yoksa satır çevrimdışı kuyruğa girer ve yerelde hemen görünür; bağlantı
     /// gelince gönderilir. Sunucu reddederse (yetki, doğrulama) hata fırlatılır.
-    private func write<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>, followUp: Bool = false) async throws {
+    func write<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>, followUp: Bool = false) async throws {
         guard let uid = userId else { throw ServiceError.notSignedIn }
         // "Tüm alanlar" salt okunur: yeni satır hangi alana yazılırdı? (web assertWritable)
         if isAllWorkspaces && T.table != Workspace.table { throw ServiceError.message(AllWorkspaces.readOnlyMessage) }
