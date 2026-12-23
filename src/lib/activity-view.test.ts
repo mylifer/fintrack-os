@@ -90,3 +90,32 @@ describe('işlem kaydı: anlatım', () => {
     expect(undoEffect([...importRows(), stamp()])).toBe('2 işlem silinir, 1 kayıt önceki hâline döner. Geri almayı da sonradan geri alabilirsin.')
   })
 })
+
+describe('işlem kaydı: Ödeme Takibi', () => {
+  const occ = (o: Record<string, unknown>, p: Partial<ActivityLogEntry> = {}) =>
+    e({ entity: 'payment_occurrences', label: null, changes: tx({ currency: undefined, targetKind: 'card', targetId: 'ode', month: '2026-11', ...o }), ...p })
+
+  it('hangi kart, hangi ay, ne oldu', () => {
+    expect(view([occ({ status: 'skipped' })])).toMatchObject({
+      title: 'Odeabank Kart Kasım 2026 ödemesi atlandı', accountId: 'ode', sub: null,
+    })
+    expect(view([occ({ status: 'paid', paidAmount: 500 })])).toMatchObject({
+      title: 'Odeabank Kart Kasım 2026 ödemesi "ödendi" işaretlendi', sub: 'paidAmount: 500',
+    })
+  })
+
+  it('düzenlemede kart ve ay kaydın şu anki hâlinden bulunur; silinmiş borç adsız kalmaz', () => {
+    const nm = { ...names, row: () => ({ targetKind: 'debt', targetId: 'yok', month: '2026-10' }) }
+    expect(view([occ({}, { action: 'update', changes: { status: ['paid', null] } })], 0, nm).title)
+      .toBe('Silinmiş borç Ekim 2026 ödemesinin "ödendi" işareti kaldırıldı')
+  })
+
+  it('geri almanın para hareketi olmadığını söyler', () => {
+    expect(undoEffect([occ({ status: 'skipped' })])).toContain('Hesaplarındaki para hareketlerine dokunulmaz')
+    expect(undoEffect(importRows())).not.toContain('dokunulmaz')
+  })
+
+  it('bütçe kategorisiyle anılır', () => {
+    expect(view([e({ entity: 'budgets', label: null, changes: tx({ categoryId: 'mar', amount: 5 }) })]).title).toBe('Market bütçesi eklendi')
+  })
+})

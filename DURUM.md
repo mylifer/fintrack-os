@@ -25,6 +25,9 @@
   hesaba atılan mutabakat damgası ekstre satırına katılır ve birlikte geri
   alınır. Gün artık yerel (`localDay`); eskiden 00:00–03:00 arası önceki güne
   düşüyordu.
+- Adı olmayan kayıtlar "Adsız kayıt" görünmez (`entryLabel`): Ödeme Takibi'nin
+  ay kaydı kart/borç + ay ve ne olduğuyla ("Kasım 2026 ödemesi atlandı"), bütçe
+  kategorisiyle anılır; geri almada para hareketi olmadığı yazılır.
 - Test: `activity-view.test.ts`, `e2e/activity-log.spec.ts`.
 
 ## iPhone: "Paylaş → Orbit" ile ekstre yükleme (23 Aralık 2026)

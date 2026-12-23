@@ -1,5 +1,5 @@
 import type { ActivityLogEntry } from '@/types'
-import { localDay } from '@/lib/utils/date'
+import { formatDate, localDay } from '@/lib/utils/date'
 import { toMajor, toMinor } from '@/lib/utils/money'
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -54,20 +54,20 @@ export interface ActivityView {
 const NOUN: Record<string, string> = {
   accounts: 'hesabı', transactions: 'işlemi', categories: 'kategorisi', budgets: 'bütçesi', debts: 'borcu',
   investment_transactions: 'yatırım işlemi', people: 'kişisi', recurring_transactions: 'tekrarlayan işlemi',
-  payment_plans: 'ödeme planı', payment_occurrences: 'ödemesi', savings_goals: 'hedefi', transaction_rules: 'kuralı',
+  payment_plans: 'ödeme planı', payment_occurrences: 'ödeme takibi kaydı', savings_goals: 'hedefi', transaction_rules: 'kuralı',
 }
 /** Adı olmayan ya da birden çok kayıt: "2 bütçe" */
 const PLAIN: Record<string, string> = {
   accounts: 'hesap', transactions: 'işlem', categories: 'kategori', budgets: 'bütçe', debts: 'borç',
   investment_transactions: 'yatırım işlemi', people: 'kişi', recurring_transactions: 'tekrarlayan işlem',
-  payment_plans: 'ödeme planı', payment_occurrences: 'ödeme', savings_goals: 'hedef', transaction_rules: 'kural',
+  payment_plans: 'ödeme planı', payment_occurrences: 'ödeme takibi kaydı', savings_goals: 'hedef', transaction_rules: 'kural',
 }
 const VERB: Record<string, string> = { create: 'eklendi', update: 'düzenlendi', delete: 'silindi', restore: 'geri getirildi' }
 
 export const plainNoun = (entity: string) => PLAIN[entity] ?? 'kayıt'
 export const actionVerb = (action: string) => VERB[action] ?? 'değişti'
 
-const HIDDEN = new Set(['id', 'createdAt', 'workspaceId', 'user_id', 'updatedAt'])
+const HIDDEN = new Set(['id', 'createdAt', 'workspaceId', 'user_id', 'updatedAt', 'targetKind', 'targetId', 'transactionId'])
 export const visibleChanges = (e: ActivityLogEntry) =>
   Object.entries(e.changes ?? {}).filter(([f]) => !HIDDEN.has(f)) as [string, [unknown, unknown]][]
 
@@ -88,8 +88,53 @@ export function fieldOf(e: ActivityLogEntry, field: string, row: RowLookup): unk
   return row(e.entity, e.entityId)?.[field]
 }
 
-const accountOf = (e: ActivityLogEntry, row: RowLookup): string | null =>
-  e.entity === 'accounts' ? e.entityId : text(fieldOf(e, 'accountId', row))
+/** Ödeme Takibi kayıtları (kart ya da borca bağlı; kendi adları yok) */
+const isPayment = (e: ActivityLogEntry) => e.entity === 'payment_occurrences' || e.entity === 'payment_plans'
+
+function accountOf(e: ActivityLogEntry, row: RowLookup): string | null {
+  if (e.entity === 'accounts') return e.entityId
+  if (isPayment(e)) return fieldOf(e, 'targetKind', row) === 'card' ? text(fieldOf(e, 'targetId', row)) : null
+  return text(fieldOf(e, 'accountId', row))
+}
+
+/** Kaydın okunur adı. Kendi adı olmayanlar neye bağlıysa onunla anılır:
+ *  ödeme kaydı "Enpara Kart, Kasım 2026", bütçe kategorisiyle. */
+export function entryLabel(e: ActivityLogEntry, names: ActivityNames): string | null {
+  if (e.label) return e.label
+  if (isPayment(e)) {
+    const target = text(fieldOf(e, 'targetId', names.row))
+    const month = e.entity === 'payment_occurrences' ? text(fieldOf(e, 'month', names.row)) : null
+    const who = (target && names.name(target)) || (fieldOf(e, 'targetKind', names.row) === 'debt' ? 'Silinmiş borç' : target ? 'Silinmiş kart' : null)
+    return [who, month && formatDate(`${month}-01`, 'MMMM yyyy')].filter(Boolean).join(', ') || null
+  }
+  const category = text(fieldOf(e, 'categoryId', names.row))
+  return (category && names.name(category)) ?? null
+}
+
+/** Tutarın para birimi; ödeme kaydında kartınki (borçlar TL) */
+export function currencyOf(e: ActivityLogEntry, row: RowLookup): unknown {
+  const account = isPayment(e) ? accountOf(e, row) : null
+  return account ? row('accounts', account)?.currency : fieldOf(e, 'currency', row)
+}
+
+/** Ayrıntıda gösterilecek alanlar; eklenen ödeme kaydında yalnız dolu olanlar */
+export function detailChanges(e: ActivityLogEntry): [string, [unknown, unknown]][] {
+  if (e.action === 'update') return visibleChanges(e)
+  if (e.action !== 'create' || !isPayment(e)) return []
+  return visibleChanges(e).filter(([f, [, b]]) => !isEmpty(b) && f !== 'month' && f !== 'deleted_at')
+}
+
+/** Ay kaydında ne oldu: "Enpara Kart Kasım 2026 ödemesi atlandı" */
+function occurrenceVerb(e: ActivityLogEntry): string {
+  if (e.action === 'delete') return 'ödemesinin elle yapılan ayarı silindi'
+  if (e.action === 'restore') return 'ödemesinin ayarı geri getirildi'
+  const status = e.changes?.status as [unknown, unknown] | undefined
+  if (status?.[1] === 'paid') return 'ödemesi "ödendi" işaretlendi'
+  if (status?.[1] === 'skipped') return 'ödemesi atlandı'
+  if (status?.[0] === 'paid') return 'ödemesinin "ödendi" işareti kaldırıldı'
+  if (status?.[0] === 'skipped') return 'ödemesinin atlanması geri alındı'
+  return 'ödemesinin ayarı değişti'
+}
 
 export function groupActivities(rows: ActivityLogEntry[], row: RowLookup): ActivityGroup[] {
   const map = new Map<string, ActivityGroup>()
@@ -208,7 +253,7 @@ export function describeActivity(g: ActivityGroup, all: Map<string, ActivityGrou
   if (!lead) {
     const actions = new Set(entries.map(e => e.action))
     const entities = new Set(entries.map(e => e.entity))
-    const labels = [...new Set(entries.map(e => e.label).filter((l): l is string => !!l))]
+    const labels = [...new Set(entries.map(e => entryLabel(e, names)).filter((l): l is string => !!l))]
     const rest = labels.length - 2
     return {
       ...base,
@@ -222,16 +267,23 @@ export function describeActivity(g: ActivityGroup, all: Map<string, ActivityGrou
   if (isStampOnly(lead)) {
     return { ...base, kind, title: `${accountName ?? lead.label ?? 'Hesap'} bakiyesi kontrol edildi`, sub: upperFirst(STAMP_TEXT) }
   }
-  const title = lead.label
-    ? `${lead.label} ${NOUN[lead.entity] ?? 'kaydı'} ${actionVerb(lead.action)}`
+  const label = entryLabel(lead, names)
+  const title = label && lead.entity === 'payment_occurrences'
+    ? `${label.replace(', ', ' ')} ${occurrenceVerb(lead)}`
+    : label
+    ? `${label} ${NOUN[lead.entity] ?? 'kaydı'} ${actionVerb(lead.action)}`
     : `${upperFirst(plainNoun(lead.entity))} ${actionVerb(lead.action)}`
   const parts: string[] = []
   if (lead.action === 'update') {
     // amountTry tutarla birlikte değişir; ikisi birden yazılmaz
     const changes = visibleChanges(lead).filter(([f]) => f !== 'amountTry')
-    const currency = fieldOf(lead, 'currency', row)
+    const currency = currencyOf(lead, row)
     parts.push(...changes.slice(0, 2).map(([f, [a, b]]) => `${names.fieldLabel(f)}: ${isEmpty(a) ? '' : `${names.value(f, a, currency)} → `}${names.value(f, b, currency)}`))
     if (changes.length > 2) parts.push(`${changes.length - 2} alan daha`)
+  } else if (isPayment(lead)) {
+    const currency = currencyOf(lead, row)
+    parts.push(...detailChanges(lead).filter(([f]) => f !== 'status' && f !== 'isActive').slice(0, 2)
+      .map(([f, [, b]]) => `${names.fieldLabel(f)}: ${names.value(f, b, currency)}`))
   } else if (lead.entity === 'transactions') {
     const to = text(fieldOf(lead, 'toAccountId', row))
     const from = accountOf(lead, row)
@@ -252,5 +304,7 @@ export function undoEffect(entries: ActivityLogEntry[]): string {
   for (const e of entries) if (!created.get(e.entity)?.has(e.entityId)) changed.add(`${e.entity}:${e.entityId}`)
   const parts = [...created].map(([entity, ids]) => count(ids.size, entity, 'silinir'))
   if (changed.size) parts.push(`${changed.size} kayıt önceki hâline döner`)
-  return `${parts.join(', ')}. Geri almayı da sonradan geri alabilirsin.`
+  // "ödeme silinir" sanılmasın: bunlar yalnız Ödeme Takibi'nin işaretleri
+  const only = entries.every(isPayment) ? ' Hesaplarındaki para hareketlerine dokunulmaz.' : ''
+  return `${parts.join(', ')}.${only} Geri almayı da sonradan geri alabilirsin.`
 }

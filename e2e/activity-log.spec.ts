@@ -26,6 +26,12 @@ async function seed(page: Page) {
       log({ id: 'log-2', at: at(59), entity: 'accounts', entityId: acc.id, label: acc.name, action: 'update', source: 'import', batchId: 'log-b2', changes: { reconciliations: [null, [{}]] } }),
       log({ id: 'log-3', at: at(60 * 26), entityId: txs[2].id, label: txs[2].description, action: 'update', source: 'form', batchId: 'log-b3', rowUpdatedAt: txs[2].updatedAt, changes: { amount: [80, 95.5], notes: [null, 'Toplantı'] } }),
     ]
+    // Bildirimden atlanan kart ödemeleri: kendi adı olmayan ay kayıtları
+    const occ = { id: 'log-occ', targetKind: 'card', targetId: acc.id, month: '2026-11', status: 'skipped', dueDate: '2026-11-15', workspaceId: acc.workspaceId }
+    rows.push(log({
+      id: 'log-4', at: at(60 * 50), entity: 'payment_occurrences', entityId: occ.id, label: null, action: 'create', source: 'app', batchId: 'log-b4',
+      changes: Object.fromEntries(Object.entries(occ).map(([k, v]) => [k, [null, v]])),
+    }))
     const w = db.transaction(['transactions', 'activityLog'], 'readwrite')
     for (const t of txs) w.objectStore('transactions').put(t)
     // Hesabı açarken oluşan kayıt listeyi karıştırmasın
@@ -51,7 +57,7 @@ test('ekstre tek satır, ayrıntı yanında; geri alınca işaretlenir', async (
   await open(page)
   const list = page.getByTestId('activity-log')
   const detail = page.getByTestId('activity-detail')
-  await expect(list.getByRole('button')).toHaveCount(2)
+  await expect(list.getByRole('button')).toHaveCount(3)
   await expect(list.getByRole('button').first()).toContainText('Odeabank Kart ekstresi yüklendi')
   await expect(list.getByRole('button').first()).toContainText('2 işlem eklendi, bakiye bankayla tuttu')
   await expect(detail).toContainText('Migros')
@@ -62,6 +68,13 @@ test('ekstre tek satır, ayrıntı yanında; geri alınca işaretlenir', async (
   await expect(detail).toContainText('Değişen işlem')
   await expect(detail).toContainText('₺95,50')
   await shot(page, 'activity-desktop-edit')
+
+  await list.getByRole('button', { name: /Kasım 2026 ödemesi atlandı/ }).click()
+  await expect(detail).toContainText('Odeabank Kart, Kasım 2026')
+  await expect(detail).toContainText('Atlandı')
+  await expect(detail).toContainText('para hareketlerine dokunulmaz')
+  await expect(detail).not.toContainText('Adsız')
+  await shot(page, 'activity-desktop-payment')
 
   await list.getByRole('button', { name: /ekstresi yüklendi/ }).click()
   await detail.getByRole('button', { name: 'Bu yüklemeyi geri al' }).click()
