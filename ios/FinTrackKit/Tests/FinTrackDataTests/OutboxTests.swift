@@ -46,6 +46,24 @@ struct OutboxTests {
         #expect(Outbox(userId: uid).entries.map(\.table) == ["debts"])
     }
 
+    @Test func islemKaydiAnlattigiDegisikligiBekler() {
+        var o = Outbox(userId: uid)
+        defer { o.clear() }
+        o.enqueue(table: "transactions", row: ["id": "t1"])
+        o.enqueueLogs([["id": "k1", "entity": "transactions", "entityId": "t1"],
+                       ["id": "k2", "entity": "transactions", "entityId": "t2"]])
+        #expect(o.count == 1)   // kullanıcıya görünen sayı yalnız gerçek değişiklik
+        #expect(o.sendableLogs(limit: 10).map { $0.row["id"] } == ["k2"])
+        o.remove(o.entries[0])
+        #expect(o.sendableLogs(limit: 10).count == 2)
+        #expect(o.sendableLogs(limit: 1).count == 1)
+        #expect(!o.isEmpty)
+        // Sunucu t1'i reddetti: onu anlatan kayıt da düşer
+        o.dropLogs(table: "transactions", id: "t1")
+        o.remove(o.sendableLogs(limit: 10))
+        #expect(Outbox(userId: uid).isEmpty)
+    }
+
     @Test func bulutGoruntusununUstuneYerlesir() {
         var snap = Snapshot()
         snap.transactions = [Transaction(raw: ["id": "t1", "amount": 10])]

@@ -5,6 +5,17 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## iPhone'daki değişiklikler İşlem kaydı'nda (23 Aralık 2026)
+
+- iPhone her ekleme/düzenleme/silmede `activity_log`'a satır yazar
+  (`FinTrackCore/ActivityLog.swift`, web `sync/activity.ts` karşılığı; ortak
+  test setinde "activity"). iPhone'da ekranı yok; web'de görülür ve geri alınır.
+- Aynı eylemin satırları tek `batchId` taşır (`beginAction`, `writeFollowUp`
+  yeni eylem açmaz). Satır, anlattığı değişiklik buluta gidene kadar çevrimdışı
+  kuyrukta bekler; değişiklik reddedilirse kayıt da düşer. Bekleyen sayısına girmez.
+- Web geri alma, damgaları metin değil an olarak karşılaştırır (`Z` / `+00:00`).
+- Yalnız bundan sonraki değişiklikler görünür.
+
 ## İşlem kaydı: liste ve ayrıntı (23 Aralık 2026)
 
 - Ayarlar → Geçmiş. Dört örnekten kullanıcı **D**'yi seçti: solda eylemler

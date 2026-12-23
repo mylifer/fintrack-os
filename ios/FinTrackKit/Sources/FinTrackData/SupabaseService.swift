@@ -434,6 +434,17 @@ public final class SupabaseService: Sendable {
         return Self.keptCloudVersion(sent: row, returned: rows)
     }
 
+    /// İşlem kaydı satırları topluca (migration 0030). Kimlik çakışırsa aynı satır
+    /// yeniden yazılır: yarım kalan gönderim tekrarlanabilir.
+    func insertLogs(_ rows: [JSONObject], userId: String) async throws {
+        let list = rows.map { row -> JSONObject in
+            var r = row
+            r["user_id"] = .string(userId)
+            return r
+        }
+        _ = try await client.from(ActivityLog.table).upsert(list, onConflict: "id", returning: .minimal).execute()
+    }
+
     /// Sunucunun sakladığı satır (bizim gönderdiğimizden farklı sürüm).
     /// `newer`: buluttaki damga bizimkinden yeni — yazmamız reddedildi. Değilse
     /// sunucu yalnız damgayı düzeltmiştir (0039: bozuk/ileri tarihli damga);

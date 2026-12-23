@@ -547,5 +547,208 @@
    "settledNext": "2026-10-05",
    "settledPeriods": 0
   }
+ ],
+ "activity": [
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "transactions",
+   "entityId": "a1",
+   "label": "Kahve",
+   "action": "create",
+   "source": "app",
+   "changes": {
+    "id": [
+     null,
+     "a1"
+    ],
+    "type": [
+     null,
+     "expense"
+    ],
+    "amount": [
+     null,
+     80.5
+    ],
+    "accountId": [
+     null,
+     "kart"
+    ],
+    "description": [
+     null,
+     " Kahve "
+    ],
+    "tags": [
+     null,
+     [
+      "ofis"
+     ]
+    ],
+    "workspaceId": [
+     null,
+     "w1"
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": "2026-12-01T10:00:00.000Z",
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": "w1",
+   "deleted_at": null
+  },
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "transactions",
+   "entityId": "a1",
+   "label": "Kahve",
+   "action": "update",
+   "source": "app",
+   "changes": {
+    "amount": [
+     80,
+     95.5
+    ],
+    "tags": [
+     [
+      "ofis"
+     ],
+     [
+      "ofis",
+      "iş"
+     ]
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": "2026-12-02T10:00:00.000Z",
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": "w1",
+   "deleted_at": null
+  },
+  null,
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "transactions",
+   "entityId": "a1",
+   "label": "Kahve",
+   "action": "delete",
+   "source": "app",
+   "changes": {
+    "description": [
+     "Kahve",
+     null
+    ],
+    "workspaceId": [
+     "w1",
+     null
+    ],
+    "deleted_at": [
+     null,
+     "2026-12-02T10:00:00.000Z"
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": "2026-12-02T10:00:00.000Z",
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": "w1",
+   "deleted_at": null
+  },
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "transactions",
+   "entityId": "a1",
+   "label": "Kahve",
+   "action": "restore",
+   "source": "app",
+   "changes": {
+    "deleted_at": [
+     "2026-12-01T10:00:00.000Z",
+     null
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": "2026-12-02T10:00:00.000Z",
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": "w1",
+   "deleted_at": null
+  },
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "accounts",
+   "entityId": "h1",
+   "label": "Vadesiz TL",
+   "action": "update",
+   "source": "app",
+   "changes": {
+    "name": [
+     "Vadesiz",
+     "Vadesiz TL"
+    ],
+    "color": [
+     "#111",
+     null
+    ],
+    "deposit": [
+     {
+      "rate": 40
+     },
+     {
+      "rate": 45
+     }
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": "2026-12-02T10:00:00.000Z",
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": null,
+   "deleted_at": null
+  },
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "debts",
+   "entityId": "b1",
+   "label": "Kredi",
+   "action": "update",
+   "source": "app",
+   "changes": {
+    "paidAmount": [
+     0,
+     5
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": null,
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": null,
+   "deleted_at": null
+  },
+  null
  ]
 }

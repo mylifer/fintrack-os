@@ -102,6 +102,11 @@ struct SharedRulesTests {
                      "settledPeriods": n(Double(settled.periods[t.id] ?? 0))])
         })
 
+        got["activity"] = .array(rows(g, "activity").map { a in
+            ActivityLog.row(table: a.str("table") ?? "", prev: a["prev"]?.object, next: a["next"]?.object ?? [:],
+                            at: asOf, id: "k1", batchId: "g1").map { .object($0) } ?? .null
+        })
+
         let d = diff("", .object(want), .object(got))
         #expect(d.isEmpty, "\(d.prefix(40).joined(separator: "\n"))")
     }
