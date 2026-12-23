@@ -52,6 +52,12 @@ jobs:
           code=0; swift test > "$RUNNER_TEMP/swift-test.log" 2>&1 || code=$?
           tail -40 "$RUNNER_TEMP/swift-test.log"
           grep -n -A6 "recorded an issue\|error:" "$RUNNER_TEMP/swift-test.log" | head -120 || true
+          # Xcode 27 her test hedefini ayrı raporlar: sayılar toplanır, koddaki
+          # testlerden azı çalıştıysa denetim kırılır (sessizce atlanan test olmasın)
+          ran=$(grep -oE "Test run with [0-9]+ tests?" "$RUNNER_TEMP/swift-test.log" | awk '{s+=$4} END {print s+0}')
+          want=$(grep -rhE '^[[:space:]]*@Test' Tests | wc -l | tr -d ' ')
+          echo "Çalışan test: $ran / koddaki test: $want"
+          if [ "$code" -eq 0 ] && [ "$ran" -lt "$want" ]; then echo "::error::Bazı testler çalışmadı ($ran/$want)"; code=1; fi
           exit $code
 
       - name: Simülatör için derle
