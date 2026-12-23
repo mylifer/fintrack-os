@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { readFileSync } from 'node:fs'
 import type { Account, Budget, Category, PriceData, RecurringTransaction, Transaction } from '@/types'
+import { activityRowFor } from '@/lib/sync/activity'
 import { cardCycles, type CardDays, type CycleOverride } from '@/lib/payments/card-cycles'
 import {
   calcAvailableCredit, calcMonthlyFlow, calcNetWorth, calcPendingInstallments, computeTransactionEffect,
@@ -27,6 +28,7 @@ interface Input {
   interest: { amount: number; rate: number; mode: 'gross' | 'net' }[]
   cards: (CardDays & { overrides?: Record<string, CycleOverride> })[]; cardRange: [string, string]
   recurring: RecurringTransaction[]; horizon: string; transactions: Transaction[]
+  activity: { table: string; prev: Record<string, unknown> | null; next: Record<string, unknown> }[]
 }
 const g = JSON.parse(readFileSync(new URL(DIR + 'girdi.json', import.meta.url), 'utf8')) as Input
 
@@ -64,6 +66,7 @@ function compute() {
       firstId: deterministicUuid(`recur:${r.id}:${r.nextDueDate}`),
       settledNext: settled.recurring[i].nextDueDate, settledPeriods: settled.settled.get(r.id)?.periods ?? 0,
     })),
+    activity: g.activity.map(a => activityRowFor(a.table, String(a.next.id), a.prev, a.next, { device: 'iPhone' }, g.asOf, 'k1', 'g1')),
   }
 }
 

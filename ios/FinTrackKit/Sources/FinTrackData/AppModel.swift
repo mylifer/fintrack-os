@@ -95,6 +95,12 @@ public final class AppModel {
     private var debtOpChain: Task<Void, Error>?
     private var batchDepth = 0
     private var batchDirty = false
+    /// İşlem kaydı: aynı eylemde yazılan satırların ortak kimliği (web batchId) —
+    /// web'de tek satır görünür ve birlikte geri alınır
+    private var actionId = AppModel.newId()
+    /// Eylem bitince kuyruğa girecek kayıt satırları
+    private var actionLogs: [JSONObject] = []
+    private var isFlushingLogs = false
     private var saveTask: Task<Void, Never>?
     private var derivedTask: Task<Void, Never>?
     private var retryDelay: UInt64 = 15
@@ -194,6 +200,7 @@ public final class AppModel {
         derivedStore = nil
         if discardPending { outbox?.clear() }
         outbox = nil
+        actionLogs = []
         pendingWrites = 0
         retryTask?.cancel()
         retryTask = nil
@@ -1021,6 +1028,8 @@ public final class AppModel {
         var raw = current.raw
         for (k, v) in cols { raw[k] = v }
         if isRefreshing { writesDuringRefresh.append((Account.table, raw)) }
+        if written == 0 { beginAction() }   // faiz yazıldıysa vade onunla aynı eylem
+        logActivity(Account.table, prev: current.raw, next: raw)
         replaceLocal(Account(raw: raw), in: \.accounts)
         return written
     }
@@ -1157,14 +1166,16 @@ public final class AppModel {
     /// zaten yazıldığı için bu ADIM HATA FIRLATMAZ — kalıcı olmayan her hatada
     /// kuyruğa alınır (kullanıcı tekrar deneyip mükerrer ödeme yapmasın).
     private func writeFollowUp<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) async {
+        let prev = all[keyPath: kp].first { $0.id == record.id }
         do {
-            try await write(record, in: kp)
+            try await write(record, in: kp, followUp: true)
         } catch where !SupabaseService.isPermanentWriteError(error) {
             guard let uid = userId else { return }
             let row = record.rowForWrite(updatedAt: Self.stamp(after: record.updatedAt, now: Self.nowISO()))
             if outbox == nil { openOutbox(uid) }
             outbox?.enqueue(table: T.table, row: row)
             pendingWrites = outbox?.count ?? 0
+            logActivity(T.table, prev: Self.logRow(prev), next: row)
             var raw = row
             raw["user_id"] = .string(uid)
             replaceLocal(T(raw: raw), in: kp)
@@ -1179,12 +1190,15 @@ public final class AppModel {
     private struct UnitRow {
         let table: String
         let row: JSONObject
+        /// Yazmadan önceki hâli (işlem kaydı için); yeni kayıtta nil
+        let prev: JSONObject?
         let apply: @MainActor (JSONObject) -> Void
     }
 
     private func unitRow<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) -> UnitRow {
         let row = record.rowForWrite(updatedAt: Self.stamp(after: record.updatedAt, now: Self.nowISO()))
-        return UnitRow(table: T.table, row: row, apply: { raw in self.replaceLocal(T(raw: raw), in: kp) })
+        return UnitRow(table: T.table, row: row, prev: Self.logRow(all[keyPath: kp].first { $0.id == record.id }),
+                       apply: { raw in self.replaceLocal(T(raw: raw), in: kp) })
     }
 
     /// Birlikte yazılması gereken satırlar TEK birim (veri denetimi #5/#7, web
@@ -1203,6 +1217,8 @@ public final class AppModel {
         guard !rows.isEmpty else { return }
         // Yerele yazılacak sürüm (nil: sunucu kalıcı olarak reddetti, yazılmaz)
         var local: [JSONObject?] = rows.map(\.row)
+        var rejectedAsOld: Set<Int> = []   // sunucu daha yeni sürümü tuttu: kaydı yazılmaz
+        beginAction()
         if !isDemo {
             guard let service else { throw ServiceError.notSignedIn }
             if outbox == nil { openOutbox(uid) }
@@ -1216,7 +1232,7 @@ public final class AppModel {
                     if let kept {
                         // Sunucu daha yeni sürümü tuttu: o yerele yazılır (veri denetimi #1)
                         local[i] = kept.row
-                        if kept.newer { keptNewer += 1 }
+                        if kept.newer { keptNewer += 1; rejectedAsOld.insert(i) }
                     }
                 } catch where SupabaseService.isNetworkError(error) || SupabaseService.isAuthError(error) {
                     guard userId == uid else { return }
@@ -1246,9 +1262,10 @@ public final class AppModel {
             if keptNewer > 0 { lastError = Self.keptNewerMessage(keptNewer) }
         }
         guard userId == uid else { return }
-        await batched {
+        await batched(newAction: false) {
             for (i, u) in rows.enumerated() {
                 guard var raw = local[i] else { continue }
+                if !rejectedAsOld.contains(i) { logActivity(u.table, prev: u.prev, next: u.row, stamp: raw.str("updatedAt")) }
                 if isRefreshing { writesDuringRefresh.append((u.table, raw)) }
                 raw["user_id"] = .string(uid)
                 u.apply(raw)
@@ -1286,7 +1303,8 @@ public final class AppModel {
 
     /// Çok satırlı işlemler (taksit grubu, grup silme, birikmiş dönemler): yerel
     /// yeniden hesap ve önbellek yazımı işlem sonunda BİR kez.
-    private func batched<R>(_ body: () async throws -> R) async rethrows -> R {
+    private func batched<R>(newAction: Bool = true, _ body: () async throws -> R) async rethrows -> R {
+        if newAction { beginAction() }
         batchDepth += 1
         defer {
             batchDepth -= 1
@@ -1295,8 +1313,67 @@ public final class AppModel {
                 rescope()
                 scheduleCacheSave()
             }
+            commitLogs()
         }
         return try await body()
+    }
+
+    // MARK: İşlem kaydı (web Ayarlar → Geçmiş; migration 0030)
+
+    nonisolated private static func newId() -> String { UUID().uuidString.lowercased() }
+
+    /// Yeni kullanıcı eylemi. Toplu işlemin içindeki yazmalar dıştakinin
+    /// kimliğini paylaşır; bağlı yazmalar (writeFollowUp) bunu hiç çağırmaz.
+    private func beginAction() {
+        if batchDepth == 0 { actionId = Self.newId() }
+    }
+
+    /// Yerel kaydın, yazılacak satırla aynı yoldan geçmiş hâli
+    private static func logRow<T: SyncRecord>(_ r: T?) -> JSONObject? {
+        r.map { $0.rowForWrite(updatedAt: $0.updatedAt ?? "") }
+    }
+
+    /// Yazma kabul edilince (ya da çevrimdışı kuyruğa girince) çağrılır.
+    /// `stamp`: sunucu damgayı düzelttiyse onunki — web geri alırken bununla
+    /// "sonradan değişmiş mi" denetler.
+    private func logActivity(_ table: String, prev: JSONObject?, next: JSONObject, stamp: String? = nil) {
+        guard !isDemo else { return }
+        var next = next
+        if let stamp { next["updatedAt"] = .string(stamp) }
+        guard let row = ActivityLog.row(table: table, prev: prev, next: next, at: Self.nowISO(), id: Self.newId(), batchId: actionId)
+        else { return }
+        actionLogs.append(row)
+        commitLogs()
+    }
+
+    private func commitLogs() {
+        guard batchDepth == 0, !actionLogs.isEmpty, let uid = userId else { return }
+        if outbox == nil { openOutbox(uid) }
+        outbox?.enqueueLogs(actionLogs)
+        actionLogs = []
+        Task { await flushLogs() }
+    }
+
+    /// Kayıtları buluta gönder. En iyi gayret: hata kullanıcıya gösterilmez,
+    /// gidemeyen satır sonraki yazmada ya da eşitlemede yeniden denenir.
+    private func flushLogs() async {
+        guard !isDemo, !isFlushingLogs, let service, let uid = userId, outbox?.sendableLogs(limit: 1).isEmpty == false
+        else { return }
+        isFlushingLogs = true
+        defer { isFlushingLogs = false }
+        // Oturumsuz istek reddedilir ve satır boşuna düşerdi
+        guard await service.sessionStatus() == .valid else { return }
+        var size = 100
+        while userId == uid, let batch = outbox?.sendableLogs(limit: size), !batch.isEmpty {
+            do {
+                try await service.insertLogs(batch.map(\.row), userId: uid)
+            } catch where SupabaseService.isPermanentWriteError(error) || SupabaseService.isAuthError(error) {
+                // Bozuk satırı bulmak için teker teker; tek satır reddedildiyse düşer
+                if batch.count > 1 { size = 1; continue }
+            } catch { return }
+            guard userId == uid else { return }
+            outbox?.remove(batch)
+        }
     }
 
     /// Önbelleği arka planda ve gecikmeli yaz (art arda yazmalar tek dosya yazımı).
@@ -1314,11 +1391,13 @@ public final class AppModel {
     /// Tek kayıt yaz: buluta upsert, sonra yerel kopya (user_id oturumdan).
     /// Ağ yoksa satır çevrimdışı kuyruğa girer ve yerelde hemen görünür; bağlantı
     /// gelince gönderilir. Sunucu reddederse (yetki, doğrulama) hata fırlatılır.
-    private func write<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) async throws {
+    private func write<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>, followUp: Bool = false) async throws {
         guard let uid = userId else { throw ServiceError.notSignedIn }
         // "Tüm alanlar" salt okunur: yeni satır hangi alana yazılırdı? (web assertWritable)
         if isAllWorkspaces && T.table != Workspace.table { throw ServiceError.message(AllWorkspaces.readOnlyMessage) }
         let row = record.rowForWrite(updatedAt: Self.stamp(after: record.updatedAt, now: Self.nowISO()))
+        let prev = Self.logRow(all[keyPath: kp].first { $0.id == record.id })
+        if !followUp { beginAction() }
         var kept: SupabaseService.KeptRow?
         if !isDemo {
             guard let service else { throw ServiceError.notSignedIn }
@@ -1343,8 +1422,10 @@ public final class AppModel {
             // yerele yazılır, kullanıcıya söylenir (veri denetimi #1)
             adoptCloudRow(table: T.table, row: kept.row)
             if kept.newer { lastError = Self.keptNewerMessage(1) }
+            else { logActivity(T.table, prev: prev, next: row, stamp: kept.row.str("updatedAt")) }
             return
         }
+        logActivity(T.table, prev: prev, next: row)
         if isRefreshing { writesDuringRefresh.append((T.table, row)) }
         var raw = row
         raw["user_id"] = .string(uid)
@@ -1372,7 +1453,7 @@ public final class AppModel {
         defer { isFlushing = false; pendingWrites = outbox?.count ?? 0 }
         var rejected = 0
         var failedTransient = false
-        for e in entries.sorted(by: { $0.seq < $1.seq }) {
+        for e in entries.sorted(by: { $0.seq < $1.seq }) where e.table != ActivityLog.table {
             do {
                 let kept = try await service.upsertRow(e.table, e.row, userId: uid)
                 outbox?.remove(e)
@@ -1382,19 +1463,24 @@ public final class AppModel {
                 let id = e.row.str("id")
                 if let kept, outbox?.entries.contains(where: { $0.table == e.table && $0.row.str("id") == id }) != true {
                     adoptCloudRow(table: e.table, row: kept.row)
-                    if kept.newer { flushKeptNewer += 1 }
+                    if kept.newer {
+                        flushKeptNewer += 1
+                        outbox?.dropLogs(table: e.table, id: id)
+                    }
                 }
             } catch where SupabaseService.isNetworkError(error) {
                 scheduleRetry()
                 return rejected
             } catch where SupabaseService.isPermanentWriteError(error) || SupabaseService.isAuthError(error) {
                 outbox?.remove(e)
+                outbox?.dropLogs(table: e.table, id: e.row.str("id"))
                 rejected += 1
             } catch {
                 failedTransient = true
             }
         }
         if failedTransient { scheduleRetry() } else { retryDelay = 15 }
+        Task { await flushLogs() }
         return rejected
     }
 
