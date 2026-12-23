@@ -21,13 +21,13 @@ public final class AppModel {
     /// Çevrimdışıyken yazılıp henüz buluta gitmemiş değişiklik sayısı
     public private(set) var pendingWrites = 0
 
-    public private(set) var workspaces: [Workspace] = []
+    public internal(set) var workspaces: [Workspace] = []
     public private(set) var activeWorkspaceId: String?
     /// "Tüm alanlar"a geçmeden önce açık olan alan: birleşik görünümün
     /// "… alanına dön" düğmesi buraya döner (yoksa varsayılan alana).
     public private(set) var lastSingleWorkspaceId: String?
-    private var defaultWorkspaceId: String?
-    private var memberIds: [String] = []
+    var defaultWorkspaceId: String?
+    var memberIds: [String] = []
 
     // Aktif çalışma alanına ait CANLI satırlar
     public private(set) var accounts: [Account] = []
@@ -79,9 +79,9 @@ public final class AppModel {
     private var derivedGeneration = 0
 
     // Tüm alanlar (çalışma alanı değişince yeniden süzmek için)
-    private var all = Snapshot()
+    var all = Snapshot()
 
-    private var service: SupabaseService?
+    var service: SupabaseService?
     private let cache = LocalCache()
     private var outbox: Outbox?
     private var isFlushing = false
@@ -106,7 +106,7 @@ public final class AppModel {
     private var retryDelay: UInt64 = 15
     private let pathMonitor = NWPathMonitor()
     /// DEBUG örnek veri modu (simülatörde ekran doğrulama): buluta hiçbir şey yazılmaz.
-    private var isDemo = false
+    var isDemo = false
     private static let activeKey = "fintrack.activeWorkspaceId"
     private static let pricesKey = "fintrack.prices"
     private static let fundTaxKey = "fintrack.fundTax"
@@ -399,7 +399,7 @@ public final class AppModel {
         rescope()
     }
 
-    private func apply(_ snap: Snapshot) {
+    func apply(_ snap: Snapshot) {
         all = snap
         let live = snap.workspaces.filter(\.isLive).sorted {
             $0.isDefault != $1.isDefault ? $0.isDefault : $0.createdAt < $1.createdAt
@@ -501,7 +501,7 @@ public final class AppModel {
     // MARK: Widget
 
     /// Ana ekran widget'ının okuduğu özet (App Group). Widget ağa çıkmaz.
-    private func writeWidgetSnapshot() {
+    func writeWidgetSnapshot() {
         guard userId != nil, !isDemo else { return }   // örnek veri gerçek widget'ın üzerine yazmasın
         let my = MonthYear.current()
         let flow = derived?.monthFlow ?? Calc.monthlyFlow(reportTransactions, my, fx: fx)
@@ -752,113 +752,6 @@ public final class AppModel {
                              "createdAt": .string(now), "updatedAt": .string(now), "deleted_at": .null,
                              "workspaceId": JSONValue(activeWorkspaceId)])
         do { try await write(p, in: \.people); return p.id } catch { return nil }
-    }
-
-    // MARK: Çalışma alanları arası transfer
-
-    /// Satırın çalışma alanı (alanı olmayan eski satır varsayılan alana aittir)
-    private func workspaceOf<T: SyncRecord>(_ r: T) -> String? { r.workspaceId ?? defaultWorkspaceId }
-
-    /// Etkin alan dışındaki alanlar
-    public var otherWorkspaces: [Workspace] { workspaces.filter { $0.id != activeWorkspaceId } }
-
-    /// Bir alanın arşivlenmemiş hesapları (alanlar arası transfer hedefi)
-    public func accounts(inWorkspace id: String) -> [Account] {
-        all.accounts.filter { $0.isLive && !$0.isArchived && workspaceOf($0) == id }
-            .sorted { $0.createdAt < $1.createdAt }
-    }
-
-    /// Bir alanın ödenecek (borçluyum, kapanmamış) borçları
-    public func payableDebts(inWorkspace id: String) -> [Debt] {
-        all.debts.filter { $0.isLive && $0.owe && !$0.isSettled && workspaceOf($0) == id }
-    }
-
-    /// Etkin alanın ödenecek borçları (transfer → Borç)
-    public var payableDebts: [Debt] { debts.filter { $0.owe && !$0.isSettled } }
-    /// Etkin alanın tahsil edilecek alacakları (gelir → Alacak)
-    public var receivables: [Debt] { debts.filter { !$0.owe && !$0.isSettled } }
-
-    /// Başka alana transfer (web addCrossWorkspaceTransfer): giden + gelen (+ borç ödemesi).
-    private func saveWorkspaceTransfer(_ d: TransactionDraft, source: Account, seed: String) async throws {
-        guard let ws = activeWorkspaceId, let tws = d.targetWorkspaceId else { throw ServiceError.message("Çalışma alanı seç.") }
-        guard let target = all.accounts.first(where: { $0.id == d.toAccountId && $0.isLive && workspaceOf($0) == tws })
-        else { throw ServiceError.message("Hedef hesap bulunamadı.") }
-        let debt: Debt?
-        if d.crossPayDebt {
-            guard let found = all.debts.first(where: { $0.id == d.targetDebtId && $0.isLive && workspaceOf($0) == tws })
-            else { throw ServiceError.message("Ödenecek borç bulunamadı.") }
-            debt = found
-        } else {
-            debt = nil
-        }
-        let input = WorkspaceTransfer.Input(source: source, sourceWorkspaceId: ws, target: target, targetWorkspaceId: tws,
-                                            amount: d.amount, date: DateUtil.day(d.date), description: d.description,
-                                            notes: d.notes, targetDebt: debt)
-        let ids = (0..<4).map { DeterministicID.uuid("xws:\(seed):\($0)") }
-        try await serializedDebtOp {
-            // Borcun EN GÜNCEL hali (sırada bekleyen başka ödeme olabilir)
-            var fresh = input
-            if let d = debt { fresh.targetDebt = self.all.debts.first { $0.id == d.id } ?? d }
-            let out = try WorkspaceTransfer.make(fresh, fx: self.fx, now: Self.nowISO(), ids: ids)
-            guard !out.rows.isEmpty else { return }
-            // Bacaklar ve (varsa) borcun ödenen tutarı TEK birim (veri denetimi #5)
-            var unit = out.rows.map { self.unitRow($0, in: \.transactions) }
-            if let debt = out.debt { unit.append(self.unitRow(debt, in: \.debts)) }
-            try await self.writeUnit(unit)
-        }
-    }
-
-    /// İade (web RefundModal): negatif gider satırı; `amount` nil = tam iade.
-    public func refund(_ original: Transaction, amount: Double?, date: Date,
-                       id: String = UUID().uuidString.lowercased()) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        let t = try Refund.make(original, amount: amount, date: DateUtil.day(date), all: all.transactions,
-                                fx: fx, now: Self.nowISO(), id: id)
-        try await write(t, in: \.transactions)
-    }
-
-    public func refundRemaining(_ original: Transaction) -> Double { Refund.remaining(original, in: all.transactions) }
-
-    /// Toplu düzenleme (web updateMany): uygun satırlara aynı yama. Döner: düzenlenen sayı.
-    @discardableResult
-    public func bulkUpdate(_ txs: [Transaction], _ patch: BulkEdit.Patch) async throws -> Int {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        let targets = txs.compactMap { t in all.transactions.first { $0.id == t.id } }.filter(BulkEdit.canEdit)
-        guard let first = targets.first, !patch.isEmpty else { return 0 }
-        try await batched {
-            try await write(BulkEdit.apply(first, patch), in: \.transactions)
-            for t in targets.dropFirst() { await writeFollowUp(BulkEdit.apply(t, patch), in: \.transactions) }
-        }
-        return targets.count
-    }
-
-    /// Toplu silme (web removeMany): her satır kendi kuralıyla (taksit grubu, borç,
-    /// stopaj, karşı bacaklar). Silinemeyenler atlanır. Döner: silinen sayı.
-    @discardableResult
-    public func bulkDelete(_ txs: [Transaction]) async throws -> Int {
-        var done = 0
-        var seenGroups = Set<String>()
-        for t in txs {
-            guard let cur = all.transactions.first(where: { $0.id == t.id && $0.isLive }), cur.canDeleteOnIOS else { continue }
-            let key = cur.installGroupId ?? cur.workspaceTransferId ?? cur.id
-            guard seenGroups.insert(key).inserted else { continue }
-            try await delete(cur)
-            done += 1
-        }
-        return done
-    }
-
-    /// Etiketi tüm işlemlerde yeniden adlandır (web renameTag). Döner: değişen işlem sayısı.
-    @discardableResult
-    public func renameTag(_ old: String, to new: String) async throws -> Int {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        let rows = BulkEdit.renameTag(old, to: new, in: transactions)
-        guard let first = rows.first else { return 0 }
-        try await batched {
-            try await write(first, in: \.transactions)
-            for r in rows.dropFirst() { await writeFollowUp(r, in: \.transactions) }
-        }
-        return rows.count
     }
 
     // MARK: Fiş eki (web ReceiptField)
@@ -1152,7 +1045,7 @@ public final class AppModel {
 
     /// Borcu etkileyen işlemler sırayla: iki işlem aynı eski paidAmount'tan
     /// hesaplayıp birbirinin artışını ezmesin.
-    private func serializedDebtOp(_ op: @escaping @MainActor () async throws -> Void) async throws {
+    func serializedDebtOp(_ op: @escaping @MainActor () async throws -> Void) async throws {
         let previous = debtOpChain
         let task = Task { @MainActor in
             _ = await previous?.result
@@ -1165,7 +1058,7 @@ public final class AppModel {
     /// İlk kaydı izleyen bağlı yazma (ör. ödemeden sonra borç satırı): ilk kayıt
     /// zaten yazıldığı için bu ADIM HATA FIRLATMAZ — kalıcı olmayan her hatada
     /// kuyruğa alınır (kullanıcı tekrar deneyip mükerrer ödeme yapmasın).
-    private func writeFollowUp<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) async {
+    func writeFollowUp<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) async {
         let prev = all[keyPath: kp].first { $0.id == record.id }
         do {
             try await write(record, in: kp, followUp: true)
@@ -1187,7 +1080,7 @@ public final class AppModel {
 
     /// Birlikte yazılacak satırlardan biri (bkz. writeUnit): damgalı satır ve
     /// yazıldıktan sonra yerel kopyayı güncelleyen adım.
-    private struct UnitRow {
+    struct UnitRow {
         let table: String
         let row: JSONObject
         /// Yazmadan önceki hâli (işlem kaydı için); yeni kayıtta nil
@@ -1195,7 +1088,7 @@ public final class AppModel {
         let apply: @MainActor (JSONObject) -> Void
     }
 
-    private func unitRow<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) -> UnitRow {
+    func unitRow<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) -> UnitRow {
         let row = record.rowForWrite(updatedAt: Self.stamp(after: record.updatedAt, now: Self.nowISO()))
         return UnitRow(table: T.table, row: row, prev: Self.logRow(all[keyPath: kp].first { $0.id == record.id }),
                        apply: { raw in self.replaceLocal(T(raw: raw), in: kp) })
@@ -1209,7 +1102,7 @@ public final class AppModel {
     /// bağlantı düşerse kalanlar kuyrukta bekler, sonraki gönderimde aynı sırayla
     /// gider — borç ödemesiz işlem ya da hesapsız işlem yarım kalmaz.
     /// İlk satır kalıcı olarak reddedilirse hiçbiri yazılmaz ve hata fırlatılır.
-    private func writeUnit(_ rows: [UnitRow]) async throws {
+    func writeUnit(_ rows: [UnitRow]) async throws {
         guard let uid = userId else { throw ServiceError.notSignedIn }
         if isAllWorkspaces && rows.contains(where: { $0.table != Workspace.table }) {
             throw ServiceError.message(AllWorkspaces.readOnlyMessage)
@@ -1303,7 +1196,7 @@ public final class AppModel {
 
     /// Çok satırlı işlemler (taksit grubu, grup silme, birikmiş dönemler): yerel
     /// yeniden hesap ve önbellek yazımı işlem sonunda BİR kez.
-    private func batched<R>(newAction: Bool = true, _ body: () async throws -> R) async rethrows -> R {
+    func batched<R>(newAction: Bool = true, _ body: () async throws -> R) async rethrows -> R {
         if newAction { beginAction() }
         batchDepth += 1
         defer {
@@ -1536,318 +1429,6 @@ public final class AppModel {
         try await write(t.approved(at: Self.nowISO()), in: \.transactions)
     }
 
-    // MARK: Tekrarlayanlar
-
-    public var dueRecurring: [RecurringTransaction] { settledRecurring.filter { Recurrence.isDue($0) } }
-
-    /// Kaçırılan tüm dönemler için işlem yaz, sonra imleci ilerlet (web approveRecurring).
-    /// Kimlikler deterministik: aynı dönem web'de de onaylandıysa kopya oluşmaz.
-    public func approveRecurring(_ r: RecurringTransaction) async throws {
-        let today = DateUtil.today()
-        let existing = Set(all.transactions.filter(\.isLive).map(\.id))
-        let out = Recurrence.approve(r, asOf: today, existingIds: existing,
-                                     workspaceId: r.workspaceId ?? activeWorkspaceId, fx: fx, now: Self.nowISO())
-        try await batched {
-            for t in out.transactions { try await write(t, in: \.transactions) }
-            try await write(out.template, in: \.recurring)
-        }
-    }
-
-    public func skipRecurring(_ r: RecurringTransaction) async throws {
-        try await write(Recurrence.skip(r, asOf: DateUtil.today()), in: \.recurring)
-    }
-
-    /// Duraklat / sürdür. Sürdürürken duraklatılan dönemler "bekleyen" sayılmaz:
-    /// imleç bugünden önceyse bugün ya da sonrasındaki ilk döneme alınır (web
-    /// resumedNextDue, ödeme denetimi #9).
-    public func setRecurringActive(_ r: RecurringTransaction, _ active: Bool) async throws {
-        var t = r
-        t.isActive = active
-        if active && !r.isActive {
-            t.nextDueDate = Recurrence.resumedNextDue(r, asOf: DateUtil.today())
-        }
-        try await write(t, in: \.recurring)
-    }
-
-    // MARK: Yaklaşanlar
-
-    public struct Upcoming: Identifiable, Hashable, Sendable {
-        public enum Kind: Hashable, Sendable { case recurring, planned, cardDue }
-        public var id: String
-        public var kind: Kind
-        public var title: String
-        public var date: String
-        public var amount: Double
-        public var currency: CurrencyCode
-        public var type: TransactionType
-        public var refId: String
-
-        public init(id: String, kind: Kind, title: String, date: String, amount: Double,
-                    currency: CurrencyCode, type: TransactionType, refId: String) {
-            self.id = id; self.kind = kind; self.title = title; self.date = date
-            self.amount = amount; self.currency = currency; self.type = type; self.refId = refId
-        }
-    }
-
-    /// Önümüzdeki `days` gün (bugün hariç): sırası gelecek tekrarlayanlar, onay
-    /// bekleyecek planlı işlemler, ödenmemiş kart ekstrelerinin son ödeme günleri.
-    public func upcoming(days: Int = 7) -> [Upcoming] {
-        let today = DateUtil.today()
-        guard let t = DateUtil.parseDay(today),
-              let h = DateUtil.calendar.date(byAdding: .day, value: days, to: t) else { return [] }
-        let horizon = DateUtil.day(h)
-        var out: [Upcoming] = []
-        for r in settledRecurring where r.isActive {
-            for d in Recurrence.occurrences(r, asOf: horizon) where d > today {
-                out.append(.init(id: "r:\(r.id):\(d)", kind: .recurring, title: r.name, date: d,
-                                 amount: r.amount, currency: r.currency, type: r.type, refId: r.id))
-            }
-        }
-        for tx in upcomingApprovals {
-            out.append(.init(id: "t:\(tx.id)", kind: .planned,
-                             title: tx.description.isEmpty ? (category(tx.categoryId)?.name ?? tx.type.label) : tx.description,
-                             date: String(tx.date.prefix(10)), amount: tx.amount, currency: tx.currency,
-                             type: tx.type, refId: tx.id))
-        }
-        for a in activeAccounts where a.type == .credit_card {
-            guard let s = cardStatements(a, count: 1).statements.first, let due = s.dueDate,
-                  due >= today, due <= horizon, s.status == .open || s.status == .partial else { continue }
-            out.append(.init(id: "c:\(a.id):\(due)", kind: .cardDue, title: "\(a.name) son ödeme", date: due,
-                             amount: max(0, Money.sub(s.total, s.paid)), currency: a.currency, type: .transfer, refId: a.id))
-        }
-        return out.sorted { $0.date != $1.date ? $0.date < $1.date : $0.title < $1.title }
-    }
-
-    // MARK: Ödeme Takibi
-
-    /// Seçilen ayın ödeme satırları (web PaymentBoard liste görünümü): o ayın
-    /// satırları + önceki aylardan gecikmişler. Kartlar ve 'borçluyum' borçlar.
-    public func paymentBoard(month: String) -> (targets: [PaymentTarget], monthRows: [PaymentRow], carryRows: [PaymentRow]) {
-        Self.paymentRows(accounts: accounts, debts: debts, plans: paymentPlans, occurrences: paymentOccurrences,
-                         transactions: transactions, balances: balances, fx: fx, month: month)
-    }
-
-    nonisolated static func paymentRows(accounts: [Account], debts: [Debt], plans: [PaymentPlan],
-                                        occurrences: [PaymentOccurrence], transactions: [Transaction],
-                                        balances: [String: Double], fx: FX, month: String)
-        -> (targets: [PaymentTarget], monthRows: [PaymentRow], carryRows: [PaymentRow]) {
-        let targets = PaymentSchedule.buildTargets(accounts: accounts, debts: debts, plans: plans, balances: balances)
-        let shown = targets.filter(\.isActive)
-        let earliest = shown.map(\.startMonth).min() ?? month
-        let allRows = PaymentSchedule.buildSchedule(
-            targets: shown, occurrences: occurrences, transactions: transactions,
-            from: min(month, earliest), to: month, today: DateUtil.today(),
-            cardPayments: CardPayments.assignCardPayments(accounts: accounts, transactions: transactions), fx: fx)
-        // Kalanı 0 ve aylık tutarı olmayan borcun AÇIK ayları: ödenecek bir şey yok
-        // (web bunları sürekli "gecikmiş" gösteriyor). Ödenmiş ayları kalır.
-        let rows = allRows.filter { r in
-            !(r.target.kind == .debt && r.target.outstanding == 0 && r.target.defaultAmount == nil
-              && r.state == .open && r.remaining == 0)
-        }
-        return (targets, rows.filter { $0.month == month }, rows.filter { $0.month < month && $0.timing == .overdue })
-    }
-
-    /// Ödeme Takibi "Öde" (web payRow): isteğe bağlı ödeme işlemi (+ borçta borç
-    /// satırı) ve ayın kaydı "ödendi". Borç işlemleriyle aynı sıraya girer.
-    public func payRow(_ row: PaymentRow, input: PaymentActions.PayInput,
-                       transactionId: String = UUID().uuidString.lowercased()) async throws {
-        try await serializedDebtOp {
-            let from = self.account(input.fromAccountId)
-            let out = try PaymentActions.pay(row: row, input: input, from: from, occurrences: self.all.paymentOccurrences,
-                                             existingTransactionIds: Set(self.all.transactions.filter(\.isLive).map(\.id)),
-                                             fx: self.fx, workspaceId: self.activeWorkspaceId, now: Self.nowISO(),
-                                             transactionId: transactionId)
-            if let t = out.transaction { try await self.write(t, in: \.transactions) }
-            if let delta = out.debtDeltaTry, let debt = self.all.debts.first(where: { $0.id == row.target.id }) {
-                await self.writeFollowUp(debt.applyingPayment(delta, installments: 1), in: \.debts)
-            }
-            // Ay kaydı işlem yazıldıktan SONRA güncel satırın üstüne (arada gelen
-            // web düzenlemesi — not, kesim tarihi — ezilmesin)
-            let current = self.all.paymentOccurrences.first { $0.id == out.occurrence.id && $0.isLive }
-            let occurrence = PaymentActions.remerge(out.occurrence, onto: current)
-            if out.transaction != nil {
-                await self.writeFollowUp(occurrence, in: \.paymentOccurrences)
-            } else {
-                // Tek yazma bu: hata kullanıcıya dönsün (sessizce "ödendi" sanılmasın)
-                try await self.write(occurrence, in: \.paymentOccurrences)
-            }
-        }
-    }
-
-    // MARK: Ödeme Takibi düzenlemeleri (web payments/actions.ts)
-
-    private func applyPaymentWrites(_ w: PaymentEdits.Writes) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        try await batched {
-            var first = true
-            if let plan = w.plan {
-                try await write(plan, in: \.paymentPlans)
-                first = false
-            }
-            for o in w.occurrences {
-                if first { try await write(o, in: \.paymentOccurrences); first = false }
-                else { await writeFollowUp(o, in: \.paymentOccurrences) }
-            }
-            if let a = w.account {
-                if first { try await write(a, in: \.accounts) } else { await writeFollowUp(a, in: \.accounts) }
-            }
-        }
-    }
-
-    /// "Ödendi" işaretini kaldır; `deleteTransaction` ise bağlı ödeme işlemi de silinir
-    /// (bakiye ve borç geri alınır). İşlem önce silinir; olmazsa işaret kalır.
-    public func unpayRow(_ row: PaymentRow, deleteTransaction: Bool) async throws {
-        if deleteTransaction, let id = row.occurrence?.transactionId,
-           let t = all.transactions.first(where: { $0.id == id && $0.isLive }) {
-            try await delete(t)
-        }
-        try await applyPaymentWrites(.init(occurrences: [
-            PaymentEdits.unpay(row, existing: all.paymentOccurrences, workspaceId: activeWorkspaceId, now: Self.nowISO()),
-        ]))
-    }
-
-    public func setRowSkipped(_ row: PaymentRow, _ on: Bool) async throws {
-        try await applyPaymentWrites(.init(occurrences: [
-            PaymentEdits.setStatus(row, skipped: on, existing: all.paymentOccurrences, workspaceId: activeWorkspaceId,
-                                   now: Self.nowISO()),
-        ]))
-    }
-
-    public func resetRowOverrides(_ row: PaymentRow) async throws {
-        guard let o = PaymentEdits.resetOverrides(row, existing: all.paymentOccurrences, workspaceId: activeWorkspaceId,
-                                                  now: Self.nowISO()) else { return }
-        try await applyPaymentWrites(.init(occurrences: [o]))
-    }
-
-    public func saveRowEdit(_ row: PaymentRow, values: PaymentEdits.RowValues, scope: PaymentEdits.Scope) async throws {
-        try await applyPaymentWrites(PaymentEdits.saveRowEdit(
-            row, values: values, scope: scope, occurrences: all.paymentOccurrences, plans: all.paymentPlans,
-            transactions: transactions, accounts: accounts, fx: fx, workspaceId: activeWorkspaceId, now: Self.nowISO()))
-    }
-
-    public func savePlanSettings(_ target: PaymentTarget, values: PaymentEdits.PlanValues) async throws {
-        try await applyPaymentWrites(PaymentEdits.savePlanSettings(
-            target, values: values, occurrences: all.paymentOccurrences, plans: all.paymentPlans,
-            transactions: transactions, accounts: accounts, fx: fx, workspaceId: activeWorkspaceId, now: Self.nowISO()))
-    }
-
-    public func setTracking(_ target: PaymentTarget, _ on: Bool) async throws {
-        try await applyPaymentWrites(.init(plan: PaymentEdits.setTracking(target, on, plans: all.paymentPlans,
-                                                                          workspaceId: activeWorkspaceId, now: Self.nowISO())))
-    }
-
-    // MARK: Kart Takvimi (web CardCalendar)
-
-    private func patchAccount(_ a: Account, _ patch: [String: JSONValue]) async throws -> Account {
-        var raw = (all.accounts.first { $0.id == a.id } ?? a).raw
-        for (k, v) in patch { raw[k] = v }
-        let out = Account(raw: raw)
-        try await write(out, in: \.accounts)
-        return out
-    }
-
-    private func patchCardPlan(_ a: Account, dayOfMonth: Int?) async {
-        let id = PaymentSchedule.planIdFor(.card, a.id)
-        var raw: JSONObject = all.paymentPlans.first { $0.id == id }?.raw ?? [
-            "id": .string(id), "targetKind": "card", "targetId": .string(a.id), "isActive": .bool(true),
-            "createdAt": .string(Self.nowISO()), "workspaceId": JSONValue(a.workspaceId ?? activeWorkspaceId),
-        ]
-        raw["dayOfMonth"] = dayOfMonth.map { .number(Double($0)) } ?? .null
-        raw["deleted_at"] = .null
-        await writeFollowUp(PaymentPlan(raw: raw), in: \.paymentPlans)
-    }
-
-    /// Kesim günü: son ödeme kendiliğinden kesim + fark (bankada 10 gün)
-    public func setCardStatementDay(_ a: Account, _ day: Int?) async throws {
-        let resolved = BankRules.resolveCardDays(account: a, plan: CardStatements.plan(for: a, in: paymentPlans))
-        let g = resolved.days.gapDays ?? resolved.rule.gapDays
-        let cur = all.accounts.first { $0.id == a.id } ?? a
-        try await freezeCardHistory(cur, statementDay: day, dueGapDays: day != nil ? g : cur.dueGapDays,
-                                    holidayRule: cur.holidayRule,
-                                    planDay: day.map { BankRules.nominalDueDay($0, g) } ?? cardPlan(cur)?.dayOfMonth)
-        let updated = try await patchAccount(a, ["statementDay": day.map { .number(Double($0)) } ?? .null])
-        guard let day else { return }
-        _ = try await patchAccount(updated, ["dueGapDays": .number(Double(g))])
-        await patchCardPlan(updated, dayOfMonth: BankRules.nominalDueDay(day, g))
-    }
-
-    /// Kesimden son ödemeye gün farkı (nil = sabit son ödeme günü)
-    public func setCardGap(_ a: Account, _ gap: Int?) async throws {
-        let cur = all.accounts.first { $0.id == a.id } ?? a
-        var nextPlanDay = cardPlan(cur)?.dayOfMonth
-        if let gap, let sd = cur.statementDay { nextPlanDay = BankRules.nominalDueDay(sd, gap) }
-        try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: gap,
-                                    holidayRule: cur.holidayRule, planDay: nextPlanDay)
-        let updated = try await patchAccount(a, ["dueGapDays": gap.map { .number(Double($0)) } ?? .null])
-        if let gap, let sd = updated.statementDay { await patchCardPlan(updated, dayOfMonth: BankRules.nominalDueDay(sd, gap)) }
-    }
-
-    /// Son ödeme günü elle: sabit gün modu (fark silinir)
-    public func setCardDueDay(_ a: Account, _ day: Int?) async throws {
-        let cur = all.accounts.first { $0.id == a.id } ?? a
-        try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: nil,
-                                    holidayRule: cur.holidayRule, planDay: day)
-        let updated = try await patchAccount(a, ["dueGapDays": .null])
-        await patchCardPlan(updated, dayOfMonth: day)
-    }
-
-    /// Kesim/son ödeme kuralı değişmeden ÖNCE kapanmış ekstrelerin tarihlerini
-    /// ayın kaydına yaz (PaymentEdits.freezeCardHistory, ödeme denetimi #4).
-    /// Değerler kartın YENİ kesim günü / farkı / tatil kuralı / son ödeme günüdür.
-    private func freezeCardHistory(_ a: Account, statementDay: Int?, dueGapDays: Int?,
-                                   holidayRule: String?, planDay: Int?) async throws {
-        let writes = PaymentEdits.freezeCardHistory(
-            a, statementDay: statementDay, dueGapDays: dueGapDays, holidayRule: holidayRule, planDay: planDay,
-            plans: all.paymentPlans, occurrences: all.paymentOccurrences,
-            workspaceId: activeWorkspaceId, now: Self.nowISO())
-        guard !writes.isEmpty else { return }
-        try await batched {
-            for o in writes { try await write(o, in: \.paymentOccurrences) }
-        }
-    }
-
-    public func setCardMinPct(_ a: Account, _ pct: Double?) async throws {
-        _ = try await patchAccount(a, ["minPayPct": pct.map { .number($0) } ?? .null])
-    }
-
-    public func setCardHolidayRule(_ a: Account, _ rule: HolidayRule) async throws {
-        let cur = all.accounts.first { $0.id == a.id } ?? a
-        try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: cur.dueGapDays,
-                                    holidayRule: rule.rawValue, planDay: cardPlan(cur)?.dayOfMonth)
-        _ = try await patchAccount(a, ["holidayRule": .string(rule.rawValue)])
-    }
-
-    /// Bir ayın kesim / son ödeme tarihini özelleştir; varsayılana eşitse özel değer kalkar.
-    public func setCardCycleDate(_ a: Account, month: String, closing: String?, due: String?) async throws {
-        let plan = CardStatements.plan(for: a, in: paymentPlans)
-        let days = BankRules.resolveCardDays(account: a, plan: plan).days
-        let ovs = CardStatements.overrides(for: a, in: paymentOccurrences)
-        let def = CardCycles.cardCycle(days, month, override: nil, prevOverride: ovs[CardCycles.shiftMonthKey(month, -1)])
-        var patch: [String: JSONValue] = [:]
-        if let closing { patch["statementDate"] = closing == def.closing ? .null : .string(closing) }
-        if let due { patch["dueDate"] = due == def.dueDate ? .null : .string(due) }
-        guard !patch.isEmpty else { return }
-        let o = PaymentEdits.patched(.card, a.id, month, patch, existing: all.paymentOccurrences,
-                                     workspaceId: a.workspaceId ?? activeWorkspaceId, now: Self.nowISO())
-        try await write(o, in: \.paymentOccurrences)
-    }
-
-    // MARK: Kart ekstresi
-
-    /// Kredi kartının açık dönemi ve son `count` ekstresi (web CardStatementPanel).
-    public func cardStatements(_ a: Account, count: Int = 6) -> CardStatementResult {
-        if count <= 12, var r = derived?.cards[a.id] {
-            r.statements = Array(r.statements.prefix(count))
-            return r
-        }
-        return CardStatements.forCard(a, accounts: accounts, transactions: transactions,
-                                      plans: paymentPlans, occurrences: paymentOccurrences, fx: fx, count: count)
-    }
-
-    public func cardDays(_ a: Account) -> CardDays {
-        BankRules.resolveCardDays(account: a, plan: CardStatements.plan(for: a, in: paymentPlans)).days
-    }
-
     // MARK: Tekrarlayan önerileri (web recurring-detect)
 
     private static let dismissedSuggestionsKey = "fintrack.recurringSuggestions.dismissed"
@@ -1888,395 +1469,6 @@ public final class AppModel {
         try await write(RecurringTransaction(raw: raw), in: \.recurring)
     }
 
-    // MARK: Bütçeler
-
-    public func saveBudget(_ draft: BudgetDraft, editing: Budget?, newId: String = UUID().uuidString.lowercased()) async throws {
-        if let e = draft.validationError() { throw ServiceError.message(e) }
-        let b = draft.build(editing: editing, categories: categories,
-                            workspaceId: editing?.workspaceId ?? activeWorkspaceId, id: newId)
-        try await write(b, in: \.budgets)
-    }
-
-    public func deleteBudget(_ b: Budget) async throws {
-        var out = b
-        out.raw["deleted_at"] = .string(Self.nowISO())
-        try await write(out, in: \.budgets)
-    }
-
-    /// Başka bütçede kullanılan kategoriler (formda seçilemez — web ile aynı)
-    public func categoriesUsedByOtherBudgets(except id: String?) -> Set<String> {
-        Set(budgets.filter { $0.id != id }.flatMap(Calc.budgetCategoryIds))
-    }
-
-    // MARK: Hesaplar (web AccountFormModal + accounts.store)
-
-    /// Kartın ödeme planı (son ödeme günü burada)
-    public func cardPlan(_ a: Account) -> PaymentPlan? {
-        let id = PaymentSchedule.planIdFor(.card, a.id)
-        return all.paymentPlans.first { $0.id == id && $0.isLive }
-    }
-
-    /// Yeni hesap ya da düzenleme; kartta son ödeme günü plana yazılır.
-    @discardableResult
-    public func saveAccount(_ draft: AccountDraft, editing: Account?,
-                            newId: String = UUID().uuidString.lowercased()) async throws -> Account {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        if let e = draft.validationError() { throw ServiceError.message(e) }
-        let now = Self.nowISO()
-        let current = editing.flatMap { e in all.accounts.first { $0.id == e.id } } ?? editing
-        let a = draft.build(editing: current, workspaceId: activeWorkspaceId, id: newId, now: now)
-        // Kesim/son ödeme günü değişiyorsa kapanmış ekstrelerin tarihleri önce
-        // ayın kaydına yazılır: geçmiş ekstreler yeni günle yeniden kurulmaz.
-        if let current, current.type == .credit_card, draft.isCreditCard {
-            try await freezeCardHistory(current, statementDay: a.statementDay, dueGapDays: a.dueGapDays,
-                                        holidayRule: a.holidayRule, planDay: draft.dueDay)
-        }
-        try await write(a, in: \.accounts)
-        if let plan = draft.cardPlan(for: a, existing: cardPlan(a), workspaceId: activeWorkspaceId, now: now) {
-            await writeFollowUp(plan, in: \.paymentPlans)
-        }
-        return a
-    }
-
-    public func setAccountArchived(_ a: Account, _ on: Bool) async throws {
-        let current = all.accounts.first { $0.id == a.id } ?? a
-        try await write(current.archived(on), in: \.accounts)
-    }
-
-    /// Hesaba bağlı canlı işlem sayısı (silme onayında gösterilir)
-    public func linkedTransactionCount(_ a: Account) -> Int {
-        all.transactions.filter { $0.isLive && Calc.touchesAccount($0, a.id) }.count
-    }
-
-    /// Hesabı sil (web accounts.store remove): bağlı işlemler (ve alanlar arası
-    /// karşı bacakları) silinir, borç ödemeleri geri alınır, bağlı tekrarlayanlar
-    /// silinir; yatırım ve borçlardaki hesap bağlantısı temizlenir.
-    public func deleteAccount(_ a: Account) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        let now = Self.nowISO()
-        let linked = all.transactions.filter { $0.isLive && Calc.touchesAccount($0, a.id) }
-        let peers = WorkspaceTransfer.peers(of: linked, in: all.transactions)
-        let current = all.accounts.first { $0.id == a.id } ?? a
-        try await serializedDebtOp {
-            try await self.batched {
-                var working: [String: Debt] = [:]
-                var order: [String] = []
-                for t in linked + peers {
-                    guard let id = t.debtId, let d = working[id] ?? self.all.debts.first(where: { $0.id == id && $0.isLive })
-                    else { continue }
-                    if working[id] == nil { order.append(id) }
-                    working[id] = DebtPayments.revert(d, payment: t, fx: self.fx)
-                }
-                // Borçların bu hesaba işaret eden ödeme hesabı bağlantısı temizlenir
-                for d in self.all.debts where d.isLive && d.accountId == a.id {
-                    if working[d.id] == nil { order.append(d.id) }
-                    var raw = (working[d.id] ?? d).raw
-                    raw["accountId"] = .null
-                    working[d.id] = Debt(raw: raw)
-                }
-                // Hesap, bağlı işlemleri ve borç geri almaları TEK birim (veri denetimi #7):
-                // eskiden borçlar ayrı yazılıyordu; yarıda kalırsa borç geri alınmış,
-                // hesap ve ödemeler canlı kalabiliyordu (ya da tersi)
-                var unit = [self.unitRow(current.tombstoned(at: now), in: \.accounts)]
-                for t in linked + peers { unit.append(self.unitRow(t.tombstoned(at: now), in: \.transactions)) }
-                for id in order { if let d = working[id] { unit.append(self.unitRow(d, in: \.debts)) } }
-                try await self.writeUnit(unit)
-                for r in self.all.recurring where r.isLive && (r.accountId == a.id || r.toAccountId == a.id) {
-                    var raw = r.raw
-                    raw["deleted_at"] = .string(now)
-                    await self.writeFollowUp(RecurringTransaction(raw: raw), in: \.recurring)
-                }
-                for t in self.all.investments where t.isLive
-                    && (t.raw.str("sourceAccountId") == a.id || t.raw.str("targetAccountId") == a.id) {
-                    var raw = t.raw
-                    raw["linkedTransactionId"] = .null
-                    if raw.str("sourceAccountId") == a.id { raw["sourceAccountId"] = .null }
-                    if raw.str("targetAccountId") == a.id { raw["targetAccountId"] = .null }
-                    await self.writeFollowUp(InvestmentTransaction(raw: raw), in: \.investments)
-                }
-            }
-        }
-    }
-
-    // MARK: Yatırımlar (web investment.store)
-
-    /// Alım / satım ekle ya da düzenle: yatırım satırı + hesaba bağlı defter satırları.
-    /// `seed`: formun bir kez ürettiği kimlik tohumu (tekrar denemede aynı satırlar).
-    public func saveInvestment(_ input: InvestmentTrade.Input, editing: InvestmentTransaction?,
-                               seed: String = UUID().uuidString.lowercased()) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        let acc = input.accountId.flatMap { account($0) }
-        let now = Self.nowISO()
-        let current = editing.flatMap { e in all.investments.first { $0.id == e.id } } ?? editing
-        let ids = (0..<4).map { DeterministicID.uuid("inv:\(seed):\($0)") }
-        let out = try InvestmentTrade.make(input, editing: current, account: acc, investments: investments,
-                                           fundTax: fundTax, categories: categories, fx: fx,
-                                           workspaceId: activeWorkspaceId, now: now, ids: ids)
-        // Değişiklik başka bir satışı o gün elde olandan fazla yapıyorsa hiçbir şey yazılmaz
-        let before = investments.filter(\.isLive)
-        let after = before.filter { $0.id != out.investment.id } + [out.investment]
-        var assets: Set<String> = [input.asset]
-        if let c = current { assets.insert(c.asset) }
-        if let p = InvestmentTrade.findNewOversell(before: before, after: after, assets: assets) {
-            throw InvestmentTrade.TradeError.oversell(InvestmentTrade.oversellMessage(p, changedId: out.investment.id))
-        }
-        let stale = current.map { InvestmentTrade.linkedLedgerIds($0, in: all.transactions) } ?? []
-        let isNewAsset = !all.investments.contains { $0.isLive && $0.asset == input.asset }
-        try await batched {
-            try await write(out.investment, in: \.investments)
-            for id in stale where !out.ledger.contains(where: { $0.id == id }) {
-                if let t = all.transactions.first(where: { $0.id == id && $0.isLive }) {
-                    await writeFollowUp(t.tombstoned(at: now), in: \.transactions)
-                }
-            }
-            for l in out.ledger { await writeFollowUp(l, in: \.transactions) }
-        }
-        var from = out.investment
-        if let c = current, InvestmentTrade.isEarlier(c, than: from) { from = c }
-        await resyncLaterSales(assets: assets, from: from, skipId: out.investment.id)
-        if isNewAsset { Task { await refreshPrices() } }
-    }
-
-    /// Değişen noktadan SONRAKİ aynı varlık satışlarının defter satırlarını yeniden
-    /// hesaplar (web resyncLaterSales): alım değişince satışın maliyeti ve K/Z'si de
-    /// değişir. Tetikleyen düzenlemenin parçası; hata asıl kaydı geri almaz.
-    private func resyncLaterSales(assets: Set<String>, from: InvestmentTransaction, skipId: String) async {
-        let now = Self.nowISO()
-        let ctx = InvestmentTrade.SellResyncContext(
-            investments: investments, ledger: all.transactions, fx: fx, fundTax: fundTax,
-            categories: categories, newId: { UUID().uuidString.lowercased() }, now: now)
-        let fixes = InvestmentTrade.laterSaleFixes(assets: assets, fromDate: from.date,
-                                                   fromCreatedAt: from.createdAt, skipId: skipId, ctx)
-        for f in fixes {
-            var unit: [UnitRow] = []
-            for c in f.changes {
-                switch c {
-                case .patch(_, let after): unit.append(unitRow(after, in: \.transactions))
-                case .create(let row): unit.append(unitRow(row, in: \.transactions))
-                case .delete(let row): unit.append(unitRow(row.tombstoned(at: now), in: \.transactions))
-                }
-            }
-            if !f.linkPatch.isEmpty {
-                var raw = f.sale.raw
-                for (k, v) in f.linkPatch { raw[k] = v }
-                unit.append(unitRow(InvestmentTransaction(raw: raw), in: \.investments))
-            }
-            do { try await batched { try await writeUnit(unit) } } catch {
-                // Asıl kayıt yazıldı; bu satış Ayarlar'daki onarımla ya da sonraki düzenlemede düzelir
-                continue
-            }
-        }
-    }
-
-    /// Yatırım işlemini ve bağlı defter satırlarını sil (web removeTransaction).
-    public func deleteInvestment(_ t: InvestmentTransaction) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        let now = Self.nowISO()
-        let current = all.investments.first { $0.id == t.id } ?? t
-        let before = investments.filter(\.isLive)
-        if let p = InvestmentTrade.findNewOversell(before: before, after: before.filter { $0.id != current.id },
-                                                   assets: [current.asset]) {
-            throw InvestmentTrade.TradeError.oversell(InvestmentTrade.oversellMessage(p, changedId: current.id))
-        }
-        let ledger = InvestmentTrade.linkedLedgerIds(current, in: all.transactions)
-        try await batched {
-            try await write(current.tombstoned(at: now), in: \.investments)
-            for id in ledger {
-                if let row = all.transactions.first(where: { $0.id == id && $0.isLive }) {
-                    await writeFollowUp(row.tombstoned(at: now), in: \.transactions)
-                }
-            }
-        }
-        await resyncLaterSales(assets: [current.asset], from: current, skipId: current.id)
-    }
-
-    /// Bir varlığın işlemleri (yeni → eski)
-    public func investmentTransactions(_ asset: String) -> [InvestmentTransaction] {
-        investments.filter { $0.asset == asset }
-            .sorted { $0.date != $1.date ? $0.date > $1.date : $0.createdAt > $1.createdAt }
-    }
-
-    // MARK: Borçlar (web debts/page.tsx)
-
-    public func debtPrincipal(_ d: Debt) -> Transaction? { DebtDraft.findPrincipal(d, in: all.transactions) }
-
-    /// Yeni borç (+ isteğe bağlı anapara satırı) ya da düzenleme (+ anapara tarihini taşı).
-    public func saveDebt(_ draft: DebtDraft, editing: Debt?, newId: String = UUID().uuidString.lowercased()) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        if let e = draft.validationError() { throw ServiceError.message(e) }
-        let now = Self.nowISO()
-        let before = editing.flatMap { e in all.debts.first { $0.id == e.id } } ?? editing
-        let d = draft.build(editing: before, workspaceId: activeWorkspaceId, id: newId, now: now)
-        if let deposit = account(draft.depositAccountId), editing == nil, d.totalAmount > 0,
-           deposit.currency != .TRY, fx.rate(deposit.currency) == nil {
-            throw DebtPayments.PaymentError.noRate
-        }
-        try await serializedDebtOp {
-            try await self.write(d, in: \.debts)
-            if let before {
-                if let moved = DebtDraft.movedPrincipal(before: before, borrowDate: draft.borrowDate,
-                                                        txs: self.all.transactions, now: now) {
-                    await self.writeFollowUp(moved, in: \.transactions)
-                }
-            } else if let deposit = self.account(draft.depositAccountId), d.totalAmount > 0 {
-                let tx = DebtDraft.principalTx(for: d, account: deposit, borrowDate: draft.borrowDate, fx: self.fx, now: now,
-                                               id: DeterministicID.uuid("debt-principal:\(d.id)"))
-                await self.writeFollowUp(tx, in: \.transactions)
-            }
-        }
-    }
-
-    public func debtLinkedTransactions(_ d: Debt) -> [Transaction] {
-        DebtDraft.linkedTransactions(d, in: all.transactions)
-    }
-
-    /// Borcu sil; `withTransactions` ise ödemeleri ve anaparayı da (web deleteDebtWithTransactions).
-    public func deleteDebt(_ d: Debt, withTransactions: Bool) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        let now = Self.nowISO()
-        let current = all.debts.first { $0.id == d.id } ?? d
-        let linked = withTransactions ? debtLinkedTransactions(current) : []
-        try await serializedDebtOp {
-            try await self.batched {
-                try await self.write(current.tombstoned(at: now), in: \.debts)
-                for t in linked { await self.writeFollowUp(t.tombstoned(at: now), in: \.transactions) }
-            }
-        }
-    }
-
-    // MARK: Kategoriler, kişiler, çalışma alanları
-
-    public func saveCategory(_ draft: CategoryDraft, editing: Category?,
-                             newId: String = UUID().uuidString.lowercased()) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        if let e = draft.validationError(editing: editing, categories) { throw ServiceError.message(e) }
-        let current = editing.flatMap { e in all.categories.first { $0.id == e.id } } ?? editing
-        try await write(draft.build(editing: current, categories: categories, workspaceId: activeWorkspaceId, id: newId),
-                        in: \.categories)
-    }
-
-    /// Arşivle / geri getir. Sistem kategorisi arşivlenemez (web remove).
-    public func setCategoryArchived(_ c: Category, _ on: Bool) async throws {
-        if on && c.isSystem { throw ServiceError.message("Sistem kategorisi arşivlenemez.") }
-        let current = all.categories.first { $0.id == c.id } ?? c
-        try await write(current.archived(on), in: \.categories)
-    }
-
-    @discardableResult
-    public func addPerson(_ name: String, role: Person.Role) async throws -> Person {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw ServiceError.message("Ad gir.") }
-        let p = Person.make(name: trimmed, role: role, workspaceId: activeWorkspaceId, now: Self.nowISO())
-        try await write(p, in: \.people)
-        return p
-    }
-
-    public func renamePerson(_ p: Person, to name: String) async throws {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ServiceError.message("Ad gir.") }
-        let current = all.people.first { $0.id == p.id } ?? p
-        try await write(current.renamed(name), in: \.people)
-    }
-
-    public func setPersonArchived(_ p: Person, _ on: Bool) async throws {
-        let current = all.people.first { $0.id == p.id } ?? p
-        try await write(current.archived(on), in: \.people)
-    }
-
-    /// Yeni çalışma alanı (web workspace.store add). Kategoriler alan ilk kez
-    /// web'de açıldığında varsayılanlarla kurulur; iPhone'dan da eklenebilir.
-    @discardableResult
-    public func addWorkspace(_ name: String) async throws -> Workspace {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ServiceError.message("Ad gir.") }
-        let w = Workspace.make(name: name, now: Self.nowISO())
-        try await write(w, in: \.workspaces)
-        workspaces = all.workspaces.filter(\.isLive).sorted {
-            $0.isDefault != $1.isDefault ? $0.isDefault : $0.createdAt < $1.createdAt
-        }
-        return w
-    }
-
-    public func renameWorkspace(_ w: Workspace, to name: String) async throws {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ServiceError.message("Ad gir.") }
-        let current = all.workspaces.first { $0.id == w.id } ?? w
-        try await write(current.renamed(name), in: \.workspaces)
-        workspaces = all.workspaces.filter(\.isLive).sorted {
-            $0.isDefault != $1.isDefault ? $0.isDefault : $0.createdAt < $1.createdAt
-        }
-    }
-
-    // MARK: Paylaşım (web SharingSettings)
-
-    public typealias Member = SupabaseService.Member
-
-    /// Bu alanın sahibi miyim (paylaşılan alanlarda başkasınındır)
-    public func isOwner(_ w: Workspace) -> Bool { !memberIds.contains(w.id) }
-    public func isSharedWithMe(_ w: Workspace) -> Bool { memberIds.contains(w.id) }
-
-    public func members(of w: Workspace) async throws -> [Member] {
-        guard let service, !isDemo else { return [] }
-        return try await service.listMembers(w.id)
-    }
-
-    /// Davet bağlantısı (web: <site>/davet/<kod>); karşı taraf web'de ya da iPhone'da kodla katılır
-    public func createInviteLink(_ w: Workspace, base: URL) async throws -> (url: URL, token: String) {
-        guard let service, !isDemo else { throw ServiceError.message("Örnek veri modunda paylaşım yok.") }
-        if w.isDefault { throw ServiceError.message("Varsayılan \"Genel\" alan paylaşılamaz. Aile için ayrı bir alan oluşturun.") }
-        let token = try await service.createInvite(w.id)
-        return (base.appendingPathComponent("davet").appendingPathComponent(token), token)
-    }
-
-    /// Davet bağlantısını ya da kodunu kabul et; alan listesi yenilenir ve o alana geçilir
-    public func acceptInvite(_ input: String) async throws {
-        guard let service, !isDemo else { throw ServiceError.message("Örnek veri modunda paylaşım yok.") }
-        let token = input.trimmingCharacters(in: .whitespacesAndNewlines)
-            .split(separator: "/").last.map(String.init) ?? ""
-        guard token.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else {
-            throw ServiceError.message("Davet kodu tanınmadı. Bağlantının tamamını yapıştır.")
-        }
-        let ws = try await service.acceptInvite(token)
-        await refresh()
-        if workspaces.contains(where: { $0.id == ws }) { setActiveWorkspace(ws) }
-    }
-
-    /// Üyeyi çıkar (sahip) ya da alandan ayrıl (üye)
-    public func removeMember(_ m: Member) async throws {
-        guard let service, !isDemo else { return }
-        try await service.removeMember(m.workspace_id, userId: m.user_id)
-        await refresh()
-    }
-
-    public func leaveWorkspace(_ w: Workspace) async throws {
-        guard let service, let uid = userId, !isDemo else { return }
-        try await service.removeMember(w.id, userId: uid)
-        if activeWorkspaceId == w.id, let d = defaultWorkspaceId { setActiveWorkspace(d) }
-        await refresh()
-    }
-
-    // MARK: Hedefler
-
-    public func goalProgress(_ g: SavingsGoal) -> Goals.Progress {
-        Goals.progress(g, accounts: accounts, balances: balances, fx: fx)
-    }
-
-    /// Yeni hedef ya da düzenleme (tüm alanlar). Yeni hedef aktif alana yazılır.
-    public func saveGoal(_ g: SavingsGoal) async throws {
-        var out = g
-        if out.raw["workspaceId"] == nil { out.raw["workspaceId"] = JSONValue(activeWorkspaceId) }
-        if out.createdAt.isEmpty { out.createdAt = Self.nowISO() }
-        try await write(out, in: \.goals)
-    }
-
-    public func adjustGoal(_ g: SavingsGoal, by delta: Double) async throws {
-        try await write(Goals.adjusted(g, by: delta), in: \.goals)
-    }
-
-    public func deleteGoal(_ g: SavingsGoal) async throws {
-        var raw = g.raw
-        raw["deleted_at"] = .string(Self.nowISO())
-        try await write(SavingsGoal(raw: raw), in: \.goals)
-    }
 }
 
 struct Snapshot: Sendable {
