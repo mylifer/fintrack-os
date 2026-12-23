@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/utils/date'
 import { formatCurrency, formatSigned } from '@/lib/utils/currency'
 import {
-  actionVerb, fieldOf, isEmpty, isStampOnly, plainNoun, undoEffect, visibleChanges,
+  actionVerb, currencyOf, detailChanges, entryLabel, fieldOf, isEmpty, isStampOnly, plainNoun, undoEffect,
   type ActivityGroup, type ActivityNames, type ActivityView,
 } from '@/lib/activity-view'
 import type { ActivityLogEntry, CurrencyCode } from '@/types'
@@ -69,19 +69,20 @@ export function ActivityDetail({ group, view, names, avatar, undone, onUndo }: {
     const money = moneyOf(e)
     const category = fieldOf(e, 'categoryId', names.row)
     const categoryName = typeof category === 'string' ? names.name(category) : undefined
-    const currency = fieldOf(e, 'currency', names.row)
+    const currency = currencyOf(e, names.row)
+    const changes = detailChanges(e)
     return (
       <>
         <div className="flex items-baseline justify-between gap-3 text-sm">
-          <span className="min-w-0 break-words">{e.label ?? 'Adsız kayıt'}</span>
+          <span className="min-w-0 break-words">{entryLabel(e, names) ?? 'Adsız kayıt'}</span>
           {money && <span className="flex-none tabular-nums">{money}</span>}
         </div>
         {e.action !== 'update' && categoryName && <div className="text-xs text-muted-foreground">{categoryName}</div>}
         {isStampOnly(e)
           ? <div className="text-xs text-muted-foreground">Bakiye bankanın rakamıyla tuttu ve işaretlendi.</div>
-          : e.action === 'update' && (
+          : changes.length > 0 && (
             <dl className="mt-1 grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-              {visibleChanges(e).map(([field, [before, after]]) => (
+              {changes.map(([field, [before, after]]) => (
                 <div key={field} className="contents">
                   <dt className="text-muted-foreground">{names.fieldLabel(field)}</dt>
                   <dd className="min-w-0 break-words">

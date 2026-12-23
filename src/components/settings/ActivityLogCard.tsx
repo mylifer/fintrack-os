@@ -8,7 +8,7 @@ import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { SettingRow } from './SettingRow'
 import { ActivityDetail } from './ActivityDetail'
 import { Button } from '@/components/ui/button'
-import { useAccountStore, useCategoryStore, usePeopleStore, useTransactionStore } from '@/store'
+import { useAccountStore, useCategoryStore, useDebtStore, usePaymentsStore, usePeopleStore, useTransactionStore } from '@/store'
 import { loadActivityLog, ACTIVITY_RETENTION_DAYS } from '@/store/activity-log.store'
 import { planUndo, undoneBatches, type UndoPlan } from '@/lib/activity-undo'
 import { localBatch, localRowOf, isSyncTable, type BatchOp, type SyncTable } from '@/lib/sync/engine'
@@ -78,6 +78,12 @@ const FIELD_LABEL: Record<string, string> = {
   frequency:       'Sıklık',
   limitAmount:     'Limit',
   reconciliations: 'Bakiye kontrolü',
+  fromAccountId:   'Ödeme hesabı',
+  paidAmount:      'Ödenen tutar',
+  paidDate:        'Ödeme tarihi',
+  statementDate:   'Kesim tarihi',
+  dayOfMonth:      'Ödeme günü',
+  startMonth:      'Takip başlangıcı',
 }
 
 const MAX_TEXT = 60
@@ -102,6 +108,9 @@ export function ActivityLogCard() {
   const accounts   = useAccountStore(s => s.accounts)
   const people     = usePeopleStore(s => s.people)
   const transactions = useTransactionStore(s => s.transactions)
+  const debts      = useDebtStore(s => s.debts)
+  const plans      = usePaymentsStore(s => s.plans)
+  const occurrences = usePaymentsStore(s => s.occurrences)
 
   const refresh = useCallback(async () => {
     setRows(await loadActivityLog())
@@ -114,24 +123,32 @@ export function ActivityLogCard() {
   }, [])
 
   const rowOf = useMemo(() => {
-    const txs = new Map(transactions.map(t => [t.id, t as unknown as Record<string, unknown>]))
-    return (entity: string, id: string) => (entity === 'transactions' ? txs.get(id) : undefined)
-  }, [transactions])
+    const index = (list: { id: string }[]) => new Map(list.map(r => [r.id, r as unknown as Record<string, unknown>]))
+    const tables: Record<string, Map<string, Record<string, unknown>>> = {
+      transactions: index(transactions), accounts: index(accounts), payment_occurrences: index(occurrences), payment_plans: index(plans),
+    }
+    return (entity: string, id: string) => tables[entity]?.get(id)
+  }, [transactions, accounts, occurrences, plans])
   const groups = useMemo(() => groupActivities(rows ?? [], rowOf), [rows, rowOf])
   const byKey  = useMemo(() => new Map(groups.map(g => [g.key, g])), [groups])
   const undone = useMemo(() => undoneBatches(rows ?? []), [rows])
 
   const nameOf = useMemo(() => {
     const m = new Map<string, string>()
+    // Silinmiş kart/borç/kategori: kaydın o günkü adı (en yenisi başta)
+    for (const r of rows ?? []) if (r.label && !m.has(r.entityId)) m.set(r.entityId, r.label)
     for (const c of categories) m.set(c.id, c.name)
     for (const a of accounts) m.set(a.id, a.name)
     for (const p of people) m.set(p.id, p.name)
+    for (const d of debts) m.set(d.id, d.name)
     return m
-  }, [categories, accounts, people])
+  }, [rows, categories, accounts, people, debts])
 
   const formatValue = useCallback((field: string, value: unknown, currency?: unknown): string => {
     if (value === undefined || value === null || value === '') return '—'
     if (field === 'deleted_at') return 'silindi'
+    if (field === 'status' && value === 'paid') return 'Ödendi'
+    if (field === 'status' && value === 'skipped') return 'Atlandı'
     if (typeof value === 'boolean') return value ? 'Evet' : 'Hayır'
     if (typeof value === 'number' && /amount|balance|limit|price/i.test(field)) {
       return formatCurrency(value, field === 'amountTry' ? 'TRY' : (typeof currency === 'string' ? currency as 'TRY' : 'TRY'))
