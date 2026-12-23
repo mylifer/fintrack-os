@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import WebKit
 import FinTrackCore
 import FinTrackData
@@ -184,6 +185,7 @@ extension StatementPage: WKScriptMessageHandler {
             deliver()
         case "opened":
             if let id = body["id"] as? String { ShareInbox.shared.finish(id) }
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [ShareInbox.notificationId])
             Router.shared.refreshShares()
         default: break
         }

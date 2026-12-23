@@ -25,8 +25,8 @@
   WebKit'in 7 günlük çerez sınırı için kapanışta süre uzatılır (`keepSession`).
   Çıkışta sayfa verisi ve bekleyen dosya silinir.
 - **Yalnız gerçek telefonda görülebilir:** paylaşım listesinde Orbit, keychain
-  aktarımı, eklentinin uygulamayı kendiliğinden açması (olmazsa "Şimdi Orbit'i
-  aç" yazar). Simülatörde imza olmadığı için denenemedi.
+  aktarımı, "Ekstren hazır" bildirimi. Eklenti uygulamayı kendisi açamaz (Apple
+  izin vermiyor); bildirime dokununca açılır, izin yoksa "Şimdi Orbit'i aç" yazar. Simülatörde imza olmadığı için denenemedi.
 - Test: `ShareInboxTests.swift`, `orbit-bridge.test.ts`, `e2e/orbit-share.spec.ts`.
 
 ## Bakım: kod sağlığı ve ortak kural testleri (22 Ara 2026)

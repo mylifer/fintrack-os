@@ -110,7 +110,7 @@ struct MainTabView: View {
         #if DEBUG
         // `-sharepreview`: paylaşım ekranının görünümü (eklenti simülatörde açılamıyor)
         .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-sharepreview"))) {
-            ShareStatusView(phase: .ready(["Dönem içi harcamalar.pdf"]), open: {}, close: {})
+            ShareStatusView(phase: .ready(["Dönem içi harcamalar.pdf"], notified: true), close: {})
         }
         #endif
     }

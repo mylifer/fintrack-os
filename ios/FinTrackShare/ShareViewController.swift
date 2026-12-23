@@ -2,6 +2,7 @@ import ImageIO
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 import FinTrackCore
 
 /// "Paylaş → Orbit": banka uygulamasından ya da Fotoğraflar'dan gelen ekstre /
@@ -12,7 +13,7 @@ final class ShareViewController: UIViewController {
     private var phase = ShareStatusView.Phase.working { didSet { host?.rootView = status } }
 
     private var status: ShareStatusView {
-        ShareStatusView(phase: phase, open: { [weak self] in self?.openApp() }, close: { [weak self] in self?.finish() })
+        ShareStatusView(phase: phase, close: { [weak self] in self?.finish() })
     }
 
     override func viewDidLoad() {
@@ -48,9 +49,8 @@ final class ShareViewController: UIViewController {
             phase = .failed("Orbit'e ulaşılamadı. Uygulamayı bir kez açıp yeniden dene ya da dosyayı Orbit'te Menü → Ekstre Yükle'den seç.")
             return
         }
-        phase = .ready(files.map(\.name))
-        try? await Task.sleep(for: .milliseconds(500))
-        openApp()
+        let names = files.map(\.name)
+        phase = .ready(names, notified: await notify(names))
     }
 
     // MARK: Dosyayı okuma
@@ -111,22 +111,20 @@ final class ShareViewController: UIViewController {
         return SharedFile(name: "goruntu-\(index).jpg", type: "image/jpeg", data: out as Data)
     }
 
-    // MARK: Uygulamayı açma
+    // MARK: Uygulamaya geçiş
 
-    /// iOS paylaşım eklentisine uygulamayı açmanın resmî yolunu vermiyor; yanıt
-    /// zincirindeki UIApplication ile denenir. Olmazsa kullanıcıya söylenir, dosya bekler.
-    private func openApp() {
-        guard let url = URL(string: "fintrack://ekstre") else { return }
-        var r: UIResponder? = self
-        while let c = r {
-            if let app = c as? UIApplication {
-                app.open(url, options: [:]) { [weak self] ok in
-                    if ok { self?.finish() } else { self?.phase = .openManually }
-                }
-                return
-            }
-            r = c.next
-        }
-        phase = .openManually
+    /// iOS bir paylaşım eklentisinin uygulamayı açmasına izin vermiyor. İzin verilen
+    /// yol bildirim: dokununca Orbit açılır ve bekleyen dosyayı okur. Bildirim izni
+    /// yoksa kullanıcıya uygulamayı açması söylenir; dosya her durumda bekler.
+    private func notify(_ names: [String]) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .authorized else { return false }
+        let content = UNMutableNotificationContent()
+        content.title = "Ekstren hazır"
+        content.body = names.count == 1 ? "Okumak için dokun: \(names[0])" : "\(names.count) dosyayı okumak için dokun."
+        content.sound = .default
+        // Aynı kimlik: arka arkaya paylaşımda tek bildirim kalır
+        let request = UNNotificationRequest(identifier: ShareInbox.notificationId, content: content, trigger: nil)
+        do { try await center.add(request); return true } catch { return false }
     }
 }

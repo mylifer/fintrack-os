@@ -37,6 +37,9 @@ public struct ShareInbox: Sendable {
     struct Entry: Codable { var name: String; var type: String; var size: Int; var parts: [String] }
     struct Manifest: Codable { var id: String; var createdAt: Date; var files: [Entry] }
 
+    /// Eklentinin "Ekstren hazır" bildirimi; dosya okununca kaldırılır
+    public static let notificationId = "fintrack.share"
+
     static let manifestKey = "fintrack.share.manifest"
     /// Tek parça: keychain kaydı küçük kalsın
     static let chunk = 512 * 1024
