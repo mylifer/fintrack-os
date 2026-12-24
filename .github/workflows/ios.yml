@@ -1,8 +1,8 @@
 # iOS uygulaması: her ios/ değişikliğinde GitHub'ın Mac makinelerinde, YAN YANA
 #   test      FinTrackKit testleri (swift test)           → yayın için şart
 #   build     uygulama + widget simülatör için derlenir   → yayın için şart
-#   ekranlar  örnek veriyle (-demo) ekran görüntüleri ve çökme/donma ölçümü (2
-#             makine; 4 makine Mac sırasını doldurup beklemeyi uzatıyordu); bilgi içindir, eskiden de denetimi kırmazdı. Yayın bunu
+#   ekranlar  örnek veriyle (-demo) ekran görüntüleri (3 parça) ve çökme/donma
+#             ölçümü; bilgi içindir, eskiden de denetimi kırmazdı. Yayın bunu
 #             beklemez; arayüz değiştiyse görüntülere yine bakılır.
 # Hepsi tek makinede sıradayken ~1 saat sürüyordu (24 Ara 2026'da bölündü).
 # Telefona kurulum bundan bağımsızdır (Xcode'dan, ios/README.md).
@@ -97,12 +97,12 @@ jobs:
   ekranlar:
     needs: build
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 45
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        parca: ['1', '2']
+        parca: ['1', '2', '3', olcum]
     steps:
       - uses: actions/checkout@v4
 
@@ -140,9 +140,10 @@ jobs:
           xcrun simctl install "$SIM_UDID" FinTrack.app
 
       - name: Ekran görüntüleri
+        if: matrix.parca != 'olcum'
         working-directory: ios
-        # 68 ekran × ~25 sn: 1. makine üçte ikisini, 2. makine kalanını ve ölçümü yapar
-        timeout-minutes: 30
+        # Ekran listesi üç makineye sırayla dağıtılır (~23 ekran × ~25 sn)
+        timeout-minutes: 25
         continue-on-error: true
         run: |
           set -u
@@ -172,7 +173,7 @@ jobs:
             to 60 xcrun simctl io "$udid" screenshot "shots/$name.png" >/dev/null 2>&1 \
               && echo "✓ $name" || echo "görüntü alınamadı: $name"
           }
-          grep -v "^#" scripts/screens.txt | grep . | awk -v p="${{ matrix.parca }}" '(NR % 3 == 0) == (p == 2)' | while IFS="|" read -r name args; do
+          grep -v "^#" scripts/screens.txt | grep . | awk -v p="${{ matrix.parca }}" 'NR % 3 == p - 1' | while IFS="|" read -r name args; do
             [ -z "$name" ] && continue
             # shellcheck disable=SC2086
             shot "$name" $args
@@ -183,7 +184,7 @@ jobs:
           done
 
       - name: Çökme ve donma kaydı denemesi
-        if: matrix.parca == '2'
+        if: matrix.parca == 'olcum'
         working-directory: ios
         timeout-minutes: 8
         continue-on-error: true
@@ -264,7 +265,7 @@ jobs:
           xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
 
       - name: Sekme geçiş ölçümü
-        if: matrix.parca == '2'
+        if: matrix.parca == 'olcum'
         working-directory: ios
         timeout-minutes: 18
         continue-on-error: true
