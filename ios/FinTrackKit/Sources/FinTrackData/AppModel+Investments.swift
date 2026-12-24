@@ -10,37 +10,39 @@ extension AppModel {
     /// `seed`: formun bir kez ürettiği kimlik tohumu (tekrar denemede aynı satırlar).
     public func saveInvestment(_ input: InvestmentTrade.Input, editing: InvestmentTransaction?,
                                seed: String = UUID().uuidString.lowercased()) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        let acc = input.accountId.flatMap { account($0) }
-        let now = Self.nowISO()
-        let current = editing.flatMap { e in all.investments.first { $0.id == e.id } } ?? editing
-        let ids = (0..<4).map { DeterministicID.uuid("inv:\(seed):\($0)") }
-        let out = try InvestmentTrade.make(input, editing: current, account: acc, investments: investments,
-                                           fundTax: fundTax, categories: categories, fx: fx,
-                                           workspaceId: activeWorkspaceId, now: now, ids: ids)
-        // Değişiklik başka bir satışı o gün elde olandan fazla yapıyorsa hiçbir şey yazılmaz
-        let before = investments.filter(\.isLive)
-        let after = before.filter { $0.id != out.investment.id } + [out.investment]
-        var assets: Set<String> = [input.asset]
-        if let c = current { assets.insert(c.asset) }
-        if let p = InvestmentTrade.findNewOversell(before: before, after: after, assets: assets) {
-            throw InvestmentTrade.TradeError.oversell(InvestmentTrade.oversellMessage(p, changedId: out.investment.id))
-        }
-        let stale = current.map { InvestmentTrade.linkedLedgerIds($0, in: all.transactions) } ?? []
-        let isNewAsset = !all.investments.contains { $0.isLive && $0.asset == input.asset }
-        try await batched {
-            try await write(out.investment, in: \.investments)
-            for id in stale where !out.ledger.contains(where: { $0.id == id }) {
-                if let t = all.transactions.first(where: { $0.id == id && $0.isLive }) {
-                    await writeFollowUp(t.tombstoned(at: now), in: \.transactions)
-                }
+        try await UserAction.run {
+            guard userId != nil else { throw ServiceError.notSignedIn }
+            let acc = input.accountId.flatMap { account($0) }
+            let now = Self.nowISO()
+            let current = editing.flatMap { e in all.investments.first { $0.id == e.id } } ?? editing
+            let ids = (0..<4).map { DeterministicID.uuid("inv:\(seed):\($0)") }
+            let out = try InvestmentTrade.make(input, editing: current, account: acc, investments: investments,
+                                               fundTax: fundTax, categories: categories, fx: fx,
+                                               workspaceId: activeWorkspaceId, now: now, ids: ids)
+            // Değişiklik başka bir satışı o gün elde olandan fazla yapıyorsa hiçbir şey yazılmaz
+            let before = investments.filter(\.isLive)
+            let after = before.filter { $0.id != out.investment.id } + [out.investment]
+            var assets: Set<String> = [input.asset]
+            if let c = current { assets.insert(c.asset) }
+            if let p = InvestmentTrade.findNewOversell(before: before, after: after, assets: assets) {
+                throw InvestmentTrade.TradeError.oversell(InvestmentTrade.oversellMessage(p, changedId: out.investment.id))
             }
-            for l in out.ledger { await writeFollowUp(l, in: \.transactions) }
+            let stale = current.map { InvestmentTrade.linkedLedgerIds($0, in: all.transactions) } ?? []
+            let isNewAsset = !all.investments.contains { $0.isLive && $0.asset == input.asset }
+            try await batched {
+                try await write(out.investment, in: \.investments)
+                for id in stale where !out.ledger.contains(where: { $0.id == id }) {
+                    if let t = all.transactions.first(where: { $0.id == id && $0.isLive }) {
+                        await writeFollowUp(t.tombstoned(at: now), in: \.transactions)
+                    }
+                }
+                for l in out.ledger { await writeFollowUp(l, in: \.transactions) }
+            }
+            var from = out.investment
+            if let c = current, InvestmentTrade.isEarlier(c, than: from) { from = c }
+            await resyncLaterSales(assets: assets, from: from, skipId: out.investment.id)
+            if isNewAsset { Task { await refreshPrices() } }
         }
-        var from = out.investment
-        if let c = current, InvestmentTrade.isEarlier(c, than: from) { from = c }
-        await resyncLaterSales(assets: assets, from: from, skipId: out.investment.id)
-        if isNewAsset { Task { await refreshPrices() } }
     }
 
     /// Değişen noktadan SONRAKİ aynı varlık satışlarının defter satırlarını yeniden
@@ -76,24 +78,26 @@ extension AppModel {
 
     /// Yatırım işlemini ve bağlı defter satırlarını sil (web removeTransaction).
     public func deleteInvestment(_ t: InvestmentTransaction) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        let now = Self.nowISO()
-        let current = all.investments.first { $0.id == t.id } ?? t
-        let before = investments.filter(\.isLive)
-        if let p = InvestmentTrade.findNewOversell(before: before, after: before.filter { $0.id != current.id },
-                                                   assets: [current.asset]) {
-            throw InvestmentTrade.TradeError.oversell(InvestmentTrade.oversellMessage(p, changedId: current.id))
-        }
-        let ledger = InvestmentTrade.linkedLedgerIds(current, in: all.transactions)
-        try await batched {
-            try await write(current.tombstoned(at: now), in: \.investments)
-            for id in ledger {
-                if let row = all.transactions.first(where: { $0.id == id && $0.isLive }) {
-                    await writeFollowUp(row.tombstoned(at: now), in: \.transactions)
+        try await UserAction.run {
+            guard userId != nil else { throw ServiceError.notSignedIn }
+            let now = Self.nowISO()
+            let current = all.investments.first { $0.id == t.id } ?? t
+            let before = investments.filter(\.isLive)
+            if let p = InvestmentTrade.findNewOversell(before: before, after: before.filter { $0.id != current.id },
+                                                       assets: [current.asset]) {
+                throw InvestmentTrade.TradeError.oversell(InvestmentTrade.oversellMessage(p, changedId: current.id))
+            }
+            let ledger = InvestmentTrade.linkedLedgerIds(current, in: all.transactions)
+            try await batched {
+                try await write(current.tombstoned(at: now), in: \.investments)
+                for id in ledger {
+                    if let row = all.transactions.first(where: { $0.id == id && $0.isLive }) {
+                        await writeFollowUp(row.tombstoned(at: now), in: \.transactions)
+                    }
                 }
             }
+            await resyncLaterSales(assets: [current.asset], from: current, skipId: current.id)
         }
-        await resyncLaterSales(assets: [current.asset], from: current, skipId: current.id)
     }
 
     /// Bir varlığın işlemleri (yeni → eski)

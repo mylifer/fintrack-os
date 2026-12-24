@@ -64,6 +64,21 @@ struct OutboxTests {
         #expect(Outbox(userId: uid).isEmpty)
     }
 
+    @Test func dogrudanYazilanSatirinEskiKuyrukSurumuDuser() {
+        var o = Outbox(userId: uid)
+        defer { o.clear() }
+        o.enqueue(table: "transactions", row: ["id": "t1", "updatedAt": "2026-12-24T10:00:00.000Z"])
+        o.enqueue(table: "transactions", row: ["id": "t2", "updatedAt": "2026-12-24T10:00:00.000Z"])
+        o.enqueueLogs([["id": "k1", "entity": "transactions", "entityId": "t1"]])
+        #expect(o.dropSuperseded(table: "transactions", by: ["id": "t1", "updatedAt": "2026-12-24T10:05:00.000Z"]))
+        #expect(o.entries.filter { $0.table == "transactions" }.map { $0.row["id"] } == ["t2"])
+        // İşlem kaydı satırı durur ve artık gönderilebilir
+        #expect(o.sendableLogs(limit: 10).map { $0.row["id"] } == ["k1"])
+        // Yazma sürerken kuyruğa giren daha yeni sürüm kaybolmaz
+        #expect(!o.dropSuperseded(table: "transactions", by: ["id": "t2", "updatedAt": "2026-12-24T09:00:00.000Z"]))
+        #expect(o.count == 1)
+    }
+
     @Test func bulutGoruntusununUstuneYerlesir() {
         var snap = Snapshot()
         snap.transactions = [Transaction(raw: ["id": "t1", "amount": 10])]
@@ -92,5 +107,39 @@ struct StampTests {
         #expect(AppModel.stamp(after: "2026-10-02T11:00:00.000Z", now: "2026-10-02T11:59:00.000Z") == "2026-10-02T11:59:00.000Z")
         #expect(AppModel.stamp(after: nil, now: "2026-10-02T11:59:00.000Z") == "2026-10-02T11:59:00.000Z")
         #expect(AppModel.stamp(after: "2026-10-02T11:59:00.000Z", now: "2026-10-02T11:59:00.000Z") == "2026-10-02T11:59:00.001Z")
+    }
+}
+
+@MainActor
+@Suite("kullanıcı eylemi")
+struct UserActionTests {
+    /// Ağ beklenirken ikinci işlem onaylandı: iki ayrı eylem, iki ayrı kimlik.
+    @Test func ustUsteBinenEylemlerKarismaz() async {
+        func approve() async -> [String?] {
+            await UserAction.run {
+                let first = UserAction.id
+                try? await Task.sleep(for: .milliseconds(30))
+                return [first, UserAction.id]
+            }
+        }
+        async let a = approve()
+        async let b = approve()
+        let (x, y) = await (a, b)
+        #expect(x[0] != nil && x[0] == x[1])
+        #expect(y[0] != nil && y[0] == y[1])
+        #expect(x[0] != y[0])
+        #expect(UserAction.id == nil)
+    }
+
+    @Test func icIceEylemDistakineKatilir() async {
+        await UserAction.run {
+            let outer = UserAction.id
+            await UserAction.run { #expect(UserAction.id == outer) }
+            // Borç sırası ayrı görevde çalışır; kimlik ona da geçer
+            let inTask = await Task { @MainActor in UserAction.id }.value
+            #expect(inTask == outer)
+            #expect(UserAction.currentOrNew() == outer)
+        }
+        #expect(UserAction.currentOrNew() != UserAction.currentOrNew())
     }
 }

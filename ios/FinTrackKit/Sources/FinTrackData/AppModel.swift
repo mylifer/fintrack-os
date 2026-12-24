@@ -95,9 +95,6 @@ public final class AppModel {
     private var debtOpChain: Task<Void, Error>?
     private var batchDepth = 0
     private var batchDirty = false
-    /// İşlem kaydı: aynı eylemde yazılan satırların ortak kimliği (web batchId) —
-    /// web'de tek satır görünür ve birlikte geri alınır
-    private var actionId = AppModel.newId()
     /// Eylem bitince kuyruğa girecek kayıt satırları
     private var actionLogs: [JSONObject] = []
     private var isFlushingLogs = false
@@ -667,77 +664,79 @@ public final class AppModel {
     /// ödenen tutarını değiştirir; Faiz kategorili gelirde stopaj ayrı gider olur;
     /// başka çalışma alanına transfer iki (borç ödemeli: üç) satır yazar.
     public func save(_ draft: TransactionDraft, editing: Transaction?, newId: String? = nil) async throws {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        if let e = draft.validationError() { throw ServiceError.message(e) }
-        guard let account = account(draft.accountId) else { throw ServiceError.message("Hesap bulunamadı.") }
-        if let editing, editing.isLinked, !editing.isPlainDebtLink {
-            throw ServiceError.message("Bu işlem başka kayıtlara bağlı; web'den düzenle.")
-        }
-        let id = newId ?? UUID().uuidString.lowercased()
-        if draft.isCrossWorkspace {
-            guard editing == nil else { throw ServiceError.message("Alanlar arası transfer düzenlenemez; silip yeniden ekle.") }
-            try await saveWorkspaceTransfer(draft, source: account, seed: id)
-            return
-        }
-
-        // Faiz stopajı: yeni girişte Faiz kategorisi seçiliyse; düzenlemede yalnız
-        // satırın zaten bir stopaj kaydı varsa (eski faiz satırlarına gider eklenmesin)
-        let linkedTax = editing.flatMap { e in all.transactions.first { $0.id == InterestTax.taxId(for: e.id) && $0.isLive } }
-        let interest = interestApplies(draft, editing: editing) ? draft.interestSplit(account: account) : nil
-        if interest != nil {
-            let r = draft.interestRate(account: account)
-            guard r >= 0 && r < 100 else { throw ServiceError.message("Stopaj oranı 0 ile 99 arasında olmalı.") }
-        }
-        let now = Self.nowISO()
-        let record = editing.map { draft.applying(to: $0, account: account, fx: fx, amount: interest?.gross) }
-            ?? draft.makeNew(id: id, account: account, workspaceId: activeWorkspaceId, fx: fx, now: now,
-                             amount: interest?.gross)
-
-        let touchesDebt = record.isPlainDebtLink || editing?.isPlainDebtLink == true
-        if touchesDebt {
-            if record.isPlainDebtLink, fx.baseSnapshot(record.amount, record.currency) == nil {
-                throw DebtPayments.PaymentError.noRate
+        try await UserAction.run {
+            guard userId != nil else { throw ServiceError.notSignedIn }
+            if let e = draft.validationError() { throw ServiceError.message(e) }
+            guard let account = account(draft.accountId) else { throw ServiceError.message("Hesap bulunamadı.") }
+            if let editing, editing.isLinked, !editing.isPlainDebtLink {
+                throw ServiceError.message("Bu işlem başka kayıtlara bağlı; web'den düzenle.")
             }
-            try await serializedDebtOp {
-                if record.isPlainDebtCollection, let debtId = record.debtId,
-                   let debt = self.all.debts.first(where: { $0.id == debtId && $0.isLive }) {
-                    // Kalan alacak (düzenlenen tahsilatın eski payı geri eklenir — web)
-                    let own = editing.flatMap { $0.isPlainDebtCollection && $0.debtId == debtId ? self.fx.baseAmount($0) : nil } ?? 0
-                    let remaining = Money.add(debt.remaining, own)
-                    if self.fx.baseAmount(record) > remaining + 0.005 { throw DebtPayments.PaymentError.overflow(remaining) }
-                }
-                // İşlem ve borç düzeltmeleri TEK birim (veri denetimi #5): yarıda
-                // kalırsa borç ödemesiz işlem / işlemsiz borç artışı kalmaz
-                let debtFixes = DebtPayments.reconcileEdit(old: editing, new: record, debts: self.all.debts, fx: self.fx)
-                try await self.writeUnit([self.unitRow(record, in: \.transactions)]
-                                         + debtFixes.map { self.unitRow($0, in: \.debts) })
+            let id = newId ?? UUID().uuidString.lowercased()
+            if draft.isCrossWorkspace {
+                guard editing == nil else { throw ServiceError.message("Alanlar arası transfer düzenlenemez; silip yeniden ekle.") }
+                try await saveWorkspaceTransfer(draft, source: account, seed: id)
+                return
             }
-        } else {
-            try await write(record, in: \.transactions)
-        }
 
-        // Bağlı stopaj satırı: yeni ya da güncellenen faizle birlikte; faiz artık
-        // faiz değilse ya da stopaj 0'a indiyse silinir (web)
-        let saved = all.transactions.first { $0.id == record.id } ?? record
-        if let interest, interest.tax > 0 {
-            if var tax = linkedTax {
-                let before = tax
-                tax.amount = interest.tax
-                tax.currency = saved.currency
-                tax.accountId = saved.accountId
-                tax.date = String(saved.date.prefix(10))
-                tax.description = InterestTax.taxDescription(saved.description)
-                if Money.toMinor(before.amount) != Money.toMinor(tax.amount) || before.currency != tax.currency {
-                    tax.amountTry = fx.baseSnapshot(tax.amount, tax.currency)
+            // Faiz stopajı: yeni girişte Faiz kategorisi seçiliyse; düzenlemede yalnız
+            // satırın zaten bir stopaj kaydı varsa (eski faiz satırlarına gider eklenmesin)
+            let linkedTax = editing.flatMap { e in all.transactions.first { $0.id == InterestTax.taxId(for: e.id) && $0.isLive } }
+            let interest = interestApplies(draft, editing: editing) ? draft.interestSplit(account: account) : nil
+            if interest != nil {
+                let r = draft.interestRate(account: account)
+                guard r >= 0 && r < 100 else { throw ServiceError.message("Stopaj oranı 0 ile 99 arasında olmalı.") }
+            }
+            let now = Self.nowISO()
+            let record = editing.map { draft.applying(to: $0, account: account, fx: fx, amount: interest?.gross) }
+                ?? draft.makeNew(id: id, account: account, workspaceId: activeWorkspaceId, fx: fx, now: now,
+                                 amount: interest?.gross)
+
+            let touchesDebt = record.isPlainDebtLink || editing?.isPlainDebtLink == true
+            if touchesDebt {
+                if record.isPlainDebtLink, fx.baseSnapshot(record.amount, record.currency) == nil {
+                    throw DebtPayments.PaymentError.noRate
                 }
-                await writeFollowUp(tax, in: \.transactions)
+                try await serializedDebtOp {
+                    if record.isPlainDebtCollection, let debtId = record.debtId,
+                       let debt = self.all.debts.first(where: { $0.id == debtId && $0.isLive }) {
+                        // Kalan alacak (düzenlenen tahsilatın eski payı geri eklenir — web)
+                        let own = editing.flatMap { $0.isPlainDebtCollection && $0.debtId == debtId ? self.fx.baseAmount($0) : nil } ?? 0
+                        let remaining = Money.add(debt.remaining, own)
+                        if self.fx.baseAmount(record) > remaining + 0.005 { throw DebtPayments.PaymentError.overflow(remaining) }
+                    }
+                    // İşlem ve borç düzeltmeleri TEK birim (veri denetimi #5): yarıda
+                    // kalırsa borç ödemesiz işlem / işlemsiz borç artışı kalmaz
+                    let debtFixes = DebtPayments.reconcileEdit(old: editing, new: record, debts: self.all.debts, fx: self.fx)
+                    try await self.writeUnit([self.unitRow(record, in: \.transactions)]
+                                             + debtFixes.map { self.unitRow($0, in: \.debts) })
+                }
             } else {
-                let itc = await ensureRecipient("İTC")
-                await writeFollowUp(InterestTax.makeTaxRow(interest: saved, tax: interest.tax, categories: categories,
-                                                           recipientId: itc, fx: fx, now: now), in: \.transactions)
+                try await write(record, in: \.transactions)
             }
-        } else if let linkedTax {
-            await writeFollowUp(linkedTax.tombstoned(at: now), in: \.transactions)
+
+            // Bağlı stopaj satırı: yeni ya da güncellenen faizle birlikte; faiz artık
+            // faiz değilse ya da stopaj 0'a indiyse silinir (web)
+            let saved = all.transactions.first { $0.id == record.id } ?? record
+            if let interest, interest.tax > 0 {
+                if var tax = linkedTax {
+                    let before = tax
+                    tax.amount = interest.tax
+                    tax.currency = saved.currency
+                    tax.accountId = saved.accountId
+                    tax.date = String(saved.date.prefix(10))
+                    tax.description = InterestTax.taxDescription(saved.description)
+                    if Money.toMinor(before.amount) != Money.toMinor(tax.amount) || before.currency != tax.currency {
+                        tax.amountTry = fx.baseSnapshot(tax.amount, tax.currency)
+                    }
+                    await writeFollowUp(tax, in: \.transactions)
+                } else {
+                    let itc = await ensureRecipient("İTC")
+                    await writeFollowUp(InterestTax.makeTaxRow(interest: saved, tax: interest.tax, categories: categories,
+                                                               recipientId: itc, fx: fx, now: now), in: \.transactions)
+                }
+            } else if let linkedTax {
+                await writeFollowUp(linkedTax.tombstoned(at: now), in: \.transactions)
+            }
         }
     }
 
@@ -887,57 +886,58 @@ public final class AppModel {
     /// Döner: bu çağrıda yazılan net faiz (zaten işlenmişse 0).
     @discardableResult
     public func processDeposit(_ account: Account, renew: Bool) async throws -> Double {
-        guard let uid = userId else { throw ServiceError.notSignedIn }
-        if !isDemo {
-            // Süren yenileme varsa bitmesini bekle (yoksa refresh hemen döner ve
-            // taze veri gelmemiş görünürdü), sonra kendi turunu çalıştır
-            for _ in 0..<150 where isRefreshing { try? await Task.sleep(nanoseconds: 200_000_000) }
-            let before = lastSync
-            await refresh()
-            guard userId == uid, let s = lastSync, s != before else {
-                throw ServiceError.message("Güncel veriler alınamadı. Bağlantını kontrol edip tekrar dene.")
+        try await UserAction.run { () async throws -> Double in
+            guard let uid = userId else { throw ServiceError.notSignedIn }
+            if !isDemo {
+                // Süren yenileme varsa bitmesini bekle (yoksa refresh hemen döner ve
+                // taze veri gelmemiş görünürdü), sonra kendi turunu çalıştır
+                for _ in 0..<150 where isRefreshing { try? await Task.sleep(nanoseconds: 200_000_000) }
+                let before = lastSync
+                await refresh()
+                guard userId == uid, let s = lastSync, s != before else {
+                    throw ServiceError.message("Güncel veriler alınamadı. Bağlantını kontrol edip tekrar dene.")
+                }
             }
-        }
-        guard let current = self.account(account.id), current.isLive, !current.isArchived else {
-            throw ServiceError.message("Hesap web'de silinmiş ya da arşivlenmiş.")
-        }
-        // Vade güncellemesi write() dışından gider: salt okuma kilidi burada da
-        if isAllWorkspaces { throw ServiceError.message(AllWorkspaces.readOnlyMessage) }
-        guard let t = Deposit.terms(current), DateUtil.today() >= t.end
-        else { throw ServiceError.message("Vade henüz dolmamış ya da koşullar web'de değişmiş; ekran güncellendi.") }
-        let balance = balances[current.id] ?? current.initialBalance
-        let now = Self.nowISO()
-        guard let r = Deposit.process(account: current, balance: balance, categories: categories, renew: renew, fx: fx,
-                                      workspaceId: current.workspaceId ?? activeWorkspaceId, now: now)
-        else { return 0 }
-        var written = 0.0
-        if let tx = r.interest, !Deposit.interestBooked(all.transactions, accountId: current.id, end: t.end) {
-            try await write(tx, in: \.transactions)
-            written = tx.amount
-        }
-        var cols = Deposit.nextColumns(t, renew: renew)
-        // Damga satırdakinden eski olmasın (saati ileri bir cihaz yazmış olabilir):
-        // keep_newer_row eskiyi sessizce yok sayardı
-        cols["updatedAt"] = .string(Self.stamp(after: current.updatedAt, now: now))
-        if !isDemo {
-            guard let service else { throw ServiceError.notSignedIn }
-            do {
-                try await service.updateColumns(Account.table, id: current.id, cols)
-            } catch {
-                // Faiz yazıldıysa tekrar denemede ikinci kez yazılmaz (interestBooked)
-                throw ServiceError.message(written > 0
-                    ? "Faiz işlendi ama vade güncellenemedi. Tekrar dene; faiz ikinci kez yazılmaz."
-                    : "Vade güncellenemedi: \(error.localizedDescription)")
+            guard let current = self.account(account.id), current.isLive, !current.isArchived else {
+                throw ServiceError.message("Hesap web'de silinmiş ya da arşivlenmiş.")
             }
+            // Vade güncellemesi write() dışından gider: salt okuma kilidi burada da
+            if isAllWorkspaces { throw ServiceError.message(AllWorkspaces.readOnlyMessage) }
+            guard let t = Deposit.terms(current), DateUtil.today() >= t.end
+            else { throw ServiceError.message("Vade henüz dolmamış ya da koşullar web'de değişmiş; ekran güncellendi.") }
+            let balance = balances[current.id] ?? current.initialBalance
+            let now = Self.nowISO()
+            guard let r = Deposit.process(account: current, balance: balance, categories: categories, renew: renew, fx: fx,
+                                          workspaceId: current.workspaceId ?? activeWorkspaceId, now: now)
+            else { return 0 }
+            var written = 0.0
+            if let tx = r.interest, !Deposit.interestBooked(all.transactions, accountId: current.id, end: t.end) {
+                try await write(tx, in: \.transactions)
+                written = tx.amount
+            }
+            var cols = Deposit.nextColumns(t, renew: renew)
+            // Damga satırdakinden eski olmasın (saati ileri bir cihaz yazmış olabilir):
+            // keep_newer_row eskiyi sessizce yok sayardı
+            cols["updatedAt"] = .string(Self.stamp(after: current.updatedAt, now: now))
+            if !isDemo {
+                guard let service else { throw ServiceError.notSignedIn }
+                do {
+                    try await service.updateColumns(Account.table, id: current.id, cols)
+                } catch {
+                    // Faiz yazıldıysa tekrar denemede ikinci kez yazılmaz (interestBooked)
+                    throw ServiceError.message(written > 0
+                        ? "Faiz işlendi ama vade güncellenemedi. Tekrar dene; faiz ikinci kez yazılmaz."
+                        : "Vade güncellenemedi: \(error.localizedDescription)")
+                }
+            }
+            guard userId == uid else { return written }
+            var raw = current.raw
+            for (k, v) in cols { raw[k] = v }
+            if isRefreshing { writesDuringRefresh.append((Account.table, raw)) }
+            logActivity(Account.table, prev: current.raw, next: raw, action: UserAction.currentOrNew())   // faizle aynı eylem
+            replaceLocal(Account(raw: raw), in: \.accounts)
+            return written
         }
-        guard userId == uid else { return written }
-        var raw = current.raw
-        for (k, v) in cols { raw[k] = v }
-        if isRefreshing { writesDuringRefresh.append((Account.table, raw)) }
-        if written == 0 { beginAction() }   // faiz yazıldıysa vade onunla aynı eylem
-        logActivity(Account.table, prev: current.raw, next: raw)
-        replaceLocal(Account(raw: raw), in: \.accounts)
-        return written
     }
 
     /// Taksitli alışveriş: N satır aynı grupta (web addInstallmentGroup).
@@ -1062,7 +1062,7 @@ public final class AppModel {
         let previous = debtOpChain
         let task = Task { @MainActor in
             _ = await previous?.result
-            try await op()
+            try await UserAction.run { try await op() }
         }
         debtOpChain = task
         try await task.value
@@ -1074,14 +1074,14 @@ public final class AppModel {
     func writeFollowUp<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) async {
         let prev = all[keyPath: kp].first { $0.id == record.id }
         do {
-            try await write(record, in: kp, followUp: true)
+            try await write(record, in: kp)
         } catch where !SupabaseService.isPermanentWriteError(error) {
             guard let uid = userId else { return }
             let row = record.rowForWrite(updatedAt: Self.stamp(after: record.updatedAt, now: Self.nowISO()))
             if outbox == nil { openOutbox(uid) }
             outbox?.enqueue(table: T.table, row: row)
             pendingWrites = outbox?.count ?? 0
-            logActivity(T.table, prev: Self.logRow(prev), next: row)
+            logActivity(T.table, prev: Self.logRow(prev), next: row, action: UserAction.currentOrNew())
             var raw = row
             raw["user_id"] = .string(uid)
             replaceLocal(T(raw: raw), in: kp)
@@ -1124,7 +1124,7 @@ public final class AppModel {
         // Yerele yazılacak sürüm (nil: sunucu kalıcı olarak reddetti, yazılmaz)
         var local: [JSONObject?] = rows.map(\.row)
         var rejectedAsOld: Set<Int> = []   // sunucu daha yeni sürümü tuttu: kaydı yazılmaz
-        beginAction()
+        let action = UserAction.currentOrNew()
         if !isDemo {
             guard let service else { throw ServiceError.notSignedIn }
             if outbox == nil { openOutbox(uid) }
@@ -1168,10 +1168,10 @@ public final class AppModel {
             if keptNewer > 0 { lastError = Self.keptNewerMessage(keptNewer) }
         }
         guard userId == uid else { return }
-        await batched(newAction: false) {
+        await batched {
             for (i, u) in rows.enumerated() {
                 guard var raw = local[i] else { continue }
-                if !rejectedAsOld.contains(i) { logActivity(u.table, prev: u.prev, next: u.row, stamp: raw.str("updatedAt")) }
+                if !rejectedAsOld.contains(i) { logActivity(u.table, prev: u.prev, next: u.row, action: action, stamp: raw.str("updatedAt")) }
                 if isRefreshing { writesDuringRefresh.append((u.table, raw)) }
                 raw["user_id"] = .string(uid)
                 u.apply(raw)
@@ -1209,8 +1209,7 @@ public final class AppModel {
 
     /// Çok satırlı işlemler (taksit grubu, grup silme, birikmiş dönemler): yerel
     /// yeniden hesap ve önbellek yazımı işlem sonunda BİR kez.
-    func batched<R>(newAction: Bool = true, _ body: () async throws -> R) async rethrows -> R {
-        if newAction { beginAction() }
+    func batched<R>(_ body: () async throws -> R) async rethrows -> R {
         batchDepth += 1
         defer {
             batchDepth -= 1
@@ -1221,18 +1220,12 @@ public final class AppModel {
             }
             commitLogs()
         }
-        return try await body()
+        return try await UserAction.run { try await body() }
     }
 
     // MARK: İşlem kaydı (web Ayarlar → Geçmiş; migration 0030)
 
     nonisolated private static func newId() -> String { UUID().uuidString.lowercased() }
-
-    /// Yeni kullanıcı eylemi. Toplu işlemin içindeki yazmalar dıştakinin
-    /// kimliğini paylaşır; bağlı yazmalar (writeFollowUp) bunu hiç çağırmaz.
-    private func beginAction() {
-        if batchDepth == 0 { actionId = Self.newId() }
-    }
 
     /// Yerel kaydın, yazılacak satırla aynı yoldan geçmiş hâli
     private static func logRow<T: SyncRecord>(_ r: T?) -> JSONObject? {
@@ -1242,11 +1235,12 @@ public final class AppModel {
     /// Yazma kabul edilince (ya da çevrimdışı kuyruğa girince) çağrılır.
     /// `stamp`: sunucu damgayı düzelttiyse onunki — web geri alırken bununla
     /// "sonradan değişmiş mi" denetler.
-    private func logActivity(_ table: String, prev: JSONObject?, next: JSONObject, stamp: String? = nil) {
+    /// `action`: eylemin kimliği; yazma başlarken alınır, ağ beklenirken değişmez.
+    private func logActivity(_ table: String, prev: JSONObject?, next: JSONObject, action: String, stamp: String? = nil) {
         guard !isDemo else { return }
         var next = next
         if let stamp { next["updatedAt"] = .string(stamp) }
-        guard let row = ActivityLog.row(table: table, prev: prev, next: next, at: Self.nowISO(), id: Self.newId(), batchId: actionId)
+        guard let row = ActivityLog.row(table: table, prev: prev, next: next, at: Self.nowISO(), id: Self.newId(), batchId: action)
         else { return }
         actionLogs.append(row)
         commitLogs()
@@ -1297,18 +1291,23 @@ public final class AppModel {
     /// Tek kayıt yaz: buluta upsert, sonra yerel kopya (user_id oturumdan).
     /// Ağ yoksa satır çevrimdışı kuyruğa girer ve yerelde hemen görünür; bağlantı
     /// gelince gönderilir. Sunucu reddederse (yetki, doğrulama) hata fırlatılır.
-    func write<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>, followUp: Bool = false) async throws {
+    func write<T: SyncRecord>(_ record: T, in kp: WritableKeyPath<Snapshot, [T]>) async throws {
         guard let uid = userId else { throw ServiceError.notSignedIn }
         // "Tüm alanlar" salt okunur: yeni satır hangi alana yazılırdı? (web assertWritable)
         if isAllWorkspaces && T.table != Workspace.table { throw ServiceError.message(AllWorkspaces.readOnlyMessage) }
         let row = record.rowForWrite(updatedAt: Self.stamp(after: record.updatedAt, now: Self.nowISO()))
         let prev = Self.logRow(all[keyPath: kp].first { $0.id == record.id })
-        if !followUp { beginAction() }
+        let action = UserAction.currentOrNew()
         var kept: SupabaseService.KeptRow?
         if !isDemo {
             guard let service else { throw ServiceError.notSignedIn }
             do {
                 kept = try await service.upsertRow(T.table, row, userId: uid)
+                // Çevrimdışıyken kuyruğa girmiş eski sürüm artık gereksiz: sonradan
+                // gönderilse "başka cihazda düzenlendi" uyarısı çıkar, kayıt satırı düşerdi
+                if userId == uid, outbox?.dropSuperseded(table: T.table, by: row) == true {
+                    pendingWrites = outbox?.count ?? 0
+                }
             } catch where SupabaseService.isNetworkError(error) || SupabaseService.isAuthError(error) {
                 guard userId == uid else { return }   // beklerken çıkış yapıldı: kuyruğa alma
                 if outbox == nil { openOutbox(uid) }
@@ -1328,10 +1327,10 @@ public final class AppModel {
             // yerele yazılır, kullanıcıya söylenir (veri denetimi #1)
             adoptCloudRow(table: T.table, row: kept.row)
             if kept.newer { lastError = Self.keptNewerMessage(1) }
-            else { logActivity(T.table, prev: prev, next: row, stamp: kept.row.str("updatedAt")) }
+            else { logActivity(T.table, prev: prev, next: row, action: action, stamp: kept.row.str("updatedAt")) }
             return
         }
-        logActivity(T.table, prev: prev, next: row)
+        logActivity(T.table, prev: prev, next: row, action: action)
         if isRefreshing { writesDuringRefresh.append((T.table, row)) }
         var raw = row
         raw["user_id"] = .string(uid)
