@@ -35,6 +35,11 @@ public enum DataHealth {
         public var id: String { "\(check.rawValue):\(key)" }
     }
 
+    /// Web'de "Sorun değil" denmiş bulgular çıkarılmış liste (kimlikler iki uygulamada aynı).
+    public static func visible(_ findings: [Finding], ignored: Set<String>) -> [Finding] {
+        ignored.isEmpty ? findings : findings.filter { !ignored.contains($0.id) }
+    }
+
     public static func scan(_ transactions: [Transaction]) -> [Finding] {
         var groups: [String: [Transaction]] = [:]
         var order: [String] = []

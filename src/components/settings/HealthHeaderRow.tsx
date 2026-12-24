@@ -28,7 +28,7 @@ export function HealthHeaderRow() {
       icon={IC.shield}
       title="Başlıktaki işaret"
       short="Uygulama arka planda tarar, sorun bulursa başlıkta gösterir"
-      long="Uygulama veri her değiştiğinde taksit, iade, mükerrer işlem ve borç kontrollerini arka planda yapar; hiçbir şeyi değiştirmez. Sorun bulursa başlıkta “N sorun” işareti ve menüde Ayarlar’ın yanında sayı çıkar. Sorun olmayan bir bulguyu kontrolün listesinde “Sorun değil” ile kalıcı olarak kaldırabilirsin (bu cihazda); listeden, onarımdan ve bu sayıdan çıkar. “Başlıkta gösterme” ise o anki bulguların hepsini yalnız başlıktan gizler; yeni bir sorun çıkınca işaret yeniden görünür. Vadesiz döküm iadeleri, yatırım ve demo kontrolleri yalnız “Tümünü tara” ile çalışır."
+      long="Uygulama veri her değiştiğinde taksit, iade, mükerrer işlem ve borç kontrollerini arka planda yapar; hiçbir şeyi değiştirmez. Sorun bulursa başlıkta “N sorun” işareti ve menüde Ayarlar’ın yanında sayı çıkar. Sorun olmayan bir bulguyu kontrolün listesinde “Sorun değil” ile kalıcı olarak kaldırabilirsin; bütün cihazlarında listeden, onarımdan ve bu sayıdan çıkar. “Başlıkta gösterme” ise o anki bulguların hepsini yalnız bu cihazda ve yalnız başlıktan gizler; yeni bir sorun çıkınca işaret yeniden görünür. Vadesiz döküm iadeleri, yatırım ve demo kontrolleri yalnız “Tümünü tara” ile çalışır."
       value={value}
       tone={tone}
       action={

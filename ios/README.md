@@ -77,8 +77,8 @@ iPhone'daki TestFlight uygulamasından kurulur; incelemeye gönderilmez, herkese
 
 - Örnek veriyle simülatör: Scheme → Run → Arguments → `-demo` (aşağıda).
 - Testler: `cd ios/FinTrackKit && swift test` (Linux'ta da çalışır: FinTrackCore).
-- GitHub Actions (`.github/workflows/ios.yml`): her `ios/` değişikliğinde Mac'te test, simülatör
-  derlemesi ve örnek veriyle ekran görüntüleri.
+- GitHub Actions (`.github/workflows/ios.yml`): her `ios/` değişikliğinde yan yana `test` ve `build`
+  (yayın için ikisi de şart), ardından bilgi amaçlı `ekranlar` (örnek veriyle görüntüler, ölçümler).
 
 ## Yapı
 

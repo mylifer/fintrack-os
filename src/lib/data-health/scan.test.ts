@@ -65,4 +65,15 @@ describe('scanDataHealth', () => {
     expect(ids).not.toContain('taksit-tutar:g3|amount')
     expect(ids).toContain('borc:d1')
   })
+
+  it('son ekstreyle tutmayan borç bulgudur; "sorun değil" tutar değişene dek susar', () => {
+    const statements = [{ id: 's', accountId: 'kart', committedAt: '2026-02-01T00:00:00Z', statement: { type: 'credit_card', statementDate: '2026-01-31', summary: { debt: 700 }, lines: [] } }] as never
+    const scan = (amount: number, ignored?: string) => scanDataHealth({
+      transactions: [tx({ amount })], accounts, recurring: [], debts: [], statements, ignored: new Set(ignored ? [ignored] : []),
+    }).map(findingId)
+    expect(scan(700)).toEqual([])
+    expect(scan(600)).toEqual(['banka:kart|10000'])
+    expect(scan(600, 'banka:kart|10000')).toEqual([])
+    expect(scan(500, 'banka:kart|10000')).toEqual(['banka:kart|20000'])
+  })
 })

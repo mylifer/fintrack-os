@@ -22,7 +22,7 @@ enum HealthDismiss {
     }
 
     @MainActor static func findings(_ model: AppModel) -> [DataHealth.Finding] {
-        model.derived?.dataHealth ?? DataHealth.scan(model.transactions)
+        DataHealth.visible(model.derived?.dataHealth ?? DataHealth.scan(model.transactions), ignored: model.healthIgnored)
     }
 }
 
@@ -72,7 +72,7 @@ struct DataHealthView: View {
                         Button("Ana sayfada gösterme") { dismissedRaw = HealthDismiss.raw(findings.map(\.id)) }
                     }
                 } footer: {
-                    Text("Satıra dokununca işlemi açarsın. Toplu onarım (önizleyip geri alınabilir) web'de: Ayarlar → Veri sağlığı. Gizlediğin uyarı, yeni bir sorun çıkınca geri gelir.")
+                    Text("Satıra dokununca işlemi açarsın. Toplu onarım (önizleyip geri alınabilir) web'de: Ayarlar → Veri sağlığı. Orada “Sorun değil” dediğin burada da çıkmaz. Gizlediğin uyarı, yeni bir sorun çıkınca geri gelir.")
                 }
             }
         }

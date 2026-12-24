@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { healthId, ignoreFindings, unignoreFindings, useHealthIgnored } from '@/lib/data-health/dismiss'
 
 /* Veri sağlığı bulgularında "Sorun değil": bulgu listeden, onarımdan ve
-   başlıktaki sayıdan kalıcı olarak çıkar (bu cihazda). Kontrollerin hepsi
+   başlıktaki sayıdan kalıcı olarak çıkar (bütün cihazlarda). Kontrollerin hepsi
    aynı düğmeyi ve aynı "N bulgu gizli · Yeniden göster" satırını kullanır. */
 
 /** Bir kontrolün "sorun değil" denmiş anahtarları ve süzme yardımcısı. */
@@ -30,7 +30,7 @@ export function NotProblemButton({ check, itemKey }: { check: string; itemKey: s
     <button
       type="button"
       onClick={() => ignoreFindings([healthId(check, itemKey)])}
-      title="Bunu bir daha sorun olarak gösterme (bu cihazda)"
+      title="Bunu bir daha sorun olarak gösterme (bütün cihazlarında)"
       className="ml-auto flex-shrink-0 h-7 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
     >
       Sorun değil

@@ -5,6 +5,51 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## iPhone denetimi kısaltıldı (24 Aralık 2026)
+
+- Tek makinede sırayla ~1 saat sürüyor, 60 dk sınırını aşınca iptal oluyordu.
+  `ios.yml` artık yan yana: `test`, `build` (ikisi yayın şartı) ve sonrasında 4
+  makinede `ekranlar` (görüntüler + ölçüm; hep bilgi amaçlıydı, beklenmez).
+- Dış paketlerin derlenmişi saklanır, simülatör derlemesi yalnız arm64. Test ve
+  ekran sayısı değişmedi.
+
+## Bankayla tutmayan bakiyeler (24 Aralık 2026)
+
+- Kullanıcı: "sürekli benim manuel test etmem gereken açıklar kalmasın". Kart
+  limitini bankayla elle karşılaştırması artık istenmez.
+- Veri sağlığı taraması her hesabın **en son yüklenen ekstresini** güncel
+  kayıtlarla yeniden kıyaslar (`statement-import/bank-balance-check.ts`, kontrol
+  kimliği `banka`). Fark varsa başlıktaki "N sorun"a girer; Ayarlar'da nedeni ve
+  tek tıkla düzeltmesi açılır (`BankBalanceCheck`, `StatementDiffExplainer`).
+- Sessiz: 1 ₺ altı fark, arşivli hesap, ekstreden sonraki güne Bakiye Eşitle.
+  Ekstresi yüklenmemiş hesap denetlenemez. iPhone'da yok.
+- İade onarımı yapılan kartın limiti 5 Aralık'ta doğrulanmıştı; açık iş değil.
+
+## Gelirine göre harcama hızı (24 Aralık 2026)
+
+- Tahmin sayfasının en üstünde (`IncomePaceCard`): bu ay harcanan, gelir çizgisi
+  ve kesikli ay sonu tahmini. Süre/Kapsam/Görünüm seçiminden bağımsız, hep bu ay.
+- **Ana Sayfa'ya konmaz:** iki yerleşim denendi, kullanıcı "düzeni çok bozuyor"
+  dedi. Kural: `lib/utils/income-pace.ts` (dosya başındaki açıklama).
+- Günlük hıza katılmayanlar: tekrarlayan ödemeler, taksitli alımlar, gelirin onda
+  birini aşan tek kalemler. Tahmin ayın 8'inde başlar. iPhone'da yok (kayıt
+  tutarlılığını etkilemez).
+- Tasarım örnekleri kullanıcıya **HTML sayfası** olarak verilir, tuval/görsel
+  olarak değil (kullanıcı talebi).
+
+## "Sorun değil" bütün cihazlarda (24 Aralık 2026)
+
+- Veri sağlığındaki "Sorun değil" ve "Taksit değil" kararları artık
+  `health_ignored` tablosunda (migration 0042, kişisel). Aynı bulguda en son
+  karar kazanır; "Yeniden göster" de bir karardır (satır silinmez).
+- Web: `data-health/dismiss.ts` (cihaz) + `ignore-cloud.ts` (birleştirme);
+  açılışta ve uygulama öne gelince eşitlenir. Eski yerel kararlar kendiliğinden
+  buluta taşınır. iPhone yalnız okur (`AppModel.healthIgnored`).
+- "Başlıkta gösterme" / "Ana sayfada gösterme" bilerek cihaza özel kaldı.
+- Öteki fikirler konuşuldu, şimdilik önemli görülmedi: ekstrede yalnız şüpheli
+  satırlar, düzenli ödemelerin kendiliğinden kaydı, düzeltmeden öğrenme,
+  Yemeksepeti maillerinin Resend + Hotmail kuralıyla kendiliğinden gelmesi.
+
 ## Yemeksepeti sipariş mailinden restoran adı (24 Aralık 2026)
 
 - Ekstrede yalnız "Yemeksepeti" yazar. Sipariş mailinin PDF'i Ekstre Yükle'den

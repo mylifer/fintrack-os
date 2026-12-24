@@ -110,6 +110,11 @@ public final class AppModel {
     private static let activeKey = "fintrack.activeWorkspaceId"
     private static let pricesKey = "fintrack.prices"
     private static let fundTaxKey = "fintrack.fundTax"
+    private static let healthIgnoredKey = "fintrack.healthIgnored"
+
+    /// Web'de "Sorun değil" denmiş bulgular (`check:key`): iPhone'da da gösterilmez.
+    /// Son okunan küme saklanır; çevrimdışı açılışta uyarı geri gelmesin.
+    public private(set) var healthIgnored = Set(UserDefaults.standard.stringArray(forKey: AppModel.healthIgnoredKey) ?? [])
 
     /// TEFAS fon stopajı ayarı (web Ayarlar → Yatırım; cihazda saklanır)
     public var fundTax: FundTaxConfig = {
@@ -205,6 +210,8 @@ public final class AppModel {
         retryTask?.cancel()
         retryTask = nil
         await service?.signOut()
+        healthIgnored = []
+        UserDefaults.standard.removeObject(forKey: Self.healthIgnoredKey)
         auth = .signedOut
         all = Snapshot()
         workspaces = []
@@ -271,6 +278,7 @@ public final class AppModel {
             async let pp = try? service.fetchAll(PaymentPlan.self, userId: uid, memberIds: members)
             async let po = try? service.fetchAll(PaymentOccurrence.self, userId: uid, memberIds: members)
             async let pe = try? service.fetchAll(Person.self, userId: uid, memberIds: members)
+            async let hi = service.readHealthIgnored()
             var snap = Snapshot(workspaces: try await ws, accounts: try await ac, categories: try await ca,
                                 budgets: try await bu, transactions: try await tx,
                                 investments: try await iv, debts: try await de)
@@ -279,7 +287,12 @@ public final class AppModel {
             snap.paymentPlans = await pp ?? all.paymentPlans
             snap.paymentOccurrences = await po ?? all.paymentOccurrences
             snap.people = await pe ?? all.people
+            let ignored = await hi
             guard userId == uid else { return }   // çekiş sürerken çıkış yapıldı
+            if let ignored, ignored != healthIgnored {
+                healthIgnored = ignored
+                UserDefaults.standard.set(ignored.sorted(), forKey: Self.healthIgnoredKey)
+            }
             // Görüntü alındıktan SONRA yapılan yazmalar ve hâlâ gönderilemeyenler üste
             for e in outbox?.entries ?? [] { snap.overlay(table: e.table, row: e.row) }
             for w in writesDuringRefresh { snap.overlay(table: w.table, row: w.row) }

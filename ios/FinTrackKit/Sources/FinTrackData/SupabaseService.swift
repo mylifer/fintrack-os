@@ -334,6 +334,27 @@ public final class SupabaseService: Sendable {
         } catch { return nil }
     }
 
+    // MARK: Veri sağlığında "Sorun değil" kararları (0042, web ignore-cloud.ts)
+
+    private struct IgnoredRow: Decodable { let id: String }
+
+    /// Web'de "Sorun değil" denmiş bulguların kimlikleri (`check:key`); okunamazsa nil.
+    func readHealthIgnored() async -> Set<String>? {
+        let page = 1000
+        var out: Set<String> = []
+        var from = 0
+        do {
+            while true {
+                let rows: [IgnoredRow] = try await client.from("health_ignored")
+                    .select("id").eq("ignored", value: true)
+                    .order("id", ascending: true).range(from: from, to: from + page - 1).execute().value
+                out.formUnion(rows.map(\.id))
+                if rows.count < page { return out }
+                from += page
+            }
+        } catch { return nil }
+    }
+
     // MARK: Son fon / hisse fiyatları (0040, web fund-price-cloud.ts)
 
     private struct FundPriceRow: Decodable {

@@ -134,6 +134,7 @@ export const SETTINGS_SEARCH: SearchEntry[] = [
   { section: 'veri-sagligi', label: 'Taksitli iadelerin işareti', keys: 'onar iade borç', anchor: 'ayar-onar-iade-isaret' },
   { section: 'veri-sagligi', label: 'Tek çekim girilmiş taksitler', keys: 'onar taksit bağla birleştir', anchor: 'ayar-onar-taksit-birlestir' },
   { section: 'veri-sagligi', label: 'Taksit tutarları', keys: 'kontrol eksik fazla çift sapan taksit tutar', anchor: 'ayar-onar-taksit-tutar' },
+  { section: 'veri-sagligi', label: 'Bankayla tutmayan bakiyeler', keys: 'ekstre borç kalan limit fark mutabakat banka', anchor: 'ayar-onar-banka' },
   { section: 'veri-sagligi', label: 'Mükerrer işlemler', keys: 'onar çift iki kez kopya tekrar', anchor: 'ayar-onar-mukerrer' },
   { section: 'veri-sagligi', label: 'Vadesiz dökümdeki iadeler', keys: 'onar iade vadesiz gider', anchor: 'ayar-onar-vadesiz-iade' },
   { section: 'veri-sagligi', label: 'Borç ödemeleri', keys: 'onar borç ödeme doğrula', anchor: 'ayar-onar-borc' },

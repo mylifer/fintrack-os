@@ -20,6 +20,11 @@ başlamadan önce o dosya ve `README.md` okunur.
 - Kullanıcının kodlama eğitimi yok. Sade Türkçe, kısa cümleler; kod yerine
   "ne oldu, neden oldu, ne değişti".
 - Arayüz metinleri Türkçe ve "sen" dilinde.
+- **Kullanıcıdan elle test ya da karşılaştırma istenmez** (kullanıcı talebi,
+  24 Ara 2026). Doğrulanması gereken bir şey varsa uygulama kendisi denetler
+  (Veri sağlığı taraması) ya da test yazılır; yapılamıyorsa açıkça söylenir ama
+  görev olarak verilmez.
+- Tasarım örnekleri çalışan HTML sayfası olarak verilir, tuval/görsel değil.
 
 ### Onay ve yayın
 
@@ -129,6 +134,8 @@ başlamadan önce o dosya ve `README.md` okunur.
   Swift karşılığı **aynı PR'da** güncellenir; iOS denetimi yeşil olmadan merge
   edilmez. Yeni ortak kural bu sete eklenir.
 - `npm test`, `npm run lint`, `npm run typecheck` merge öncesi temiz olmalı.
+- iPhone denetiminde yayın için `test` ve `build` yeşil olmalı. `ekranlar`
+  bilgi içindir, beklenmez; iPhone arayüzü değiştiyse görüntülere yine bakılır.
 - Test çıktısı boruya verilmez (`| tail` çıkış kodunu gizler); dosyaya yazılıp
   çıkış kodu okunur.
 - Playwright bu ortamda `executablePath: '/opt/pw-browsers/chromium'` ve
