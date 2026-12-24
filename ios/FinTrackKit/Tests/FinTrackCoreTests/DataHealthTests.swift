@@ -86,4 +86,11 @@ struct DataHealthTests {
     @Test func gruplarAyri() {
         #expect(checks(group([300, 300], "a") + group([300, 900], "b")) == ["taksit-tutar:b|amount"])
     }
+
+    @Test func webdeSorunDegilDenenGosterilmez() {
+        let out = DataHealth.scan(group([300, 900], "a") + group([300, 900], "b"))
+        #expect(out.count == 2)
+        #expect(DataHealth.visible(out, ignored: ["taksit-tutar:a|amount"]).map(\.id) == ["taksit-tutar:b|amount"])
+        #expect(DataHealth.visible(out, ignored: []).count == 2)
+    }
 }

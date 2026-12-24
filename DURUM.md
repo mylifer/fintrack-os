@@ -5,6 +5,19 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## "Sorun değil" bütün cihazlarda (24 Aralık 2026)
+
+- Veri sağlığındaki "Sorun değil" ve "Taksit değil" kararları artık
+  `health_ignored` tablosunda (migration 0042, kişisel). Aynı bulguda en son
+  karar kazanır; "Yeniden göster" de bir karardır (satır silinmez).
+- Web: `data-health/dismiss.ts` (cihaz) + `ignore-cloud.ts` (birleştirme);
+  açılışta ve uygulama öne gelince eşitlenir. Eski yerel kararlar kendiliğinden
+  buluta taşınır. iPhone yalnız okur (`AppModel.healthIgnored`).
+- "Başlıkta gösterme" / "Ana sayfada gösterme" bilerek cihaza özel kaldı.
+- Öteki fikirler konuşuldu, şimdilik önemli görülmedi: ekstrede yalnız şüpheli
+  satırlar, düzenli ödemelerin kendiliğinden kaydı, düzeltmeden öğrenme,
+  Yemeksepeti maillerinin Resend + Hotmail kuralıyla kendiliğinden gelmesi.
+
 ## Yemeksepeti sipariş mailinden restoran adı (24 Aralık 2026)
 
 - Ekstrede yalnız "Yemeksepeti" yazar. Sipariş mailinin PDF'i Ekstre Yükle'den

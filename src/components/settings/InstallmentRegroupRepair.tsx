@@ -105,7 +105,7 @@ export function InstallmentRegroupRepair() {
         bağı kurulur. <span className="text-foreground font-medium">Her ay aynı tutarda gelen abonelikler de
         aynı desene uyar</span> — bu yüzden hiçbiri işaretli gelmez, onaracaklarını sen seç. “Abonelik”
         etiketli işyerleri, bilinen abonelik servisleri ve 12 aydan uzun süren aylık ödemeler önerilmez.
-        Taksit olmayan bir öneriyi “Taksit değil” ile kalıcı olarak listeden çıkarabilirsin (bu cihazda).
+        Taksit olmayan bir öneriyi “Taksit değil” ile bütün cihazlarında kalıcı olarak listeden çıkarabilirsin.
       </>}
       value={status.text}
       tone={status.tone}

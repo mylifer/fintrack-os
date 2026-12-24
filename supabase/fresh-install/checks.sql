@@ -201,6 +201,36 @@ do $$ begin
   end if;
 end $$;
 
+-- 6c. "Sorun değil" kararları kişiseldir (0042)
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+insert into health_ignored (id) values ('kurus:g1')
+  on conflict (user_id, id) do update set ignored = excluded.ignored;
+update health_ignored set ignored = false where id = 'kurus:g1';
+do $$ begin
+  if (select count(*) from health_ignored where id = 'kurus:g1' and not ignored) <> 1 then raise exception 'kullanıcı kendi kararını yazamıyor'; end if;
+end $$;
+commit;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+do $$ begin
+  if (select count(*) from health_ignored) <> 0 then raise exception 'başkasının kararı görünüyor'; end if;
+  begin
+    insert into health_ignored (user_id, id) values ('11111111-1111-1111-1111-111111111111', 'x:y');
+    raise exception 'başkası adına karar yazılabildi';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+commit;
+do $$ begin
+  if (select relforcerowsecurity from pg_class where relnamespace = 'public'::regnamespace and relname = 'health_ignored') is not true then
+    raise exception 'health_ignored FORCE RLS değil';
+  end if;
+  if has_table_privilege('anon', 'public.health_ignored', 'select') then raise exception 'anon health_ignored okuyabiliyor'; end if;
+end $$;
+
 -- 7. Girişsiz erişim reddedilir
 begin;
 set local role anon;

@@ -6,7 +6,7 @@ import {
   useAccountStore, useDebtStore, useRecurringStore, useTransactionStore, useWorkspaceStore, selectActiveReadOnly,
 } from '@/store'
 import { scanDataHealth, findingId, type HealthFinding } from './scan'
-import { useHealthDismissed, useHealthIgnored, useRegroupIgnored } from './dismiss'
+import { syncHealthDecisions, useHealthDismissed, useHealthIgnored, useRegroupIgnored } from './dismiss'
 
 /* Arka plan taramasının sonucu (yalnız bellekte). DataHealthWatcher yazar;
    başlıktaki işaret ve menü rozeti okur. */
@@ -23,6 +23,9 @@ export const useDataHealthStore = create<DataHealthState>(() => ({ findings: [],
  *  eşitleme) tek taramada toplanır ve açılış boyaması beklemez. */
 const DEBOUNCE_MS = 1500
 
+/** Kararlar en sık bu aralıkla buluttan sorulur */
+const SYNC_GAP_MS = 20_000
+
 /** Ana yerleşimde bir kez kurulur; görünür bir şey çizmez. */
 export function DataHealthWatcher() {
   const transactions = useTransactionStore(s => s.transactions)
@@ -32,6 +35,25 @@ export function DataHealthWatcher() {
   const debts        = useDebtStore(s => s.debts)
   const ignoredList  = useRegroupIgnored()
   const notProblems  = useHealthIgnored()
+
+  // Başka cihazda verilen "sorun değil" kararları: açılışta ve uygulama öne gelince
+  useEffect(() => {
+    let last = 0
+    const sync = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < SYNC_GAP_MS) return
+      last = Date.now()
+      void syncHealthDecisions()
+    }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('focus', sync)
+    window.addEventListener('online', sync)
+    return () => {
+      document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('focus', sync)
+      window.removeEventListener('online', sync)
+    }
+  }, [])
 
   useEffect(() => {
     if (!txReady) return

@@ -1,4 +1,4 @@
-import { test, expect, openApp, createAccount, memFile, trDate, addDays, pickDecision } from './helpers'
+import { test, expect, SUPABASE_HOST, USER_ID, fakeSessionCookie, openApp, createAccount, memFile, trDate, addDays, pickDecision } from './helpers'
 import type { Page, Route } from '@playwright/test'
 
 /* Hesap belge arşivi (kullanıcı, Ara 2026): yüklenen ekstre/dökümlerin asılları
@@ -7,19 +7,7 @@ import type { Page, Route } from '@playwright/test'
    account_documents ve statements kovası için bellekte çalışan yanıtlar.
    Diğer bulut istekleri kesilir (girişsiz kipteki gibi ulaşılamaz). */
 
-const HOST = 'e2e-placeholder.supabase.co'
-const USER_ID = '00000000-0000-4000-8000-000000000001'
-
-function fakeSessionCookie(): string {
-  const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
-  const exp = Math.floor(Date.now() / 1000) + 3600
-  const jwt = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({ sub: USER_ID, exp, role: 'authenticated', aal: 'aal1' })}.sig`
-  const session = {
-    access_token: jwt, refresh_token: 'e2e-refresh', token_type: 'bearer', expires_in: 3600, expires_at: exp,
-    user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: 'e2e@example.com', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() },
-  }
-  return 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url')
-}
+const HOST = SUPABASE_HOST
 
 interface Doc { id: string; sha256: string; deleted_at?: string | null; [k: string]: unknown }
 

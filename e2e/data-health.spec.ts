@@ -1,5 +1,5 @@
-import type { Page } from '@playwright/test'
-import { test, expect, openApp, createAccount } from './helpers'
+import type { BrowserContext, Page } from '@playwright/test'
+import { test, expect, openApp, createAccount, SUPABASE_HOST, USER_ID, fakeSessionCookie } from './helpers'
 
 /* Veri sağlığı işareti (kullanıcı seçimi C, 19 Ara 2026): arka plan taraması
    sorun bulunca başlıkta "N sorun" düğmesi ve menüde Ayarlar'ın yanında sayı.
@@ -259,3 +259,59 @@ for (const [name, viewport] of [['bilgisayar', { width: 1440, height: 1000 }], [
     })
   })
 }
+
+/* "Sorun değil" bütün cihazlarda geçerli (24 Ara 2026, migration 0042). Bulut
+   bellekte taklit edilir; iki tarayıcı bağlamı iki ayrı cihazdır. */
+test('bir cihazda "Sorun değil" denen öbür cihazda da gizlenir, geri gösterilen geri gelir', async ({ browser }) => {
+  const cloud = new Map<string, { id: string; ignored: boolean; updatedAt: string }>()
+  const device = async (viewport: { width: number; height: number }) => {
+    const ctx: BrowserContext = await browser.newContext({ viewport })
+    await ctx.route(`https://${SUPABASE_HOST}/**`, async route => {
+      const req = route.request()
+      if (new URL(req.url()).pathname !== '/rest/v1/health_ignored') return route.abort()
+      if (req.method() === 'POST') {
+        for (const r of req.postDataJSON() as { user_id: string; id: string; ignored: boolean; updatedAt: string }[]) {
+          expect(r.user_id).toBe(USER_ID)
+          cloud.set(r.id, { id: r.id, ignored: r.ignored, updatedAt: r.updatedAt })
+        }
+        return route.fulfill({ status: 201, body: '' })
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([...cloud.values()]) })
+    })
+    const page = await ctx.newPage()
+    await openApp(page)
+    await seedBadGroup(page)
+    // Giriş sonradan: alan ve kategoriler girişsiz kipte kurulur (taklit bulutta yoklar)
+    await ctx.addCookies([{ name: 'sb-e2e-placeholder-auth-token', value: fakeSessionCookie(), domain: 'localhost', path: '/' }])
+    return page
+  }
+  const pc = await device({ width: 1440, height: 1000 })
+  const phone = await device({ width: 390, height: 844 })
+  const pill = (p: Page) => p.getByTestId('data-health-pill').filter({ visible: true })
+  const check = (p: Page) => p.getByTestId('installment-anomaly-check')
+
+  await phone.goto('/dashboard')
+  await expect(pill(phone)).toHaveText('1')
+
+  await pc.goto('/dashboard')
+  await pill(pc).click()
+  await check(pc).getByRole('button', { name: 'Sorun değil' }).click()
+  await expect(pill(pc)).toHaveCount(0)
+  await expect.poll(() => cloud.get('taksit-tutar:e2e-health-g|amount')?.ignored).toBe(true)
+
+  // Telefon açılınca karar gelir: işaret kalkar, listede "gizli" görünür
+  await phone.goto('/settings#veri-sagligi')
+  await check(phone).getByRole('button', { name: 'Tara' }).click()
+  await expect(check(phone)).toContainText('1 bulgu “sorun değil” diye gizli')
+  await expect(pill(phone)).toHaveCount(0)
+  if (process.env.SHOT_DIR) { await check(phone).scrollIntoViewIfNeeded(); await phone.screenshot({ path: `${process.env.SHOT_DIR}/health-sync-390.png` }) }
+
+  // Telefonda yeniden gösterilen bilgisayarda da geri gelir
+  await check(phone).getByRole('button', { name: 'Yeniden göster' }).click()
+  await expect.poll(() => cloud.get('taksit-tutar:e2e-health-g|amount')?.ignored).toBe(false)
+  await pc.goto('/dashboard')
+  await expect(pill(pc)).toHaveText(/1 sorun/)
+  if (process.env.SHOT_DIR) await pc.screenshot({ path: `${process.env.SHOT_DIR}/health-sync-pc.png` })
+  await pc.context().close()
+  await phone.context().close()
+})

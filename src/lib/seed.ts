@@ -1,3 +1,4 @@
+import { clearHealthDecisions } from '@/lib/data-health/dismiss'
 import { db } from '@/lib/db'
 import { supabase } from '@/lib/supabase'
 import { getUserId } from '@/lib/auth'
@@ -528,6 +529,8 @@ export async function clearAllData(): Promise<void> {
         'transaction_history', 'activity_log'].map(wipe),
       // Ekstre taslakları kişiseldir (alan paylaşımına girmez)
       supabase.from('statement_drafts').update({ deleted_at: ts, updatedAt: ts }).eq('user_id', userId).is('deleted_at', null),
+      // Veri sağlığı kararları da kişiseldir
+      supabase.from('health_ignored').delete().eq('user_id', userId),
     ])
     // Bulut tombstone'u başarısızsa kullanıcıya "silindi" denmemeli; yerel
     // veri de bu yüzden ANCAK bulut silmesi başarıyla bittikten sonra
@@ -563,5 +566,6 @@ export async function clearAllData(): Promise<void> {
   await db.savingsGoals.clear()
   await db.transactionHistory.clear()
   await db.activityLog.clear()
+  clearHealthDecisions()
   await db._outbox.clear() // discard pending mutations — this is an explicit wipe
 }

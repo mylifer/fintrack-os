@@ -1,6 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
+import { LEGACY_AT, currentUserId, mergeDecisions, pullDecisions, pushDecisions, type Decisions } from './ignore-cloud'
 
 /* Veri sağlığı işaretinde kullanıcının "başlıkta gösterme" dediği bulgular.
    Cihaza özel bir görünüm tercihi (kayıtlara dokunmaz): localStorage'da
@@ -52,75 +53,118 @@ export function useHealthDismissed(): readonly string[] {
 /** Testler için önbelleği sıfırlar. */
 export function _resetHealthDismissCache() {
   cache = null
+  decisions = null
   regroupCache = null
   ignoreCache = null
 }
 
-/* ── "Taksit değil" (Tek çekim girilmiş taksitler) ──────────────────────
-   Kullanıcının taksit olmadığını söylediği kart + işyeri ikilileri
-   (`regroupIgnoreKey`). Aday listesinden ve başlıktaki sayıdan kalıcı
-   olarak çıkar; cihaza özeldir, kayıtlara dokunmaz. */
+/* ── Kalıcı kararlar: "Sorun değil" ve "Taksit değil" ───────────────────
+   "Sorun değil": kullanıcının bulgu bulgu "bu sorun değil" dediği kayıtlar
+   (`check:key`, bkz. scan.ts findingId). Başlıktaki toptan gizlemeden farkı:
+   kalıcıdır; bulgu listelerden, "Onar"dan ve başlıktaki sayıdan çıkar.
+   "Taksit değil": taksit olmadığı söylenen kart + işyeri ikilileri
+   (`regroupIgnoreKey`), kararlarda `taksit-degil:` önekiyle durur.
 
+   Kayıtlara dokunmaz. Karar cihaza yazılır ve bulutla eşitlenir
+   (ignore-cloud.ts): bir cihazda gizlenen öbüründe de gizlidir. "Yeniden
+   göster" de bir karardır (`on: false`), silinmez; yoksa öbür cihaz eskisini
+   geri yazardı. */
+
+const DECISIONS_STORAGE = 'fintrack:health-decisions'
+// Eşitlemeden önceki kayıtlar (yalnız okunur; kararlara bir kez taşınır)
+const IGNORE_STORAGE = 'fintrack:health-ignored'
 const REGROUP_STORAGE = 'fintrack:regroup-ignored'
-let regroupCache: readonly string[] | null = null
+const REGROUP_PREFIX = 'taksit-degil:'
 
-function readRegroup(): readonly string[] {
-  if (regroupCache) return regroupCache
+let decisions: Decisions | null = null
+let regroupCache: readonly string[] | null = null
+let ignoreCache: readonly string[] | null = null
+
+function readList(key: string): string[] {
   try {
-    const raw = typeof window === 'undefined' ? null : localStorage.getItem(REGROUP_STORAGE)
-    const parsed: unknown = raw ? JSON.parse(raw) : null
-    regroupCache = Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : EMPTY
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
   } catch {
-    regroupCache = EMPTY
+    return []
   }
-  return regroupCache
 }
 
-function writeRegroup(next: readonly string[]) {
-  regroupCache = next.slice(-MAX_IDS)
-  try { localStorage.setItem(REGROUP_STORAGE, JSON.stringify(regroupCache)) } catch { /* yalnız bu oturumda */ }
+function readDecisions(): Decisions {
+  if (decisions) return decisions
+  if (typeof window === 'undefined') return {}
+  const out: Decisions = {}
+  for (const id of readList(IGNORE_STORAGE)) out[id] = { on: true, at: LEGACY_AT }
+  for (const key of readList(REGROUP_STORAGE)) out[REGROUP_PREFIX + key] = { on: true, at: LEGACY_AT }
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(DECISIONS_STORAGE) ?? 'null')
+    if (parsed && typeof parsed === 'object') {
+      for (const [id, d] of Object.entries(parsed as Decisions)) {
+        if (typeof d?.on === 'boolean' && typeof d.at === 'string') out[id] = { on: d.on, at: d.at }
+      }
+    }
+  } catch { /* bozuk kayıt: eski listelerle devam */ }
+  return (decisions = out)
+}
+
+function writeDecisions(next: Decisions) {
+  decisions = next
+  regroupCache = null
+  ignoreCache = null
+  try { localStorage.setItem(DECISIONS_STORAGE, JSON.stringify(next)) } catch { /* yalnız bu oturumda */ }
   for (const l of listeners) l()
 }
 
+const activeIds = () => Object.entries(readDecisions()).filter(([, d]) => d.on).map(([id]) => id)
+const readRegroup = () => (regroupCache ??= activeIds().filter(id => id.startsWith(REGROUP_PREFIX)).map(id => id.slice(REGROUP_PREFIX.length)))
+const readIgnored = () => (ignoreCache ??= activeIds().filter(id => !id.startsWith(REGROUP_PREFIX)))
+
+function decide(ids: readonly string[], on: boolean) {
+  const at = new Date().toISOString()
+  writeDecisions({ ...readDecisions(), ...Object.fromEntries(ids.map(id => [id, { on, at }])) })
+  void syncHealthDecisions()
+}
+
+/** "Tüm verileri sil": buluttakiler silindi, cihazdakiler geri yazılmasın. */
+export function clearHealthDecisions() {
+  try {
+    localStorage.removeItem(IGNORE_STORAGE)
+    localStorage.removeItem(REGROUP_STORAGE)
+  } catch { /* yok say */ }
+  writeDecisions({})
+}
+
+let syncing: Promise<void> | null = null
+let again = false
+
+/** Kararları bulutla eşitler. Eşitleme sürerken verilen karar bir tur daha döndürür. */
+export function syncHealthDecisions(): Promise<void> {
+  if (syncing) { again = true; return syncing }
+  syncing = (async () => {
+    do {
+      again = false
+      const cloud = await pullDecisions()
+      if (!cloud) return
+      // Beklerken çıkış yapıldıysa ya da kullanıcı değiştiyse hiçbir şey yazılmaz
+      if (await currentUserId() !== cloud.uid) return
+      const local = readDecisions()
+      const { merged, push } = mergeDecisions(local, cloud.rows)
+      if (JSON.stringify(merged) !== JSON.stringify(local)) writeDecisions(merged)
+      if (push.length) await pushDecisions(cloud.uid, push, merged)
+    } while (again)
+  })().finally(() => { syncing = null })
+  return syncing
+}
+
 export function ignoreRegroup(key: string) {
-  writeRegroup([...new Set([...readRegroup(), key])])
+  decide([REGROUP_PREFIX + key], true)
 }
 
 export function clearRegroupIgnored() {
-  writeRegroup(EMPTY)
+  decide(readRegroup().map(key => REGROUP_PREFIX + key), false)
 }
 
 export function useRegroupIgnored(): readonly string[] {
   return useSyncExternalStore(subscribe, readRegroup, () => EMPTY)
-}
-
-/* ── "Sorun değil" (tek tek bulgu) ──────────────────────────────────────
-   Kullanıcının bulgu bulgu "bu sorun değil" dediği kayıtlar (`check:key`,
-   bkz. scan.ts findingId). Başlıktaki toptan gizlemeden farkı: kalıcıdır —
-   bulgu Veri sağlığı listelerinden, "Onar"dan ve başlıktaki sayıdan çıkar,
-   yeniden çıkmaz. Kayıtlara dokunmaz; cihaza özeldir. Kaybolan bulguların
-   kimlikleri silinmez: tarama alan değişince eksik görünebilir (Tüm alanlar). */
-
-const IGNORE_STORAGE = 'fintrack:health-ignored'
-const MAX_IGNORED = 2000
-let ignoreCache: readonly string[] | null = null
-
-function readIgnored(): readonly string[] {
-  if (ignoreCache) return ignoreCache
-  try {
-    const raw = typeof window === 'undefined' ? null : localStorage.getItem(IGNORE_STORAGE)
-    const parsed: unknown = raw ? JSON.parse(raw) : null
-    ignoreCache = Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : EMPTY
-  } catch {
-    ignoreCache = EMPTY
-  }
-  return ignoreCache
-}
-
-function writeIgnored(next: readonly string[]) {
-  ignoreCache = next.slice(-MAX_IGNORED)
-  try { localStorage.setItem(IGNORE_STORAGE, JSON.stringify(ignoreCache)) } catch { /* yalnız bu oturumda */ }
-  for (const l of listeners) l()
 }
 
 /** Bulgu kimliği: kontrol + kontrol içindeki anahtar. */
@@ -128,13 +172,12 @@ export const healthId = (check: string, key: string) => `${check}:${key}`
 
 /** Bulguları "sorun değil" diye kalıcı gizler. */
 export function ignoreFindings(ids: readonly string[]) {
-  writeIgnored([...new Set([...readIgnored(), ...ids])])
+  decide(ids, true)
 }
 
 /** Verilen bulguları yeniden gösterir. */
 export function unignoreFindings(ids: readonly string[]) {
-  const drop = new Set(ids)
-  writeIgnored(readIgnored().filter(id => !drop.has(id)))
+  decide(ids, false)
 }
 
 export function useHealthIgnored(): readonly string[] {
