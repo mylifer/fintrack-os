@@ -62,6 +62,7 @@ export function UploadStep({ reading, readingNote, fileRef, onFiles, nextDoc, ne
         Garanti BBVA, QNB ve Odeabank dönem içi işlemler (PDF); Kuveyt Türk &quot;Dönem İçi Harcamalar&quot; ve Burgan (ON) &quot;Kart Hareketleri → Dönem İçi&quot; ekran görüntüsü
         (uzun listede aşağı kaydırarak aldığın ekran görüntülerini birlikte seç); Odeabank vadesiz hesap dökümü.
         Tanınmayan PDF ve CSV/Excel dökümlerinde sütunları bir kez eşlersin; aynı bankanın sonraki ekstresinde eşleme hatırlanır.
+        <span className="font-semibold text-foreground">Yemeksepeti sipariş maili</span> (PDF): restoran adı, tutarı ve tarihi uyan harcamanın açıklamasına yazılır.
         Dosya yalnız bu tarayıcıda okunur, hiçbir sunucuya gönderilmez. Diğer bankalar örnekleri geldikçe eklenecek.
       </div>
       {draftCount > 0 && !reading && (

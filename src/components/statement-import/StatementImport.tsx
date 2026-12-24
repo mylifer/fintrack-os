@@ -41,13 +41,15 @@ import { PreviewList, STATUS_META } from './PreviewList'
 import { RowModal } from './RowModal'
 import { BulkEditBar } from './BulkEditBar'
 import { ColumnMapper } from './ColumnMapper'
-import { tryParse, autoStamp, isImageFile, queueRank, planSignature, accountFits, syncDrafts, wsName, baselineOf, committedNotice, bestAccount, type ArchiveState, type DoneState, type QueueItem } from './import-helpers'
+import { tryParse, splitOrderFiles, autoStamp, isImageFile, queueRank, planSignature, accountFits, syncDrafts, wsName, baselineOf, committedNotice, bestAccount, type ArchiveState, type DoneState, type QueueItem } from './import-helpers'
 import { UploadStep } from './UploadStep'
+import { OrderMatchStep } from './OrderMatchStep'
+import type { FoodOrder } from '@/lib/orders/order-mail'
 import { DoneStep } from './DoneStep'
 import { StatementSummary } from './StatementSummary'
 import { TodoProgress } from './TodoProgress'
 
-type Step = 'upload' | 'reading' | 'mapping' | 'preview' | 'saving' | 'done'
+type Step = 'upload' | 'reading' | 'orders' | 'mapping' | 'preview' | 'saving' | 'done'
 
 export function StatementImport({ incoming, onIncomingRead }: {
   /** iPhone uygulamasından paylaşılan dosyalar (useOrbitInbox) */
@@ -70,6 +72,9 @@ export function StatementImport({ incoming, onIncomingRead }: {
   const [queue, setQueue] = useState<QueueItem[]>([])
   const [queueAt, setQueueAt] = useState(0)
   const [readingNote, setReadingNote] = useState('')
+  /** Yemek siparişi mailleri: ekstre değil, kayıtlı harcamaların açıklaması yazılır.
+   *  Birlikte seçilen ekstreler (`rest`) bu ekran kapanınca okunur. */
+  const [orderPack, setOrderPack] = useState<{ orders: FoodOrder[]; unread: number; rest: File[] } | null>(null)
   const [archive, setArchive] = useState<ArchiveState | null>(null)
   const [step, setStep]             = useState<Step>('upload')
   const [error, setError]           = useState('')
@@ -250,6 +255,18 @@ export function StatementImport({ incoming, onIncomingRead }: {
     setError('')
     setNotice('')
     if (!files.length) return
+    if (!files.every(isImageFile)) {
+      setStep('reading')
+      const found = await splitOrderFiles(files)
+      if (found.found) {
+        // Eşleştirme en güncel kayıtlarla yapılsın (başka cihazda yazılmış olabilir)
+        await Promise.all([useTransactionStore.getState().load(), usePeopleStore.getState().load()])
+        setQueue([]); setQueueAt(0)
+        setOrderPack({ orders: found.orders, unread: found.unread, rest: found.rest })
+        setStep('orders')
+        return
+      }
+    }
     if (files.length > 1 && files.every(isImageFile)) {
       // Uzun dönem içi listesi: aşağı kaydırarak alınmış ekran görüntüleri birlikte okunur
       setQueue([]); setQueueAt(0)
@@ -427,7 +444,7 @@ export function StatementImport({ incoming, onIncomingRead }: {
 
   function reset() {
     clearState()
-    setQueue([]); setQueueAt(0); setReadingNote('')
+    setQueue([]); setQueueAt(0); setReadingNote(''); setOrderPack(null)
   }
 
   /** Çoklu yüklemede sıradaki belgeye geçer (sıra korunur) */
@@ -672,6 +689,18 @@ export function StatementImport({ incoming, onIncomingRead }: {
         coverageList={coverageList}
         notice={notice}
         error={error}
+      />
+    )
+  }
+
+  if (step === 'orders' && orderPack) {
+    const rest = orderPack.rest
+    return (
+      <OrderMatchStep
+        orders={orderPack.orders}
+        unread={orderPack.unread}
+        restCount={rest.length}
+        onClose={() => { reset(); if (rest.length) void readFiles(rest) }}
       />
     )
   }
