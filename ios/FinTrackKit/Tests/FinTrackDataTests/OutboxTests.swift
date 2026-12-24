@@ -70,12 +70,14 @@ struct OutboxTests {
         o.enqueue(table: "transactions", row: ["id": "t1", "updatedAt": "2026-12-24T10:00:00.000Z"])
         o.enqueue(table: "transactions", row: ["id": "t2", "updatedAt": "2026-12-24T10:00:00.000Z"])
         o.enqueueLogs([["id": "k1", "entity": "transactions", "entityId": "t1"]])
-        #expect(o.dropSuperseded(table: "transactions", by: ["id": "t1", "updatedAt": "2026-12-24T10:05:00.000Z"]))
+        let eskisiDustu = o.dropSuperseded(table: "transactions", by: ["id": "t1", "updatedAt": "2026-12-24T10:05:00.000Z"])
+        #expect(eskisiDustu)
         #expect(o.entries.filter { $0.table == "transactions" }.map { $0.row["id"] } == ["t2"])
         // İşlem kaydı satırı durur ve artık gönderilebilir
         #expect(o.sendableLogs(limit: 10).map { $0.row["id"] } == ["k1"])
         // Yazma sürerken kuyruğa giren daha yeni sürüm kaybolmaz
-        #expect(!o.dropSuperseded(table: "transactions", by: ["id": "t2", "updatedAt": "2026-12-24T09:00:00.000Z"]))
+        let yenisiDustu = o.dropSuperseded(table: "transactions", by: ["id": "t2", "updatedAt": "2026-12-24T09:00:00.000Z"])
+        #expect(!yenisiDustu)
         #expect(o.count == 1)
     }
 
