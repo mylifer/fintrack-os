@@ -134,6 +134,8 @@ başlamadan önce o dosya ve `README.md` okunur.
   Swift karşılığı **aynı PR'da** güncellenir; iOS denetimi yeşil olmadan merge
   edilmez. Yeni ortak kural bu sete eklenir.
 - `npm test`, `npm run lint`, `npm run typecheck` merge öncesi temiz olmalı.
+- iPhone denetiminde yayın için `test` ve `build` yeşil olmalı. `ekranlar`
+  bilgi içindir, beklenmez; iPhone arayüzü değiştiyse görüntülere yine bakılır.
 - Test çıktısı boruya verilmez (`| tail` çıkış kodunu gizler); dosyaya yazılıp
   çıkış kodu okunur.
 - Playwright bu ortamda `executablePath: '/opt/pw-browsers/chromium'` ve

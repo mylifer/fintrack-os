@@ -5,6 +5,14 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## iPhone denetimi kısaltıldı (24 Aralık 2026)
+
+- Tek makinede sırayla ~1 saat sürüyor, 60 dk sınırını aşınca iptal oluyordu.
+  `ios.yml` artık yan yana: `test`, `build` (ikisi yayın şartı) ve sonrasında 4
+  makinede `ekranlar` (görüntüler + ölçüm; hep bilgi amaçlıydı, beklenmez).
+- Dış paketlerin derlenmişi saklanır, simülatör derlemesi yalnız arm64. Test ve
+  ekran sayısı değişmedi.
+
 ## Bankayla tutmayan bakiyeler (24 Aralık 2026)
 
 - Kullanıcı: "sürekli benim manuel test etmem gereken açıklar kalmasın". Kart
