@@ -21,7 +21,8 @@ concurrency:
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: 60
+    # Olağan süre 55-60 dk; 60 dk sınırı bütün adımlar geçtiği halde denetimi iptal ediyordu
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -72,7 +73,7 @@ jobs:
       - name: Ekran görüntüleri
         working-directory: ios
         # ~70 ekran × ~17 sn; 20 dk sınırı listenin sonunu (31-arama sonrası) kesiyordu
-        timeout-minutes: 30
+        timeout-minutes: 40
         continue-on-error: true
         run: |
           set -u
