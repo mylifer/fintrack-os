@@ -16,6 +16,7 @@ import { sumBy } from '@/lib/utils/money'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
 import { FORECAST_VIEWS, type ForecastViewId } from '@/components/forecast/board/views'
+import { IncomePaceCard } from '@/components/forecast/IncomePaceCard'
 import { InstallmentsCard } from '@/components/forecast/InstallmentsCard'
 import { InstallmentEndsCard } from '@/components/forecast/InstallmentEndsCard'
 import { PurchaseSimModal } from '@/components/forecast/PurchaseSimModal'
@@ -157,6 +158,10 @@ export default function ForecastPage() {
       <Header title="Nakit Akışı Tahmini" action={{ label: 'Bunu alsam ne olur?', onClick: () => setSimOpen(true), plain: true }} />
 
       <div className="p-6 flex flex-col gap-6">
+
+        {/* Bu ay: gelire göre harcama hızı. Aşağıdaki seçicilerden bağımsız
+            olduğu için onların üstünde durur. */}
+        {!isLoading && <IncomePaceCard />}
 
         {/* ── Süre + kapsam + düzen seçicileri ──────────────────────── */}
         <div className="flex items-center gap-x-6 gap-y-3 flex-wrap">

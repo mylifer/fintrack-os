@@ -5,6 +5,18 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Gelirine göre harcama hızı (24 Aralık 2026)
+
+- Tahmin sayfasının en üstünde (`IncomePaceCard`): bu ay harcanan, gelir çizgisi
+  ve kesikli ay sonu tahmini. Süre/Kapsam/Görünüm seçiminden bağımsız, hep bu ay.
+- **Ana Sayfa'ya konmaz:** iki yerleşim denendi, kullanıcı "düzeni çok bozuyor"
+  dedi. Kural: `lib/utils/income-pace.ts` (dosya başındaki açıklama).
+- Günlük hıza katılmayanlar: tekrarlayan ödemeler, taksitli alımlar, gelirin onda
+  birini aşan tek kalemler. Tahmin ayın 8'inde başlar. iPhone'da yok (kayıt
+  tutarlılığını etkilemez).
+- Tasarım örnekleri kullanıcıya **HTML sayfası** olarak verilir, tuval/görsel
+  olarak değil (kullanıcı talebi).
+
 ## "Sorun değil" bütün cihazlarda (24 Aralık 2026)
 
 - Veri sağlığındaki "Sorun değil" ve "Taksit değil" kararları artık
