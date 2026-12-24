@@ -8,8 +8,13 @@
 ## iPhone denetimi kısaltıldı (24 Aralık 2026)
 
 - Tek makinede sırayla ~1 saat sürüyor, 60 dk sınırını aşınca iptal oluyordu.
-  `ios.yml` artık yan yana: `test`, `build` (ikisi yayın şartı) ve sonrasında 4
+  `ios.yml` artık yan yana: `test`, `build` (ikisi yayın şartı) ve sonrasında 2
   makinede `ekranlar` (görüntüler + ölçüm; hep bilgi amaçlıydı, beklenmez).
+- **GitHub bazen boş Mac vermez:** iş 15-20 dk sırada bekleyip hiç başlamadan
+  düşer ("not acquired by Runner"). Kod hatası değildir. TestFlight yüklemesi bu
+  durumda kendiliğinden yeniden denenir (`ios-testflight-tekrar.yml`, 10 dk
+  arayla en çok 8 deneme); gerçek hata yeniden denenmez. `ios.yml` denetimi
+  denenmez, elle `rerun-failed-jobs`.
 - Dış paketlerin derlenmişi saklanır, simülatör derlemesi yalnız arm64. Test ve
   ekran sayısı değişmedi.
 
