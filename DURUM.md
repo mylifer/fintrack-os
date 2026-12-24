@@ -5,6 +5,19 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Dar inceleme (24 Aralık 2026)
+
+Kapsam: 22 Aralık'tan beri değişen kayıt yazan kod + 8 Aralık'tan beri
+eklenenlerin güvenliği. Dosya bölme işleri satır satır karşılaştırıldı, kural
+kaybı yok. Veritabanı kuralları ve fiyat uçlarında açık bulunmadı.
+
+- **Web (düzeltildi):** "Sorun değil" kararları aynı tarayıcıda hesap değişince
+  öbür hesaba gidebiliyordu (`storage-cleared.ts` olayı + kayıtlar yüklenmeden
+  eşitleme başlamaz). Saati ileri cihazın kararından sonra verilen karar
+  kayboluyordu.
+- **Paket:** `es-toolkit` 1.54.0 (grafik kütüphanesinin yardımcısı, bilinen açık).
+  Öbür paketlere dokunulmadı.
+
 ## iPhone denetimi kısaltıldı (24 Aralık 2026)
 
 - Tek makinede sırayla ~1 saat sürüyor, 60 dk sınırını aşınca iptal oluyordu.
