@@ -224,14 +224,14 @@
   ayrıldı; `buildImportPlan` tek büyük kapanış (paylaşılan çok durum) olduğu
   için bölünmedi. Eski dışa aktarımlar yeniden dışa aktarılıyor; golden
   anlık görüntüleri değişmedi.
-- **Kod bakımı sırası (kullanıcı kararı, 19 Ara 2026):** ayrı temizlik turu
-  yok; bir alanda iş yapılırken o alanın büyük dosyası da bölünür. Sıradaki
-  aday `components/statement-import/StatementImport.tsx` (1245 satır, düşük
-  risk) — bir sonraki ekstre yükleme işinde. `store/transactions.store.ts`
-  (1390) orta risk. `ios/.../AppModel.swift` (2205) yalnız paralel iPhone
-  sohbeti boştayken (çakışma). `lib/sync/engine.ts` dokunulmaz (veri kaybı
-  riski). `tabler-icon-names.ts` hazır liste, bölünmez.
-
+- **Kod bakımı (24 Ara 2026, kullanıcı isteğiyle yapıldı, davranış aynı):**
+  `StatementImport.tsx` 1293 → 994 (`UploadStep`, `DoneStep`,
+  `StatementSummary`, `TodoProgress`, `import-helpers.ts`);
+  `transactions.store.ts` 1391 → 369 (`transactions.helpers/types/
+  cross-workspace/installments/repairs.ts`); `AppModel.swift` 2300 → 1492
+  (`AppModel+*.swift` uzantıları; kayıt ve eşitleme çekirdeği ana dosyada
+  kaldı). `lib/sync/engine.ts` dokunulmaz (veri kaybı riski);
+  `tabler-icon-names.ts` hazır liste, bölünmez.
 ## Veri sağlığı: arka plan taraması + başlıkta işaret (19 Aralık 2026)
 
 > **Durum: bitti.** "Uygulamada geliştirilmesi gereken yön" sorusuna öneri:
@@ -1919,11 +1919,9 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 
 ## 8. Riskler ve açık sorular
 
-- **iOS 27 SDK zorunluluğu (Apple uyarısı ITMS-90725, 8 Ara 2026):** Nisan
-  2027'den itibaren App Store'a yükleme iOS 27 SDK (Xcode 27) ister. TestFlight
-  iş akışı runner'daki en yeni kararlı Xcode'u kendisi seçiyor; `macos-26`
-  imajında şu an en yenisi 26.6. GitHub Xcode 27'yi ekleyince kendiliğinden
-  geçer; Mart 2027'ye kadar gelmezse `runs-on` daha yeni imaja çevrilmeli.
+- **iOS 27 SDK (Apple ITMS-90725, Nisan 2027 şartı):** 24 Ara 2026'da iki iş
+  akışı da GitHub'ın `xcode-27` makinesine geçti (`macos-27` etiketi yok). En
+  yeni kararlı Xcode seçilir; "Release Candidate" ve beta atlanır.
 
 **Kullanıcıya sorulacaklar**
 

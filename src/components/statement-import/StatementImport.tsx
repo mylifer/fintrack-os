@@ -1,24 +1,20 @@
 'use client'
 
-import Link from 'next/link'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { archiveDocument, statementDocMeta } from '@/lib/account-documents'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { IconFileTypePdf, IconLoader2, IconCircleCheck, IconAlertTriangle, IconArrowBackUp } from '@tabler/icons-react'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/Select'
 import { useAccountStore, useCategoryStore, usePaymentsStore, usePeopleStore, useTransactionStore, useWorkspaceStore } from '@/store'
 import { planIdFor } from '@/lib/payments/ids'
 import { cardCalendarUpdate, type CalendarUpdate } from '@/lib/statement-import/card-calendar'
-import { draftIdCandidates, draftIdFor, isCommitted, statementKind, useStatementDraftsStore, type StatementDraft } from '@/store/statement-drafts.store'
-import { alreadyCovered, pushStamp, statementCoverage } from '@/lib/utils/account-reconcile'
+import { draftIdCandidates, draftIdFor, isCommitted, statementKind, useStatementDraftsStore } from '@/store/statement-drafts.store'
+import { alreadyCovered, statementCoverage } from '@/lib/utils/account-reconcile'
 import { rowInWorkspace } from '@/lib/workspace-context'
 import { localBatch, lastPullWasAuthoritative } from '@/lib/sync/engine'
-import { foldText, recipientCategory } from '@/lib/auto-category'
-import { cn } from '@/lib/utils'
-import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
+import { recipientCategory } from '@/lib/auto-category'
 import { formatCurrency } from '@/lib/utils/currency'
-import { formatDate, localDay, today } from '@/lib/utils/date'
+import { formatDate, today } from '@/lib/utils/date'
 import { readPdfPages } from '@/lib/statement-import/pdf-text'
 import { readImagesText } from '@/lib/statement-import/ocr'
 import { parseScreenshots, parseStatement, UnrecognizedStatementError, type ParsedStatement } from '@/lib/statement-import/statement'
@@ -29,14 +25,14 @@ import { isLegacyXls, isZip, readXlsxRows } from '@/lib/utils/xlsx'
 import { useRulesStore } from '@/store/rules.store'
 import { buildImportPlan, txIdFromSeed, type ImportPlan, type PlanRow, type RowOption } from '@/lib/statement-import/classify'
 import { buildAccountPlan } from '@/lib/statement-import/classify-account'
-import { bankDiff, statementStamp } from '@/lib/statement-import/bank-diff'
+import { bankDiff } from '@/lib/statement-import/bank-diff'
 import { sortNewestFirst, withManualOptions } from '@/lib/statement-import/manual-options'
 import { StatementBankIcon } from './StatementCardHeader'
 import { StatementDiffExplainer, type DiffPreview } from './StatementDiffExplainer'
 import { db } from '@/lib/db'
 import { useDebtStore, debtPaymentPatches } from '@/store/debts.store'
 import type { Debt } from '@/types'
-import { buildCommit, commitEffect, optionForEdit, recipientEdit, remapByStableKey, rowTitle, selectedOption, withRecommended, type RowChoices, type RowEdit } from '@/lib/statement-import/commit'
+import { buildCommit, commitEffect, optionForEdit, recipientEdit, remapByStableKey, selectedOption, withRecommended, type RowChoices, type RowEdit } from '@/lib/statement-import/commit'
 import { categoryTargets, decisionTargets, recipientTargets, selectedDraft, type BulkDecision } from '@/lib/statement-import/bulk'
 import { forgetSkipped, loadSkipped, rememberSkipped } from '@/lib/statement-import/skip-memory'
 import { buildHistoryCommit, changedRows, skippedAsOf, transactionsAsOf, type CommittedBaseline } from '@/lib/statement-import/history'
@@ -45,73 +41,13 @@ import { PreviewList, STATUS_META } from './PreviewList'
 import { RowModal } from './RowModal'
 import { BulkEditBar } from './BulkEditBar'
 import { ColumnMapper } from './ColumnMapper'
+import { tryParse, autoStamp, isImageFile, queueRank, planSignature, accountFits, syncDrafts, wsName, baselineOf, committedNotice, bestAccount, type ArchiveState, type DoneState, type QueueItem } from './import-helpers'
+import { UploadStep } from './UploadStep'
+import { DoneStep } from './DoneStep'
+import { StatementSummary } from './StatementSummary'
+import { TodoProgress } from './TodoProgress'
 
 type Step = 'upload' | 'reading' | 'mapping' | 'preview' | 'saving' | 'done'
-
-/** Sıraya alınmış belge; PDF'i baştan okunabildiyse ayrıştırılmış hali saklanır */
-interface QueueItem { file: File; parsed?: ParsedStatement }
-
-/** Sıralama: vadesiz hesap dökümü → kart ekstresi → okunamayanlar (sütun eşleme) */
-const queueRank = (it: QueueItem) => (!it.parsed ? 2 : it.parsed.type === 'credit_card' ? 1 : 0)
-
-interface DoneState {
-  calendar: number
-  created: number
-  people: number
-  deleted: number
-  patched: number
-  undo: BatchOp[]
-  skippedKeys: string[]
-  /** Yüklenmiş ekstrede "girme"den "gir"e çevrilen satırlar (geri almada hafızaya döner) */
-  unskippedKeys: string[]
-  accountId: string
-  undone: boolean
-  /** Banka rakamı tuttuğu için kendiliğinden atılan mutabakat damgasının tarihi */
-  stamped: string | null
-  /** Onaylanan ekstrenin kimliği ve onaydan önceki hali (geri almada geri konur) */
-  draftId: string | null
-  draftBefore?: StatementDraft
-}
-
-/** Bütün kayıtlar ve uzak değişiklikler yüklendikten sonra planın imzası:
- *  onay anında yeniden hesaplanan plan farklıysa yazma yapılmaz. */
-const planSignature = (p: ImportPlan) => p.rows.map(r => `${r.stableKey}:${r.status}:${r.match?.txIds.join(',') ?? ''}`).join('|')
-
-// Kart ekstresi kartlara, vadesiz döküm kart dışı hesaplara yüklenir
-const accountFits = (a: { type: string; isArchived?: boolean }, st: ParsedStatement | null) =>
-  !a.isArchived && (!st || st.type === 'credit_card' ? a.type === 'credit_card' : a.type !== 'credit_card')
-
-/** Buluttaki taslakları çek (başka cihazda başlanan ekstre); ağ yavaşsa beklemeden devam */
-function syncDrafts(): Promise<unknown> {
-  return Promise.race([useStatementDraftsStore.getState().sync(), new Promise(r => setTimeout(r, 4000))])
-}
-
-/** Çalışma alanının adı (bildirimlerde) */
-function wsName(id: string | null | undefined): string {
-  const ws = useWorkspaceStore.getState().workspaces
-  return (id ? ws.find(w => w.id === id) : ws.find(w => w.isDefault))?.name ?? 'başka bir'
-}
-
-/** Onaylanmış ekstrenin kararları: liste onay anındaki haliyle kurulur (history.ts) */
-function baselineOf(d: Pick<StatementDraft, 'committedAt' | 'createdTxIds' | 'choices' | 'edits'>): CommittedBaseline | null {
-  return d.committedAt ? { ownTxIds: new Set(d.createdTxIds ?? []), committedAt: d.committedAt, choices: d.choices, edits: d.edits } : null
-}
-
-/** Yüklenmiş ekstre açılınca gösterilen bilgi */
-function committedNotice(d: Pick<StatementDraft, 'committedAt'>, st: ParsedStatement): string {
-  const at = d.committedAt ? formatDate(localDay(d.committedAt), 'd MMM yyyy') : ''
-  return `${statementKind(st) === 'period' ? 'Bu dönem içi liste' : 'Bu ekstre'} ${at} tarihinde onaylandı. Liste ilk yüklediğin haliyle, verdiğin kararlarla gösteriliyor (“Girme” dediklerin dahil). Bir kararı değiştirip kaydedersen yalnız o satır güncellenir.`
-}
-
-/** Hesap önerisi: kayıtlarıyla en çok eşleşen hesap (kart ekstresinde kart,
- *  vadesiz dökümde kart dışı hesap); eşitlikte adı bankayı içeren */
-function bestAccount(st: ParsedStatement, plan: (st: ParsedStatement, accId: string) => ImportPlan | null) {
-  const scored = useAccountStore.getState().accounts
-    .filter(a => !a.isArchived && accountFits(a, st))
-    .map(a => ({ id: a.id, name: a.name, matched: plan(st, a.id)?.matchedLines ?? 0, byName: foldText(a.name).includes(st.bank) }))
-  scored.sort((x, y) => (y.matched - x.matched) || (Number(y.byName) - Number(x.byName)))
-  return scored[0] ?? null
-}
 
 export function StatementImport({ incoming, onIncomingRead }: {
   /** iPhone uygulamasından paylaşılan dosyalar (useOrbitInbox) */
@@ -134,7 +70,7 @@ export function StatementImport({ incoming, onIncomingRead }: {
   const [queue, setQueue] = useState<QueueItem[]>([])
   const [queueAt, setQueueAt] = useState(0)
   const [readingNote, setReadingNote] = useState('')
-  const [archive, setArchive] = useState<{ state: 'saving' | 'saved' | 'duplicate' | 'failed' | 'none'; text?: string } | null>(null)
+  const [archive, setArchive] = useState<ArchiveState | null>(null)
   const [step, setStep]             = useState<Step>('upload')
   const [error, setError]           = useState('')
   const [notice, setNotice]         = useState('')
@@ -146,7 +82,6 @@ export function StatementImport({ incoming, onIncomingRead }: {
   const [edits, setEdits]           = useState<Record<string, RowEdit>>({})
   const [query, setQuery]           = useState('')
   const [openKey, setOpenKey]       = useState<string | null>(null)
-  const [dragging, setDragging]     = useState(false)
   const [done, setDone]             = useState<DoneState | null>(null)
   const [undoing, setUndoing]       = useState(false)
   const [offlineOk, setOfflineOk]   = useState(false)
@@ -159,10 +94,6 @@ export function StatementImport({ incoming, onIncomingRead }: {
   const [applyCalendar, setApplyCalendar] = useState(true)
   const [closedSections, setClosedSections] = useState<Record<string, boolean>>({ exists: true, info: true })
   const [highlightKey, setHighlightKey] = useState<string | null>(null)
-  const [showTodo, setShowTodo]     = useState(false)
-  // "Kalanlar" açılır listesi Radix dışı bir katman → Esc ile kapanır.
-  const todoRef = useRef<HTMLDivElement>(null)
-  useEscapeKey(showTodo, () => setShowTodo(false), todoRef)
   /** Toplu düzenleme: seçim modu, seçili satırlar ve son işlemin sonucu */
   const [selecting, setSelecting]   = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(new Set())
@@ -314,7 +245,6 @@ export function StatementImport({ incoming, onIncomingRead }: {
   }, [statement, accountId, accounts, payPlans, payOccurrences, calendarFor])
 
   // ── Yükleme ──────────────────────────────────────────────────────────────
-  const isImageFile = (f: File) => /^image\/(png|jpeg|webp)$/.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)
 
   async function readFiles(files: File[]) {
     setError('')
@@ -371,15 +301,6 @@ export function StatementImport({ incoming, onIncomingRead }: {
     setQueueAt(i)
     sourceFiles.current = [it.file]
     await openFile(it.file, it.parsed)
-  }
-
-  /** Sıraya alırken belgeyi önceden okumayı dener; okunamazsa sıranın sonuna kalır */
-  async function tryParse(file: File): Promise<ParsedStatement | undefined> {
-    try {
-      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return parseStatement(await readPdfPages(await file.arrayBuffer()))
-      if (isImageFile(file)) return parseScreenshots(await readImagesText([file]))
-    } catch { /* tanınmadı: sütun eşleme adımında açılır */ }
-    return undefined
   }
 
   /** Tek belgeyi okur ve önizlemeye açar */
@@ -706,27 +627,6 @@ export function StatementImport({ incoming, onIncomingRead }: {
     }
   }
 
-  /* Otomatik mutabakat: onaydan sonra sistem bakiyesi bankanın rakamıyla
-     kuruşu kuruşuna tutuyorsa hesaba "şu tarihte tuttu" damgası atılır
-     (kullanıcı bunu Bakiye Eşitle ile elle yapıyordu). Tutmuyorsa hiçbir şey
-     yazılmaz; fark ekranda nedenleriyle açıklanır. Geri al damgayı da kaldırır.
-     Kayıtlar zaten yazılmış olduğundan buradaki bir hata onayı bozmaz. */
-  async function autoStamp(st: ParsedStatement, accId: string): Promise<{ through: string; op: BatchOp } | null> {
-    try {
-      const acc = useAccountStore.getState().accounts.find(a => a.id === accId)
-      const stamp = statementStamp(acc ? bankDiff(st, acc, useTransactionStore.getState().transactions, 0) : null, new Date().toISOString())
-      if (!acc || !stamp) return null
-      const before = acc.reconciliations
-      const after = pushStamp(before, stamp)
-      await localBatch([{ kind: 'patch', table: 'accounts', id: acc.id, patch: { reconciliations: after } }], { source: 'import' })
-      useAccountStore.setState(s => ({ accounts: s.accounts.map(a => a.id === acc.id ? { ...a, reconciliations: after } : a) }))
-      return { through: stamp.through, op: { kind: 'patch', table: 'accounts', id: acc.id, patch: { reconciliations: before ?? null } } }
-    } catch (err) {
-      console.error('[statement-import:auto-stamp]', err)
-      return null
-    }
-  }
-
   async function handleUndo() {
     if (!done) return
     setUndoing(true)
@@ -760,78 +660,19 @@ export function StatementImport({ incoming, onIncomingRead }: {
 
   if (step === 'upload' || step === 'reading') {
     return (
-      <div className="max-w-2xl mx-auto w-full flex flex-col gap-4">
-        <input ref={fileRef} type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" multiple
-          onChange={e => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; void readFiles(fs) }} />
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          Kredi kartı ekstresini ya da vadesiz hesap dökümünü (PDF, CSV ya da Excel) yükle. Her satır sistemdeki kayıtlarınla karşılaştırılır; neyin yeni, neyin zaten
-          girilmiş olduğunu ve karar gereken satırları tek ekranda görürsün. Onaylamadan hiçbir şey kaydedilmez.
-        </p>
-        {step === 'upload' && nextDoc && (
-          <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm flex items-center justify-between gap-3">
-            <span className="min-w-0 break-all">Sırada: <span className="font-medium">{nextDoc.file.name}</span></span>
-            {nextButton('rounded-xl shrink-0')}
-          </div>
-        )}
-        <div
-          role="button" tabIndex={0}
-          onClick={() => step === 'upload' && fileRef.current?.click()}
-          onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && step === 'upload') { e.preventDefault(); fileRef.current?.click() } }}
-          onDragOver={e => { e.preventDefault(); setDragging(true) }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={e => { e.preventDefault(); setDragging(false); void readFiles([...(e.dataTransfer.files ?? [])]) }}
-          className={`flex flex-col items-center justify-center gap-3 border-2 border-dashed rounded-2xl py-14 cursor-pointer transition-colors ${
-            dragging ? 'border-primary bg-accent/40' : 'border-border hover:border-primary/50 hover:bg-accent/30'}`}
-        >
-          {step === 'reading'
-            ? <><IconLoader2 className="size-8 animate-spin text-muted-foreground" /><div className="text-sm font-medium">{readingNote || 'Ekstre okunuyor ve kayıtlarınla karşılaştırılıyor…'}</div></>
-            : <>
-                <IconFileTypePdf className="size-9 text-muted-foreground" stroke={1.5} />
-                <div className="text-center">
-                  <div className="text-sm font-semibold">Ekstre PDF&apos;ini ya da ekran görüntüsünü seç</div>
-                  <div className="text-xs text-muted-foreground mt-1">veya buraya sürükle · birden çok belgeyi birlikte seçebilirsin</div>
-                </div>
-              </>}
-        </div>
-        <div className="rounded-xl bg-muted/40 px-4 py-3 text-xs text-muted-foreground leading-relaxed">
-          <span className="font-semibold text-foreground">Desteklenen:</span> Garanti BBVA, QNB, Burgan (ON), Yapı Kredi, Odeabank ve Kuveyt Türk kredi kartı ekstresi;
-          Garanti BBVA, QNB ve Odeabank dönem içi işlemler (PDF); Kuveyt Türk &quot;Dönem İçi Harcamalar&quot; ve Burgan (ON) &quot;Kart Hareketleri → Dönem İçi&quot; ekran görüntüsü
-          (uzun listede aşağı kaydırarak aldığın ekran görüntülerini birlikte seç); Odeabank vadesiz hesap dökümü.
-          Tanınmayan PDF ve CSV/Excel dökümlerinde sütunları bir kez eşlersin; aynı bankanın sonraki ekstresinde eşleme hatırlanır.
-          Dosya yalnız bu tarayıcıda okunur, hiçbir sunucuya gönderilmez. Diğer bankalar örnekleri geldikçe eklenecek.
-        </div>
-        {draftCount > 0 && step === 'upload' && (
-          <Link href="/ekstre-yukle/taslaklar" className="rounded-xl border border-border bg-card px-4 py-3 text-sm flex items-center justify-between gap-3 hover:bg-muted/40 transition-colors">
-            <span><span className="font-semibold tabular-nums">{draftCount}</span> yarım kalan ekstre var</span>
-            <span className="text-primary font-medium">Devam et →</span>
-          </Link>
-        )}
-        {committedCount > 0 && step === 'upload' && (
-          <Link href="/ekstre-yukle/yuklenenler" className="rounded-xl border border-border bg-card px-4 py-3 text-sm flex items-center justify-between gap-3 hover:bg-muted/40 transition-colors">
-            <span><span className="font-semibold tabular-nums">{committedCount}</span> yüklenmiş ekstre</span>
-            <span className="text-primary font-medium">İşlemleri gör →</span>
-          </Link>
-        )}
-        {coverageList.length > 0 && step === 'upload' && (
-          <div data-testid="coverage-list" className="rounded-xl border border-border bg-card px-4 py-3">
-            <div className="text-xs font-medium text-muted-foreground mb-2">
-              Hangi hesap hangi tarihe kadar yüklü
-            </div>
-            <div className="divide-y divide-border">
-              {coverageList.map(c => (
-                <div key={c.id} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
-                  <span className="text-foreground truncate">{c.name}</span>
-                  <span className="tabular-nums text-muted-foreground shrink-0">
-                    {formatDate(c.through, 'd MMM yyyy')}&apos;a kadar
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        {notice && <div className="text-xs font-medium px-4 py-2.5 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400">{notice}</div>}
-        {error && <div className="text-xs text-destructive font-medium px-4 py-2.5 bg-destructive/10 rounded-xl">{error}</div>}
-      </div>
+      <UploadStep
+        reading={step === 'reading'}
+        readingNote={readingNote}
+        fileRef={fileRef}
+        onFiles={files => void readFiles(files)}
+        nextDoc={nextDoc}
+        nextButton={nextButton('rounded-xl shrink-0')}
+        draftCount={draftCount}
+        committedCount={committedCount}
+        coverageList={coverageList}
+        notice={notice}
+        error={error}
+      />
     )
   }
 
@@ -854,57 +695,18 @@ export function StatementImport({ incoming, onIncomingRead }: {
   }
 
   if (step === 'done' && done) {
-    // Onaydan sonra kayıtlar store'da: kıyas doğrudan güncel kayıtlarla yapılır
-    const doneDiff = !done.undone && statement ? bankDiff(statement, account, transactions, 0) : null
-    // Fark nedenleriyle açılır (StatementDiffExplainer); düzeltildikçe kendisi günceller
-    const explain = !done.undone && statement && account && doneDiff && doneDiff.diff !== 0
     return (
-      <div className={cn('mx-auto w-full flex flex-col items-center gap-5 py-10 text-center', explain ? 'max-w-2xl' : 'max-w-lg')}>
-        {done.undone ? <IconArrowBackUp className="size-12 text-muted-foreground" /> : <IconCircleCheck className="size-12 text-green-600" />}
-        <div>
-          <div className="text-base font-semibold">{done.undone ? 'Yükleme geri alındı' : 'Ekstre işlendi'}</div>
-          <div className="text-sm text-muted-foreground mt-1 tabular-nums">
-            {done.undone
-              ? (archive?.state === 'saved'
-                  // Belge arşivi geri alınmaz: belge buluttadır ve aynı ekstrenin daha önce
-                  // arşivlenmiş belgesi olabilir; kendiliğinden silmek güvenli değil
-                  ? 'Kayıtlar, borçlar ve kartın ekstre tarihleri geri alındı. Ekstrenin aslı hesabın belge arşivinde kaldı; istemiyorsan hesabın Belgeler bölümünden silebilirsin.'
-                  : 'Bütün değişiklikler geri alındı.')
-              : <>{done.created} kayıt eklendi{done.people ? `, ${done.people} yeni alıcı` : ''}{done.deleted ? `, ${done.deleted} kayıt silindi` : ''}{done.patched ? `, ${done.patched} kayıt güncellendi (onay / karşı taraf adı)` : ''}{done.calendar ? '; kartın ekstre tarihleri güncellendi' : ''}.</>}
-          </div>
-        </div>
-        {!done.undone && done.stamped && (
-          <div data-testid="statement-auto-stamp" className="text-sm text-green-600">
-            Bakiye bankayla kuruşu kuruşuna tuttu; {formatDate(done.stamped, 'd MMMM')} için mutabakat kaydı eklendi.
-          </div>
-        )}
-        {explain && <div className="w-full"><StatementDiffExplainer statement={statement} account={account} /></div>}
-        {!done.undone && archive && (
-          <div data-testid="statement-archive-status" className={`text-sm ${archive.state === 'failed' ? 'text-destructive' : archive.state === 'saving' || archive.state === 'none' ? 'text-muted-foreground' : 'text-green-600'}`}>
-            {archive.state === 'saving' && 'Ekstrenin aslı hesabın belge arşivine kaydediliyor…'}
-            {archive.state === 'saved' && 'Ekstrenin aslı hesabın belge arşivine kaydedildi.'}
-            {archive.state === 'duplicate' && 'Ekstrenin aslı zaten hesabın belge arşivindeydi.'}
-            {archive.state === 'none' && 'Ekstrenin aslı bu cihazda yok. Arşive eklemek için ekstrenin işlemlerinden "Asıl belgeyi ekle"yi kullan.'}
-            {archive.state === 'failed' && (
-              <>
-                Ekstrenin aslı arşive kaydedilemedi: {archive.text}{' '}
-                {statement && done.accountId && (
-                  <button type="button" className="underline font-medium" onClick={() => archiveSources(statement, done.accountId, done.draftId, draftWs !== undefined ? draftWs : workspaceId)}>Tekrar dene</button>
-                )}
-              </>
-            )}
-          </div>
-        )}
-        <div className="flex gap-2 flex-wrap justify-center">
-          {!done.undone && <Button variant="secondary" onClick={handleUndo} loading={undoing} className="rounded-xl">Geri al</Button>}
-          {nextButton('rounded-xl')}
-          <Button variant="outline" onClick={reset} className="rounded-xl">Başka ekstre yükle</Button>
-          {!done.undone && done.draftId && (
-            <Link href={`/ekstre-yukle/yuklenenler?ekstre=${done.draftId}`} className={buttonVariants({ variant: 'outline', className: 'rounded-xl' })}>Ekstrenin işlemleri</Link>
-          )}
-          {account && <Link href={`/accounts/${account.id}`} className={buttonVariants({ className: 'rounded-xl' })}>{account.name}</Link>}
-        </div>
-      </div>
+      <DoneStep
+        done={done}
+        statement={statement}
+        account={account}
+        archive={archive}
+        undoing={undoing}
+        onUndo={handleUndo}
+        onRetryArchive={() => { if (statement) void archiveSources(statement, done.accountId, done.draftId, draftWs !== undefined ? draftWs : workspaceId) }}
+        onReset={reset}
+        nextButton={nextButton('rounded-xl')}
+      />
     )
   }
 
@@ -922,13 +724,8 @@ export function StatementImport({ incoming, onIncomingRead }: {
   const problems = (preview?.problems ?? []).filter(p => p.message !== 'Karar verilmedi')
   const effect = preview ? commitEffect(preview.ops, accountId, existing) : 0
   const diffDate = statement.type === 'credit_card' ? statement.statementDate : statement.account?.periodEnd
-  const s = statement.summary
-  // Elle eşlenen vadesiz dökümde bakiye sütunu yoksa bakiye bilinmez: kıyas gösterilmez
-  const accountInfo = statement.account && (!statement.mapped || statement.mapped.hasBalance) ? statement.account : null
   // Sistemdeki bakiye/borç (kesim tarihi ya da dönem sonu), onaydan sonraki hali ve bankayla fark
   const balance = bankDiff(statement, account, transactions, preview && diffDate ? commitEffect(preview.ops, accountId, existing, diffDate) : 0)
-  const calChanges = calendar?.changes ?? []
-  const calValue = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(v, 'd MMM yyyy') : v ?? '—')
 
   // Yapılacaklar: karar bekleyen ya da eksik alanı olan satırlar (listedeki sırayla)
   const problemByKey = new Map(problems.map(p => [p.rowKey, p.message]))
@@ -939,22 +736,17 @@ export function StatementImport({ incoming, onIncomingRead }: {
       const problem = problemByKey.get(r.key) ?? null
       return { row: r, undecided, done: !undecided && !problem, why: undecided ? (r.issue ?? 'Karar bekliyor') : problem }
     })
-  const todoDone = todo.filter(t => t.done).length
-  const remaining = todo.filter(t => !t.done)
 
   function jumpTo(row: PlanRow, openDrawer: boolean) {
     setClosedSections(c => ({ ...c, [row.status]: false }))
     setQuery('')
     setHighlightKey(row.key)
-    setShowTodo(false)
     if (openDrawer) setOpenKey(row.key)
     window.setTimeout(() => setHighlightKey(k => (k === row.key ? null : k)), 2200)
     requestAnimationFrame(() => requestAnimationFrame(() => {
       document.getElementById(`stmt-row-${row.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }))
   }
-  // Karar bekleyen satırda seçim listede yapılır; eksik alan için çekmece açılır
-  const jumpNext = () => { const t = remaining[0]; if (t) jumpTo(t.row, !t.undecided) }
 
   // Karar değişince alıcıyı o seçenek belirler ("Yeni alıcıyla gir" / "Alıcısız gir"):
   // çekmecede daha önce yapılan alıcı değişikliği silinir, açıklama ve kategori kalır.
@@ -1079,61 +871,10 @@ export function StatementImport({ incoming, onIncomingRead }: {
       </div>
 
       {/* Doğrulama: tek bakışta "tuttu mu", ayrıntı gri */}
-      <section className="rounded-xl border border-border bg-card px-4 py-3.5 flex flex-col gap-1.5">
-        <div className="flex items-baseline justify-between gap-4">
-          {statement.check.ok
-            ? statement.mapped
-              ? <span className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><IconCircleCheck className="size-4 self-center" />{statement.lines.length} işlem okundu · sütunlar elle eşlendi, toplam kontrolü yapılamaz</span>
-              : statement.provisional
-              ? <span className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><IconCircleCheck className="size-4 self-center" />{statement.lines.length} işlem okundu · ekstre henüz kesilmedi, toplam kontrolü yapılamaz</span>
-              : <span className="flex items-center gap-1.5 text-sm font-semibold text-green-600"><IconCircleCheck className="size-4 self-center" />{statement.type === 'checking' ? 'Döküm eksiksiz okundu, bakiyeler birebir tuttu' : 'Ekstre bankayla birebir tuttu'}</span>
-            : <span className="flex items-center gap-1.5 text-sm font-semibold text-destructive"><IconAlertTriangle className="size-4 self-center" />Ekstre okunamadı</span>}
-          {s && <span className="text-lg font-semibold tabular-nums">{formatCurrency(s.debt)}</span>}
-          {accountInfo && <span className="text-lg font-semibold tabular-nums">{formatCurrency(accountInfo.closingBalance)}</span>}
-        </div>
-        {accountInfo && (
-          <div className="text-xs text-muted-foreground tabular-nums">
-            Dönem başı bakiye {formatCurrency(accountInfo.openingBalance)} · {statement.lines.length} hareket · dönem sonu bakiye {formatCurrency(accountInfo.closingBalance)}
-          </div>
-        )}
-        {s && (
-          <div className="text-xs text-muted-foreground tabular-nums">
-            Önceki dönem {formatCurrency(s.previous)} + harcamalar {formatCurrency(s.spending)} + faiz ve ücret {formatCurrency(s.fees)} − ödemeler {formatCurrency(s.payments)}
-          </div>
-        )}
-        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs">
-          {balance && (
-            <span className="text-muted-foreground tabular-nums" title="Sistemdeki rakam kesim tarihi / dönem sonu itibarıyla; ileri tarihli taksitler dahil değil.">
-              {balance.kind === 'card' ? 'Sistemde kesim tarihindeki borç' : 'Sistemde dönem sonu bakiyesi'} {formatCurrency(balance.before)}{balance.after !== balance.before && <> → onaydan sonra {formatCurrency(balance.after)}</>} · bankayla fark{' '}
-              <b className={cn('font-semibold', balance.diff === 0 ? 'text-green-600' : 'text-amber-700 dark:text-amber-400')}>{formatCurrency(balance.diff)}</b>
-            </span>
-          )}
-          {plan && (
-            <span className="text-muted-foreground tabular-nums" title={plan.openingDate ? `Hesabın açılışı ${formatDate(plan.openingDate)}; bundan önceki alımların taksitleri açılış bakiyesinde sayılır.` : undefined}>
-              {plan.matchedLines}/{plan.totalLines} satır sistemdeki kayıtlarla eşleşti
-            </span>
-          )}
-        </div>
-        {calChanges.length > 0 && (
-          <div className="mt-1.5 border-t border-border/60 pt-2.5 flex flex-col gap-1.5">
-            <label className="flex items-center gap-2 text-sm font-medium cursor-pointer w-fit">
-              <input type="checkbox" checked={applyCalendar} onChange={e => setApplyCalendar(e.target.checked)} className="accent-primary" />
-              Kartın ekstre tarihleri ekstreye göre güncellensin
-            </label>
-            <ul className={cn('flex flex-col gap-0.5 text-xs tabular-nums pl-6', !applyCalendar && 'opacity-50')}>
-              {calChanges.map(c => (
-                <li key={c.label} className="text-muted-foreground">
-                  {c.label}: {c.from !== null && <><span className="line-through decoration-muted-foreground/50">{calValue(c.from)}</span> → </>}
-                  <span className="text-foreground font-medium">{c.to === null ? 'temizlenir' : calValue(c.to)}</span>
-                </li>
-              ))}
-            </ul>
-            <span className="text-xs text-muted-foreground pl-6">
-              Kayıtlarla birlikte yazılır ve birlikte geri alınır. <Link href="/payments" className="underline">Ödeme Takibi</Link>
-            </span>
-          </div>
-        )}
-      </section>
+      <StatementSummary
+        statement={statement} plan={plan} balance={balance} calChanges={calendar?.changes ?? []}
+        applyCalendar={applyCalendar} onApplyCalendar={setApplyCalendar}
+      />
 
       {balance && balance.diff !== 0 && !pending && account && diffPreview && (
         <StatementDiffExplainer statement={statement} account={account} preview={diffPreview} />
@@ -1229,47 +970,7 @@ export function StatementImport({ incoming, onIncomingRead }: {
               : pending > 0 ? 'Önce kararları ver' : `Onayla ve gir · ${preview?.createdTxIds.length ?? 0} kayıt`}
           </Button>
           {todo.length > 0 && (
-            <div className="relative flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setShowTodo(v => !v)}
-                aria-expanded={showTodo}
-                className="flex items-center gap-2 text-xs tabular-nums rounded-lg px-2 py-1 -mx-2 hover:bg-muted"
-                title="Kalanları göster"
-              >
-                <span className={cn('font-semibold', remaining.length ? 'text-amber-600' : 'text-green-600')}>
-                  {remaining.length ? `${todoDone}/${todo.length} tamamlandı · ${remaining.length} kalan` : `${todo.length}/${todo.length} tamamlandı`}
-                </span>
-                <span className="h-1.5 w-16 rounded-full bg-muted overflow-hidden">
-                  <span className={cn('block h-full rounded-full transition-all', remaining.length ? 'bg-primary' : 'bg-green-600')} style={{ width: `${(todoDone / todo.length) * 100}%` }} />
-                </span>
-              </button>
-              {remaining.length > 0 && (
-                <Button size="sm" variant="outline" className="rounded-lg" onClick={jumpNext}>Sıradaki →</Button>
-              )}
-              {showTodo && remaining.length > 0 && (
-                <div ref={todoRef} className="absolute bottom-full left-0 mb-2 w-[min(22rem,calc(100vw-2rem))] max-h-72 overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-popover shadow-lg p-1.5">
-                  <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">Kalanlar</div>
-                  {remaining.map(t => (
-                    <button
-                      key={t.row.key}
-                      type="button"
-                      onClick={() => jumpTo(t.row, !t.undecided)}
-                      className="w-full text-left rounded-lg px-2 py-1.5 hover:bg-muted flex items-start gap-2"
-                    >
-                      <span className={cn('size-2 rounded-full mt-1.5 flex-shrink-0', t.undecided ? 'bg-orange-600' : 'bg-destructive')} />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex justify-between gap-2 text-sm">
-                          <span className="truncate font-medium">{rowTitle(t.row, decisions, edits[t.row.key])}</span>
-                          {t.row.amount !== null && <span className="tabular-nums text-muted-foreground whitespace-nowrap">{formatCurrency(t.row.amount)}</span>}
-                        </span>
-                        <span className="block text-xs text-muted-foreground truncate">{t.why}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <TodoProgress todo={todo} decisions={decisions} edits={edits} onJump={jumpTo} />
           )}
           {pending === 0 && !problems.length && needsOfflineAck && (
             <span className="text-xs font-semibold text-amber-600">Çevrimdışı uyarısını onayla</span>
