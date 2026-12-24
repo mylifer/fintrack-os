@@ -75,9 +75,9 @@ export interface TransactionState {
    *  (bkz. installment-regroup.ts). Tutar ve tarih değişmez; dönen sayı
    *  onarılan grup sayısıdır. */
   regroupInstallments: (keys: readonly string[]) => Promise<number>
-  /** Kart farkı ekranının düzeltmeleri: tutar/tarih yamaları ve silmeler tek
+  /** Kart farkı ekranının ve sipariş maillerinin düzeltmeleri: tutar/tarih/açıklama yamaları ve silmeler tek
    *  seferde yazılır, tek "Geri al" ile geri alınır (bkz. diff-explain.ts). */
-  applyDiffFixes: (label: string, fixes: { patches: { txId: string; patch: Partial<Pick<Transaction, 'amount' | 'date'>> }[]; deletes: string[] }) => Promise<void>
+  applyDiffFixes: (label: string, fixes: { patches: { txId: string; patch: Partial<Pick<Transaction, 'amount' | 'date' | 'description'>> }[]; deletes: string[] }) => Promise<void>
   update: (id: string, patch: Partial<Transaction>, source?: TxHistorySource, debtPatches?: Map<string, Partial<Debt>>) => Promise<void>
   updateMany: (
     ids: string[],

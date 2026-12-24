@@ -1,9 +1,25 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 23 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 24 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
+
+## Yemeksepeti sipariş mailinden restoran adı (24 Aralık 2026)
+
+- Ekstrede yalnız "Yemeksepeti" yazar. Sipariş mailinin PDF'i Ekstre Yükle'den
+  (ya da iPhone'da Paylaş → Orbit) verilir; restoran adı harcamanın
+  **açıklamasına** yazılır, alıcı değişmez (kullanıcı seçimi).
+- `lib/orders/order-mail.ts` okur, `order-match.ts` eşler, ekran `OrderMatchStep`.
+  Karttan çekilen tutar maildeki "Toplam"dır; "İndirim" ikinci kez düşülmez.
+- **Kesin** = tutar kuruşu kuruşuna aynı + sipariş günü ya da en çok 3 gün
+  sonrası + kayıtta uygulamanın adı + iki yönde tek aday. Belirsiz olan sorulur,
+  uymayan yazılmaz. Yeni kayıt açılmaz; geri alınabilir.
+- "Restoran; Tarih; Tutar" (isteğe bağlı Sipariş no, Uygulama) başlıklı
+  CSV/Excel listesi de okunur: çok mail topluca listelenirse bu yol kullanılır.
+- Uygulama harcamalarında açıklama geçmişten öğrenilmez (`isFoodPlatform`).
+- **Açık:** iptal/iade maili, kuponsuz mail ve öteki uygulamaların maili
+  görülmedi; örnek bekleniyor. Eşleştirme yalnız açık olan alanda yapılır.
 
 ## iPhone'daki değişiklikler İşlem kaydı'nda (23 Aralık 2026)
 

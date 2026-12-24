@@ -231,7 +231,7 @@ export const repairActions = (set: TransactionSet, get: TransactionGet): Pick<Tr
       if (!prevById.has(txId)) {
         const orig = byId.get(txId)!
         prevById.set(txId, orig)
-        undoOps.push({ kind: 'patch', table: 'transactions', id: txId, patch: { amount: orig.amount, date: orig.date, amountTry: orig.amountTry ?? null, updatedAt: orig.updatedAt } })
+        undoOps.push({ kind: 'patch', table: 'transactions', id: txId, patch: { amount: orig.amount, date: orig.date, ...('description' in patch ? { description: orig.description } : {}), amountTry: orig.amountTry ?? null, updatedAt: orig.updatedAt } })
       }
       forward.push({ kind: 'patch', table: 'transactions', id: txId, patch: fwd })
       nextById.set(txId, next)

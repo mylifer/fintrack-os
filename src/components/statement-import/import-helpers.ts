@@ -1,4 +1,7 @@
 /* Ekstre yükleme ekranının ekran durumuna bağlı olmayan yardımcıları. */
+import { isOrderMail, pageLines, parseOrderMail, parseOrderTable, type FoodOrder } from '@/lib/orders/order-mail'
+import { decodeCsvBytes, parseCsvRecords } from '@/lib/utils/csv'
+import { isLegacyXls, isZip, readXlsxRows } from '@/lib/utils/xlsx'
 import { useAccountStore, useTransactionStore, useWorkspaceStore } from '@/store'
 import { statementKind, useStatementDraftsStore, type StatementDraft } from '@/store/statement-drafts.store'
 import { pushStamp } from '@/lib/utils/account-reconcile'
@@ -111,4 +114,26 @@ export async function autoStamp(st: ParsedStatement, accId: string): Promise<{ t
     console.error('[statement-import:auto-stamp]', err)
     return null
   }
+}
+
+/** Yemek siparişi mailleri/listesi seçilen dosyalardan ayrılır; kalanlar ekstre olarak okunur */
+export async function splitOrderFiles(files: File[]): Promise<{ orders: FoodOrder[]; unread: number; rest: File[]; found: boolean }> {
+  const out = { orders: [] as FoodOrder[], unread: 0, rest: [] as File[], found: false }
+  for (const f of files) {
+    let r: { orders: FoodOrder[]; unread: number } | null = null
+    try {
+      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+        const lines = pageLines(await readPdfPages(await f.arrayBuffer()))
+        if (isOrderMail(lines)) r = parseOrderMail(lines)
+      } else if (/\.(csv|txt|xlsx)$/i.test(f.name)) {
+        const bytes = await f.arrayBuffer()
+        if (!isLegacyXls(bytes)) r = parseOrderTable(isZip(bytes) ? readXlsxRows(bytes) : parseCsvRecords(decodeCsvBytes(bytes)))
+      }
+    } catch { /* okunamadı: hatayı ekstre yolu söyler */ }
+    if (!r) { out.rest.push(f); continue }
+    out.found = true
+    out.orders.push(...r.orders)
+    out.unread += r.unread
+  }
+  return out
 }
