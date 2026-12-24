@@ -1,0 +1,39 @@
+# TestFlight yüklemesi, GitHub boş Mac bulamadığı için hiç başlamadan düşerse
+# kendiliğinden yeniden dener (24 Ara 2026: 7 yüklemenin 2'si böyle takılmıştı).
+# Kural ve sınırlar: .github/scripts/testflight-tekrar.sh. Linux'ta çalışır,
+# Mac sırasını doldurmaz.
+name: iOS TestFlight tekrar
+
+on:
+  workflow_run:
+    workflows: ['iOS TestFlight']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: İzlenecek TestFlight çalışmasının numarası
+        required: true
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+concurrency:
+  group: testflight-tekrar-${{ inputs.run_id || github.event.workflow_run.id }}
+
+jobs:
+  tekrar:
+    # Sonraki denemeleri aynı iş izler; her denemede yenisi açılmasın diye yalnız ilki
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - run: .github/scripts/testflight-tekrar.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}

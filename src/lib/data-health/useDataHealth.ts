@@ -38,8 +38,11 @@ export function DataHealthWatcher() {
   const ignoredList  = useRegroupIgnored()
   const notProblems  = useHealthIgnored()
 
-  // Başka cihazda verilen "sorun değil" kararları: açılışta ve uygulama öne gelince
+  // Başka cihazda verilen "sorun değil" kararları: açılışta ve uygulama öne gelince.
+  // Kayıtlar yüklenmeden başlamaz: hesap değişimi temizliği (guardUserSwitch) ondan
+  // önce biter, yoksa önceki hesabın kararları yeni hesaba gönderilirdi.
   useEffect(() => {
+    if (!txReady) return
     let last = 0
     const sync = () => {
       if (document.visibilityState !== 'visible' || Date.now() - last < SYNC_GAP_MS) return
@@ -55,7 +58,7 @@ export function DataHealthWatcher() {
       window.removeEventListener('focus', sync)
       window.removeEventListener('online', sync)
     }
-  }, [])
+  }, [txReady])
 
   useEffect(() => {
     if (!txReady) return

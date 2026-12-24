@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { LEGACY_AT, currentUserId, mergeDecisions, pullDecisions, pushDecisions, type Decisions } from './ignore-cloud'
+import { STORAGE_CLEARED_EVENT } from '@/lib/storage-cleared'
 
 /* Veri sağlığı işaretinde kullanıcının "başlıkta gösterme" dediği bulgular.
    Cihaza özel bir görünüm tercihi (kayıtlara dokunmaz): localStorage'da
@@ -50,7 +51,7 @@ export function useHealthDismissed(): readonly string[] {
   return useSyncExternalStore(subscribe, read, () => EMPTY)
 }
 
-/** Testler için önbelleği sıfırlar. */
+/** Bellekteki kopyaları atar; sonraki okuma depodan gelir. */
 export function _resetHealthDismissCache() {
   cache = null
   decisions = null
@@ -118,9 +119,12 @@ const activeIds = () => Object.entries(readDecisions()).filter(([, d]) => d.on).
 const readRegroup = () => (regroupCache ??= activeIds().filter(id => id.startsWith(REGROUP_PREFIX)).map(id => id.slice(REGROUP_PREFIX.length)))
 const readIgnored = () => (ignoreCache ??= activeIds().filter(id => !id.startsWith(REGROUP_PREFIX)))
 
+/** Yeni karar öncekinden her zaman yenidir: önceki karar saati ileri bir cihazda
+ *  verildiyse damgası onun 1 ms sonrası olur, yoksa birleştirmede eskisi kazanırdı. */
 function decide(ids: readonly string[], on: boolean) {
-  const at = new Date().toISOString()
-  writeDecisions({ ...readDecisions(), ...Object.fromEntries(ids.map(id => [id, { on, at }])) })
+  const prev = readDecisions(), now = Date.now()
+  const at = (id: string) => new Date(Math.max(now, (Date.parse(prev[id]?.at ?? '') || 0) + 1)).toISOString()
+  writeDecisions({ ...prev, ...Object.fromEntries(ids.map(id => [id, { on, at: at(id) }])) })
   void syncHealthDecisions()
 }
 
@@ -135,6 +139,16 @@ export function clearHealthDecisions() {
 
 let syncing: Promise<void> | null = null
 let again = false
+/** Tarayıcı deposu kaç kez temizlendi (çıkış, hesap değişimi) */
+let cleared = 0
+
+// Depo temizlenince bellekteki kopya da gider: önceki hesabın kararları yeni
+// hesabın buluttaki listesine yazılmasın. Süren eşitleme de sonucunu yazmaz.
+if (typeof window !== 'undefined') window.addEventListener?.(STORAGE_CLEARED_EVENT, () => {
+  cleared++
+  _resetHealthDismissCache()
+  for (const l of listeners) l()
+})
 
 /** Kararları bulutla eşitler. Eşitleme sürerken verilen karar bir tur daha döndürür. */
 export function syncHealthDecisions(): Promise<void> {
@@ -142,10 +156,11 @@ export function syncHealthDecisions(): Promise<void> {
   syncing = (async () => {
     do {
       again = false
+      const epoch = cleared
       const cloud = await pullDecisions()
       if (!cloud) return
       // Beklerken çıkış yapıldıysa ya da kullanıcı değiştiyse hiçbir şey yazılmaz
-      if (await currentUserId() !== cloud.uid) return
+      if (await currentUserId() !== cloud.uid || epoch !== cleared) return
       const local = readDecisions()
       const { merged, push } = mergeDecisions(local, cloud.rows)
       if (JSON.stringify(merged) !== JSON.stringify(local)) writeDecisions(merged)
