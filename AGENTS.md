@@ -20,6 +20,11 @@ başlamadan önce o dosya ve `README.md` okunur.
 - Kullanıcının kodlama eğitimi yok. Sade Türkçe, kısa cümleler; kod yerine
   "ne oldu, neden oldu, ne değişti".
 - Arayüz metinleri Türkçe ve "sen" dilinde.
+- **Kullanıcıdan elle test ya da karşılaştırma istenmez** (kullanıcı talebi,
+  24 Ara 2026). Doğrulanması gereken bir şey varsa uygulama kendisi denetler
+  (Veri sağlığı taraması) ya da test yazılır; yapılamıyorsa açıkça söylenir ama
+  görev olarak verilmez.
+- Tasarım örnekleri çalışan HTML sayfası olarak verilir, tuval/görsel değil.
 
 ### Onay ve yayın
 

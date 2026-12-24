@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import {
   useAccountStore, useDebtStore, useRecurringStore, useTransactionStore, useWorkspaceStore, selectActiveReadOnly,
 } from '@/store'
+import { useStatementDraftsStore } from '@/store/statement-drafts.store'
 import { scanDataHealth, findingId, type HealthFinding } from './scan'
 import { syncHealthDecisions, useHealthDismissed, useHealthIgnored, useRegroupIgnored } from './dismiss'
 
@@ -33,6 +34,7 @@ export function DataHealthWatcher() {
   const accounts     = useAccountStore(s => s.accounts)
   const recurring    = useRecurringStore(s => s.recurring)
   const debts        = useDebtStore(s => s.debts)
+  const statements   = useStatementDraftsStore(s => s.drafts)
   const ignoredList  = useRegroupIgnored()
   const notProblems  = useHealthIgnored()
 
@@ -59,7 +61,7 @@ export function DataHealthWatcher() {
     if (!txReady) return
     const id = setTimeout(() => {
       try {
-        const findings = scanDataHealth({ transactions, accounts, recurring, debts, regroupIgnored: new Set(ignoredList), ignored: new Set(notProblems) })
+        const findings = scanDataHealth({ transactions, accounts, recurring, debts, statements, regroupIgnored: new Set(ignoredList), ignored: new Set(notProblems) })
         useDataHealthStore.setState({ findings, scannedAt: Date.now() })
       } catch (err) {
         // Tarama asla uygulamayı bozmamalı: işaret yalnız görünmez kalır
@@ -67,7 +69,7 @@ export function DataHealthWatcher() {
       }
     }, DEBOUNCE_MS)
     return () => clearTimeout(id)
-  }, [transactions, txReady, accounts, recurring, debts, ignoredList, notProblems])
+  }, [transactions, txReady, accounts, recurring, debts, statements, ignoredList, notProblems])
 
   return null
 }

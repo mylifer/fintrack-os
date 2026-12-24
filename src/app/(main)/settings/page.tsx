@@ -20,6 +20,7 @@ import { InstallmentSplitRepair } from '@/components/settings/InstallmentSplitRe
 import { RefundSignRepair } from '@/components/settings/RefundSignRepair'
 import { InstallmentRegroupRepair } from '@/components/settings/InstallmentRegroupRepair'
 import { InstallmentAnomalyCheck } from '@/components/settings/InstallmentAnomalyCheck'
+import { BankBalanceCheck } from '@/components/settings/BankBalanceCheck'
 import { HealthHeaderRow } from '@/components/settings/HealthHeaderRow'
 import { NotProblemButton, NotProblemNote, useNotProblem } from '@/components/settings/HealthIgnore'
 import { HEALTH_SCAN_EVENT, takeHealthScanRequest } from '@/lib/data-health/useDataHealth'
@@ -525,6 +526,9 @@ export default function SettingsPage() {
             </SettingGroup>
 
             <SettingGroup title="İşlemler">
+              {/* Son ekstre ile güncel bakiye arasındaki fark */}
+              <div id="ayar-onar-banka"><BankBalanceCheck /></div>
+
               {/* Aynı harcamanın veriye iki kez düşmesi */}
               <div id="ayar-onar-mukerrer"><DuplicateTransactionRepair /></div>
 

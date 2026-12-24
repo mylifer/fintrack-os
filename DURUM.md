@@ -5,6 +5,18 @@
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## Bankayla tutmayan bakiyeler (24 Aralık 2026)
+
+- Kullanıcı: "sürekli benim manuel test etmem gereken açıklar kalmasın". Kart
+  limitini bankayla elle karşılaştırması artık istenmez.
+- Veri sağlığı taraması her hesabın **en son yüklenen ekstresini** güncel
+  kayıtlarla yeniden kıyaslar (`statement-import/bank-balance-check.ts`, kontrol
+  kimliği `banka`). Fark varsa başlıktaki "N sorun"a girer; Ayarlar'da nedeni ve
+  tek tıkla düzeltmesi açılır (`BankBalanceCheck`, `StatementDiffExplainer`).
+- Sessiz: 1 ₺ altı fark, arşivli hesap, ekstreden sonraki güne Bakiye Eşitle.
+  Ekstresi yüklenmemiş hesap denetlenemez. iPhone'da yok.
+- İade onarımı yapılan kartın limiti 5 Aralık'ta doğrulanmıştı; açık iş değil.
+
 ## Gelirine göre harcama hızı (24 Aralık 2026)
 
 - Tahmin sayfasının en üstünde (`IncomePaceCard`): bu ay harcanan, gelir çizgisi

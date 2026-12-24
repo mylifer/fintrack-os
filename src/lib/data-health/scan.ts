@@ -5,6 +5,7 @@ import { findInstallmentRegroups } from '@/lib/utils/installment-regroup'
 import { findDuplicateTransactions } from '@/lib/utils/duplicate-transactions'
 import { findDebtPaidFixes } from '@/lib/utils/debt-ledger'
 import { findInstallmentAnomalies } from '@/lib/utils/installment-anomalies'
+import { findBankBalanceIssues, type CommittedStatement } from '@/lib/statement-import/bank-balance-check'
 
 /* ────────────────────────────────────────────────────────────────────────
    Veri sağlığı — arka plan taraması
@@ -25,7 +26,7 @@ import { findInstallmentAnomalies } from '@/lib/utils/installment-anomalies'
 ──────────────────────────────────────────────────────────────────────── */
 
 export type HealthCheckId =
-  | 'kurus' | 'pay' | 'iade-isaret' | 'tek-cekim' | 'mukerrer' | 'borc' | 'taksit-tutar'
+  | 'kurus' | 'pay' | 'iade-isaret' | 'tek-cekim' | 'mukerrer' | 'borc' | 'taksit-tutar' | 'banka'
 
 export interface HealthFinding {
   check: HealthCheckId
@@ -42,6 +43,7 @@ export const HEALTH_CHECKS: Record<HealthCheckId, { title: string; anchor: strin
   'mukerrer':     { title: 'Mükerrer işlemler',           anchor: 'ayar-onar-mukerrer' },
   'borc':         { title: 'Borç ödemeleri',              anchor: 'ayar-onar-borc' },
   'taksit-tutar': { title: 'Taksit tutarları',            anchor: 'ayar-onar-taksit-tutar' },
+  'banka':        { title: 'Bankayla tutmayan bakiyeler', anchor: 'ayar-onar-banka' },
 }
 
 export const findingId = (f: HealthFinding) => `${f.check}:${f.key}`
@@ -51,13 +53,15 @@ export interface HealthInput {
   accounts: readonly Account[]
   recurring: readonly RecurringTransaction[]
   debts: readonly Debt[]
+  /** Yüklenen ekstreler: en sonuncusu güncel bakiyeyle kıyaslanır */
+  statements?: readonly CommittedStatement[]
   /** "Taksit değil" denmiş kart + işyeri ikilileri */
   regroupIgnored?: ReadonlySet<string>
   /** "Sorun değil" denmiş bulgular (`check:key`) — sayılmaz */
   ignored?: ReadonlySet<string>
 }
 
-export function scanDataHealth({ transactions, accounts, recurring, debts, regroupIgnored, ignored }: HealthInput): HealthFinding[] {
+export function scanDataHealth({ transactions, accounts, recurring, debts, statements, regroupIgnored, ignored }: HealthInput): HealthFinding[] {
   const out: HealthFinding[] = []
   const add = (check: HealthCheckId, keys: Iterable<string>) => {
     const seen = new Set<string>()
@@ -88,6 +92,8 @@ export function scanDataHealth({ transactions, accounts, recurring, debts, regro
   add('borc', findDebtPaidFixes(debts, transactions).map(f => f.debt.id))
 
   add('taksit-tutar', findInstallmentAnomalies(transactions).map(a => `${a.groupId}|${a.kind}`))
+
+  if (statements?.length) add('banka', findBankBalanceIssues(statements, accounts, transactions).map(i => i.key))
 
   return out
 }
