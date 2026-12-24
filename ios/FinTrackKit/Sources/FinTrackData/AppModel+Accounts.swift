@@ -36,22 +36,24 @@ extension AppModel {
     @discardableResult
     public func saveAccount(_ draft: AccountDraft, editing: Account?,
                             newId: String = UUID().uuidString.lowercased()) async throws -> Account {
-        guard userId != nil else { throw ServiceError.notSignedIn }
-        if let e = draft.validationError() { throw ServiceError.message(e) }
-        let now = Self.nowISO()
-        let current = editing.flatMap { e in all.accounts.first { $0.id == e.id } } ?? editing
-        let a = draft.build(editing: current, workspaceId: activeWorkspaceId, id: newId, now: now)
-        // Kesim/son ödeme günü değişiyorsa kapanmış ekstrelerin tarihleri önce
-        // ayın kaydına yazılır: geçmiş ekstreler yeni günle yeniden kurulmaz.
-        if let current, current.type == .credit_card, draft.isCreditCard {
-            try await freezeCardHistory(current, statementDay: a.statementDay, dueGapDays: a.dueGapDays,
-                                        holidayRule: a.holidayRule, planDay: draft.dueDay)
+        try await UserAction.run { () async throws -> Account in
+            guard userId != nil else { throw ServiceError.notSignedIn }
+            if let e = draft.validationError() { throw ServiceError.message(e) }
+            let now = Self.nowISO()
+            let current = editing.flatMap { e in all.accounts.first { $0.id == e.id } } ?? editing
+            let a = draft.build(editing: current, workspaceId: activeWorkspaceId, id: newId, now: now)
+            // Kesim/son ödeme günü değişiyorsa kapanmış ekstrelerin tarihleri önce
+            // ayın kaydına yazılır: geçmiş ekstreler yeni günle yeniden kurulmaz.
+            if let current, current.type == .credit_card, draft.isCreditCard {
+                try await freezeCardHistory(current, statementDay: a.statementDay, dueGapDays: a.dueGapDays,
+                                            holidayRule: a.holidayRule, planDay: draft.dueDay)
+            }
+            try await write(a, in: \.accounts)
+            if let plan = draft.cardPlan(for: a, existing: cardPlan(a), workspaceId: activeWorkspaceId, now: now) {
+                await writeFollowUp(plan, in: \.paymentPlans)
+            }
+            return a
         }
-        try await write(a, in: \.accounts)
-        if let plan = draft.cardPlan(for: a, existing: cardPlan(a), workspaceId: activeWorkspaceId, now: now) {
-            await writeFollowUp(plan, in: \.paymentPlans)
-        }
-        return a
     }
 
     public func setAccountArchived(_ a: Account, _ on: Bool) async throws {

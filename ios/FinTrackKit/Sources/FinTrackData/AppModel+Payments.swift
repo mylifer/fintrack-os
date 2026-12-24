@@ -83,13 +83,15 @@ extension AppModel {
     /// "Ödendi" işaretini kaldır; `deleteTransaction` ise bağlı ödeme işlemi de silinir
     /// (bakiye ve borç geri alınır). İşlem önce silinir; olmazsa işaret kalır.
     public func unpayRow(_ row: PaymentRow, deleteTransaction: Bool) async throws {
-        if deleteTransaction, let id = row.occurrence?.transactionId,
-           let t = all.transactions.first(where: { $0.id == id && $0.isLive }) {
-            try await delete(t)
+        try await UserAction.run {
+            if deleteTransaction, let id = row.occurrence?.transactionId,
+               let t = all.transactions.first(where: { $0.id == id && $0.isLive }) {
+                try await delete(t)
+            }
+            try await applyPaymentWrites(.init(occurrences: [
+                PaymentEdits.unpay(row, existing: all.paymentOccurrences, workspaceId: activeWorkspaceId, now: Self.nowISO()),
+            ]))
         }
-        try await applyPaymentWrites(.init(occurrences: [
-            PaymentEdits.unpay(row, existing: all.paymentOccurrences, workspaceId: activeWorkspaceId, now: Self.nowISO()),
-        ]))
     }
 
     public func setRowSkipped(_ row: PaymentRow, _ on: Bool) async throws {
@@ -145,36 +147,42 @@ extension AppModel {
 
     /// Kesim günü: son ödeme kendiliğinden kesim + fark (bankada 10 gün)
     public func setCardStatementDay(_ a: Account, _ day: Int?) async throws {
-        let resolved = BankRules.resolveCardDays(account: a, plan: CardStatements.plan(for: a, in: paymentPlans))
-        let g = resolved.days.gapDays ?? resolved.rule.gapDays
-        let cur = all.accounts.first { $0.id == a.id } ?? a
-        try await freezeCardHistory(cur, statementDay: day, dueGapDays: day != nil ? g : cur.dueGapDays,
-                                    holidayRule: cur.holidayRule,
-                                    planDay: day.map { BankRules.nominalDueDay($0, g) } ?? cardPlan(cur)?.dayOfMonth)
-        let updated = try await patchAccount(a, ["statementDay": day.map { .number(Double($0)) } ?? .null])
-        guard let day else { return }
-        _ = try await patchAccount(updated, ["dueGapDays": .number(Double(g))])
-        await patchCardPlan(updated, dayOfMonth: BankRules.nominalDueDay(day, g))
+        try await UserAction.run {
+            let resolved = BankRules.resolveCardDays(account: a, plan: CardStatements.plan(for: a, in: paymentPlans))
+            let g = resolved.days.gapDays ?? resolved.rule.gapDays
+            let cur = all.accounts.first { $0.id == a.id } ?? a
+            try await freezeCardHistory(cur, statementDay: day, dueGapDays: day != nil ? g : cur.dueGapDays,
+                                        holidayRule: cur.holidayRule,
+                                        planDay: day.map { BankRules.nominalDueDay($0, g) } ?? cardPlan(cur)?.dayOfMonth)
+            let updated = try await patchAccount(a, ["statementDay": day.map { .number(Double($0)) } ?? .null])
+            guard let day else { return }
+            _ = try await patchAccount(updated, ["dueGapDays": .number(Double(g))])
+            await patchCardPlan(updated, dayOfMonth: BankRules.nominalDueDay(day, g))
+        }
     }
 
     /// Kesimden son ödemeye gün farkı (nil = sabit son ödeme günü)
     public func setCardGap(_ a: Account, _ gap: Int?) async throws {
-        let cur = all.accounts.first { $0.id == a.id } ?? a
-        var nextPlanDay = cardPlan(cur)?.dayOfMonth
-        if let gap, let sd = cur.statementDay { nextPlanDay = BankRules.nominalDueDay(sd, gap) }
-        try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: gap,
-                                    holidayRule: cur.holidayRule, planDay: nextPlanDay)
-        let updated = try await patchAccount(a, ["dueGapDays": gap.map { .number(Double($0)) } ?? .null])
-        if let gap, let sd = updated.statementDay { await patchCardPlan(updated, dayOfMonth: BankRules.nominalDueDay(sd, gap)) }
+        try await UserAction.run {
+            let cur = all.accounts.first { $0.id == a.id } ?? a
+            var nextPlanDay = cardPlan(cur)?.dayOfMonth
+            if let gap, let sd = cur.statementDay { nextPlanDay = BankRules.nominalDueDay(sd, gap) }
+            try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: gap,
+                                        holidayRule: cur.holidayRule, planDay: nextPlanDay)
+            let updated = try await patchAccount(a, ["dueGapDays": gap.map { .number(Double($0)) } ?? .null])
+            if let gap, let sd = updated.statementDay { await patchCardPlan(updated, dayOfMonth: BankRules.nominalDueDay(sd, gap)) }
+        }
     }
 
     /// Son ödeme günü elle: sabit gün modu (fark silinir)
     public func setCardDueDay(_ a: Account, _ day: Int?) async throws {
-        let cur = all.accounts.first { $0.id == a.id } ?? a
-        try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: nil,
-                                    holidayRule: cur.holidayRule, planDay: day)
-        let updated = try await patchAccount(a, ["dueGapDays": .null])
-        await patchCardPlan(updated, dayOfMonth: day)
+        try await UserAction.run {
+            let cur = all.accounts.first { $0.id == a.id } ?? a
+            try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: nil,
+                                        holidayRule: cur.holidayRule, planDay: day)
+            let updated = try await patchAccount(a, ["dueGapDays": .null])
+            await patchCardPlan(updated, dayOfMonth: day)
+        }
     }
 
     /// Kesim/son ödeme kuralı değişmeden ÖNCE kapanmış ekstrelerin tarihlerini
@@ -197,10 +205,12 @@ extension AppModel {
     }
 
     public func setCardHolidayRule(_ a: Account, _ rule: HolidayRule) async throws {
-        let cur = all.accounts.first { $0.id == a.id } ?? a
-        try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: cur.dueGapDays,
-                                    holidayRule: rule.rawValue, planDay: cardPlan(cur)?.dayOfMonth)
-        _ = try await patchAccount(a, ["holidayRule": .string(rule.rawValue)])
+        try await UserAction.run {
+            let cur = all.accounts.first { $0.id == a.id } ?? a
+            try await freezeCardHistory(cur, statementDay: cur.statementDay, dueGapDays: cur.dueGapDays,
+                                        holidayRule: rule.rawValue, planDay: cardPlan(cur)?.dayOfMonth)
+            _ = try await patchAccount(a, ["holidayRule": .string(rule.rawValue)])
+        }
     }
 
     /// Bir ayın kesim / son ödeme tarihini özelleştir; varsayılana eşitse özel değer kalkar.

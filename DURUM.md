@@ -15,13 +15,18 @@ kaybı yok. Veritabanı kuralları ve fiyat uçlarında açık bulunmadı.
   öbür hesaba gidebiliyordu (`storage-cleared.ts` olayı + kayıtlar yüklenmeden
   eşitleme başlamaz). Saati ileri cihazın kararından sonra verilen karar
   kayboluyordu.
+- **iPhone:** işlem kaydının eylem kimliği artık göreve bağlı (`UserAction`).
+  Ortak değişkenken art arda onaylanan iki işlem tek eylem yazılıyor, birini geri
+  almak ikisini de geri alıyordu. Çok adımlı işler (faiz + stopaj, kart günü,
+  hesap + plan) tek `UserAction.run` içinde. Eski kayıtlar düzeltilmedi. Doğrudan
+  yazılan satırın kuyruktaki eski sürümü de düşer (`Outbox.dropSuperseded`).
 - **Paket:** `es-toolkit` 1.54.0 (grafik kütüphanesinin yardımcısı, bilinen açık).
   Öbür paketlere dokunulmadı.
 
 ## iPhone denetimi kısaltıldı (24 Aralık 2026)
 
 - Tek makinede sırayla ~1 saat sürüyor, 60 dk sınırını aşınca iptal oluyordu.
-  `ios.yml` artık yan yana: `test`, `build` (ikisi yayın şartı) ve sonrasında 4
+  `ios.yml` artık yan yana: `test`, `build` (ikisi yayın şartı) ve sonrasında 2
   makinede `ekranlar` (görüntüler + ölçüm; hep bilgi amaçlıydı, beklenmez).
 - **GitHub bazen boş Mac vermez:** iş 15-20 dk sırada bekleyip hiç başlamadan
   düşer ("not acquired by Runner"). Kod hatası değildir. TestFlight yüklemesi bu

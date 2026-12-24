@@ -70,6 +70,17 @@ struct Outbox {
         save()
     }
 
+    /// Satırın bu ya da daha yeni sürümü buluta doğrudan yazıldı: kuyruktaki eskisi
+    /// düşer. Yazma sürerken kuyruğa girmiş DAHA YENİ sürüm kalır. Döner: düştü mü.
+    mutating func dropSuperseded(table: String, by row: JSONObject) -> Bool {
+        guard let id = row.str("id"), let stamp = row.str("updatedAt") else { return false }
+        let before = entries.count
+        entries.removeAll { $0.table == table && $0.row.str("id") == id && ($0.row.str("updatedAt") ?? "") <= stamp }
+        guard entries.count != before else { return false }
+        save()
+        return true
+    }
+
     /// Birlikte yazılması gereken satırlar (ör. borç ödemesi + borç) TEK dosya
     /// yazımıyla kuyruğa girer: uygulama arada kapansa da ya hepsi ya hiçbiri
     /// bekler (web localBatch). Döner: eklenen girdiler, verilen sırayla.
