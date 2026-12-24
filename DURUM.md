@@ -27,10 +27,12 @@
 
 ## Gelirine göre harcama hızı (24 Aralık 2026)
 
-- Tahmin sayfasının en üstünde (`IncomePaceCard`): bu ay harcanan, gelir çizgisi
-  ve kesikli ay sonu tahmini. Süre/Kapsam/Görünüm seçiminden bağımsız, hep bu ay.
-- **Ana Sayfa'ya konmaz:** iki yerleşim denendi, kullanıcı "düzeni çok bozuyor"
-  dedi. Kural: `lib/utils/income-pace.ts` (dosya başındaki açıklama).
+- Tahmin → Projeksiyon'da Bakiye Projeksiyonu'nun yanında, yarı yarıya
+  (`IncomePaceCard`, kullanıcı seçimi 2); telefonda altında. Gelir çizgisi ve
+  kesikli ay sonu tahmini. Süre/Kapsam seçiminden bağımsız, hep bu ay. Öbür
+  görünümlerde (Takvim, Defter…) çıkmaz.
+- **Ana Sayfa'ya ve sayfanın tepesine konmaz:** ikisi de denendi, kullanıcı
+  istemedi. Kural: `lib/utils/income-pace.ts` (dosya başındaki açıklama).
 - Günlük hıza katılmayanlar: tekrarlayan ödemeler, taksitli alımlar, gelirin onda
   birini aşan tek kalemler. Tahmin ayın 8'inde başlar. iPhone'da yok (kayıt
   tutarlılığını etkilemez).

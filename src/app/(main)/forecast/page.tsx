@@ -159,10 +159,6 @@ export default function ForecastPage() {
 
       <div className="p-6 flex flex-col gap-6">
 
-        {/* Bu ay: gelire göre harcama hızı. Aşağıdaki seçicilerden bağımsız
-            olduğu için onların üstünde durur. */}
-        {!isLoading && <IncomePaceCard />}
-
         {/* ── Süre + kapsam + düzen seçicileri ──────────────────────── */}
         <div className="flex items-center gap-x-6 gap-y-3 flex-wrap">
           <div className="flex items-center gap-2">
@@ -243,19 +239,22 @@ export default function ForecastPage() {
             </CardContent>
           </Card>
         ) : drivers.length === 0 && chartPoints.length <= 1 ? (
-          <EmptyState
-            icon="📈"
-            title="Tahmin için yeterli veri yok"
-            description="Nakit akışı tahmini, aktif tekrarlayan gelir ve giderlerine göre hesaplanır. Önce tekrarlayan işlem ekle."
-            action={
-              <Link
-                href="/recurring"
-                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
-              >
-                Tekrarlayan İşlem Ekle
-              </Link>
-            }
-          />
+          <>
+            <EmptyState
+              icon="📈"
+              title="Tahmin için yeterli veri yok"
+              description="Nakit akışı tahmini, aktif tekrarlayan gelir ve giderlerine göre hesaplanır. Önce tekrarlayan işlem ekle."
+              action={
+                <Link
+                  href="/recurring"
+                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+                >
+                  Tekrarlayan İşlem Ekle
+                </Link>
+              }
+            />
+            <IncomePaceCard />
+          </>
         ) : (
           <>
             {/* ── Özet şeridi: tahmini bakiye + ufuk toplamları tek kartta ─── */}
@@ -318,6 +317,7 @@ export default function ForecastPage() {
               todayStr={todayStr}
               mode={mode}
               aside={installments}
+              pace={<IncomePaceCard />}
             />
 
             {/* ── Aralıktaki taksitler: Projeksiyon kendi sağ sütununa koyar ── */}

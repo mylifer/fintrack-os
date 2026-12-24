@@ -25,6 +25,8 @@ export interface ForecastViewProps {
   todayStr: string
   mode: ForecastMode
   /** Görünümün yan sütununa konabilecek ek kart (Aralıktaki taksitler). */
+  /** Bu ayın gelir-harcama hızı: yalnız Projeksiyon, eğrinin yanında */
+  pace?: import('react').ReactNode
   aside?: import('react').ReactNode
 }
 

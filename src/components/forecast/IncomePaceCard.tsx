@@ -12,10 +12,11 @@ import { INCOME_PACE_MIN_DAY, incomePace, type IncomePace } from '@/lib/utils/in
 import { collapseInstallments } from '@/lib/utils/installments'
 
 /* "Bu ay gelirime göre hızlı mı harcıyorum?" (kullanıcı seçimi B, 24 Ara 2026).
-   Ana Sayfa düzenini bozduğu için Tahmin sayfasında durur. Süre, kapsam ve
-   görünüm seçimlerinden bağımsızdır: hep içinde bulunulan ayı gösterir. */
+   Tahmin → Projeksiyon görünümünde Bakiye Projeksiyonu'nun yanında durur (Ana
+   Sayfa'da ve sayfanın tepesinde denendi, kullanıcı istemedi). Süre ve kapsam
+   seçiminden bağımsızdır: hep içinde bulunulan ayı gösterir. */
 
-const H = 210
+const H = 196
 const PAD = { left: 6, right: 8, top: 24, bottom: 24 }
 const round100 = (n: number) => Math.round(n / 100) * 100
 
@@ -62,36 +63,22 @@ export function IncomePaceCard() {
   const note = advice(p)
 
   return (
-    <Card className="gap-0 py-0" data-testid="income-pace">
-      <div className="grid gap-x-9 gap-y-4 px-5 py-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-center">
-        <div className="min-w-0">
-          <div className="text-xs font-medium text-muted-foreground">{month} · gelir ve harcama</div>
-          <h2 className="mt-1 text-lg font-semibold leading-snug"><Headline p={p} /></h2>
-          <dl className="mt-4 grid grid-cols-3 gap-3 sm:gap-5">
-            <Fact label="Harcadığın" value={formatWhole(p.spent)} sub={p.income > 0 ? `gelirin %${Math.round(p.spent / p.income * 100)}` : ''} />
-            <Fact label="Geçen gün" value={`${p.day} / ${p.daysInMonth}`} sub={`ayın %${Math.round(p.day / p.daysInMonth * 100)}`} />
-            {p.projected !== null
-              ? <Fact label="Ay sonu" value={`≈ ${formatWhole(round100(p.projected))}`} sub={p.income > 0 ? `gelir ${formatWhole(p.income)}` : ''} />
-              : p.income > 0 && <Fact label="Gelirin" value={formatWhole(p.income)} sub="" />}
-          </dl>
-          {note && <p className="mt-3.5 text-sm">{note}</p>}
+    <Card className="h-full overflow-hidden gap-0 py-0" data-testid="income-pace">
+      <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-border/50">
+        <span className="text-sm font-semibold text-foreground/90">Bu Ay: Gelir ve Harcama</span>
+        <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">{month} · {p.day}/{p.daysInMonth} gün</span>
+      </div>
+      <div className="flex flex-1 flex-col justify-between gap-3 px-5 py-4">
+        <div>
+          <h2 className="text-base font-semibold leading-snug"><Headline p={p} /></h2>
+          {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
           {p.incomeIsAverage && (
-            <p className="mt-1.5 text-xs text-muted-foreground">Bu ayın geliri henüz tam görünmüyor; son 3 ayın ortalaması kullanıldı.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Bu ayın geliri henüz tam görünmüyor; son 3 ayın ortalaması kullanıldı.</p>
           )}
         </div>
         <PaceChart p={p} month={month} />
       </div>
     </Card>
-  )
-}
-
-function Fact({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-base font-semibold tabular-nums whitespace-nowrap">{value}</dd>
-      <dd className="text-xs text-muted-foreground tabular-nums">{sub}</dd>
-    </div>
   )
 }
 

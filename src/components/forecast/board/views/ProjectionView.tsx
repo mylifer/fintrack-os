@@ -18,11 +18,11 @@ const INITIAL_EVENT_COUNT = 12
 
 /**
  * Görünüm — Projeksiyon
- * Grafik önce gelir: bakiye eğrisi tüm ufku tek bakışta verir. Altında iki
+ * Grafikler önce gelir: bakiye eğrisi tüm ufku, yanındaki kart bu ayı verir. Altında iki
  * sütun: yaklaşan işlemler | aylık etki + taksitler. Sayfanın klasik düzeni.
  */
 export function ProjectionView({
-  chartPoints, chartEvents, events, drivers, shortfallDate, horizonEnd, todayStr, mode, aside,
+  chartPoints, chartEvents, events, drivers, shortfallDate, horizonEnd, todayStr, mode, aside, pace,
 }: ForecastViewProps) {
   const chartsReady = useChartsReady()
   const [showAll, setShowAll] = useState(false)
@@ -31,20 +31,25 @@ export function ProjectionView({
 
   return (
     <>
-      {/* ── Bakiye eğrisi ─────────────────────────────────────────────── */}
-      <Card className="overflow-hidden gap-0 py-0">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border/50">
-          <span className="text-sm font-semibold text-foreground/90">Bakiye Projeksiyonu</span>
-          <span className="text-xs text-muted-foreground">
-            {mode === 'cash' ? 'Nakit hesaplar + TEFAS fonları (₺)' : 'Tahmini bakiye, yatırımlar dahil (₺)'}
-          </span>
-        </div>
-        <CardContent className="p-0 py-4">
-          {chartsReady
-            ? <Chart points={chartPoints} shortfallDate={shortfallDate} events={chartEvents} horizonEnd={horizonEnd} todayStr={todayStr} />
-            : <ChartSkeleton variant="area" height={260} />}
-        </CardContent>
-      </Card>
+      {/* ── Bakiye eğrisi | bu ayın gelir-harcama hızı ──────────────────────
+          Yarı yarıya (kullanıcı seçimi, 24 Ara 2026); dar ekranda alt alta.
+          Bu ay kaydı yoksa kart çizilmez, eğri tam genişliğe yayılır. */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>*:only-child]:col-span-full">
+        <Card className="overflow-hidden gap-0 py-0" data-testid="forecast-projection">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-border/50">
+            <span className="text-sm font-semibold text-foreground/90">Bakiye Projeksiyonu</span>
+            <span className="text-xs text-muted-foreground">
+              {mode === 'cash' ? 'Nakit hesaplar + TEFAS fonları (₺)' : 'Tahmini bakiye, yatırımlar dahil (₺)'}
+            </span>
+          </div>
+          <CardContent className="p-0 py-4">
+            {chartsReady
+              ? <Chart points={chartPoints} shortfallDate={shortfallDate} events={chartEvents} horizonEnd={horizonEnd} todayStr={todayStr} />
+              : <ChartSkeleton variant="area" height={260} />}
+          </CardContent>
+        </Card>
+        {pace}
+      </div>
 
       {/* ── Grafiğin altı iki sütun (kullanıcı, Ara 2026: sayfa çok uzundu) ──
           Solda yaklaşan işlemler (zaman sırası), sağda "neden": kalemlerin
