@@ -111,6 +111,23 @@ public enum Logos {
         "disneyplus": "disneyplus.com", "storytel": "storytel.com", "blutv": "blutv.com", "exxen": "exxen.com",
         "gain": "gain.tv", "tabii": "tabii.com", "tod": "tod.tv", "puhutv": "puhutv.com", "tvplus": "tvplus.com.tr",
         "fizy": "fizy.com",
+        "claude": "claude.ai",
+        "cursor": "cursor.com",
+        "perplexity": "perplexity.ai",
+        "1password": "1password.com",
+        "crunchyroll": "crunchyroll.com",
+        "strava": "strava.com",
+        "todoist": "todoist.com",
+        "telegram": "telegram.org",
+        "nordvpn": "nordvpn.com",
+        "grammarly": "grammarly.com",
+        "deezer": "deezer.com",
+        "supabase": "supabase.com",
+        "vercel": "vercel.com",
+        "evernote": "evernote.com",
+        "udemy": "udemy.com",
+        "coursera": "coursera.org",
+        "tinder": "tinder.com",
     ]
 
     /// Kişinin logosu için alan adı: kayıtlı adresin sunucusu, yoksa bilinen marka

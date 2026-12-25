@@ -115,7 +115,7 @@ struct SettingsView: View {
                     Text("Bildirimler")
                 } footer: {
                     Text(remindersDenied
-                         ? "Bildirim izni verilmedi. iPhone Ayarlar → Orbit → Bildirimler'den açabilirsin."
+                         ? "Bildirim izni verilmedi. iPhone Ayarlar → FinTrack → Bildirimler'den açabilirsin."
                          : "Kart son ödeme günü (bir gün önce ve günü), tekrarlayan ve planlı işlemler için sabah 9'da hatırlatır; vadeli mevduatın vade gününde de hatırlatır; bütçe uyarı eşiğini geçince ya da aşılınca haber verir. \"Tutarları gizle\" açıksa tutar yazılmaz.")
                 }
 
@@ -148,7 +148,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Web")
                 } footer: {
-                    Text("Yedekleme / geri yükleme ve kategori yeniden düzenleme web'de. Banka ekstresi: Menü → Ekstre Yükle ya da banka uygulamasında Paylaş → Orbit.")
+                    Text("Yedekleme / geri yükleme ve kategori yeniden düzenleme web'de. Banka ekstresi: Menü → Ekstre Yükle ya da banka uygulamasında Paylaş → FinTrack.")
                 }
 
                 PerfLogSection()

@@ -6,10 +6,12 @@ import { useShallow } from 'zustand/react/shallow'
 import { Header }            from '@/components/layout/Header'
 import { Card, CardContent } from '@/components/ui/card'
 import { EmptyState }        from '@/components/ui/EmptyState'
-import { BrandLogo }         from '@/components/subscriptions/BrandLogo'
+import { SubscriptionLogo }  from '@/components/subscriptions/SubscriptionLogo'
+import { SubscriptionCalendar } from '@/components/subscriptions/SubscriptionCalendar'
 import { SubscriptionHistory } from '@/components/subscriptions/SubscriptionHistory'
 import { useTransactionStore, useInvestmentStore, useRecurringStore } from '@/store'
 import { linkRecurringToSubscriptions, summarize } from '@/lib/utils/subscriptions'
+import { nextRenewals, untilLabel } from '@/lib/utils/subscription-renewals'
 import { amountAt } from '@/lib/utils/recurring-amount'
 import { formatCurrency }    from '@/lib/utils/currency'
 import { formatDate, daysUntil, today } from '@/lib/utils/date'
@@ -17,19 +19,13 @@ import { toBaseTry }         from '@/lib/utils/fx'
 
 /* ── Sort control ──────────────────────────────────────────────────── */
 
-type SortKey = 'cost' | 'date'
+type SortKey = 'cost' | 'next' | 'date'
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'cost', label: 'Tutar' },
-  { value: 'date', label: 'Son tarih' },
+  { value: 'next', label: 'Yenileme' },
+  { value: 'date', label: 'Son ödeme' },
 ]
-
-/** "X gün önce" / "bugün" for a charge date. */
-function agoLabel(iso: string): string {
-  const days = daysUntil(iso)
-  if (days >= 0) return days === 0 ? 'bugün' : `${days} gün sonra`
-  return `${Math.abs(days)} gün önce`
-}
 
 /* ── Page ──────────────────────────────────────────────────────────── */
 
@@ -63,6 +59,10 @@ export default function SubscriptionsPage() {
     return { recByGroup, otherRecurring }
   }, [recurring, groups])
   const todayStr = today()
+  const nextByGroup = useMemo(
+    () => nextRenewals(groups, recurring, todayStr),
+    [groups, recurring, todayStr],
+  )
 
   // Son 90 günde gelen zamlar — satırlarda rozet, üstte toplu uyarı
   const recentRises = useMemo(
@@ -76,9 +76,12 @@ export default function SubscriptionsPage() {
   const sorted = useMemo(() => {
     const arr = [...groups]
     if (sort === 'date') arr.sort((a, b) => b.lastDate.localeCompare(a.lastDate))
+    // Yenilemesi beklenmeyen (bitmiş) abonelikler sona
+    else if (sort === 'next') arr.sort((a, b) =>
+      (nextByGroup.get(a.key)?.date ?? '9999').localeCompare(nextByGroup.get(b.key)?.date ?? '9999'))
     else arr.sort((a, b) => b.monthlyEstimateTry - a.monthlyEstimateTry)
     return arr
-  }, [groups, sort])
+  }, [groups, sort, nextByGroup])
 
   return (
     <>
@@ -121,6 +124,9 @@ export default function SubscriptionsPage() {
               </div>
             )}
 
+            {/* ── Yenileme takvimi ──────────────────────────────────── */}
+            <SubscriptionCalendar groups={groups} recurring={recurring} todayStr={todayStr} />
+
             {/* ── Geçmiş aylar ──────────────────────────────────────── */}
             <SubscriptionHistory transactions={transactions} />
 
@@ -157,13 +163,13 @@ export default function SubscriptionsPage() {
                     href={`/subscriptions/${encodeURIComponent(g.key)}`}
                     className="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-4 hover:bg-accent/50 transition-colors"
                   >
-                    <BrandLogo brand={g.brand} name={g.name} size={40} />
+                    <SubscriptionLogo brand={g.brand} name={g.name} txs={g.txs} size={40} />
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-sm text-foreground truncate">{g.name}</span>
                         {g.count > 1 && (
-                          <span className="text-xs font-medium text-muted-foreground px-1.5 py-0.5 rounded-md bg-accent tabular-nums">
+                          <span className={`text-xs font-medium text-muted-foreground px-1.5 py-0.5 rounded-md bg-accent tabular-nums whitespace-nowrap flex-shrink-0 ${g.priceChange ? 'hidden sm:inline' : ''}`}>
                             {g.count} ödeme
                           </span>
                         )}
@@ -174,7 +180,7 @@ export default function SubscriptionsPage() {
                             title="Tekrarlayan İşlemler'de kayıtlı"
                           >
                             {recByGroup.get(g.key)!.isActive
-                              ? `Tekrarlayan · ${formatDate(recByGroup.get(g.key)!.nextDueDate, 'd MMM')}`
+                              ? 'Tekrarlayan'
                               : 'Tekrarlayan · duraklatıldı'}
                           </span>
                         )}
@@ -191,9 +197,15 @@ export default function SubscriptionsPage() {
                           bozuyordu (320px'te ad kolonu ~2px'e iniyordu); tek
                           satırda kalıp taşarsa kısaltılır. */}
                       <div className="text-xs font-medium text-muted-foreground mt-0.5 flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis">
-                        <span>{formatDate(g.lastDate)}</span>
-                        <span>·</span>
-                        <span>{agoLabel(g.lastDate)}</span>
+                        {nextByGroup.get(g.key) ? (
+                          <span data-testid="subscription-next" className="text-foreground/80">
+                            Yenileme {formatDate(nextByGroup.get(g.key)!.date, 'd MMM')} · {untilLabel(nextByGroup.get(g.key)!.date, todayStr)}
+                          </span>
+                        ) : (
+                          <span>Yenileme beklenmiyor</span>
+                        )}
+                        <span className="hidden sm:inline">·</span>
+                        <span className="hidden sm:inline">Son ödeme {formatDate(g.lastDate, 'd MMM')}</span>
                         <span className="hidden sm:inline">·</span>
                         <span className="hidden sm:inline tabular-nums">Toplam {formatCurrency(g.totalTry)}</span>
                       </div>

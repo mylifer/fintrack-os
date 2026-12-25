@@ -45,6 +45,8 @@
 16-yeni-borc|-page accounts -newdebt
 17-yatirim-sat|-page investments -trade
 18-tekrarlayan|-plan recurring
+18b-abonelikler|-page subscriptions
+18c-abonelikler-koyu|-page subscriptions
 19-kategoriler|-settings -manage categories
 20-kisiler|-settings -manage people
 21-hedefler|-page goals
