@@ -228,5 +228,20 @@
     {"table": "accounts", "prev": {"id": "h1", "name": "Vadesiz", "balance": 10, "color": "#111", "deposit": {"rate": 40}}, "next": {"id": "h1", "name": "Vadesiz TL", "balance": 20, "deposit": {"rate": 45}, "updatedAt": "2026-12-02T10:00:00.000Z"}},
     {"table": "debts", "prev": {"id": "b1", "name": "Kredi", "paidAmount": 0, "remainingAmount": 5}, "next": {"id": "b1", "name": "Kredi", "paidAmount": 5, "remainingAmount": 0}},
     {"table": "workspaces", "prev": null, "next": {"id": "w1", "name": "Genel"}}
+  ],
+  "subscriptions": [
+    {"id": "s1", "type": "expense", "amount": 199.99, "currency": "TRY", "date": "2026-10-28", "accountId": "vadesiz", "description": "NETFLIX.COM", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-10-28"},
+    {"id": "s2", "type": "expense", "amount": 229.99, "currency": "TRY", "date": "2026-11-28", "accountId": "vadesiz", "description": "NETFLIX.COM", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-11-28"},
+    {"id": "s3", "type": "expense", "amount": 99.99, "currency": "TRY", "date": "2026-10-31", "accountId": "vadesiz", "description": "Spotify", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-10-31"},
+    {"id": "s4", "type": "expense", "amount": 99.99, "currency": "TRY", "date": "2026-11-30", "accountId": "vadesiz", "description": "Spotify", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-11-30"},
+    {"id": "s5", "type": "expense", "amount": 39.99, "currency": "TRY", "date": "2026-11-03", "accountId": "vadesiz", "description": "APPLE.COM/BILL", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-11-03"},
+    {"id": "s6", "type": "expense", "amount": 39.99, "currency": "TRY", "date": "2026-12-03", "accountId": "vadesiz", "description": "APPLE.COM/BILL", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-12-03"},
+    {"id": "s7", "type": "expense", "amount": 59.99, "currency": "TRY", "date": "2026-12-18", "accountId": "vadesiz", "description": "APPLE.COM/BILL", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-12-18"},
+    {"id": "s8", "type": "expense", "amount": 400, "currency": "TRY", "date": "2025-01-08", "accountId": "vadesiz", "description": "Alan adı", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2025-01-08"},
+    {"id": "s9", "type": "expense", "amount": 650, "currency": "TRY", "date": "2026-01-08", "accountId": "vadesiz", "description": "Alan adı", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-01-08"},
+    {"id": "s10", "type": "expense", "amount": 100, "currency": "TRY", "date": "2026-06-05", "accountId": "vadesiz", "description": "BluTV", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-06-05"},
+    {"id": "s11", "type": "expense", "amount": -164.9, "currency": "TRY", "date": "2026-12-10", "accountId": "vadesiz", "description": "Disney+", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-12-10"},
+    {"id": "s12", "type": "expense", "amount": 400, "currency": "TRY", "date": "2027-01-02", "accountId": "vadesiz", "description": "Notion", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2027-01-02"},
+    {"id": "s13", "type": "expense", "amount": 20, "currency": "USD", "date": "2026-12-05", "accountId": "vadesiz", "description": "Claude.ai", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-12-05", "amountTry": 690}
   ]
 }

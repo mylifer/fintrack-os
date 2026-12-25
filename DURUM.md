@@ -13,11 +13,7 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 
 ### Durum
 
-- **Bekleyen seçim: uygulama ikonu.** 10 aday `tasarim/ikonlar/` altında
-  (`uret.py` çizer, `sayfa.py` seçim sayfasını üretir). Kullanıcı numara söyleyince
-  ikon `AppIcon`, `BrandMark`, `LaunchMark` ve sitenin ikonlarına (`public/icons`,
-  `apple-icon.png`, `favicon.ico`) uygulanır; sitenin ikonları için önce sorulur.
-- Bunun dışında yarım kalan iş yok. Her şey `master`'da ve canlıda
+- Yarım kalan iş yok. Her şey `master`'da ve canlıda
   (https://fintrack-os-ten.vercel.app). Son kod PR'ları #296 (web) ve #297
   (iPhone); bu sürüm 24 Aralık'ta TestFlight'a yüklendi.
 - Veritabanı 0042'ye kadar uygulandı.
@@ -96,6 +92,9 @@ sohbete ve bu depoya **yazılmaz** (depo herkese açık).
 - **Ad:** iPhone uygulamasının görünen adı Orbit → FinTrack. App Store Connect /
   TestFlight'taki kayıt adı oradan elle değişir. Kod içi `orbit` adları (site
   köprüsü) bilerek kaldı: eski sürümler de onu kullanıyor.
+- **İkon:** kullanıcı 10 adaydan "Cüzdan"ı seçti; iPhone ikonu, giriş/kilit ve açılış
+  ekranında. Sitenin ikonu (yeşil grafik) değişmedi; istenirse aynı çizim uygulanır.
+- Yenileme kuralı ortak test setinde (`Golden`, `subscriptions`).
 - Bilinen: aynı markanın iki ayrı ödemesi (Apple iCloud + Music) "zam" sayılabiliyor
   (`detectPriceChange` art arda iki ödemeye bakar). Dokunulmadı.
 

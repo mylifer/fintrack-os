@@ -123,7 +123,7 @@ struct IconBadge: View {
     }
 }
 
-/// Uygulama simgesi (Mercek) — giriş, kilit, açılış ekranlarında marka işareti.
+/// Uygulama simgesi (Cüzdan) — giriş, kilit, açılış ekranlarında marka işareti.
 struct BrandMark: View {
     var size: CGFloat = 64
 

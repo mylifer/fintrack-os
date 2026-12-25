@@ -14,6 +14,8 @@ import { splitInterest } from '@/lib/utils/interest-tax'
 import { addMoney } from '@/lib/utils/money'
 import { nextDueAfter, recurringOccurrences } from '@/lib/utils/recurrence'
 import { settleRecurring } from '@/lib/utils/recurring-settle'
+import { nextRenewals, subscriptionCalendarMonth } from '@/lib/utils/subscription-renewals'
+import { groupSubscriptions } from '@/lib/utils/subscriptions'
 
 /* ── Web ile iPhone'un ORTAK test seti ───────────────────────────────────────
    Aynı girdi (girdi.json) iki uygulamada da hesaplanır, aynı sonuç
@@ -29,6 +31,7 @@ interface Input {
   cards: (CardDays & { overrides?: Record<string, CycleOverride> })[]; cardRange: [string, string]
   recurring: RecurringTransaction[]; horizon: string; transactions: Transaction[]
   activity: { table: string; prev: Record<string, unknown> | null; next: Record<string, unknown> }[]
+  subscriptions: Transaction[]
 }
 const g = JSON.parse(readFileSync(new URL(DIR + 'girdi.json', import.meta.url), 'utf8')) as Input
 
@@ -42,6 +45,7 @@ function compute() {
   const posted = excludeFuture(txs)
   const accounts = g.accounts.map(a => ({ ...a, balance: addMoney(a.initialBalance ?? 0, computeTransactionEffect(a, posted)) }))
   const my = (m: string) => ({ year: +m.slice(0, 4), month: +m.slice(5) })
+  const subs = groupSubscriptions(g.subscriptions)
   const settled = settleRecurring(g.recurring, txs, g.asOf)
   return {
     accounts: accounts.map(a => ({
@@ -67,6 +71,12 @@ function compute() {
       settledNext: settled.recurring[i].nextDueDate, settledPeriods: settled.settled.get(r.id)?.periods ?? 0,
     })),
     activity: g.activity.map(a => activityRowFor(a.table, String(a.next.id), a.prev, a.next, { device: 'iPhone' }, g.asOf, 'k1', 'g1')),
+    // Abonelik yenileme takvimi: r2 (Netflix) şablondan, ötekiler son ödemeden
+    subscriptions: {
+      calendar: ['2026-12', '2027-01', '2027-02'].flatMap(m => subscriptionCalendarMonth(subs, g.recurring, m, g.asOf))
+        .map(i => ({ id: i.id, group: i.groupKey, amount: i.amount, amountTry: i.amountTry, kind: i.kind })),
+      next: Object.fromEntries([...nextRenewals(subs, g.recurring, g.asOf)].map(([k, i]) => [k, i.date])),
+    },
   }
 }
 

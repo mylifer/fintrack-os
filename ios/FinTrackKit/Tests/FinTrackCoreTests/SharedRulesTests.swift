@@ -107,6 +107,19 @@ struct SharedRulesTests {
                             at: asOf, id: "k1", batchId: "g1").map { .object($0) } ?? .null
         })
 
+        let subs = Subscriptions.groupSubscriptions(rows(g, "subscriptions").map(Transaction.init(raw:)), fx: fx)
+        let calendar = ["2026-12", "2027-01", "2027-02"].flatMap {
+            SubscriptionRenewals.calendar(subs, recurring: templates, month: $0, today: asOf, fx: fx)
+        }
+        let next = SubscriptionRenewals.next(subs, recurring: templates, today: asOf, fx: fx)
+        got["subscriptions"] = .object([
+            "calendar": .array(calendar.map { i -> JSONValue in
+                .object(["id": .string(i.id), "group": .string(i.groupKey), "amount": n(i.amount),
+                         "amountTry": n(i.amountTry), "kind": .string("\(i.kind)")])
+            }),
+            "next": .object(next.mapValues { .string($0.date) }),
+        ])
+
         let d = diff("", .object(want), .object(got))
         #expect(d.isEmpty, "\(d.prefix(40).joined(separator: "\n"))")
     }
