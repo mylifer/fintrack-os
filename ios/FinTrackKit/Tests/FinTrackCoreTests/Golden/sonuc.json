@@ -761,6 +761,13 @@
     "kind": "paid"
    },
    {
+    "id": "t:s16",
+    "group": "brand:cursor",
+    "amount": 2600,
+    "amountTry": 2600,
+    "kind": "paid"
+   },
+   {
     "id": "t:s13",
     "group": "brand:claude",
     "amount": 20,
@@ -772,6 +779,13 @@
     "group": "brand:apple",
     "amount": 59.99,
     "amountTry": 59.99,
+    "kind": "paid"
+   },
+   {
+    "id": "t:s19",
+    "group": "brand:grammarly",
+    "amount": 330,
+    "amountTry": 330,
     "kind": "paid"
    },
    {
@@ -800,6 +814,13 @@
     "group": "brand:apple",
     "amount": 39.99,
     "amountTry": 39.99,
+    "kind": "estimate"
+   },
+   {
+    "id": "e:s16:2027-01-05",
+    "group": "brand:cursor",
+    "amount": 2600,
+    "amountTry": 2600,
     "kind": "estimate"
    },
    {
@@ -852,6 +873,13 @@
     "kind": "estimate"
    },
    {
+    "id": "e:s16:2027-02-05",
+    "group": "brand:cursor",
+    "amount": 2600,
+    "amountTry": 2600,
+    "kind": "estimate"
+   },
+   {
     "id": "e:s13:2027-02-05",
     "group": "brand:claude",
     "amount": 20,
@@ -884,9 +912,11 @@
    "brand:netflix": "2026-12-31",
    "brand:spotify": "2026-12-31",
    "brand:apple": "2027-01-03",
+   "brand:cursor": "2027-01-05",
    "brand:claude": "2027-01-05",
    "desc:alan adi": "2027-01-08",
-   "brand:notion": "2027-01-02"
+   "brand:notion": "2027-01-02",
+   "brand:grammarly": "2027-03-20"
   }
  }
 }

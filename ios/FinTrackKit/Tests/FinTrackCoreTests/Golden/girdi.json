@@ -242,6 +242,12 @@
     {"id": "s10", "type": "expense", "amount": 100, "currency": "TRY", "date": "2026-06-05", "accountId": "vadesiz", "description": "BluTV", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-06-05"},
     {"id": "s11", "type": "expense", "amount": -164.9, "currency": "TRY", "date": "2026-12-10", "accountId": "vadesiz", "description": "Disney+", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-12-10"},
     {"id": "s12", "type": "expense", "amount": 400, "currency": "TRY", "date": "2027-01-02", "accountId": "vadesiz", "description": "Notion", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2027-01-02"},
-    {"id": "s13", "type": "expense", "amount": 20, "currency": "USD", "date": "2026-12-05", "accountId": "vadesiz", "description": "Claude.ai", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-12-05", "amountTry": 690}
+    {"id": "s13", "type": "expense", "amount": 20, "currency": "USD", "date": "2026-12-05", "accountId": "vadesiz", "description": "Claude.ai", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-12-05", "amountTry": 690},
+    {"id": "s14", "type": "expense", "amount": 1000, "currency": "TRY", "date": "2026-09-08", "accountId": "vadesiz", "description": "Cursor", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-09-08"},
+    {"id": "s15", "type": "expense", "amount": 2500, "currency": "TRY", "date": "2026-09-16", "accountId": "vadesiz", "description": "Cursor", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-09-16"},
+    {"id": "s16", "type": "expense", "amount": 2600, "currency": "TRY", "date": "2026-12-05", "accountId": "vadesiz", "description": "Cursor", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-12-05"},
+    {"id": "s17", "type": "expense", "amount": 300, "currency": "TRY", "date": "2026-06-20", "accountId": "vadesiz", "description": "Grammarly", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-06-20"},
+    {"id": "s18", "type": "expense", "amount": 300, "currency": "TRY", "date": "2026-09-20", "accountId": "vadesiz", "description": "Grammarly", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-09-20"},
+    {"id": "s19", "type": "expense", "amount": 330, "currency": "TRY", "date": "2026-12-20", "accountId": "vadesiz", "description": "Grammarly", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-12-20"}
   ]
 }
