@@ -750,5 +750,143 @@
    "deleted_at": null
   },
   null
- ]
+ ],
+ "subscriptions": {
+  "calendar": [
+   {
+    "id": "t:s6",
+    "group": "brand:apple",
+    "amount": 39.99,
+    "amountTry": 39.99,
+    "kind": "paid"
+   },
+   {
+    "id": "t:s13",
+    "group": "brand:claude",
+    "amount": 20,
+    "amountTry": 690,
+    "kind": "paid"
+   },
+   {
+    "id": "t:s7",
+    "group": "brand:apple",
+    "amount": 59.99,
+    "amountTry": 59.99,
+    "kind": "paid"
+   },
+   {
+    "id": "r:r2:2026-12-31",
+    "group": "brand:netflix",
+    "amount": 299.99,
+    "amountTry": 299.99,
+    "kind": "planned"
+   },
+   {
+    "id": "e:s4:2026-12-31",
+    "group": "brand:spotify",
+    "amount": 99.99,
+    "amountTry": 99.99,
+    "kind": "estimate"
+   },
+   {
+    "id": "t:s12",
+    "group": "brand:notion",
+    "amount": 400,
+    "amountTry": 400,
+    "kind": "planned"
+   },
+   {
+    "id": "e:s6:2027-01-03",
+    "group": "brand:apple",
+    "amount": 39.99,
+    "amountTry": 39.99,
+    "kind": "estimate"
+   },
+   {
+    "id": "e:s13:2027-01-05",
+    "group": "brand:claude",
+    "amount": 20,
+    "amountTry": 691.4,
+    "kind": "estimate"
+   },
+   {
+    "id": "e:s9:2027-01-08",
+    "group": "desc:alan adi",
+    "amount": 650,
+    "amountTry": 650,
+    "kind": "estimate"
+   },
+   {
+    "id": "e:s7:2027-01-18",
+    "group": "brand:apple",
+    "amount": 59.99,
+    "amountTry": 59.99,
+    "kind": "estimate"
+   },
+   {
+    "id": "r:r2:2027-01-31",
+    "group": "brand:netflix",
+    "amount": 299.99,
+    "amountTry": 299.99,
+    "kind": "planned"
+   },
+   {
+    "id": "e:s4:2027-01-31",
+    "group": "brand:spotify",
+    "amount": 99.99,
+    "amountTry": 99.99,
+    "kind": "estimate"
+   },
+   {
+    "id": "e:s12:2027-02-02",
+    "group": "brand:notion",
+    "amount": 400,
+    "amountTry": 400,
+    "kind": "estimate"
+   },
+   {
+    "id": "e:s6:2027-02-03",
+    "group": "brand:apple",
+    "amount": 39.99,
+    "amountTry": 39.99,
+    "kind": "estimate"
+   },
+   {
+    "id": "e:s13:2027-02-05",
+    "group": "brand:claude",
+    "amount": 20,
+    "amountTry": 691.4,
+    "kind": "estimate"
+   },
+   {
+    "id": "e:s7:2027-02-18",
+    "group": "brand:apple",
+    "amount": 59.99,
+    "amountTry": 59.99,
+    "kind": "estimate"
+   },
+   {
+    "id": "r:r2:2027-02-28",
+    "group": "brand:netflix",
+    "amount": 299.99,
+    "amountTry": 299.99,
+    "kind": "planned"
+   },
+   {
+    "id": "e:s4:2027-02-28",
+    "group": "brand:spotify",
+    "amount": 99.99,
+    "amountTry": 99.99,
+    "kind": "estimate"
+   }
+  ],
+  "next": {
+   "brand:netflix": "2026-12-31",
+   "brand:spotify": "2026-12-31",
+   "brand:apple": "2027-01-03",
+   "brand:claude": "2027-01-05",
+   "desc:alan adi": "2027-01-08",
+   "brand:notion": "2027-01-02"
+  }
+ }
 }

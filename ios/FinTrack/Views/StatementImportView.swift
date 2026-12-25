@@ -6,7 +6,7 @@ import FinTrackData
 
 /// Ekstre Yükle: sitenin ekstre okuyucusu uygulamanın içinde açılır. Okuyucu
 /// (banka ayrıştırıcıları, eşleştirme, karar ekranı) tek yerde, web'de kalır;
-/// "Paylaş → Orbit" ile gelen dosyalar sayfaya doğrudan verilir (ShareInbox).
+/// "Paylaş → FinTrack" ile gelen dosyalar sayfaya doğrudan verilir (ShareInbox).
 /// Sitenin karşılığı: `src/lib/orbit-bridge.ts`, `useOrbitInbox.ts`.
 struct StatementImportView: View {
     @Environment(AppModel.self) private var model

@@ -228,6 +228,25 @@ public enum Subscriptions {
         b("puhutv", "Puhu TV", "#FF6A00", ["puhutv", "puhu tv", "puhu"], logo: false),
         b("tvplus", "TV+", "#009FE3", ["tv+", "tvplus", "tv plus"], logo: false),
         b("fizy", "Fizy", "#E6007E", ["fizy"], logo: false),
+
+        // Sonradan eklenenler (25 Ara 2026)
+        b("claude", "Claude", "#D97757", ["claude", "anthropic"]),
+        b("cursor", "Cursor", "#000000", ["cursor"]),
+        b("perplexity", "Perplexity", "#1FB8CD", ["perplexity"]),
+        b("1password", "1Password", "#145FE4", ["1password"]),
+        b("crunchyroll", "Crunchyroll", "#FF5E00", ["crunchyroll"]),
+        b("strava", "Strava", "#FC4C02", ["strava"]),
+        b("todoist", "Todoist", "#E44332", ["todoist"]),
+        b("telegram", "Telegram", "#26A5E4", ["telegram"]),
+        b("nordvpn", "NordVPN", "#4687FF", ["nordvpn", "nord vpn"]),
+        b("grammarly", "Grammarly", "#027E6F", ["grammarly"]),
+        b("deezer", "Deezer", "#A238FF", ["deezer"]),
+        b("supabase", "Supabase", "#3FCF8E", ["supabase"]),
+        b("vercel", "Vercel", "#000000", ["vercel"]),
+        b("evernote", "Evernote", "#00A82D", ["evernote"]),
+        b("udemy", "Udemy", "#A435F0", ["udemy"]),
+        b("coursera", "Coursera", "#0056D2", ["coursera"]),
+        b("tinder", "Tinder", "#FF6B6B", ["tinder"]),
     ]
 
     private static func b(_ key: String, _ name: String, _ color: String, _ keywords: [String],

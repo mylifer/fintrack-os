@@ -98,7 +98,7 @@ struct MainTabView: View {
         .sheet(isPresented: $router.settingsOpen) { SettingsView() }
         .sheet(isPresented: $router.quickAdd) { QuickAddSheet() }
         .fullScreenCover(isPresented: $router.statementImport) { StatementImportView() }
-        // "Paylaş → Orbit" ile gelen dosya: uygulama öne gelince ya da açık form kapanınca
+        // "Paylaş → FinTrack" ile gelen dosya: uygulama öne gelince ya da açık form kapanınca
         .onChange(of: scenePhase, initial: true) { _, p in if p == .active { router.checkShares() } }
         .onChange(of: router.quickAdd || router.settingsOpen || router.searchOpen) { _, busy in
             guard !busy else { return }

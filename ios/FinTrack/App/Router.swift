@@ -45,7 +45,7 @@ final class Router {
     }
     /// Ekstre Yükle (sitenin okuyucusu, uygulama içinde)
     var statementImport = Router.debugFlag("-ekstre")
-    /// "Paylaş → Orbit" ile gelmiş, henüz okunmamış dosya var mı
+    /// "Paylaş → FinTrack" ile gelmiş, henüz okunmamış dosya var mı
     private(set) var hasShares = false
     private var shownShare: String?
     /// Boş hızlı ekleme hangi türle açılsın (kısayol: gelir / transfer)

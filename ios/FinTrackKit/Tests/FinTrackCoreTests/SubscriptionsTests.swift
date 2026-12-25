@@ -241,10 +241,10 @@ struct SubscriptionsNormalizeTests {
         #expect(Subscriptions.normalize("   ") == "")
     }
     @Test func registryOrderAndLogos() {
-        #expect(Subscriptions.brands.count == 39)
+        #expect(Subscriptions.brands.count == 56)
         #expect(Subscriptions.brands.first?.key == "netflix")
-        #expect(Subscriptions.brands.last?.key == "fizy")
-        #expect(Subscriptions.brands.filter(\.hasLogo).count == 29)
+        #expect(Subscriptions.brands.last?.key == "tinder")
+        #expect(Subscriptions.brands.filter(\.hasLogo).count == 46)
         #expect(Set(Subscriptions.brands.map(\.key)).count == Subscriptions.brands.count)
     }
     @Test func groupKeysAndNames() {

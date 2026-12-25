@@ -90,7 +90,7 @@ final class AppLock {
             return
         }
         do {
-            if try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Orbit'i açmak için") {
+            if try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "FinTrack'i açmak için") {
                 isLocked = false
                 errorMessage = nil
             }
@@ -116,7 +116,7 @@ struct LockView: View {
         VStack(spacing: 18) {
             Spacer()
             BrandMark(size: 96)
-            Text("Orbit kilitli").font(.title2.bold())
+            Text("FinTrack kilitli").font(.title2.bold())
             if let e = lock.errorMessage {
                 Text(e).font(.footnote).foregroundStyle(.secondary)
             }
@@ -154,7 +154,7 @@ struct PrivacyCover: View {
     var body: some View {
         VStack(spacing: 14) {
             BrandMark(size: 88)
-            Text("Orbit").font(.title3.bold())
+            Text("FinTrack").font(.title3.bold())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.backdrop.ignoresSafeArea())

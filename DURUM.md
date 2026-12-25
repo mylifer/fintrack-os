@@ -77,6 +77,28 @@ sohbete ve bu depoya **yazılmaz** (depo herkese açık).
   `--no-sandbox` ekler), `npx playwright test -c pw.local.config.ts <dosyalar>
   --trace off` ile koşulur, sonra silinir; commit edilmez.
 
+## Abonelikler: yenileme takvimi, logolar; iPhone adı FinTrack (25 Aralık 2026)
+
+- **Takvim** web'de (bilgisayar + telefon) ve iPhone'da: ay ızgarası, güne dokununca
+  o günün abonelikleri, yanında/altında ayın listesi. Kural
+  `src/lib/utils/subscription-renewals.ts` ↔ `SubscriptionRenewals.swift` (aynı
+  testler): aktif tekrarlayan şablon varsa tarih ondan, yoksa son ödemeden
+  (1/3/6/12 ay). Beklenen günü 45 gün geçen abonelik bitmiş sayılır.
+- **Logolar:** iPhone Abonelikler sayfası logoyu hiç istemiyor, baş harf çiziyordu;
+  artık işlem satırıyla aynı sıra (`SubscriptionIcon`). Web'de siyah logolar koyu
+  temada görünmüyordu; ayrıca 17 marka eklendi (Claude, Strava, 1Password…).
+  Gömülü logosu olmayanlar (Disney+, Exxen, tanınmayan adlar) sitede yalnız
+  Ayarlar'daki "İnternetten logo getir" açıksa logolu.
+- **Ad:** iPhone uygulamasının görünen adı Orbit → FinTrack. App Store Connect /
+  TestFlight'taki kayıt adı oradan elle değişir. Kod içi `orbit` adları (site
+  köprüsü) bilerek kaldı: eski sürümler de onu kullanıyor.
+- **İkon:** kullanıcı 10 adaydan "Cüzdan"ı seçti; iPhone ikonu, giriş/kilit ve açılış
+  ekranında. Sitede de aynı çizim (`public/icons`, `apple-icon.png`,
+  `favicon.ico`; sekme ikonu küçük olduğu için yakın kadraj).
+- Yenileme kuralı ortak test setinde (`Golden`, `subscriptions`).
+- Bilinen: aynı markanın iki ayrı ödemesi (Apple iCloud + Music) "zam" sayılabiliyor
+  (`detectPriceChange` art arda iki ödemeye bakar). Dokunulmadı.
+
 ## Dar inceleme (24 Aralık 2026)
 
 Kapsam: 22 Aralık'tan beri değişen kayıt yazan kod + 8 Aralık'tan beri
