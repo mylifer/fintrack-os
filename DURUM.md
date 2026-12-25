@@ -13,7 +13,11 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 
 ### Durum
 
-- Yarım kalan iş yok. Her şey `master`'da ve canlıda
+- **Bekleyen seçim: uygulama ikonu.** 10 aday `tasarim/ikonlar/` altında
+  (`uret.py` çizer, `sayfa.py` seçim sayfasını üretir). Kullanıcı numara söyleyince
+  ikon `AppIcon`, `BrandMark`, `LaunchMark` ve sitenin ikonlarına (`public/icons`,
+  `apple-icon.png`, `favicon.ico`) uygulanır; sitenin ikonları için önce sorulur.
+- Bunun dışında yarım kalan iş yok. Her şey `master`'da ve canlıda
   (https://fintrack-os-ten.vercel.app). Son kod PR'ları #296 (web) ve #297
   (iPhone); bu sürüm 24 Aralık'ta TestFlight'a yüklendi.
 - Veritabanı 0042'ye kadar uygulandı.
@@ -76,6 +80,24 @@ sohbete ve bu depoya **yazılmaz** (depo herkese açık).
   `launchOptions`'a `executablePath: '/opt/pw-browsers/chromium'` ve
   `--no-sandbox` ekler), `npx playwright test -c pw.local.config.ts <dosyalar>
   --trace off` ile koşulur, sonra silinir; commit edilmez.
+
+## Abonelikler: yenileme takvimi, logolar; iPhone adı FinTrack (25 Aralık 2026)
+
+- **Takvim** web'de (bilgisayar + telefon) ve iPhone'da: ay ızgarası, güne dokununca
+  o günün abonelikleri, yanında/altında ayın listesi. Kural
+  `src/lib/utils/subscription-renewals.ts` ↔ `SubscriptionRenewals.swift` (aynı
+  testler): aktif tekrarlayan şablon varsa tarih ondan, yoksa son ödemeden
+  (1/3/6/12 ay). Beklenen günü 45 gün geçen abonelik bitmiş sayılır.
+- **Logolar:** iPhone Abonelikler sayfası logoyu hiç istemiyor, baş harf çiziyordu;
+  artık işlem satırıyla aynı sıra (`SubscriptionIcon`). Web'de siyah logolar koyu
+  temada görünmüyordu; ayrıca 17 marka eklendi (Claude, Strava, 1Password…).
+  Gömülü logosu olmayanlar (Disney+, Exxen, tanınmayan adlar) sitede yalnız
+  Ayarlar'daki "İnternetten logo getir" açıksa logolu.
+- **Ad:** iPhone uygulamasının görünen adı Orbit → FinTrack. App Store Connect /
+  TestFlight'taki kayıt adı oradan elle değişir. Kod içi `orbit` adları (site
+  köprüsü) bilerek kaldı: eski sürümler de onu kullanıyor.
+- Bilinen: aynı markanın iki ayrı ödemesi (Apple iCloud + Music) "zam" sayılabiliyor
+  (`detectPriceChange` art arda iki ödemeye bakar). Dokunulmadı.
 
 ## Dar inceleme (24 Aralık 2026)
 
