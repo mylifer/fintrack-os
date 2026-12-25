@@ -93,7 +93,8 @@ sohbete ve bu depoya **yazılmaz** (depo herkese açık).
   TestFlight'taki kayıt adı oradan elle değişir. Kod içi `orbit` adları (site
   köprüsü) bilerek kaldı: eski sürümler de onu kullanıyor.
 - **İkon:** kullanıcı 10 adaydan "Cüzdan"ı seçti; iPhone ikonu, giriş/kilit ve açılış
-  ekranında. Sitenin ikonu (yeşil grafik) değişmedi; istenirse aynı çizim uygulanır.
+  ekranında. Sitede de aynı çizim (`public/icons`, `apple-icon.png`,
+  `favicon.ico`; sekme ikonu küçük olduğu için yakın kadraj).
 - Yenileme kuralı ortak test setinde (`Golden`, `subscriptions`).
 - Bilinen: aynı markanın iki ayrı ödemesi (Apple iCloud + Music) "zam" sayılabiliyor
   (`detectPriceChange` art arda iki ödemeye bakar). Dokunulmadı.
