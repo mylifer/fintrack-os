@@ -1,9 +1,81 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 24 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 25 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
+
+## BURADAN DEVAM ET (25 Aralık 2026)
+
+Kullanıcı geliştirmeyi başka bir bilgisayardan, başka bir Claude hesabıyla
+sürdürecek. Yeni oturum önce `AGENTS.md`'yi ve bu bölümü okur; alttaki bölümler
+geçmişin ayrıntısıdır, gerektikçe bakılır.
+
+### Durum
+
+- Yarım kalan iş yok. Her şey `master`'da ve canlıda
+  (https://fintrack-os-ten.vercel.app). Son kod PR'ları #296 (web) ve #297
+  (iPhone); bu sürüm 24 Aralık'ta TestFlight'a yüklendi.
+- Veritabanı 0042'ye kadar uygulandı.
+- `ios-testflight-tekrar.yml` gerçek bir "Mac bulunamadı" durumunda henüz
+  çalışmadı (son yükleme ilk denemede geçti). İlk böyle yüklemede bakılır.
+
+### Kalan işler
+
+**Küçük işler** (önerildi, kullanıcı henüz onay vermedi)
+
+1. **Kredi kartı kıyasında sahte fark:** açılış bakiyesi gelecek taksitleri de
+   içeren kartta "bankayla tutmuyor" uyarısı yanlış çıkabilir. Denenmedi. Önce
+   böyle bir kartla test yazılır, gerekiyorsa düzeltilir (`bank-diff.ts`,
+   `bank-balance-check.ts`).
+2. **PR #270** (testleri üçe bölme, 15 Aralık, başka sohbetten): gereksiz kaldı,
+   testler dört parça çalışıyor. Kapatmak için kullanıcının onayı gerekir.
+
+**Kullanıcıdan örnek bekleyenler** (acele yok, hatırlatılıp durulmaz)
+
+3. Yemek siparişi: iptal/iade maili, kuponsuz mail, Yemeksepeti dışındaki
+   uygulamalar.
+4. Ekran görüntüsünden okuma: henüz desteklenmeyen bankaların 1-2 görüntüsü.
+
+**"Şimdilik kalsın" denen fikirler** (kendiliğinden başlanmaz)
+
+5. **Ekstrede yalnız şüpheli satırlar sorulsun.** Sıradaki iş için öneri bu:
+   kullanıcının asıl sıkıntısı işlem ekleme yükü. Önce bugünkü akış sade Türkçe
+   anlatılır, 3 HTML örneği hazırlanır, seçim beklenir.
+6. Düzenli ödemelerin (yalnız seçilenlerin) kendiliğinden kaydı.
+7. Düzeltmeden öğrenme ("Bu işyerini hep böyle yapayım mı?").
+8. Yemeksepeti maillerinin kendiliğinden gelmesi: Hotmail'de tek iletme kuralı →
+   Resend'in verdiği adres → Orbit. Başlanmadı; Resend ücretsiz planının mail
+   almayı kapsadığı doğrulanmadı. Kullanıcı bunu ya da maillerden toplu CSV
+   çıkarmayı öteki hesabından yürütebilir. CSV başlığı:
+   `Restoran;Tarih;Tutar;Sipariş no;Uygulama;Ödeme`.
+9. Konuşulup karar verilmeyenler: Apple Pay ödemesinin kendiliğinden düşmesi,
+   fiş fotoğrafından tutar/tarih okuma, eksik ekstre hatırlatması, "hangi kartla
+   ödeyeyim".
+
+**Elenenler:** banka SMS'i (her harcamada gelmiyor); yeni uyarı türleri (gereksiz
+uyarı kullanıcıyı rahatsız ediyor).
+
+### Yeni hesapta bir kez yapılacak ayarlar
+
+Bunlar GitHub'da durmaz, Claude hesabının ortamına bağlıdır. Anahtar ya da şifre
+sohbete ve bu depoya **yazılmaz** (depo herkese açık).
+
+- **GitHub:** bu depoya erişimi olan GitHub hesabı bağlanır, Claude GitHub
+  uygulaması depoda yetkili olur. Yoksa dal gönderilemez, PR açılamaz.
+- **Ortamın gizli anahtarları:** `api.vercel.com` (yayını doğrulamak) ve
+  `api.supabase.com` (veritabanı değişikliği uygulamak). Kod yazmak ve yayınlamak
+  için şart değil: yayın GitHub'dan kendiliğinden çıkar, durumu GitHub'ın
+  `deployments` kaydından da okunur.
+- **İzin verilecek adresler:** `fintrack-os-ten.vercel.app` (canlı siteyi
+  açmak), `www.tcmb.gov.tr` ve `www.tefas.gov.tr` (fiyat/TÜFE işlerinde).
+- Apple, TestFlight ve Supabase yayın ayarları GitHub ile Vercel'de kayıtlı;
+  bilgisayar ya da Claude hesabı değişince yeniden kurulmaz.
+- **Bulut ortamında uçtan uca test:** depo ayarında tarayıcı yolu yoktur. Köke
+  geçici `pw.local.config.ts` yazılır (`playwright.config`'i genişletip
+  `launchOptions`'a `executablePath: '/opt/pw-browsers/chromium'` ve
+  `--no-sandbox` ekler), `npx playwright test -c pw.local.config.ts <dosyalar>
+  --trace off` ile koşulur, sonra silinir; commit edilmez.
 
 ## Dar inceleme (24 Aralık 2026)
 
@@ -96,8 +168,8 @@ kaybı yok. Veritabanı kuralları ve fiyat uçlarında açık bulunmadı.
 - iPhone her ekleme/düzenleme/silmede `activity_log`'a satır yazar
   (`FinTrackCore/ActivityLog.swift`, web `sync/activity.ts` karşılığı; ortak
   test setinde "activity"). iPhone'da ekranı yok; web'de görülür ve geri alınır.
-- Aynı eylemin satırları tek `batchId` taşır (`beginAction`, `writeFollowUp`
-  yeni eylem açmaz). Satır, anlattığı değişiklik buluta gidene kadar çevrimdışı
+- Aynı eylemin satırları tek `batchId` taşır (`UserAction.run`; iç içe çağrı
+  dıştaki eyleme katılır). Satır, anlattığı değişiklik buluta gidene kadar çevrimdışı
   kuyrukta bekler; değişiklik reddedilirse kayıt da düşer. Bekleyen sayısına girmez.
 - Web geri alma, damgaları metin değil an olarak karşılaştırır (`Z` / `+00:00`).
 - Yalnız bundan sonraki değişiklikler görünür.
@@ -1838,27 +1910,11 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ### Başlanmayan (öncelikleri belirsiz)
 
-- Şu an yok; kullanıcıyla yeni öncelik belirlenir.
+- Dosyanın başındaki "Kalan işler" listesine bak.
 
 ## 3. Sıradaki adım
 
-Kodlanacak açık iş yok (13 Ara 2026). Mutabakat zinciri tamamlandı: damga →
-kapsama → kayıt silme → kalan limit → "mutabakattan bu yana" raporu → genel
-görünüm. Belge arşivi de gerçek ekstreyle doğrulandı.
-
-Kullanıcıdan bekleyen tek doğrulama: taksitli iade onarımı sonrası kart
-limitinin bankayla tuttuğu. Artık kanıtlanabilir — o kartta kalan limit
-mutabakatı yapılır, fark sıfırsa madde kapanır (bkz. "Doğrulanmamış
-varsayımlar").
-
-Sıradaki iş kullanıcıyla belirlenir. Masada duran adaylar: (1) mutabakat
-özelliklerinin iOS uygulamasına taşınması — web'de var, iOS'ta yok, ayrı
-sohbette yürüyor; (2) "Kart kıyası, açılış bakiyesi gelecek taksitleri içeren
-kartta sahte fark" sınırının gerçek veriyle sınanması; (3) tutarı yanlış ama
-işaretleri tutarlı taksit gruplarını yakalayan bir onarım.
-
-Kullanıcı bu çalışmayı başka bir Claude hesabından sürdürecek; yeni oturum
-önce `AGENTS.md`, bu dosya ve `README.md`'yi okur.
+Dosyanın başındaki **"BURADAN DEVAM ET"** bölümüne bak; kalan işler orada.
 
 ## 4. Kararlar ve nedenleri
 
@@ -1905,8 +1961,9 @@ Kullanıcı bu çalışmayı başka bir Claude hesabından sürdürecek; yeni ot
 Tailwind v4 · Zustand · Dexie (IndexedDB) · Supabase (Auth, Postgres + RLS,
 Realtime, Storage) · Recharts 3.8 · Vitest · Playwright. Ayrıntı: `README.md`.
 
-**Komutlar:** `npm test` (1286 test, hepsi geçiyor) · `npm run lint` ·
-`npm run typecheck` · `npx playwright test` (63 e2e, hepsi geçiyor) · `npm run dev`.
+**Komutlar:** `npm test` (2030 test, hepsi geçiyor) · `npm run lint` ·
+`npm run typecheck` · `npx playwright test` (82 dosya, CI'da dört
+makinede) · `npm run dev`.
 
 **Yerelde çalıştırma (Supabase'siz):**
 `AUTH_BYPASS=1 NEXT_PUBLIC_SUPABASE_URL=https://e2e-placeholder.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-placeholder-anon-key npx next dev -p 3457`.
@@ -1932,14 +1989,13 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 
 ### Git ve dağıtım
 
-- Geliştirme dalı: **`claude/brave-archimedes-597en5`** (oturuma göre değişir;
-  ortamın verdiği dal kullanılır). Doğrudan `master`'a yazılmaz.
+- Geliştirme dalı oturuma göre değişir; ortamın verdiği dal kullanılır. Doğrudan `master`'a yazılmaz.
 - PR'lar **squash** ile merge ediliyor. Merge sonrası dal
   `git fetch origin master && git merge --no-edit FETCH_HEAD && git push` ile
   eşitlenir. **Force push yapılmıyor.**
 - Bir PR açıkken dala yeni commit itilmez (head sha değişir, merge düşer).
 - GitHub'a yalnız `gh api` (REST) ile erişiliyor.
-- Canlıya alma: PR → `check-runs` üçü yeşil →
+- Canlıya alma: PR → `check-runs` yeşil (iPhone'da `test` ve `build` şart) →
   `gh api -X PUT repos/mylifer/fintrack-os/pulls/N/merge -f merge_method=squash -f sha=<head>` →
   `deployments?sha=<merge>&environment=Production` durumu `success`.
 
@@ -2015,8 +2071,8 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 
 **Doğrulanmamış varsayımlar**
 
-- Onarım sonrası limitin bankayla tam tuttuğu — kullanıcının "sorun kalmadı"
-  beyanı; rakam görülmedi.
+- Şu an yok. (Kart limitleri artık taramada kendiliğinden denetlenir;
+  kullanıcıdan karşılaştırma istenmez.)
 
 **Bilinen sınırlar**
 
@@ -2025,11 +2081,11 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
   bildirilmedi; ekran görüntüleri artık perdenin kalkmasını beklediği için iş
   akışını bozmuyor.
 
-- Onarım, işaretleri karışık grupları yakalar. Hepsi aynı yönde ama **tutarı**
-  yanlış olan bir grup varsa yakalamaz.
+- İade işareti onarımı yalnız işaretleri karışık grupları yakalar; aynı yönde
+  ama tutarı sapan grupları "Taksit tutarları" kontrolü listeler.
 - "Tek iade olarak gir" aynı işyerinden alım bulamazsa bağ önermez; o zaman
   kullanıcı "Diğer…" listesinden seçer.
 - Kart kıyası, açılış bakiyesi gelecek taksitleri de içeren bir kartta sahte
   fark gösterebilir (gerçek veride denenmedi).
-- Bu geliştirme ortamından uygulamanın canlı adresine erişilemiyor (ağ politikası).
-  Üretim deploy'u yalnız Vercel'in GitHub'a bildirdiği durumla doğrulanıyor.
+- Canlı adrese bulut ortamından ancak ağ izni verilirse erişilir; izin yoksa
+  üretim deploy'u Vercel'in GitHub'a bildirdiği durumla doğrulanır.
