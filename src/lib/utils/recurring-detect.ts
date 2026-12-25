@@ -57,6 +57,19 @@ export function recurringKeyText(s: string): string {
     .join(' ')
 }
 
+/** Kelime kelime önek eşleşmesi: şablon "Netflix", banka satırı "NETFLIX.COM 9921"
+ *  ("netflix com") — biri ötekinin başıysa aynı ödeme sayılır. */
+export function templateTextMatches(templateTexts: readonly string[], text: string): boolean {
+  if (!text) return false
+  const words = text.split(' ')
+  return templateTexts.some(tt => {
+    if (!tt) return false
+    const tw = tt.split(' ')
+    const n = Math.min(tw.length, words.length)
+    return tw.slice(0, n).join(' ') === words.slice(0, n).join(' ')
+  })
+}
+
 // Ay sonuna yakın günler (28–31) tek "ay sonu" günü sayılır: 31 Ocak, 28 Şubat, 30 Nisan
 function effectiveDay(iso: string): number {
   const d = parseISO(iso)

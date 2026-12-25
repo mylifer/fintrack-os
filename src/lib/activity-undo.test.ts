@@ -35,6 +35,12 @@ describe('planUndo', () => {
     expect(plan.ops[0].patch).toEqual({ name: 'A' })
   })
 
+  it('damga biçimi farkı (Z / +00:00) çakışma sayılmaz (iPhone kaydı)', () => {
+    const plan = planUndo([e({ changes: { name: ['A', 'B'] }, rowUpdatedAt: '2026-12-01T10:00:00.000Z' })],
+      cur({ 'accounts:a1': { updatedAt: '2026-12-01T10:00:00+00:00', name: 'B' } }), AT)
+    expect(plan.conflicts).toEqual([])
+  })
+
   it('aynı grupta zincirlenen değişiklikte en baştaki değere döner', () => {
     const plan = planUndo([
       e({ changes: { name: ['B', 'C'] }, rowUpdatedAt: 'u2' }),

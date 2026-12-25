@@ -17,10 +17,13 @@ import {
 } from '@/store'
 import { useRecurringSuggestionsStore } from '@/store/recurring-suggestions.store'
 import { detectRecurring, suggestionToRecurring, type RecurringSuggestion } from '@/lib/utils/recurring-detect'
+import { detectPriceChanges, type RecurringPriceChange } from '@/lib/utils/recurring-price-change'
+import { dueRecurring, useSettledRecurring } from '@/store/recurring-settled'
 import { approveRecurring }   from '@/lib/utils/recurring-actions'
 import { groupSubscriptions, linkRecurringToSubscriptions, type SubscriptionGroup } from '@/lib/utils/subscriptions'
 import { amountAt, amountSteps, nextChangeAfter, next12Months, normalizeChanges, type AmountStep } from '@/lib/utils/recurring-amount'
-import { rescheduledNextDue }  from '@/lib/utils/recurrence'
+import type { RecurringSettlement } from '@/lib/utils/recurring-settle'
+import { recurringOccurrences, rescheduledNextDue }  from '@/lib/utils/recurrence'
 import { formatCurrency, parseCurrencyInput, formatCurrencyInputLive } from '@/lib/utils/currency'
 import { compareCategoriesByName } from '@/lib/utils/categories'
 import { today, formatDate }  from '@/lib/utils/date'
@@ -62,9 +65,11 @@ function scheduleText(r: RecurringTransaction): string {
 
 export default function RecurringPage() {
   const recurring     = useRecurringStore(s => s.recurring)
-  const getDue        = useRecurringStore(s => s.getDue)
+  // Gösterim: defterde ödemesi bulunan dönemler düşülmüş. Düzenleme ham kaydı kullanır.
+  const settledRec    = useSettledRecurring()
   const skip          = useRecurringStore(s => s.skip)
   const addRecurring  = useRecurringStore(s => s.add)
+  const updateRecurring = useRecurringStore(s => s.update)
   const accounts      = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
   const categories    = useCategoryStore(s => s.categories)
   const openModal     = useUIStore(s => s.openModal)
@@ -78,6 +83,11 @@ export default function RecurringPage() {
   // Geçmişten öneriler: şablonu olmayan aylık düzenli gelir/giderler
   const suggestions = useMemo(
     () => detectRecurring(transactions, recurring, { asOf: todayStr, dismissed }),
+    [transactions, recurring, todayStr, dismissed],
+  )
+  // Tutarı değişenler: son gerçek ödeme şablonun tutarından farklı (zam, indirim)
+  const priceChanges = useMemo(
+    () => detectPriceChanges(transactions, recurring, { asOf: todayStr, dismissed }),
     [transactions, recurring, todayStr, dismissed],
   )
   const [addingKey, setAddingKey] = useState<string | null>(null)
@@ -96,6 +106,21 @@ export default function RecurringPage() {
     }
   }
 
+  async function handleApplyPrice(c: RecurringPriceChange) {
+    if (addingKey) return
+    setAddingKey(c.key)
+    try {
+      // Geçmiş dönemler değişmez; ödeme ayından itibaren yeni tutar geçerli olur.
+      await updateRecurring(c.recurring.id, {
+        amountChanges: normalizeChanges([...(c.recurring.amountChanges ?? []), { from: c.from, amount: c.newAmount }]),
+      })
+    } catch (err) {
+      console.error('[recurring:price-change]', err)
+    } finally {
+      setAddingKey(null)
+    }
+  }
+
   async function handleGenerate(r: RecurringTransaction) {
     if (generatingId) return
     setGeneratingId(r.id)
@@ -109,12 +134,14 @@ export default function RecurringPage() {
     }
   }
 
-  const due    = getDue(todayStr)
-  const active = recurring.filter(r => r.isActive && !due.some(d => d.id === r.id))
+  const due    = dueRecurring(settledRec, todayStr)
+  const active = settledRec.recurring.filter(r => r.isActive && !due.some(d => d.id === r.id))
   const paused = recurring.filter(r => !r.isActive)
   const ordered = [...due, ...active, ...paused]
   // Masaüstünde panel boş kalmasın: seçim yoksa (ya da seçilen silindiyse) ilk kayıt
-  const selected = ordered.find(r => r.id === selectedId) ?? (isMobile ? null : ordered[0] ?? null)
+  const shown = ordered.find(r => r.id === selectedId) ?? (isMobile ? null : ordered[0] ?? null)
+  // Panel ham kaydı düzenler: türetilmiş sıradaki tarih şablona geri yazılmasın
+  const selected = shown && (recurring.find(r => r.id === shown.id) ?? null)
 
   const openAdd = () => openModal('add-recurring')
 
@@ -125,7 +152,7 @@ export default function RecurringPage() {
     [recurring, transactions],
   )
   const rowProps = (r: RecurringTransaction) => ({
-    r, todayStr, accounts, categories, subscription: subLinks.get(r.id),
+    r, todayStr, accounts, categories, subscription: subLinks.get(r.id), settlement: settledRec.settled.get(r.id),
     selected: !isMobile && selected?.id === r.id,
     onSelect: () => setSelectedId(r.id),
   })
@@ -150,6 +177,22 @@ export default function RecurringPage() {
                   Onayla
                 </Button>
               </ListRow>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {priceChanges.length > 0 && (
+        <section>
+          <SectionTitle dot="bg-amber-500">Tutarı değişen · {priceChanges.length}</SectionTitle>
+          <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">
+            {priceChanges.map(c => (
+              <PriceChangeRow
+                key={c.key} c={c} accounts={accounts} categories={categories}
+                isApplying={addingKey === c.key}
+                onApply={() => handleApplyPrice(c)}
+                onDismiss={() => dismiss(c.key)}
+              />
             ))}
           </div>
         </section>
@@ -250,11 +293,13 @@ function RowIcon({ r, categories }: { r: Pick<RecurringTransaction, 'categoryId'
 /* ── Liste satırı ───────────────────────────────────────────────────── */
 
 function ListRow({
-  r, todayStr, accounts, categories, selected, onSelect, due = false, children, subscription,
+  r, todayStr, accounts, categories, selected, onSelect, due = false, children, subscription, settlement,
 }: {
   r: RecurringTransaction
   /** Bu şablona denk gelen abonelik (Abonelikler sayfası) */
   subscription?: SubscriptionGroup
+  /** Defterdeki ödemelerle kapanmış dönemler */
+  settlement?: RecurringSettlement
   todayStr: string
   accounts: Account[]
   categories: Category[]
@@ -267,6 +312,8 @@ function ListRow({
   // Bekleyen dönemin tutarı o dönemin ayına göre; diğerlerinde bugünkü tutar
   const amount = amountAt(r, due ? r.nextDueDate : todayStr)
   const change = r.isActive ? nextChangeAfter(r, due ? r.nextDueDate : todayStr) : null
+  const waiting = due ? recurringOccurrences(r, todayStr).length : 0
+  const lastPaid = settlement?.payments.at(-1)
 
   return (
     <div
@@ -301,8 +348,13 @@ function ListRow({
         <div className="text-xs text-muted-foreground truncate">
           {FREQ_LABEL[r.frequency]}
           {account && <> · {account.name}</>}
-          {' · '}{due ? <span className="text-destructive">{formatDate(r.nextDueDate, 'd MMMM')} bekliyor</span> : <>sıradaki {formatDate(r.nextDueDate, 'd MMM')}</>}
+          {' · '}{due ? <span className="text-destructive">{formatDate(r.nextDueDate, 'd MMMM')} {waiting > 1 ? ` · ${waiting} dönem` : ''} bekliyor</span> : <>sıradaki {formatDate(r.nextDueDate, 'd MMM')}</>}
         </div>
+        {settlement && lastPaid && (
+          <div className="text-xs text-green-600 sm:truncate" data-testid="recurring-settled">
+            {settlement.periods} dönem ödendi · son ödeme {formatDate(lastPaid.date, 'd MMM')}, {formatCurrency(lastPaid.amount, r.currency)}
+          </div>
+        )}
       </div>
       {change && (
         <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-600 whitespace-nowrap order-last sm:order-none ml-10 sm:ml-0">
@@ -312,7 +364,8 @@ function ListRow({
       <span className={cn('text-sm font-medium tabular-nums whitespace-nowrap', amountClass(r))}>
         {sign(r)}{formatCurrency(Math.abs(amount), r.currency)}
       </span>
-      {children && <div className="flex items-center gap-2 shrink-0">{children}</div>}
+      {/* Telefonda düğmeler alt satırda: ad ve ödeme notu kesilmesin */}
+      {children && <div className="flex items-center justify-end gap-2 shrink-0 w-full sm:w-auto">{children}</div>}
     </div>
   )
 }
@@ -345,7 +398,7 @@ function SuggestionRow({
       <span className={cn('text-sm font-medium tabular-nums whitespace-nowrap', s.type === 'income' ? 'text-green-600' : 'text-destructive')}>
         {s.amountVaries ? '~' : ''}{s.type === 'income' ? '+' : '−'}{formatCurrency(s.amount, s.currency)}
       </span>
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center justify-end gap-2 shrink-0 w-full sm:w-auto">
         <button
           type="button" onClick={onDismiss}
           className="text-xs font-medium text-muted-foreground hover:text-foreground px-2 h-7 border border-border rounded-lg"
@@ -354,6 +407,49 @@ function SuggestionRow({
           Gizle
         </button>
         <Button size="sm" onClick={onAdd} loading={isAdding}>Tekrarlayana ekle</Button>
+      </div>
+    </div>
+  )
+}
+
+function PriceChangeRow({
+  c, accounts, categories, isApplying, onApply, onDismiss,
+}: {
+  c: RecurringPriceChange
+  accounts: Account[]
+  categories: Category[]
+  isApplying: boolean
+  onApply: () => void
+  onDismiss: () => void
+}) {
+  const r = c.recurring
+  const account = accounts.find(a => a.id === r.accountId)
+  const up = c.newAmount > c.oldAmount
+  const pct = Math.round((Math.abs(c.newAmount - c.oldAmount) / c.oldAmount) * 100)
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3">
+      <RowIcon r={r} categories={categories} />
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-semibold text-foreground truncate">{r.name}</span>
+          <Badge variant="secondary">{up ? '+' : '−'}%{pct}</Badge>
+        </div>
+        <div className="text-xs text-muted-foreground truncate">
+          {account && <>{account.name} · </>}{formatDate(c.tx.date.slice(0, 10), 'd MMMM')} ödemesi · şablonda {formatCurrency(c.oldAmount, r.currency)}
+        </div>
+      </div>
+      <span className={cn('text-sm font-medium tabular-nums whitespace-nowrap', amountClass(r))}>
+        {sign(r)}{formatCurrency(c.newAmount, r.currency)}
+      </span>
+      <div className="flex items-center justify-end gap-2 shrink-0 w-full sm:w-auto">
+        <button
+          type="button" onClick={onDismiss}
+          className="text-xs font-medium text-muted-foreground hover:text-foreground px-2 h-7 border border-border rounded-lg"
+          title="Bu değişikliği bir daha sorma"
+        >
+          Gizle
+        </button>
+        <Button size="sm" onClick={onApply} loading={isApplying}>Şablonu güncelle</Button>
       </div>
     </div>
   )

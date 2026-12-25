@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { enterApp, needsMfaStep } from '@/lib/auth'
 import { safeInviteNext } from '@/lib/sharing'
+import { isOrbitApp } from '@/lib/orbit-bridge'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/button'
 import { MfaCodeForm } from '@/components/auth/MfaCodeForm'
@@ -43,6 +44,9 @@ function LoginForm() {
     return () => { alive = false }
   }, [])
 
+  // iPhone uygulaması bu siteyi yalnız ekstre yüklemek için açar: giriş sonrası oraya dönülür
+  const nextHref = () => inviteNext ?? (isOrbitApp() ? '/ekstre-yukle' : undefined)
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
@@ -67,12 +71,12 @@ function LoginForm() {
       return
     }
 
-    await enterApp(data.user?.id, href => router.push(href), 'login', inviteNext ?? undefined)
+    await enterApp(data.user?.id, href => router.push(href), 'login', nextHref())
   }
 
   async function handleMfaVerified() {
     const { data: { user } } = await supabase.auth.getUser()
-    await enterApp(user?.id, href => router.push(href), 'login', inviteNext ?? undefined)
+    await enterApp(user?.id, href => router.push(href), 'login', nextHref())
   }
 
   async function handleMfaCancel() {

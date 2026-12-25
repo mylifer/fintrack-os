@@ -24,7 +24,42 @@ struct Outbox {
     }
 
     var isEmpty: Bool { entries.isEmpty }
-    var count: Int { entries.count }
+    /// Kullanıcının bekleyen değişikliği; işlem kaydı satırları sayılmaz (tek
+    /// düzenleme "2 değişiklik bekliyor" görünmesin).
+    var count: Int { entries.filter { $0.table != ActivityLog.table }.count }
+
+    // MARK: İşlem kaydı
+
+    /// Kayıt satırları tek dosya yazımıyla kuyruğa girer (toplu işlemde yüzlerce olabilir).
+    mutating func enqueueLogs(_ rows: [JSONObject]) {
+        guard !rows.isEmpty else { return }
+        var seq = entries.map(\.seq).max() ?? 0
+        for row in rows { seq += 1; entries.append(Entry(table: ActivityLog.table, row: row, seq: seq)) }
+        save()
+    }
+
+    /// Gönderilebilecek kayıt satırları: anlattığı değişiklik henüz buluta
+    /// gitmediyse kayıt da bekler (reddedilirse hiç yazılmaz).
+    func sendableLogs(limit: Int) -> [Entry] {
+        let pending = Set(entries.filter { $0.table != ActivityLog.table }.map { "\($0.table):\($0.row.str("id") ?? "")" })
+        return Array(entries.filter {
+            $0.table == ActivityLog.table
+                && !pending.contains("\($0.row.str("entity") ?? ""):\($0.row.str("entityId") ?? "")")
+        }.prefix(limit))
+    }
+
+    /// Sunucu değişikliği kabul etmedi: onu anlatan bekleyen kayıtlar da düşer.
+    mutating func dropLogs(table: String, id: String?) {
+        let before = entries.count
+        entries.removeAll { $0.table == ActivityLog.table && $0.row.str("entity") == table && $0.row.str("entityId") == id }
+        if entries.count != before { save() }
+    }
+
+    mutating func remove(_ list: [Entry]) {
+        let seqs = Set(list.map(\.seq))
+        entries.removeAll { seqs.contains($0.seq) }
+        save()
+    }
 
     /// Aynı satırın bekleyen eski sürümü yenisiyle değişir (tek gönderim yeter).
     mutating func enqueue(table: String, row: JSONObject) {
@@ -33,6 +68,17 @@ struct Outbox {
         entries.removeAll { $0.table == table && $0.row.str("id") == id }
         entries.append(Entry(table: table, row: row, seq: seq))
         save()
+    }
+
+    /// Satırın bu ya da daha yeni sürümü buluta doğrudan yazıldı: kuyruktaki eskisi
+    /// düşer. Yazma sürerken kuyruğa girmiş DAHA YENİ sürüm kalır. Döner: düştü mü.
+    mutating func dropSuperseded(table: String, by row: JSONObject) -> Bool {
+        guard let id = row.str("id"), let stamp = row.str("updatedAt") else { return false }
+        let before = entries.count
+        entries.removeAll { $0.table == table && $0.row.str("id") == id && ($0.row.str("updatedAt") ?? "") <= stamp }
+        guard entries.count != before else { return false }
+        save()
+        return true
     }
 
     /// Birlikte yazılması gereken satırlar (ör. borç ödemesi + borç) TEK dosya

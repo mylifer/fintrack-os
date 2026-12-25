@@ -41,6 +41,8 @@ public struct Derived: Sendable {
     public var suggestionIndex: Suggestions.Index
     /// Kullanılan etiketler (işlem sayısı ↓) — web aggregateTags
     public var tags: [Tags.Aggregate]
+    /// Veri sağlığı bulguları (web arka plan taramasının iPhone alt kümesi)
+    public var dataHealth: [DataHealth.Finding] = []
 
     struct Input: Sendable {
         var transactions: [Transaction]
@@ -129,6 +131,7 @@ public struct Derived: Sendable {
             paymentBadge: board.badge,
             paymentDays: board.days,
             suggestionIndex: Suggestions.Index(i.transactions),
-            tags: Tags.aggregate(i.transactions, fx: i.fx))
+            tags: Tags.aggregate(i.transactions, fx: i.fx),
+            dataHealth: DataHealth.scan(i.transactions))
     }
 }

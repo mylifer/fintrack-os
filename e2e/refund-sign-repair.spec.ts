@@ -1,6 +1,6 @@
 import { test, expect, openApp } from './helpers'
 
-/* Ayarlar → "Taksitli İadelerin İşaretini Onar".
+/* Ayarlar → Veri sağlığı → "Taksitli iadelerin işareti".
 
    Onarımın hesabı birim testlerde (refund-installments.test.ts, store/
    refund-sign-repair.test.ts). Burada kartın gerçek uygulamada yüklendiği,
@@ -9,10 +9,10 @@ import { test, expect, openApp } from './helpers'
    yoksa) tıklama anında patlar ve bu test konsol hatasıyla düşer. */
 test('onarım kartı taranır ve temiz veride "onarılacak iade yok" der', async ({ page }) => {
   await openApp(page)
-  await page.goto('/settings')
+  await page.goto('/settings#veri-sagligi')
   // Sayfa hidrasyonu bitmeden yapılan tıklama hiçbir şey yapmaz (olay bağlı değil)
   await page.waitForTimeout(2000)
-  const card = page.locator('div.border-t', { hasText: 'Taksitli İadelerin İşaretini Onar' }).last()
+  const card = page.locator('[data-testid="refund-sign-repair"] >> visible=true')
   await expect(card).toBeVisible()
   await card.getByRole('button', { name: 'Tara' }).click()
   await expect(page.getByText('Onarılacak iade yok')).toBeVisible()

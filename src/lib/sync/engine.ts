@@ -12,9 +12,10 @@ import { historyRowFor, deviceLabel } from './history'
 import { activityRowFor } from './activity'
 import {
   getActiveWorkspaceId, getMemberWorkspaceIds, setMemberWorkspaceIds, rowInActiveWorkspace,
+  ALL_WORKSPACES, isAllWorkspaces,
   getReadOnlyWorkspaceIds, setReadOnlyWorkspaceIds,
 } from '@/lib/workspace-context'
-import { blockedWorkspace, ReadOnlyWorkspaceError } from '@/lib/workspace-permissions'
+import { blockedWorkspace, ReadOnlyWorkspaceError, ALL_WORKSPACES_READ_ONLY_MESSAGE } from '@/lib/workspace-permissions'
 
 /* ────────────────────────────────────────────────────────────────────────
    Sync Engine — P0 remediation for offline data-loss (C1 / C2 / C6)
@@ -202,6 +203,14 @@ function nullifyPatch(patch: Record<string, unknown>): Record<string, unknown> {
    (workspace-context maintenanceWritesAllowed) atlanırlar. */
 function assertWritable(table: SyncTable, touched: Array<string | null | undefined>): boolean {
   if (table === 'workspaces') return true
+  // "Tüm alanlar" birleşik görünümü salt okunurdur: hiçbir veri yazılmaz
+  // (yeni satır gerçek bir alana damgalanamaz; birleştirilmiş kategori/transfer
+  // satırları da yalnız bellekte vardır). Bkz. workspace-context ALL_WORKSPACES.
+  if (isAllWorkspaces()) {
+    const err = new ReadOnlyWorkspaceError(ALL_WORKSPACES, ALL_WORKSPACES_READ_ONLY_MESSAGE)
+    useSyncStatusStore.getState().notify(err.message)
+    throw err
+  }
   const blocked = blockedWorkspace(touched, getReadOnlyWorkspaceIds())
   if (blocked === null) return true
   const err = new ReadOnlyWorkspaceError(blocked)

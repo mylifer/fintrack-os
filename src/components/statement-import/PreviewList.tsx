@@ -267,13 +267,15 @@ export function PreviewList(props: ListProps) {
   // sistemin varsayılanı olabilir → selectedOption (kullanıcı talebi, 12 Ara 2026).
   const decision = (r: PlanRow) => {
     const sel = r.status === 'review' ? chosenIndex(r, choices) : selectedOption(r, choices)
-    if (sel === null) {
+    if (sel === null && r.status === 'review') {
       return <span className="text-xs font-medium text-orange-700 dark:text-orange-400" title={r.issue}>Karar bekliyor</span>
     }
     const open = changing === r.key
+    // Karar gerektirmeyen satır (bilgi / zaten var) "Karar bekliyor" görünmez
+    const label = sel !== null ? r.options[sel].label : r.status === 'info' ? 'Kayda girmez' : 'Zaten var'
     return (
       <div className="flex items-center gap-1.5 min-w-0 text-xs">
-        <span className="truncate font-medium" title={r.options[sel].label}>{r.options[sel].label}</span>
+        <span className="truncate font-medium" title={label}>{label}</span>
         {props.autoKeys.has(r.key) && (
           <span className="flex-shrink-0 rounded-full bg-primary/10 px-1.5 py-px text-xs font-semibold text-primary" title="Önerilen karar otomatik uygulandı">otomatik</span>
         )}

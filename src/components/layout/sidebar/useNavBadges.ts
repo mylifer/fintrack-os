@@ -1,20 +1,24 @@
 'use client'
 
+import { dueRecurring, useSettledRecurring } from '@/store/recurring-settled'
 import { rowInWorkspace } from '@/lib/workspace-context'
 import { useEffect, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import {
-  useAccountStore, useRecurringStore, useTransactionStore, useDebtStore, usePaymentsStore, useWorkspaceStore,
+  useAccountStore, useTransactionStore, useDebtStore, usePaymentsStore, useWorkspaceStore,
 } from '@/store'
 import { isCommitted, useStatementDraftsStore } from '@/store/statement-drafts.store'
 import { assignCardPayments, buildTargets, countPaymentAlerts } from '@/lib/payments/schedule'
 import { today } from '@/lib/utils/date'
 import type { NavItem } from './nav'
+import { useDataHealth } from '@/lib/data-health/useDataHealth'
 
 export interface NavBadgeCounts {
   dueCount: number
   paymentAlertCount: number
   draftCount: number
+  /** Veri sağlığı: başlıkta gösterilen olası sorun sayısı (Ayarlar rozeti) */
+  healthCount: number
 }
 
 /* Navigasyon rozetlerinin tek kaynağı: kenar çubuğu varyantları
@@ -26,7 +30,7 @@ export function useNavBadges(): NavBadgeCounts {
   const debts        = useDebtStore(useShallow(s => s.debts))
   // Sayaç selector İÇİNDE hesaplanır: getDue fonksiyonunu seçmek (sabit referans)
   // tekrarlayanlar değişince yeniden render tetiklemiyor, rozet eskiyordu.
-  const dueCount     = useRecurringStore(s => s.getDue(today()).length)
+  const dueCount     = dueRecurring(useSettledRecurring()).length
 
   // Yarım kalan ekstreler (bu cihazdaki taslaklar, aktif çalışma alanı)
   const activeWorkspace = useWorkspaceStore(s => s.activeId)
@@ -48,7 +52,9 @@ export function useNavBadges(): NavBadgeCounts {
     cardPayments: assignCardPayments(allAccounts, transactions),
   }), [accounts, allAccounts, debts, paymentPlans, paymentOccurrences, transactions])
 
-  return { dueCount, paymentAlertCount, draftCount }
+  const healthCount = useDataHealth().count
+
+  return { dueCount, paymentAlertCount, draftCount, healthCount }
 }
 
 /** Öğenin rozet sayısı ve tonu; rozet yoksa ya da sayı 0 ise null. */
@@ -56,6 +62,7 @@ export function navBadge(item: NavItem, c: NavBadgeCounts): { count: number; ton
   switch (item.badge) {
     case 'due':      return c.dueCount > 0 ? { count: c.dueCount, tone: 'warn', title: 'Vadesi gelen tekrarlayan' } : null
     case 'drafts':   return c.draftCount > 0 ? { count: c.draftCount, tone: 'warn', title: 'Onaylanmamış ekstre' } : null
+    case 'health':   return c.healthCount > 0 ? { count: c.healthCount, tone: 'warn', title: 'Veri sağlığı: olası sorun' } : null
     case 'payments': return c.paymentAlertCount > 0
       ? { count: c.paymentAlertCount, tone: 'danger', title: 'Gecikmiş ya da son günü bugün olan ödeme' }
       : null

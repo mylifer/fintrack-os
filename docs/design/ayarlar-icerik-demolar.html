@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ayarlar içerik önerileri</title>
+<meta name="claude:search" content="FinTrack OS Ayarlar sayfasının bölüm içerikleri için beş öneri: tek satırlık liste, alt başlıklı ikonlu liste, durum önce, temel ve gelişmiş ayrımı, ayar kartları. Soldaki menüden bölüm seçilir, üstten öneri ve bilgisayar ya da telefon görünümü değiştirilir. Sade, gri tonlu uygulama ayarları taslağı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#f4f4f1; --app:#f7f7f5; --card:#ffffff; --line:#e3e3df; --soft:#efefec; --hover:#f3f3f0;
+  --fg:#151514; --muted:#64645f; --faint:#8a8a85;
+  --green:#15803d; --green-soft:#e7f5ec; --orange:#c2410c; --orange-soft:#fdeee5; --red:#c81e1e; --red-soft:#fdecec;
+  --blue:#1d4ed8; --blue-soft:#e8eefc;
+  --font:"Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f0f0e; --app:#141413; --card:#1d1d1b; --line:#2e2e2b; --soft:#262624; --hover:#222220;
+  --fg:#f1f1ee; --muted:#a3a39d; --faint:#7d7d77;
+  --green:#4ade80; --green-soft:#16301f; --orange:#fb923c; --orange-soft:#3a2416; --red:#f87171; --red-soft:#3a1a1a;
+  --blue:#93b4ff; --blue-soft:#1b2540; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f0f0e; --app:#141413; --card:#1d1d1b; --line:#2e2e2b; --soft:#262624; --hover:#222220;
+  --fg:#f1f1ee; --muted:#a3a39d; --faint:#7d7d77;
+  --green:#4ade80; --green-soft:#16301f; --orange:#fb923c; --orange-soft:#3a2416; --red:#f87171; --red-soft:#3a1a1a;
+  --blue:#93b4ff; --blue-soft:#1b2540; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+[hidden]{display:none!important}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.wrap{max-width:1320px;margin:0 auto;padding:28px 16px 48px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:30px;line-height:1.1;font-weight:600;margin:0}
+.lead{color:var(--muted);margin:6px 0 0;max-width:80ch;font-size:15px}
+.ctrls{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pills button{border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:40px;padding:8px 14px;font-weight:500}
+.pills button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.about{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.about div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.about b{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-bottom:3px}
+details.research{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:13px}
+details.research summary{cursor:pointer;font-weight:600;min-height:28px}
+details.research ul{margin:8px 0 0;padding-left:18px;color:var(--muted);display:grid;gap:4px}
+details.research b{color:var(--fg);font-weight:600}
+.common{font-size:13px;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:12px 14px}
+.common b{color:var(--fg);font-weight:600}
+@media (max-width:720px){.about{grid-template-columns:minmax(0,1fr)} h1{font-size:26px}}
+
+/* Uygulama çerçevesi */
+.stage{display:flex;justify-content:center}
+.frame{width:100%;height:820px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--app);display:flex}
+.frame.phone{max-width:406px;border:8px solid #1b1b1a;border-radius:40px;height:840px}
+.rail{width:56px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0}
+.rail .logo{width:30px;height:30px;border-radius:9px;background:var(--fg);color:var(--bg);display:grid;place-items:center;font-weight:700;margin-bottom:10px}
+.rail span{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--faint)}
+.rail span.on{background:var(--soft);color:var(--fg)}
+.snav{width:224px;flex:none;border-right:1px solid var(--line);padding:16px 10px;overflow-y:auto;background:color-mix(in srgb,var(--soft) 35%,var(--app))}
+.snav .ttl{font-weight:700;font-size:15px;padding:0 8px 10px}
+.sbox{display:flex;align-items:center;gap:8px;height:38px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 10px;color:var(--faint);font-size:13px;margin-bottom:4px}
+.gh{font-size:12px;font-weight:500;color:var(--muted);margin:14px 10px 4px}
+.snav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;border-radius:9px;padding:7px 10px;min-height:36px;text-align:left;color:var(--muted);font-weight:500;font-size:13px}
+.snav button:hover{background:var(--hover);color:var(--fg)}
+.snav button[aria-current="true"]{background:var(--soft);color:var(--fg);font-weight:600}
+.snav button.red{color:var(--red)}
+.app{flex:1;display:flex;flex-direction:column;min-width:0}
+.ahead{height:56px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 20px;font-weight:600;font-size:16px}
+.abody{flex:1;overflow-y:auto;overflow-x:hidden}
+.pane{padding:24px 28px 48px;display:flex;flex-direction:column;gap:16px}
+.phone .pane{padding:16px 14px 40px}
+.shead h2{font-size:20px;font-weight:600;margin:0}
+.shead p{color:var(--muted);font-size:13px;margin:4px 0 0;max-width:80ch}
+.back{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--muted);padding:6px 6px 6px 0;min-height:36px;font-weight:500}
+
+/* Ortak parçalar */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.tx{flex:1;min-width:0}
+.rt{font-size:14px;font-weight:500}
+.rd{font-size:12px;color:var(--muted);margin-top:2px;max-width:80ch}
+.rc{display:flex;align-items:center;gap:10px;flex:none}
+.val{font-size:13px;color:var(--muted);white-space:nowrap}
+.warn-t{color:var(--orange)} .ok-t{color:var(--green)} .red-t{color:var(--red)}
+.btn{min-height:34px;padding:0 13px;border-radius:9px;border:0;background:var(--soft);font-weight:500;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--line)}
+.btn.pri{background:var(--fg);color:var(--bg)}
+.btn.danger{background:var(--red-soft);color:var(--red)}
+.btn.ghost{background:transparent;color:var(--muted)}
+.sw{width:40px;height:24px;border-radius:999px;border:0;background:var(--line);position:relative;flex:none;padding:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
+.sw[aria-checked="true"]{background:var(--fg)}
+.sw[aria-checked="true"]::after{left:19px}
+.sel{min-height:34px;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:0 8px;font-size:13px}
+.pct{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:9px;padding:0 10px;min-height:34px;background:var(--card);font-size:13px}
+.pct input{width:44px;border:0;background:transparent;text-align:right;outline:0;font-size:13px}
+.ic{color:var(--muted);display:grid;place-items:center;flex:none}
+.ibox{width:34px;height:34px;border-radius:10px;background:var(--soft);color:var(--fg);display:grid;place-items:center;flex:none}
+.ibox.red{background:var(--red-soft);color:var(--red)}
+.ibox.warn{background:var(--orange-soft);color:var(--orange)}
+.ibox.ok{background:var(--green-soft);color:var(--green)}
+.qbtn{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--faint);font-size:12px;font-weight:600;display:inline-grid;place-items:center;padding:0;margin-left:6px;vertical-align:1px}
+.qbtn[aria-expanded="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.more{border:0;background:transparent;color:var(--muted);padding:0;font-size:12px;text-decoration:underline;text-underline-offset:2px;margin-top:2px}
+.sub{font-size:12px;font-weight:500;color:var(--muted);margin:6px 2px -6px}
+.pill{font-size:12px;font-weight:500;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.pill.ok{background:var(--green-soft);color:var(--green)}
+.pill.warn{background:var(--orange-soft);color:var(--orange)}
+.pill.off{background:var(--soft);color:var(--muted)}
+.pill.info{background:var(--blue-soft);color:var(--blue)}
+
+/* C · durum özeti */
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.sum b{display:block;font-size:22px;font-weight:600;line-height:1.1}
+.sum span{font-size:12px;color:var(--muted)}
+.sum .w b{color:var(--orange)} .sum .o b{color:var(--green)}
+
+/* D · gelişmiş */
+.adv>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 16px;min-height:48px;font-weight:500}
+.adv>summary::-webkit-details-marker{display:none}
+.adv>summary .chev{margin-left:auto;transition:transform .15s;color:var(--faint)}
+.adv[open]>summary .chev{transform:rotate(90deg)}
+.adv[open]>summary{border-bottom:1px solid var(--line)}
+
+/* E · kartlar */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:170px}
+.tile .top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.tile .rt{font-size:15px;font-weight:600}
+.tile .foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tile.dz{border-color:color-mix(in srgb,var(--red) 35%,var(--line))}
+
+.phone .row{flex-wrap:wrap}
+.phone .row .rc{margin-left:auto}
+.phone .row .tx{min-width:55%}
+.phone .grid{grid-template-columns:minmax(0,1fr)}
+.phone .tile{min-height:0}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13px;font-weight:500;transition:.2s;pointer-events:none;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Ayarlar içerikleri: 5 öneri</h1>
+    <p class="lead">Menü + tek bölüm düzeni yerinde kalıyor; değişen, bölümün içindeki bilginin nasıl dizildiği. Bugün her ayar 2–5 satırlık bir paragraf, ikon yok, ayarın şu anki durumu çoğu yerde yazmıyor. Aşağıdaki beş öneri aynı ayarları farklı yoğunlukta gösteriyor. Soldaki menüden bölüm değiştirip gezebilirsin; içerik örnektir, düğmeler bir şey değiştirmez.</p>
+  </header>
+  <details class="research">
+    <summary>Araştırmadan çıkan ilkeler</summary>
+    <ul>
+      <li><b>Konuya göre grupla, ara başlık koy.</b> İlgili ayarlar yan yana, grupların arasında çizgi ya da başlık (Android, WooCommerce).</li>
+      <li><b>Bir ekranda 10–15 ayardan fazlası bunaltır.</b> Az kullanılanları "Gelişmiş" altına sakla (Android).</li>
+      <li><b>Önce en önemliler, ayrıntı istenince</b> (aşamalı gösterim, Nielsen Norman Group). Ayrımın doğru yapılması şart.</li>
+      <li><b>Açıklama kısa ve sade olsun,</b> etiketin altında tek satır; uzun anlatım ayrı bir "daha fazla"da (Uxcel, Toptal).</li>
+      <li><b>Durum görünür olsun.</b> Anahtar düğme hem açık/kapalı rengiyle hem yazıyla belli olmalı (Uxcel).</li>
+      <li><b>Hesap silme ve sıfırlama en altta, ayrı ve kırmızı</b>; saklanmaz ama yanlışlıkla da tıklanmaz (Uxcel).</li>
+    </ul>
+  </details>
+  <div class="ctrls">
+    <div class="pills" id="picker" role="group" aria-label="Öneri seç"></div>
+    <div class="pills" id="device" role="group" aria-label="Ekran"></div>
+  </div>
+  <div class="about" id="about"></div>
+  <div class="common"><b>Beşinde de ortak:</b> her ayarın bir ikonu var · açıklamalar tek kısa satıra iniyor (eski uzun metin kaybolmuyor, istenince açılıyor) · ayarın şu anki durumu sağda yazıyor (Açık, Kapalı, 12 kural, Bugün 09:12) · bölümler küçük ara başlıklarla bölünüyor · silme işlemleri kırmızı ve en altta.</div>
+  <div class="stage"><div class="frame" id="frame"></div></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const P = {
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  devices:'<rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M5 18h8"/><rect x="17" y="8" width="5" height="12" rx="1"/>',
+  eyeoff:'<path d="M3 3l18 18M10.6 6.2A10 10 0 0112 6c6.5 0 10 6 10 6a17 17 0 01-3 3.6M6.6 6.6C3.8 8.3 2 12 2 12s3.5 6 10 6a9.8 9.8 0 004.3-1"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
+  lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>',
+  layout:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+  percent:'<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+  calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
+  wand:'<path d="M15 4V2M15 10V8M11 6H9M21 6h-2M4 20L14 10"/>',
+  folder:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M16 4.5a3.5 3.5 0 010 7M18 14.5c2.5.5 4 2.5 4 5.5"/>',
+  upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  download:'<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  cloud:'<path d="M7 18a5 5 0 01-.6-10A6 6 0 0118 9a4.5 4.5 0 01-1 9z"/>',
+  restore:'<path d="M3 12a9 9 0 109-9 9 9 0 00-6.5 2.8L3 8"/><path d="M3 3v5h5"/>',
+  pulse:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  bug:'<rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 7V4M4 13h3M17 13h3M5 8l2.5 2M19 8l-2.5 2M5 19l2.5-2M19 19l-2.5-2"/>',
+  flask:'<path d="M9 3h6M10 3v6L4 19a1.5 1.5 0 001.3 2h13.4A1.5 1.5 0 0020 19l-6-10V3"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  userx:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 8l4 4M21 8l-4 4"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  history:'<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/>',
+  alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  chev:'<path d="M9 6l6 6-6 6"/>', back:'<path d="M15 6l-6 6 6 6"/>',
+  check:'<path d="M5 12l5 5 9-10"/>', excl:'<path d="M12 7v6M12 17h.01"/>',
+  home:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>', chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  cog:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  scan:'<path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/>',
+}
+const ic = (n, s = 18) => `<svg class="i" style="width:${s}px;height:${s}px" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`
+
+/* Durum: ok (yeşil), warn (turuncu), off (gri), info (mavi). adv: az kullanılan, gelişmiş. */
+const R = (t, short, long, icon, extra = {}) => ({t, short, long, icon, ...extra})
+const SECTIONS = [
+  {id:'hesap', g:'Hesap', name:'Hesap ve güvenlik', icon:'user', desc:'Giriş bilgilerin, iki adımlı doğrulama ve açık oturumların.', subs:[
+    ['Giriş', [
+      R('E-posta', 'Giriş yaptığın adres', 'Yeni adrese onay bağlantısı gönderilir; bağlantıya tıklayınca adres değişir.', 'mail', {v:'sen@ornek.com', c:['btn','Değiştir']}),
+      R('Şifre', 'Değiştirmek için mevcut şifren istenir', 'Şifreni değiştir. Güvenliğin için önce mevcut şifren sorulur.', 'key', {v:'3 ay önce', c:['btn','Değiştir']}),
+    ]],
+    ['Güvenlik', [
+      R('İki adımlı doğrulama', 'Girişte telefondan kod istenir', 'Girişte şifreye ek olarak doğrulama uygulamasındaki (Google Authenticator, Authy vb.) 6 haneli kod istenir. Şifren ele geçse bile hesabına girilemez.', 'shield', {v:'Kapalı', st:'warn', c:['btn','Aç']}),
+      R('Diğer cihazlar', 'Başka yerlerdeki oturumları kapat', 'Kaybolan bir telefon ya da paylaşılan bir bilgisayardaki oturumları kapatır. Bu cihazda açık kalırsın.', 'devices', {v:'2 oturum', c:['btn','Hepsinden çıkış yap'], adv:true}),
+    ]],
+  ]},
+  {id:'gizlilik', g:'Hesap', name:'Gizlilik', icon:'lock', desc:'Ekranda ne göründüğü, dışarı ne gönderildiği ve uygulama kilidi.', subs:[
+    ['Ekran', [
+      R('Tutarları gizle', 'Tutarlar ₺••• olarak görünür', 'Tüm tutarlar ₺••• olarak görünür; kalabalıkta ya da ekran paylaşırken işe yarar. Üst çubuktaki göz simgesiyle de açılıp kapanır.', 'eyeoff', {c:['sw','hide']}),
+      R('Uygulama kilidi (PIN)', 'Açılışta PIN sorulur', 'Açılışta ve uygulamaya geri dönüldüğünde PIN istenir. Bu cihaza özeldir ve çıkış yapınca silinir; PIN’i unutursan çıkış yapıp şifrenle girersin.', 'lock', {v:'Kapalı', st:'off', c:['btn','PIN belirle']}),
+    ]],
+    ['İnternet', [
+      R('İnternetten logo getir', 'Alıcı adlarıyla logo aranır', 'Alıcı adları logo bulmak için Clearbit/Wikidata’ya, alan adları simge için Google’a gönderilir. Kapalıyken hiçbir ad dışarı çıkmaz, baş harf gösterilir. İşlem açıklamaları hiçbir durumda gönderilmez.', 'globe', {c:['sw','logo']}),
+    ]],
+  ]},
+  {id:'tercihler', g:'Uygulama', name:'Tercihler', icon:'sliders', desc:'Sayfaların görünümü, fon stopajı ve otomatik kurallar.', subs:[
+    ['Görünüm', [
+      R('Yatırımlar sayfası düzeni', 'Aynı tutarlar, farklı sunum', 'Beş düzen de aynı kolonları ve tutarları gösterir; değişen yalnızca sunum. Seçim anında uygulanır ve bu tarayıcıda hatırlanır.', 'layout', {c:['sel',['Klasik','Konsol','Sınıf','Dağılım','Odak']]}),
+    ]],
+    ['Hesaplama', [
+      R('Fon stopajını hesapla', 'Fon satışında kârdan stopaj düşülür', 'TEFAS’ın yayınladığı birim pay değeri brüttür; stopaj satarken kâr üzerinden kesilir. Açıkken yatırım özetine "Net" satırı eklenir ve yeni fon satışlarında kesinti gider olarak yazılır. Geçmiş kayıtlara dokunulmaz.', 'calc', {c:['sw','stopaj']}),
+      R('Varsayılan stopaj oranı', 'Oranı girilmemiş fonlara uygulanır', 'Fon bazında oran girilmemiş tüm fonlara bu oran uygulanır.', 'percent', {c:['pct','17,5'], adv:true}),
+    ]],
+    ['Otomasyon', [
+      R('İşlem kuralları', 'Açıklamaya göre kategori ve etiket önerir', 'Açıklamaya (ve isteğe bağlı hesap/tutara) göre işlemlere otomatik kategori, etiket ve alıcı önerir; işlem formunda ve ekstre içe aktarmada çalışır.', 'wand', {v:'12 kural', st:'info', c:['link','Yönet']}),
+    ]],
+  ]},
+  {id:'alanlar', g:'Uygulama', name:'Çalışma alanları', icon:'users', desc:'Verini ayrı alanlara böl, istediğin alanı aileyle paylaş.', subs:[
+    ['Alanların', [
+      R('Genel', 'Şu an kullandığın alan', 'Varsayılan alandır ve paylaşılamaz. Aileyle paylaşmak için ayrı bir alan oluştur.', 'folder', {v:'Etkin', st:'ok', c:['btn','Yeniden adlandır']}),
+      R('Yeni çalışma alanı', 'Örneğin iş harcamalarını ayrı tut', 'Her alanın hesapları, işlemleri ve bütçeleri ayrıdır. Üstteki alan seçiciden geçiş yaparsın.', 'plus', {c:['btn','Ekle']}),
+    ]],
+    ['Paylaşım', [
+      R('Aile paylaşımı', 'Bir alanı eşinle paylaş', 'Davet bağlantısını kendi hesabıyla açtığında ikiniz de o alandaki hesapları, işlemleri ve bütçeleri görürsünüz. Davette rol seç: düzenleyebilir ya da yalnız görebilir.', 'users', {v:'Paylaşım yok', st:'off', c:['btn','Davet et']}),
+    ]],
+  ]},
+  {id:'veri', g:'Veri', name:'İçe/dışa aktar ve yedek', icon:'db', desc:'Dosyadan işlem yükle, işlemlerini indir, yedek al ya da yedekten dön.', subs:[
+    ['Aktarım', [
+      R('İşlemleri içe aktar', 'CSV ya da Excel dökümü yükle', 'Banka dökümü ya da kart ekstresi yükle (CSV veya Excel .xlsx). Sütunları eşleştirip satırları gözden geçirdikten sonra içe aktarılır.', 'upload', {c:['btn','Dosya yükle']}),
+      R('İşlemleri dışa aktar', 'Tüm hesaplar ya da tek hesap, CSV', 'Tüm işlemlerini ya da tek bir hesabın işlemlerini CSV dosyası olarak indir. Excel veya başka bir uygulamada açabilirsin. Transferlerin iki bacağı da dahildir.', 'download', {c:['btn','CSV indir'], v:'1.284 işlem'}),
+    ]],
+    ['Yedek', [
+      R('Bulut yedekleri', 'Her gün kendiliğinden alınır', 'Verilerin uygulama açıldığında günde bir kez otomatik olarak buluta yedeklenir; her geri yüklemeden önce de güvenlik yedeği alınır. Son 14 otomatik yedek saklanır.', 'cloud', {v:'Bugün 09:12', st:'ok', c:['btn','Şimdi yedekle']}),
+      R('Yedek dosyası indir', 'Tüm verilerin tek JSON dosyasında', 'Hesaplar, işlemler, kategoriler, bütçeler, borçlar ve yatırımlar tek bir JSON dosyasına yazılır.', 'download', {c:['btn','İndir']}),
+      R('Yedekten geri yükle', 'Mevcut veriler yedektekiyle değişir', 'Daha önce aldığın JSON yedeğini seç. Mevcut tüm veriler silinir ve yedektekiyle değiştirilir; öncesinde güvenlik yedeği alınır.', 'restore', {c:['btn','Dosya seç'], adv:true}),
+    ]],
+  ]},
+  {id:'saglik', g:'Veri', name:'Veri sağlığı', icon:'pulse', desc:'Eski sürümlerden kalan hatalı kayıtları bulur. Tarama bir şey değiştirmez; onarım geri alınabilir.', repair:true, subs:[
+    ['Taksitler', [
+      R('Taksit kuruşları', 'Artan kuruş 1. taksite yazılır', 'Bankalar artan kuruşun tamamını 1. taksite ekler (ör. 15.413 TL / 9 → 1.712,60 + 8 × 1.712,55). Eski kayıtlarda kuruşlar ilk taksitlere dağıtılmıştı. Toplam değişmez.', 'calc', {n:0, adv:true}),
+      R('Kategori payları', 'Bölünmüş taksitlerde kuruş kayması', 'Eski kayıtlarda kategori payları her taksitte ayrı yuvarlandığı için toplamlar birkaç kuruş kayabiliyordu. Paylar yeniden dağıtılır; tutarlar değişmez.', 'sliders', {n:0, adv:true}),
+      R('Taksitli iadelerin işareti', 'Borç yazılmış iade taksitleri', 'Eski ekstre yüklemelerinde taksitli bir iadenin sonraki taksitleri borç olarak kaydedilebiliyordu; kart borcu şişik görünür.', 'restore', {n:3, adv:true}),
+      R('Tek çekim girilmiş taksitler', 'Aynı alımın taksitlerini bağlar', 'Bazı bankalar dönem içi listesine taksit bilgisi yazmaz. Aynı kartta, aynı işyerinden, aynı tutarda, birer ay arayla tekrar eden harcamalar aday olarak listelenir.', 'list', {n:0, adv:true}),
+    ]],
+    ['İşlemler', [
+      R('Mükerrer işlemler', 'İki kez düşen aynı harcama', 'Ekstre iki kez yüklendiğinde ya da taksitli alım hem toplamla hem taksitlerle girildiğinde aynı harcama iki kez düşer. Silmeden önce bağlam gösterilir.', 'list', {n:2, adv:true}),
+      R('Vadesiz dökümdeki iadeler', 'Gider yazılmış iadeler', 'Eski vadesiz döküm yüklemelerinde iade olarak girdiğin yerden gelen para gider yazılabiliyordu; bakiye azalmış görünür.', 'restore', {n:0, adv:true}),
+      R('Borç ödemeleri', 'İki cihazdan girilen ödemeler', 'Aynı borca iki cihazdan ödeme girildiğinde biri borcun "ödenen" toplamına yansımamış olabilir.', 'check', {n:0, adv:true}),
+      R('Demo kalıntıları', 'Geçmişte yüklenmiş demo kayıtları', 'Geçmişte yüklenmiş demo kayıtlarını bulur; onayınla bu cihazdan ve buluttan kaldırır. Kendi kayıtlarına dokunmaz.', 'flask', {n:0, adv:true}),
+    ]],
+    ['Yatırımlar', [
+      R('Döviz hesabındaki yatırımlar', 'TL yazılmış döviz kayıtları', 'Eski sürümde döviz hesabından yapılan alım/satımlar TL tutarıyla yazılabiliyordu. Tutar o günkü kurla çevrilir.', 'globe', {n:1, adv:true}),
+      R('Satış kâr/zarar satırları', 'Eski maliyetle kalmış satırlar', 'Satıştan önceki bir alımı sonradan değiştirdiysen satışın kâr/zarar satırı eski maliyetle kalmış olabilir.', 'chart', {n:0, adv:true}),
+    ]],
+  ]},
+  {id:'gecmis', g:'Veri', name:'Geçmiş', icon:'history', desc:'Yaptığın değişiklikler ve uygulamanın yakaladığı hatalar.', subs:[
+    ['', [
+      R('İşlem kaydı', 'Son 90 gün; buradan geri alınır', 'Son 90 günde yaptığın her ekleme, düzenleme ve silme. Bir eylemi buradan geri alabilirsin; toplu değişiklikler birlikte geri alınır.', 'list', {v:'214 eylem', c:['link','Aç']}),
+      R('Hata kayıtları', 'Son 30 günde yakalanan hatalar', 'Bu hesapta son 30 günde yakalanan uygulama hataları. Kayıtlar 30 gün sonra kendiliğinden silinir.', 'bug', {v:'Hata yok', st:'ok', c:['link','Aç'], adv:true}),
+    ]],
+  ]},
+  {id:'tehlike', g:'Sistem', name:'Tehlikeli işlemler', icon:'alert', danger:true, desc:'Çok veriye dokunan ya da geri alınamayan işlemler. Hepsi yazılı onay ister.', subs:[
+    ['', [
+      R('Demo veri yükle', '6 aylık örnek veri yükler', '6 aylık örnek işlem, hesap, bütçe ve borç yükler (Ocak–Haziran 2026).', 'flask', {c:['btn','Yükle'], adv:true}),
+      R('Tüm veriyi sil', 'Hesap, işlem, bütçe ve borçlar silinir', 'Tüm hesap, işlem, bütçe ve borçları, ekstre taslaklarını ve işlem geçmişini kalıcı olarak siler. Kategoriler ve paylaşılan alanlar korunur. Silmeden önce buluta güvenlik yedeği alınır.', 'trash', {c:['danger','Sıfırla'], red:true}),
+      R('Hesabı sil', 'Hesap ve buluttaki her şey silinir', 'Hesabını ve buluttaki tüm verini (yedekler dahil) kalıcı olarak siler. Geri alınamaz; önce bir yedek indir.', 'userx', {c:['danger','Hesabı sil'], red:true}),
+    ]],
+  ]},
+  {id:'hakkinda', g:'Sistem', name:'Hakkında', icon:'info', desc:'Uygulamanın sürümü ve verinin nerede saklandığı.', subs:[
+    ['', [
+      R('Sürüm', 'Yeni sürüm kendiliğinden gelir', 'Açık uygulama yeni sürümü öne geldiğinde kendiliğinden alır.', 'info', {v:'1.0'}),
+      R('Verinin yeri', 'Bu cihaz ve bulut', 'Veri bu cihazda (IndexedDB) saklanır, hesabınla buluta eşitlenir.', 'db', {v:'Cihaz + bulut'}),
+    ]],
+  ]},
+]
+const GROUPS = ['Hesap', 'Uygulama', 'Veri', 'Sistem']
+
+const VARIANTS = [
+  {n:1, name:'Tek satır',
+   what:'Her ayar tek satır: ikon, kısa ad, sağda durum ve düğme. Açıklama yok; adın yanındaki (?) dokununca altta açılır.',
+   plus:'En sade ve en hızlı taranan görünüm. Bölüm tek ekrana sığar, aradığın göze hemen çarpar.',
+   minus:'Ayarın ne yaptığını bilmeyen biri için (?)’ye dokunmak gerekir.'},
+  {n:2, name:'Alt başlıklı liste',
+   what:'Bölüm küçük ara başlıklara ayrılır (Giriş, Güvenlik…). Her satırda kutulu ikon, ad, tek satırlık açıklama ve durum. Uzun metin "Daha fazla" ile açılır.',
+   plus:'Telefon ayarlarına en çok benzeyen, alışılmış düzen. Ne yaptığı bir bakışta okunur, uzun metin yine yerinde.',
+   minus:'Tek satırdan biraz daha uzun; Veri sağlığı gibi kalabalık bölümlerde kaydırma sürer.'},
+  {n:3, name:'Durum önce',
+   what:'Bölümün tepesinde 2–3 sayılık özet (ör. "1 ayar dikkat istiyor"). Satırlar renkli durum etiketleriyle; dikkat isteyenler en üstte.',
+   plus:'"Neyim eksik?" sorusunu doğrudan yanıtlar. Veri sağlığında hangi kontrolde sorun olduğu ilk anda görünür.',
+   minus:'Durumu olmayan ayarlarda (ör. Yatırım düzeni) özet az şey söyler; renkler fazla olursa gürültü yapar.'},
+  {n:4, name:'Temel + gelişmiş',
+   what:'Sık kullanılan ayarlar görünür; nadir ve teknik olanlar (9 onarım, stopaj oranı, hata kayıtları…) kapalı "Gelişmiş" kutusunda.',
+   plus:'Ekrandaki ayar sayısı yarıya iner. Veri sağlığı tek "Tümünü tara" düğmesine ve sonuç satırına indirgenir.',
+   minus:'Gelişmiş’e konan bir ayarı arayan kişi önce kutuyu açmalı (arama yine bulur).'},
+  {n:5, name:'Ayar kartları',
+   what:'Her ayar kendi kartında: büyük ikon, ad, kısa açıklama, altta durum ve düğme. Kartlar ekran genişliğine göre 1–4 sütun dizilir.',
+   plus:'Geniş ekranı en iyi kullanan, en görsel düzen. Her ayar kendi kutusunda, birbirine karışmaz.',
+   minus:'Aynı bilgi için daha çok yer kaplar; açık/kapalı gibi basit ayarlar için kart fazla büyük kalabilir.'},
+]
+
+const S = {v:1, dev:'desk', sec:'hesap', open:{}, t:{hide:false, logo:true, stopaj:true}, scanned:false}
+const $ = id => document.getElementById(id)
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const narrow = () => innerWidth < 760
+const phone = () => S.dev === 'phone' || narrow()
+const SEC = id => SECTIONS.find(s => s.id === id)
+const items = s => s.subs.flatMap(x => x[1])
+
+/* Kontroller */
+function ctl(it){
+  if (it.n !== undefined) return S.scanned
+    ? (it.n ? `<button class="btn" data-act="Önizle: ${esc(it.t)}">Önizle</button>` : '')
+    : `<button class="btn" data-act="Tara: ${esc(it.t)}">Tara</button>`
+  const c = it.c; if (!c) return ''
+  const [k, a] = c
+  if (k === 'btn')    return `<button class="btn" data-act="${esc(a)}">${esc(a)}</button>`
+  if (k === 'danger') return `<button class="btn danger" data-act="${esc(a)}">${esc(a)}</button>`
+  if (k === 'link')   return `<button class="btn ghost" data-act="${esc(a)}">${esc(a)} ›</button>`
+  if (k === 'sw')     return `<button class="sw" role="switch" aria-checked="${S.t[a]}" aria-label="${esc(it.t)}" data-sw="${a}"></button>`
+  if (k === 'sel')    return `<select class="sel" aria-label="${esc(it.t)}">${a.map(o => `<option>${o}</option>`).join('')}</select>`
+  if (k === 'pct')    return `<label class="pct"><input aria-label="${esc(it.t)}" value="${a}"><span>%</span></label>`
+  return ''
+}
+/* Ayarın durumu: anahtar düğmeleri de yazıyla. */
+function state(it){
+  if (it.n !== undefined) {
+    if (!S.scanned) return {txt:'Taranmadı', st:'off'}
+    return it.n ? {txt:`${it.n} kayıt`, st:'warn'} : {txt:'Sorun yok', st:'ok'}
+  }
+  if (it.c && it.c[0] === 'sw') return S.t[it.c[1]] ? {txt:'Açık', st:'ok'} : {txt:'Kapalı', st:'off'}
+  if (it.v) return {txt:it.v, st:it.st || ''}
+  return null
+}
+const valH = it => { const s = state(it); return s ? `<span class="val ${s.st === 'warn' ? 'warn-t' : s.st === 'ok' ? 'ok-t' : ''}">${esc(s.txt)}</span>` : '' }
+const pillH = it => { const s = state(it); return s ? `<span class="pill ${s.st || 'off'}">${esc(s.txt)}</span>` : '' }
+const key = it => it.t
+
+/* Veri sağlığı üst satırı */
+function scanHead(){
+  const all = items(SEC('saglik')), bad = all.filter(x => x.n), n = bad.reduce((a, x) => a + x.n, 0)
+  return `<div class="card"><div class="row"><span class="ibox ${S.scanned ? (n ? 'warn' : 'ok') : ''}">${ic('scan')}</span>
+    <div class="tx"><div class="rt">${S.scanned ? `${bad.length} kontrolde ${n} kayıt bulundu` : `${all.length} kontrol · hiç taranmadı`}</div>
+    <div class="rd">${S.scanned ? 'Bulunanları önizleyip onarabilirsin; onarım geri alınabilir.' : 'Tarama hiçbir şeyi değiştirmez.'}</div></div>
+    <div class="rc"><button class="btn pri" data-scan>${S.scanned ? 'Yeniden tara' : 'Tümünü tara'}</button></div></div></div>`
+}
+
+/* ── 1 · Tek satır ─────────────────────────────────────── */
+function v1(s){
+  const rows = items(s).map(it => {
+    const o = S.open['q' + key(it)]
+    return `<div class="row"><span class="ic${it.red ? ' red-t' : ''}">${ic(it.icon)}</span>
+      <div class="tx"><div class="rt${it.red ? ' red-t' : ''}">${esc(it.t)}<button class="qbtn" data-open="q${esc(key(it))}" aria-expanded="${!!o}" aria-label="${esc(it.t)} nedir?">?</button></div>
+        ${o ? `<div class="rd">${esc(it.long)}</div>` : ''}</div>
+      <div class="rc">${valH(it)}${ctl(it)}</div></div>`
+  }).join('')
+  return (s.repair ? scanHead() : '') + `<div class="card">${rows}</div>`
+}
+
+/* ── 2 · Alt başlıklı liste ────────────────────────────── */
+function row2(it){
+  const o = S.open['m' + key(it)]
+  return `<div class="row"><span class="ibox${it.red ? ' red' : ''}">${ic(it.icon)}</span>
+    <div class="tx"><div class="rt${it.red ? ' red-t' : ''}">${esc(it.t)}</div>
+      <div class="rd">${esc(o ? it.long : it.short)}</div>
+      <button class="more" data-open="m${esc(key(it))}">${o ? 'Daha az' : 'Daha fazla'}</button></div>
+    <div class="rc">${valH(it)}${ctl(it)}</div></div>`
+}
+function v2(s){
+  return (s.repair ? scanHead() : '') + s.subs.map(([h, list]) =>
+    `${h ? `<div class="sub">${esc(h)}</div>` : ''}<div class="card">${list.map(row2).join('')}</div>`).join('')
+}
+
+/* ── 3 · Durum önce ────────────────────────────────────── */
+function v3(s){
+  const all = items(s), st = all.map(state)
+  const warn = st.filter(x => x && x.st === 'warn').length
+  const ok = st.filter(x => x && x.st === 'ok').length
+  let sum
+  if (s.repair) {
+    const n = all.reduce((a, x) => a + (x.n || 0), 0)
+    sum = [[S.scanned ? n : '—', S.scanned ? 'kayıt onarım bekliyor' : 'henüz taranmadı', S.scanned && n ? 'w' : ''],
+           [S.scanned ? all.filter(x => !x.n).length : '—', 'kontrol temiz', S.scanned ? 'o' : ''], [all.length, 'kontrol', '']]
+  } else {
+    sum = [[warn, warn ? 'ayar dikkat istiyor' : 'dikkat isteyen yok', warn ? 'w' : 'o'], [ok, 'açık / güncel', ok ? 'o' : ''], [all.length, 'ayar', '']]
+  }
+  const order = [...all].sort((a, b) => (state(b)?.st === 'warn') - (state(a)?.st === 'warn'))
+  const rows = order.map(it => {
+    const x = state(it), w = x && x.st === 'warn'
+    return `<div class="row"><span class="ibox ${it.red ? 'red' : w ? 'warn' : x && x.st === 'ok' ? 'ok' : ''}">${ic(it.icon)}</span>
+      <div class="tx"><div class="rt${it.red ? ' red-t' : ''}">${esc(it.t)}</div><div class="rd">${esc(it.short)}</div></div>
+      <div class="rc">${pillH(it)}${ctl(it)}</div></div>`
+  }).join('')
+  return `<div class="sum">${sum.map(([b, t, c]) => `<div class="${c}"><b>${b}</b><span>${t}</span></div>`).join('')}</div>`
+    + (s.repair ? `<div><button class="btn pri" data-scan>${S.scanned ? 'Yeniden tara' : 'Tümünü tara'}</button></div>` : '')
+    + `<div class="card">${rows}</div>`
+}
+
+/* ── 4 · Temel + gelişmiş ──────────────────────────────── */
+function row4(it){
+  return `<div class="row"><span class="ibox${it.red ? ' red' : ''}">${ic(it.icon)}</span>
+    <div class="tx"><div class="rt${it.red ? ' red-t' : ''}">${esc(it.t)}</div><div class="rd">${esc(it.short)}</div></div>
+    <div class="rc">${valH(it)}${ctl(it)}</div></div>`
+}
+function v4(s){
+  const all = items(s), basic = all.filter(x => !x.adv), adv = all.filter(x => x.adv)
+  const open = S.open['adv' + s.id] ?? false
+  let top = basic.length ? `<div class="card">${basic.map(row4).join('')}</div>` : ''
+  if (s.repair) top = scanHead()
+  const advH = adv.length ? `<details class="card adv" ${open ? 'open' : ''} data-adv="${s.id}">
+      <summary><span class="ic">${ic('sliders')}</span>${s.repair ? `Kontrolleri tek tek gör (${adv.length})` : `Gelişmiş ayarlar (${adv.length})`}<span class="chev">${ic('chev')}</span></summary>
+      ${adv.map(row4).join('').replace(/^<div class="row">/, '<div class="row" style="border-top:0">')}</details>` : ''
+  return top + advH
+}
+
+/* ── 5 · Ayar kartları ─────────────────────────────────── */
+function tile(it){
+  const x = state(it)
+  return `<div class="tile${it.red ? ' dz' : ''}"><div class="top"><span class="ibox${it.red ? ' red' : ''}">${ic(it.icon, 20)}</span>${x ? pillH(it) : ''}</div>
+    <div><div class="rt${it.red ? ' red-t' : ''}">${esc(it.t)}</div><div class="rd">${esc(it.short)}</div></div>
+    <div class="foot">${ctl(it) || '<span></span>'}</div></div>`
+}
+function v5(s){
+  return (s.repair ? scanHead() : '') + s.subs.map(([h, list]) =>
+    `${h ? `<div class="sub">${esc(h)}</div>` : ''}<div class="grid">${list.map(tile).join('')}</div>`).join('')
+}
+
+/* ── Çizim ─────────────────────────────────────────────── */
+function snav(){
+  return `<aside class="snav" aria-label="Ayar bölümleri"><div class="ttl">Ayarlar</div>
+    <div class="sbox">${ic('search', 15)}Ayarlarda ara</div>
+    ${GROUPS.map(g => `<div class="gh">${g}</div>${SECTIONS.filter(s => s.g === g).map(s =>
+      `<button data-sec="${s.id}" aria-current="${s.id === S.sec}" class="${s.danger ? 'red' : ''}">${ic(s.icon, 17)}${esc(s.name)}</button>`).join('')}`).join('')}
+  </aside>`
+}
+function phoneIndex(){
+  return `<div class="pane"><div class="sbox" style="height:44px">${ic('search', 16)}Ayarlarda ara</div>${GROUPS.map(g =>
+    `<div class="sub" style="margin:4px 2px -8px">${g}</div><div class="card">${SECTIONS.filter(s => s.g === g).map(s =>
+      `<div class="row" data-sec="${s.id}" role="button" tabindex="0" style="cursor:pointer"><span class="ic${s.danger ? ' red-t' : ''}">${ic(s.icon)}</span><div class="tx"><div class="rt${s.danger ? ' red-t' : ''}">${esc(s.name)}</div></div><span class="ic">${ic('chev', 16)}</span></div>`).join('')}</div>`).join('')}</div>`
+}
+function render(keep){
+  const body = document.querySelector('.abody'), top = keep && body ? body.scrollTop : 0
+  const ph = phone(), s = SEC(S.sec)
+  const content = s ? `<div class="pane"><div class="shead">${ph ? '' : `<h2 class="${s.danger ? 'red-t' : ''}">${esc(s.name)}</h2>`}<p>${esc(s.desc)}</p></div>${[v1, v2, v3, v4, v5][S.v - 1](s)}</div>` : phoneIndex()
+  const f = $('frame')
+  f.className = 'frame' + (ph ? ' phone' : '')
+  f.innerHTML = `${ph ? '' : `<nav class="rail" aria-hidden="true"><div class="logo">F</div>${['home', 'list', 'chart', 'db'].map(n => `<span>${ic(n)}</span>`).join('')}<span class="on" style="margin-top:auto">${ic('cog')}</span></nav>${snav()}`}
+    <div class="app"><div class="ahead">${ph && s ? `<button class="back" style="margin:0" data-back aria-label="Tüm ayarlar">${ic('back')}</button>${esc(s.name)}` : 'Ayarlar'}</div>
+    <div class="abody">${content}</div></div>`
+  const nb = document.querySelector('.abody'); if (nb) nb.scrollTop = top
+  const v = VARIANTS[S.v - 1]
+  $('picker').innerHTML = VARIANTS.map(x => `<button type="button" data-v="${x.n}" aria-pressed="${S.v === x.n}">${x.n} · ${esc(x.name)}</button>`).join('')
+  $('device').innerHTML = narrow() ? '' : [['desk', 'Bilgisayar'], ['phone', 'Telefon']].map(d => `<button type="button" data-dev="${d[0]}" aria-pressed="${S.dev === d[0]}">${d[1]}</button>`).join('')
+  $('about').innerHTML = `<div><b>Ne değişir</b>${esc(v.what)}</div><div><b>Artısı</b>${esc(v.plus)}</div><div><b>Eksisi</b>${esc(v.minus)}</div>`
+  window.claude?.hot?.snapshot?.(() => S)
+}
+
+let tt
+function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200) }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button,[data-sec],summary'); if (!b) return
+  if (b.tagName === 'SUMMARY'){ const d = b.parentElement; e.preventDefault(); S.open['adv' + d.dataset.adv] = !d.open; return render(true) }
+  const d = b.dataset
+  if (d.v){ S.v = +d.v; S.open = {}; return render(true) }
+  if (d.dev){ S.dev = d.dev; if (d.dev === 'phone') S.sec = null; else S.sec = S.sec || 'hesap'; return render() }
+  if (d.sec){ S.sec = d.sec; return render() }
+  if ('back' in d){ S.sec = null; return render() }
+  if (d.sw){ S.t[d.sw] = !S.t[d.sw]; return render(true) }
+  if ('scan' in d){ S.scanned = true; toast('10 kontrol tarandı'); return render(true) }
+  if (d.open){ S.open[d.open] = !S.open[d.open]; return render(true) }
+  if (d.act) toast('Örnek düğme: "' + d.act + '"')
+})
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')){ e.preventDefault(); e.target.click() }
+})
+let rw = narrow()
+addEventListener('resize', () => { if (narrow() !== rw){ rw = narrow(); if (rw && S.sec === 'hesap') S.sec = null; render() } })
+
+const start = d => { if (d && d.v) Object.assign(S, d); if (narrow() && !(d && d.v)) S.sec = null; render() }
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {})
+}
+</script>
+</body>
+</html>

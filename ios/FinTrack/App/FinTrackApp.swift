@@ -104,6 +104,7 @@ struct RootView: View {
                 // Bildirim Merkezi'nde kalan (tutar içerebilen) bildirimler de gitsin
                 UNUserNotificationCenter.current().removeAllDeliveredNotifications()
                 CSVFile.cleanUp()
+                Task { await StatementImportView.forgetSession() }
             }
         }
     }

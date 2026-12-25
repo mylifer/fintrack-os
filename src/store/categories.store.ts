@@ -15,7 +15,8 @@ import { NOTO_TO_TABLER, LEGACY_COLOR } from '@/lib/legacy-icon-map'
 import { compareCategoriesByName } from '@/lib/utils/categories'
 import { autoIconPatch } from '@/lib/category-icon-suggest'
 import { recolorPatch } from '@/lib/category-recolor'
-import { getActiveWorkspaceId } from '@/lib/workspace-context'
+import { getActiveWorkspaceId, getDefaultWorkspaceId, getWorkspaceOrder, isAllWorkspaces } from '@/lib/workspace-context'
+import { mergeCategoriesByName } from '@/lib/all-workspaces'
 import { useUndoStore, type RemoveOptions } from './undo.store'
 
 function applyIconMigration(raw: Category[]): { categories: Category[]; dirty: Category[] } {
@@ -124,6 +125,22 @@ interface CategoryState {
   getById: (id: string) => Category | undefined
 }
 
+/* "Tüm alanlar" birleşik görünümünde aynı adlı kategoriler birleşir (bkz.
+   lib/all-workspaces). Birleşen kategorilerin kimlikleri kalan kategoriye
+   yönlendirilir; işlem ve tekrarlayan store'ları yüklenirken bu eşlemeyi
+   uygular. Tek alan görünümünde eşleme boştur. */
+let categoryAlias: ReadonlyMap<string, string> = new Map()
+export function getCategoryAlias(): ReadonlyMap<string, string> {
+  return categoryAlias
+}
+
+function viewCategories(rows: Category[]): Category[] {
+  if (!isAllWorkspaces()) { categoryAlias = new Map(); return rows }
+  const merged = mergeCategoriesByName(rows, getWorkspaceOrder(), getDefaultWorkspaceId())
+  categoryAlias = merged.alias
+  return merged.categories
+}
+
 export const useCategoryStore = create<CategoryState>()((set, get) => ({
   categories: [],
   loading: false,
@@ -132,7 +149,7 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
   load: async () => {
     set({ loading: true })
     try {
-      const rows = await reconcilingPull<Category>('categories')
+      const rows = viewCategories(await reconcilingPull<Category>('categories'))
       const { categories, dirty } = applyIconMigration(rows.sort(compareCategoriesByName))
       set({ categories, loading: false, ready: true })
       // Persist migrated icons durably (Dexie + outbox). Salt okuma alanında
@@ -142,7 +159,7 @@ export const useCategoryStore = create<CategoryState>()((set, get) => ({
       }
     } catch (err) {
       console.error('[categories:load]', err)
-      const raw = (await db.categories.toArray()).filter(isLive).filter(rowInActiveWorkspace)
+      const raw = viewCategories((await db.categories.toArray()).filter(isLive).filter(rowInActiveWorkspace) as Category[])
       const { categories } = applyIconMigration(raw.sort(compareCategoriesByName))
       set({ categories, loading: false, ready: true })
     }

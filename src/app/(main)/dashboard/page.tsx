@@ -1,5 +1,6 @@
 'use client'
 
+import { dueRecurring, useSettledRecurring } from '@/store/recurring-settled'
 import { amountAt } from '@/lib/utils/recurring-amount'
 import { TagBadges } from '@/components/transactions/TagBadges'
 import { PersonAvatar } from '@/components/people/PersonAvatar'
@@ -9,7 +10,7 @@ import { useShallow } from 'zustand/react/shallow'
 import {
   useTransactionStore, useAccountStore, useUIStore,
   useInvestmentStore, useBudgetStore, useCategoryStore,
-  useDebtStore, useRecurringStore, usePeopleStore, useSettingsStore,
+  useDebtStore, usePeopleStore, useSettingsStore,
 } from '@/store'
 import { format, parseISO, startOfMonth, subDays, differenceInDays } from 'date-fns'
 import { calcNetWorth, calcTotalAssets, calcPeriodFlow, calcDebtBurden, calcDebtBurdenAsOf, calcPendingInstallmentsAsOf, withPendingInstallments, computeTransactionEffect, isPosted, isRealizedInvestmentPnlTx, resolveBudgetCategories } from '@/lib/utils/calculations'
@@ -212,7 +213,7 @@ function DesktopDashboard() {
   // Ham dizi: geçmiş yükümlülük yürüyüşü kapanmış borçları da görmek zorunda
   // (dün hâlâ ödenmemişlerdi) — getActive() onları filtreliyor.
   const allDebts     = useDebtStore(s => s.debts)
-  const getDue       = useRecurringStore(s => s.getDue)
+  const settledRec   = useSettledRecurring()
 
   // Özel (custom) tarih aralığı — sayfa-yerel; global periodType'a dokunmaz.
   // Raporlar sayfasındaki 'custom' preset ile aynı mantık: girilmemiş uçlar için
@@ -428,7 +429,7 @@ function DesktopDashboard() {
   // Vadesi yakın olan üstte; vadesiz borçlar listenin sonunda
   const activeDebts = getActive()
     .sort((a, b) => (a.dueDate ?? '9999-12-31').localeCompare(b.dueDate ?? '9999-12-31'))
-  const pending = getDue(today())
+  const pending = dueRecurring(settledRec)
 
   const [generatingId, setGeneratingId] = useState<string | null>(null)
 

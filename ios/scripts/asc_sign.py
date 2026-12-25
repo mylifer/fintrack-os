@@ -6,8 +6,8 @@ için sertifika ve profiller doğrudan App Store Connect API'siyle hazırlanır
 (asc.py ile aynı anahtar). Durumsuz çalışır:
 
   setup   → geçici "Apple Distribution" sertifikası (yeni anahtar + CSR),
-            App Store profilleri (uygulama + widget), geçici keychain.
-            GITHUB_ENV'e: PROFILE_APP, PROFILE_WIDGET, SIGN_KEYCHAIN,
+            App Store profilleri (uygulama + widget + paylaşım), geçici keychain.
+            GITHUB_ENV'e: PROFILE_APP, PROFILE_WIDGET, PROFILE_SHARE, SIGN_KEYCHAIN,
             APP_GROUP_OK (profilde App Group var mı)
   cleanup → bu çalışmanın profil ve sertifikasını siler. Sertifika iptali
             TestFlight'a yüklenmiş sürümleri etkilemez.
@@ -131,18 +131,19 @@ def setup():
     state = {}
     bid = os.environ["FT_BUNDLE_ID"]
     group = f"group.{bid}"
-    app_id, widget_id = bundle_resource(bid), bundle_resource(bid + ".widget")
-    for i in (app_id, widget_id):
+    app_id, widget_id, share_id = (bundle_resource(bid + x) for x in ("", ".widget", ".share"))
+    for i in (app_id, widget_id, share_id):
         ensure_app_groups_capability(i)
     st, _ = call("GET", "/appGroups?limit=1")
     print(f"App Group API yoklaması: {st}")
     create_certificate(state)
     app_name, app_ents = create_profile(state, bid, app_id)
     widget_name, widget_ents = create_profile(state, bid + ".widget", widget_id)
-    ok = all(group in (e.get("com.apple.security.application-groups") or []) for e in (app_ents, widget_ents))
+    share_name, share_ents = create_profile(state, bid + ".share", share_id)
+    ok = all(group in (e.get("com.apple.security.application-groups") or []) for e in (app_ents, widget_ents, share_ents))
     if not ok:
         print(f"Profillerde {group} yok — App Group yerine ortak keychain ile imzalanır (widget verisi oradan).")
-    env_out(PROFILE_APP=app_name, PROFILE_WIDGET=widget_name, APP_GROUP_OK="true" if ok else "false")
+    env_out(PROFILE_APP=app_name, PROFILE_WIDGET=widget_name, PROFILE_SHARE=share_name, APP_GROUP_OK="true" if ok else "false")
 
 
 def cleanup():

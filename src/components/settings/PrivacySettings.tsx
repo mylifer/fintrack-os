@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Card, CardContent } from '@/components/ui/card'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingGroup, SettingRow, SettingSwitch } from './SettingRow'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/Input'
 import { SelectField } from '@/components/ui/Select'
@@ -23,49 +24,34 @@ export function PrivacySettings() {
   const setOnlineLogos = usePrivacyStore(s => s.setOnlineLogos)
 
   return (
-    <Card>
-      <CardContent>
-        <div className="text-xs font-medium text-muted-foreground mb-4">Gizlilik</div>
-        <div className="flex flex-col gap-4">
-          <ToggleRow
-            title="Tutarları gizle"
-            description="Tüm tutarlar ₺••• olarak görünür — kalabalıkta ya da ekran paylaşırken. Üst çubuktaki göz simgesiyle de açılıp kapanır."
-            checked={hideAmounts}
-            onChange={setHideAmounts}
-          />
-          <ToggleRow
-            title="İnternetten logo getir"
-            description="Alıcı adları logo bulmak için Clearbit/Wikidata'ya, alan adları simge için Google'a gönderilir. Kapalıyken hiçbir ad dışarı çıkmaz, baş harf gösterilir. İşlem açıklamaları hiçbir durumda gönderilmez."
-            checked={onlineLogos}
-            onChange={setOnlineLogos}
-          />
-          <AppLockRow />
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
+    <>
+      <SettingGroup title="Ekran">
+        <SettingRow
+          id="ayar-tutar-gizle"
+          icon={IC.eyeOff}
+          title="Tutarları gizle"
+          short="Tutarlar ₺••• olarak görünür"
+          long="Tüm tutarlar ₺••• olarak görünür; kalabalıkta ya da ekran paylaşırken işe yarar. Üst çubuktaki göz simgesiyle de açılıp kapanır."
+          value={hideAmounts ? 'Açık' : 'Kapalı'}
+          tone={hideAmounts ? 'ok' : 'off'}
+          action={<SettingSwitch label="Tutarları gizle" checked={hideAmounts} onChange={setHideAmounts} />}
+        />
+        <AppLockRow />
+      </SettingGroup>
 
-function ToggleRow({ title, description, checked, onChange }: {
-  title: string
-  description: string
-  checked: boolean
-  onChange: (v: boolean) => void
-}) {
-  return (
-    <label className="flex items-start justify-between gap-4 cursor-pointer">
-      <span>
-        <span className="block text-sm font-semibold">{title}</span>
-        <span className="block text-xs text-muted-foreground mt-0.5">{description}</span>
-      </span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        onChange={e => onChange(e.target.checked)}
-        className="mt-1 h-4 w-4 flex-shrink-0 accent-primary"
-      />
-    </label>
+      <SettingGroup title="İnternet">
+        <SettingRow
+          id="ayar-logo"
+          icon={IC.globe}
+          title="İnternetten logo getir"
+          short="Alıcı adlarıyla logo aranır"
+          long="Alıcı adları logo bulmak için Clearbit/Wikidata'ya, alan adları simge için Google'a gönderilir. Kapalıyken hiçbir ad dışarı çıkmaz, baş harf gösterilir. İşlem açıklamaları hiçbir durumda gönderilmez."
+          value={onlineLogos ? 'Açık' : 'Kapalı'}
+          tone={onlineLogos ? 'ok' : 'off'}
+          action={<SettingSwitch label="İnternetten logo getir" checked={onlineLogos} onChange={setOnlineLogos} />}
+        />
+      </SettingGroup>
+    </>
   )
 }
 
@@ -114,38 +100,31 @@ function AppLockRow() {
   }
 
   return (
-    <div className="pt-4 border-t border-border">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="text-sm font-semibold">
-            Uygulama kilidi (PIN){' '}
-            <span className={`ml-1 text-xs font-medium ${pinHash ? 'text-green-600' : 'text-muted-foreground'}`}>
-              {pinHash ? '· Açık' : '· Kapalı'}
-            </span>
-          </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Açılışta ve uygulamaya geri dönüldüğünde PIN istenir. Bu cihaza özeldir ve çıkış yapınca silinir;
-            PIN&apos;i unutursan çıkış yapıp şifrenle gir.
-          </div>
-        </div>
-        {mode === 'idle' && (
-          <div className="flex gap-2 flex-shrink-0">
-            {pinHash && <Button size="sm" variant="ghost" className="rounded-xl" onClick={lock}>Şimdi Kilitle</Button>}
-            <Button size="sm" variant="secondary" className="rounded-xl" onClick={() => setMode('set')}>
-              {pinHash ? 'Değiştir' : 'PIN Belirle'}
-            </Button>
-          </div>
-        )}
-      </div>
-
+    <SettingRow
+      id="ayar-uygulama-kilidi"
+      icon={IC.lock}
+      title="Uygulama kilidi (PIN)"
+      short="Açılışta PIN sorulur"
+      long="Açılışta ve uygulamaya geri dönüldüğünde PIN istenir. Bu cihaza özeldir ve çıkış yapınca silinir; PIN'i unutursan çıkış yapıp şifrenle girersin."
+      value={pinHash ? 'Açık' : 'Kapalı'}
+      tone={pinHash ? 'ok' : 'off'}
+      action={mode === 'idle' && (
+        <>
+          {pinHash && <Button size="sm" variant="ghost" className="rounded-xl" onClick={lock}>Şimdi Kilitle</Button>}
+          <Button size="sm" variant="secondary" className="rounded-xl" onClick={() => setMode('set')}>
+            {pinHash ? 'Değiştir' : 'PIN Belirle'}
+          </Button>
+        </>
+      )}
+    >
       {pinHash && mode === 'idle' && (
-        <div className="mt-3 flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs text-muted-foreground flex-shrink-0">Kilitlenme</span>
           <SelectField
             value={String(timeoutMin)}
             onChange={e => setTimeoutMin(Number(e.target.value))}
             options={TIMEOUT_OPTIONS}
-            className="flex-1 max-w-64 text-xs"
+            className="flex-1 min-w-40 max-w-64 text-xs"
           />
           <button type="button" onClick={() => setMode('remove')} className="text-xs text-destructive hover:underline flex-shrink-0">
             Kilidi kaldır
@@ -154,7 +133,7 @@ function AppLockRow() {
       )}
 
       {mode === 'set' && (
-        <form onSubmit={handleSet} className="mt-3 flex flex-col gap-3 rounded-lg bg-background px-3 py-3">
+        <form onSubmit={handleSet} className="flex flex-col gap-3 rounded-lg bg-background px-3 py-3 max-w-md">
           {pinHash && (
             <Input label="Mevcut PIN" type="password" inputMode="numeric" value={current} onChange={e => setCurrent(digits(e.target.value))} autoFocus />
           )}
@@ -169,7 +148,7 @@ function AppLockRow() {
       )}
 
       {mode === 'remove' && (
-        <form onSubmit={handleRemove} className="mt-3 flex flex-col gap-3 rounded-lg bg-background px-3 py-3">
+        <form onSubmit={handleRemove} className="flex flex-col gap-3 rounded-lg bg-background px-3 py-3 max-w-md">
           <Input label="Mevcut PIN" type="password" inputMode="numeric" value={current} onChange={e => setCurrent(digits(e.target.value))} autoFocus />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex gap-2">
@@ -178,6 +157,6 @@ function AppLockRow() {
           </div>
         </form>
       )}
-    </div>
+    </SettingRow>
   )
 }

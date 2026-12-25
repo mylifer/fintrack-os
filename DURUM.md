@@ -1,11 +1,586 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 15 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 25 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
+## BURADAN DEVAM ET (25 Aralık 2026)
+
+Kullanıcı geliştirmeyi başka bir bilgisayardan, başka bir Claude hesabıyla
+sürdürecek. Yeni oturum önce `AGENTS.md`'yi ve bu bölümü okur; alttaki bölümler
+geçmişin ayrıntısıdır, gerektikçe bakılır.
+
+### Durum
+
+- Yarım kalan iş yok. Her şey `master`'da ve canlıda
+  (https://fintrack-os-ten.vercel.app). Son kod PR'ları #296 (web) ve #297
+  (iPhone); bu sürüm 24 Aralık'ta TestFlight'a yüklendi.
+- Veritabanı 0042'ye kadar uygulandı.
+- `ios-testflight-tekrar.yml` gerçek bir "Mac bulunamadı" durumunda henüz
+  çalışmadı (son yükleme ilk denemede geçti). İlk böyle yüklemede bakılır.
+
+### Kalan işler
+
+**Küçük işler** (önerildi, kullanıcı henüz onay vermedi)
+
+1. **Kredi kartı kıyasında sahte fark:** açılış bakiyesi gelecek taksitleri de
+   içeren kartta "bankayla tutmuyor" uyarısı yanlış çıkabilir. Denenmedi. Önce
+   böyle bir kartla test yazılır, gerekiyorsa düzeltilir (`bank-diff.ts`,
+   `bank-balance-check.ts`).
+2. **PR #270** (testleri üçe bölme, 15 Aralık, başka sohbetten): gereksiz kaldı,
+   testler dört parça çalışıyor. Kapatmak için kullanıcının onayı gerekir.
+
+**Kullanıcıdan örnek bekleyenler** (acele yok, hatırlatılıp durulmaz)
+
+3. Yemek siparişi: iptal/iade maili, kuponsuz mail, Yemeksepeti dışındaki
+   uygulamalar.
+4. Ekran görüntüsünden okuma: henüz desteklenmeyen bankaların 1-2 görüntüsü.
+
+**"Şimdilik kalsın" denen fikirler** (kendiliğinden başlanmaz)
+
+5. **Ekstrede yalnız şüpheli satırlar sorulsun.** Sıradaki iş için öneri bu:
+   kullanıcının asıl sıkıntısı işlem ekleme yükü. Önce bugünkü akış sade Türkçe
+   anlatılır, 3 HTML örneği hazırlanır, seçim beklenir.
+6. Düzenli ödemelerin (yalnız seçilenlerin) kendiliğinden kaydı.
+7. Düzeltmeden öğrenme ("Bu işyerini hep böyle yapayım mı?").
+8. Yemeksepeti maillerinin kendiliğinden gelmesi: Hotmail'de tek iletme kuralı →
+   Resend'in verdiği adres → Orbit. Başlanmadı; Resend ücretsiz planının mail
+   almayı kapsadığı doğrulanmadı. Kullanıcı bunu ya da maillerden toplu CSV
+   çıkarmayı öteki hesabından yürütebilir. CSV başlığı:
+   `Restoran;Tarih;Tutar;Sipariş no;Uygulama;Ödeme`.
+9. Konuşulup karar verilmeyenler: Apple Pay ödemesinin kendiliğinden düşmesi,
+   fiş fotoğrafından tutar/tarih okuma, eksik ekstre hatırlatması, "hangi kartla
+   ödeyeyim".
+
+**Elenenler:** banka SMS'i (her harcamada gelmiyor); yeni uyarı türleri (gereksiz
+uyarı kullanıcıyı rahatsız ediyor).
+
+### Yeni hesapta bir kez yapılacak ayarlar
+
+Bunlar GitHub'da durmaz, Claude hesabının ortamına bağlıdır. Anahtar ya da şifre
+sohbete ve bu depoya **yazılmaz** (depo herkese açık).
+
+- **GitHub:** bu depoya erişimi olan GitHub hesabı bağlanır, Claude GitHub
+  uygulaması depoda yetkili olur. Yoksa dal gönderilemez, PR açılamaz.
+- **Ortamın gizli anahtarları:** `api.vercel.com` (yayını doğrulamak) ve
+  `api.supabase.com` (veritabanı değişikliği uygulamak). Kod yazmak ve yayınlamak
+  için şart değil: yayın GitHub'dan kendiliğinden çıkar, durumu GitHub'ın
+  `deployments` kaydından da okunur.
+- **İzin verilecek adresler:** `fintrack-os-ten.vercel.app` (canlı siteyi
+  açmak), `www.tcmb.gov.tr` ve `www.tefas.gov.tr` (fiyat/TÜFE işlerinde).
+- Apple, TestFlight ve Supabase yayın ayarları GitHub ile Vercel'de kayıtlı;
+  bilgisayar ya da Claude hesabı değişince yeniden kurulmaz.
+- **Bulut ortamında uçtan uca test:** depo ayarında tarayıcı yolu yoktur. Köke
+  geçici `pw.local.config.ts` yazılır (`playwright.config`'i genişletip
+  `launchOptions`'a `executablePath: '/opt/pw-browsers/chromium'` ve
+  `--no-sandbox` ekler), `npx playwright test -c pw.local.config.ts <dosyalar>
+  --trace off` ile koşulur, sonra silinir; commit edilmez.
+
+## Dar inceleme (24 Aralık 2026)
+
+Kapsam: 22 Aralık'tan beri değişen kayıt yazan kod + 8 Aralık'tan beri
+eklenenlerin güvenliği. Dosya bölme işleri satır satır karşılaştırıldı, kural
+kaybı yok. Veritabanı kuralları ve fiyat uçlarında açık bulunmadı.
+
+- **Web (düzeltildi):** "Sorun değil" kararları aynı tarayıcıda hesap değişince
+  öbür hesaba gidebiliyordu (`storage-cleared.ts` olayı + kayıtlar yüklenmeden
+  eşitleme başlamaz). Saati ileri cihazın kararından sonra verilen karar
+  kayboluyordu.
+- **iPhone:** işlem kaydının eylem kimliği artık göreve bağlı (`UserAction`).
+  Ortak değişkenken art arda onaylanan iki işlem tek eylem yazılıyor, birini geri
+  almak ikisini de geri alıyordu. Çok adımlı işler (faiz + stopaj, kart günü,
+  hesap + plan) tek `UserAction.run` içinde. Eski kayıtlar düzeltilmedi. Doğrudan
+  yazılan satırın kuyruktaki eski sürümü de düşer (`Outbox.dropSuperseded`).
+- **Paket:** `es-toolkit` 1.54.0 (grafik kütüphanesinin yardımcısı, bilinen açık).
+  Öbür paketlere dokunulmadı.
+
+## iPhone denetimi kısaltıldı (24 Aralık 2026)
+
+- Tek makinede sırayla ~1 saat sürüyor, 60 dk sınırını aşınca iptal oluyordu.
+  `ios.yml` artık yan yana: `test`, `build` (ikisi yayın şartı) ve sonrasında 2
+  makinede `ekranlar` (görüntüler + ölçüm; hep bilgi amaçlıydı, beklenmez).
+- **GitHub bazen boş Mac vermez:** iş 15-20 dk sırada bekleyip hiç başlamadan
+  düşer ("not acquired by Runner"). Kod hatası değildir. TestFlight yüklemesi bu
+  durumda kendiliğinden yeniden denenir (`ios-testflight-tekrar.yml`, 10 dk
+  arayla en çok 8 deneme); gerçek hata yeniden denenmez. `ios.yml` denetimi
+  denenmez, elle `rerun-failed-jobs`.
+- Dış paketlerin derlenmişi saklanır, simülatör derlemesi yalnız arm64. Test ve
+  ekran sayısı değişmedi.
+
+## Bankayla tutmayan bakiyeler (24 Aralık 2026)
+
+- Kullanıcı: "sürekli benim manuel test etmem gereken açıklar kalmasın". Kart
+  limitini bankayla elle karşılaştırması artık istenmez.
+- Veri sağlığı taraması her hesabın **en son yüklenen ekstresini** güncel
+  kayıtlarla yeniden kıyaslar (`statement-import/bank-balance-check.ts`, kontrol
+  kimliği `banka`). Fark varsa başlıktaki "N sorun"a girer; Ayarlar'da nedeni ve
+  tek tıkla düzeltmesi açılır (`BankBalanceCheck`, `StatementDiffExplainer`).
+- Sessiz: 1 ₺ altı fark, arşivli hesap, ekstreden sonraki güne Bakiye Eşitle.
+  Ekstresi yüklenmemiş hesap denetlenemez. iPhone'da yok.
+- İade onarımı yapılan kartın limiti 5 Aralık'ta doğrulanmıştı; açık iş değil.
+
+## Gelirine göre harcama hızı (24 Aralık 2026)
+
+- Tahmin → Projeksiyon'da Bakiye Projeksiyonu'nun yanında, yarı yarıya
+  (`IncomePaceCard`, kullanıcı seçimi 2); telefonda altında. Gelir çizgisi ve
+  kesikli ay sonu tahmini. Süre/Kapsam seçiminden bağımsız, hep bu ay. Öbür
+  görünümlerde (Takvim, Defter…) çıkmaz.
+- **Ana Sayfa'ya ve sayfanın tepesine konmaz:** ikisi de denendi, kullanıcı
+  istemedi. Kural: `lib/utils/income-pace.ts` (dosya başındaki açıklama).
+- Günlük hıza katılmayanlar: tekrarlayan ödemeler, taksitli alımlar, gelirin onda
+  birini aşan tek kalemler. Tahmin ayın 8'inde başlar. iPhone'da yok (kayıt
+  tutarlılığını etkilemez).
+- Tasarım örnekleri kullanıcıya **HTML sayfası** olarak verilir, tuval/görsel
+  olarak değil (kullanıcı talebi).
+
+## "Sorun değil" bütün cihazlarda (24 Aralık 2026)
+
+- Veri sağlığındaki "Sorun değil" ve "Taksit değil" kararları artık
+  `health_ignored` tablosunda (migration 0042, kişisel). Aynı bulguda en son
+  karar kazanır; "Yeniden göster" de bir karardır (satır silinmez).
+- Web: `data-health/dismiss.ts` (cihaz) + `ignore-cloud.ts` (birleştirme);
+  açılışta ve uygulama öne gelince eşitlenir. Eski yerel kararlar kendiliğinden
+  buluta taşınır. iPhone yalnız okur (`AppModel.healthIgnored`).
+- "Başlıkta gösterme" / "Ana sayfada gösterme" bilerek cihaza özel kaldı.
+- Öteki fikirler konuşuldu, şimdilik önemli görülmedi: ekstrede yalnız şüpheli
+  satırlar, düzenli ödemelerin kendiliğinden kaydı, düzeltmeden öğrenme,
+  Yemeksepeti maillerinin Resend + Hotmail kuralıyla kendiliğinden gelmesi.
+
+## Yemeksepeti sipariş mailinden restoran adı (24 Aralık 2026)
+
+- Ekstrede yalnız "Yemeksepeti" yazar. Sipariş mailinin PDF'i Ekstre Yükle'den
+  (ya da iPhone'da Paylaş → Orbit) verilir; restoran adı harcamanın
+  **açıklamasına** yazılır, alıcı değişmez (kullanıcı seçimi).
+- `lib/orders/order-mail.ts` okur, `order-match.ts` eşler, ekran `OrderMatchStep`.
+  Karttan çekilen tutar maildeki "Toplam"dır; "İndirim" ikinci kez düşülmez.
+- **Kesin** = tutar kuruşu kuruşuna aynı + sipariş günü ya da en çok 3 gün
+  sonrası + kayıtta uygulamanın adı + iki yönde tek aday. Belirsiz olan sorulur,
+  uymayan yazılmaz. Yeni kayıt açılmaz; geri alınabilir.
+- "Restoran; Tarih; Tutar" (isteğe bağlı Sipariş no, Uygulama) başlıklı
+  CSV/Excel listesi de okunur: çok mail topluca listelenirse bu yol kullanılır.
+- Uygulama harcamalarında açıklama geçmişten öğrenilmez (`isFoodPlatform`).
+- **Açık:** iptal/iade maili, kuponsuz mail ve öteki uygulamaların maili
+  görülmedi; örnek bekleniyor. Eşleştirme yalnız açık olan alanda yapılır.
+
+## iPhone'daki değişiklikler İşlem kaydı'nda (23 Aralık 2026)
+
+- iPhone her ekleme/düzenleme/silmede `activity_log`'a satır yazar
+  (`FinTrackCore/ActivityLog.swift`, web `sync/activity.ts` karşılığı; ortak
+  test setinde "activity"). iPhone'da ekranı yok; web'de görülür ve geri alınır.
+- Aynı eylemin satırları tek `batchId` taşır (`UserAction.run`; iç içe çağrı
+  dıştaki eyleme katılır). Satır, anlattığı değişiklik buluta gidene kadar çevrimdışı
+  kuyrukta bekler; değişiklik reddedilirse kayıt da düşer. Bekleyen sayısına girmez.
+- Web geri alma, damgaları metin değil an olarak karşılaştırır (`Z` / `+00:00`).
+- Yalnız bundan sonraki değişiklikler görünür.
+
+## İşlem kaydı: liste ve ayrıntı (23 Aralık 2026)
+
+- Ayarlar → Geçmiş. Dört örnekten kullanıcı **D**'yi seçti: solda eylemler
+  (banka logosu, ne olduğu, gün), sağda ayrıntı (eklenenler, eski → yeni, geri
+  alınca ne olacağı). Dar ekranda ayrıntı listenin yerine açılır.
+- Anlatım `lib/activity-view.ts` (saf): ekstreden sonraki 5 dk içinde aynı
+  hesaba atılan mutabakat damgası ekstre satırına katılır ve birlikte geri
+  alınır. Gün artık yerel (`localDay`); eskiden 00:00–03:00 arası önceki güne
+  düşüyordu.
+- Adı olmayan kayıtlar "Adsız kayıt" görünmez (`entryLabel`): Ödeme Takibi'nin
+  ay kaydı kart/borç + ay ve ne olduğuyla ("Kasım 2026 ödemesi atlandı"), bütçe
+  kategorisiyle anılır; geri almada para hareketi olmadığı yazılır.
+- Test: `activity-view.test.ts`, `e2e/activity-log.spec.ts`.
+
+## iPhone: "Paylaş → Orbit" ile ekstre yükleme (23 Aralık 2026)
+
+> Kullanıcının asıl derdi işlem girmek. SMS'ten kayıt önerildi, "her harcamada
+> SMS gelmiyor" diye elendi. Üç adımlı plandan (1 paylaş, 2 yalnız şüphelileri
+> sor, 3 düzenli ödemeleri kendisi yazsın) **1'i** seçti; 2 ve 3 başlanmadı.
+
+- **Akış:** banka uygulaması → Paylaş → Orbit (`FinTrackShare` eklentisi) →
+  dosya ortak keychain'e (`ShareInbox`, 512 KB parçalar; TestFlight imzasında
+  App Group yok) → uygulama açılır, `StatementImportView` sitenin
+  `/ekstre-yukle` sayfasını WKWebView'da açar → `window.__orbitImport` ile
+  dosyayı verir. Okuyucu tek yerde (web) kalır, dosya sunucuya uğramaz.
+- **Web:** `lib/orbit-bridge.ts`, `useOrbitInbox.ts` (kayıtlar yüklenmeden
+  'ready' demez; iPhone'da açık alana geçer; aynı paket iki kez okunmaz),
+  `StatementImport` `incoming`. Alt menü uygulama içinde gizli
+  (`data-orbit-hide`). Girişten sonra ekstre sayfasına dönülür.
+- **Oturum ayrı:** sayfada bir kez giriş gerekir (uygulamanın oturumu
+  paylaşılmaz; aynı yenileme anahtarını iki taraf kullanırsa ikisi de düşer).
+  WebKit'in 7 günlük çerez sınırı için kapanışta süre uzatılır (`keepSession`).
+  Çıkışta sayfa verisi ve bekleyen dosya silinir.
+- **Yalnız gerçek telefonda görülebilir:** paylaşım listesinde Orbit, keychain
+  aktarımı, "Ekstren hazır" bildirimi. Eklenti uygulamayı kendisi açamaz (Apple
+  izin vermiyor); bildirime dokununca açılır, izin yoksa "Şimdi Orbit'i aç" yazar. Simülatörde imza olmadığı için denenemedi.
+- Test: `ShareInboxTests.swift`, `orbit-bridge.test.ts`, `e2e/orbit-share.spec.ts`.
+
+## Bakım: kod sağlığı ve ortak kural testleri (22 Ara 2026)
+
+> **Durum: bitti.** #287 canlıda; bu iş onun ardından.
+
+- **Ortak test seti:** `Golden/girdi.json` + `sonuc.json`; web
+  `ortak-kurallar.test.ts`, iPhone `SharedRulesTests.swift` aynı sonucu bekler.
+- Setin bulduğu fark düzeltildi: tek bir kur gelmezse (0) iPhone dövizi 0 ₺
+  sayıyor, `amountTry`ye kalıcı 0 yazabiliyordu; artık web gibi "kur yok".
+- Kullanılmayan paketler kaldırıldı (`@iconify/react`, `zod`, `shadcn`,
+  `@types/recharts`); geliştirme paketlerindeki güvenlik uyarıları kapatıldı.
+- **Yapılamadı:** Supabase sızmış parola kontrolü yalnız ücretli planda.
+- Sonraya: büyük dosyalar (kayıt deposu, ekstre yükleme, eşitleme, iOS
+  `AppModel`) o alanda iş oldukça bölünür.
+
+## Beş yeni özellik (22 Aralık 2026)
+
+> **Durum: bitti.** Ekranlar yalnız web'de. Kullanıcı kararı: iPhone'a yalnız
+> **veri tutarlılığını** etkileyen kurallar taşınır, gösterim özellikleri değil.
+
+- **iPhone'a taşınan:** ödenmiş tekrarlayan dönemleri tanıma
+  (`FinTrackCore/RecurringSettle.swift` = web `recurring-settle.ts`; **biri
+  değişirse öteki de değişir**, testleri aynı girdilerle). Yoktu: iPhone'da
+  "Kaydet" elle ödenmiş dönemi ikinci kez yazabiliyordu.
+- Taksitli alımda iade notu bütün taksitlere yazılır (`expected-refund-actions.ts`);
+  grup iPhone'da düzenlenince bekleme kaybolmaz.
+- **Bunu alsam ne olur?** Tahmin başlığındaki düğme (`PurchaseSimModal`,
+  `purchase-sim.ts`): kart limiti, ay ay taksit yükü, tahmini varlık. Kayıt yok.
+- **Taksitlerin ne zaman bitiyor?** Tahmin'in altında (`InstallmentEndsCard`,
+  `installment-ends.ts`); süre seçiminden bağımsız.
+- **Banka Masrafları** `/reports/bank-fees` (`lib/reports/bank-fees.ts`): "Banka
+  Giderleri" kategorisi ya da bankaya özgü açıklama. Yalın "ücret"/"aidat"
+  sayılmaz (muhasebe ücreti, apartman aidatı).
+- **Yıl Özeti** `/reports/yearly` (`lib/reports/year-summary.ts`), kurallar Aylık
+  Özet ile aynı; Ocak ayında biten yıl açılır. Ortak parçalar `summary-bits.tsx`.
+- **Beklenen iade** (`expected-refund.ts`): İade İşle → "Bekliyorum". Bilgi alımın
+  **notuna** tek satır yazılır (eşitlenir, DB değişikliği yok); iade girilince
+  türetilerek kapanır, 14 günden sonra bildirimde "İade gelmedi".
+- Test: `money-insights.test.ts`, `e2e/money-insights.spec.ts`.
+
+## CI: uçtan uca testler dört makinede (22 Aralık 2026)
+
+> `ci.yml` `e2e` işi `--shard=N/4` ile bölündü; test çıkarılmadı. Merge öncesi
+> **dört** `e2e (N)` işi de yeşil olmalı. Depo herkese açık, dakika sınırı yok;
+> gizliye alınırsa ayda 2.000 dk sınırı gelir (Aralık kullanımı ~12.000 dk).
+
+## Hesap detayı: Gelir/Gider aramaya uyar (22 Aralık 2026)
+
+> **Durum: bitti.** Üstteki Gelir/Gider artık arama ve filtre sonucuna göre
+> hesaplanır (işlem sayısı zaten uyuyordu). Kural İşlemler özetiyle aynı.
+> Test: `e2e/tx-search-footer.spec.ts`.
+
+## Vadesiz döküm: kendi başka bankandan gelen para (22 Aralık 2026)
+
+> **Durum: bitti.** Yalnız web.
+
+- Odeabank dökümünde Yapı Kredi'den gelen 5.950 ₺ "Takip dışı" sayılıp
+  girilmiyordu: gelen parada o bankanın **kartları** aday sayılmıyor, başka hesap
+  yoksa satır sessizce atlanıyordu. Artık her zaman transfer ve sorulur; o
+  bankadaki hesaplar önce, kartlar sonra listelenir. Tek vadesiz hesap varsa
+  önerilir, kart önerilmez. Elle seçilen kaynak da karşı taraf adıyla yazılır,
+  sonraki dökümde hatırlanır (`classify-account.ts`, `manual-options.ts`).
+- Karar gerektirmeyen bilgi satırları (Oksijen aktarımı) "Karar bekliyor"
+  yazıyordu; şimdi "Kayda girmez".
+
+## Veri sağlığı "Sorun değil" + tekrarlayanda ödenmiş dönemler (22 Aralık 2026)
+
+> **Durum: bitti.** Yalnız web; iPhone'a geçmedi.
+
+- **"Sorun değil"** (kullanıcı: "sorun diye bulduğu şeyler sorun değil"): Veri
+  sağlığındaki her bulguda düğme, listede birden çok varsa "Hepsi sorun değil
+  (N)". Bulgu listeden, "Onar"dan ve başlıktaki sayıdan çıkar; "Yeniden göster"
+  geri getirir. Ortak parça `components/settings/HealthIgnore.tsx`, kimlikler
+  `lib/data-health/dismiss.ts` (`check:key`, localStorage
+  `fintrack:health-ignored`, **cihaza özel**). Mağazadaki onarımlar gizlenen
+  grupları `skip` ile atlar. Demo kalıntılarında yok (onlar bulgu değil).
+- **Ödenmiş dönemler** (`lib/utils/recurring-settle.ts`): bekleyen dönem yalnız
+  "Onayla/Atla" ile kapanıyordu; kullanıcı iki aylık muhasebe ücretini 11
+  Aralık'ta tek ödeme girdi, "3 dönem birikti" kalkmadı (Onayla'ya bassa çift
+  yazılırdı). Artık defterdeki ödemeler en eski dönemden başlayarak dağıtılır;
+  tutarı tam denk tek ödeme birden çok dönemi kapatır. Türetilir, veriye
+  yazılmaz: ödeme silinirse dönem geri açılır. Güçlü eşleşme alıcı/ad, zayıf
+  eşleşme kategori/ortak kelime + tam tutar. Bekleyen sayan her yer
+  `store/recurring-settled.ts` okur (`useSettledRecurring`, `dueRecurring`);
+  şablonu düzenleyen yer ham kaydı kullanır.
+- Tutar değişikliği önerisi iki dönemlik ödemeyi "%100 zam" sanabiliyordu; üst
+  sınır 2 → 1,8 kat.
+- **Belirsiz:** kullanıcının gerçek muhasebe kaydı görülmedi (veriye erişim
+  yok); tutar tam denk değilse ya da ad/kategori/alıcı hiç ortak değilse
+  tanınmaz.
+- e2e: `data-health.spec.ts`, `less-manual-work.spec.ts`.
+
+## Daha az elle iş: otomatik mutabakat, bütçe önerisi, tutar değişikliği (20 Aralık 2026)
+
+> **Durum: bitti.** Kullanıcı "5 6 7 yap" dedi. Yalnız web; iPhone'a geçmedi.
+
+- **Ekstre sonrası otomatik mutabakat** (`statementStamp` in
+  `lib/statement-import/bank-diff.ts`, `StatementImport.tsx` → `autoStamp`):
+  onaydan sonra `bankDiff` farkı kuruşu kuruşuna 0 ise hesaba damga atılır
+  (`through` = kesim/dönem sonu, `balance` işaretli: kartta borcun eksisi,
+  `diff: 0`). Kayıtlardan ayrı bir `localBatch`'te yazılır; hata onayı bozmaz.
+  Geri al damgayı da eski listeye döndürür (`done.undo`). Bitti ekranında yeşil
+  "Bakiye bankayla kuruşu kuruşuna tuttu" satırı. Fark varsa hiçbir şey
+  yazılmaz (fark açıklayıcı eskisi gibi).
+- **Bütçe önerisi** (`lib/utils/budget-suggest.ts`): bütçe penceresinde seçili
+  kategorilerin son 3 TAM ay ortalaması (`calcBudgetSpent` ile — bütçe çubuğuyla
+  aynı ölçü), defterin ilk ayından önceki aylar sayılmaz; 1.000 altı 50'ye,
+  üstü 100'e yukarı yuvarlanır. "₺X kullan" limiti doldurur.
+- **Tutarı değişen tekrarlayan** (`lib/utils/recurring-price-change.ts`):
+  etkin şablonun son 60 gündeki son gerçek ödemesi (aynı hesap/tür/para;
+  alıcı ya da açıklama kelime kelime önek eşleşmesi: "Netflix" ↔ "NETFLIX.COM
+  4412") şablonun o aydaki tutarından farklıysa ve 0,5–2 kat arasındaysa
+  Tekrarlayan sayfasında "Tutarı değişen" bölümü. "Şablonu güncelle" tutar
+  takvimine ödeme ayından itibaren yeni tutarı ekler; "Gizle" anahtarı
+  `şablon|ay|kuruş` (yeni bir zam yeniden sorulur), öneri gizleme listesini
+  paylaşır. Telefonda satır düğmeleri alt satıra iner (Önerilen satırı da).
+- e2e: `e2e/less-manual-work.spec.ts` (1440 + 390).
+
+## iOS CI: ekran görüntüsü süresi ve "takıldı" uyarısı (19 Aralık 2026)
+
+> **Durum: bitti.**
+
+- Ekran görüntüsü adımı 20 dk sınırına takılıyordu (16 Ara'dan beri liste
+  uzadı; "31-arama" civarında kesiliyordu). Simülatör artık testler/derleme
+  sürerken arka planda açılıyor (`Simülatörü erken başlat`, `SIM_UDID`);
+  adım 30 dk, iş 60 dk. İlk denemede 66 ekranın hepsi çekildi.
+- "GERİ DÖNÜŞ DENEMESİ -stress: TAKILDI" ve `-stress` PERF satırlarının
+  gelmemesi **uygulama hatası değildi**: zaman aşımı ekran görüntüsü adımını
+  bir uygulama açılırken öldürüyor, simülatör o hâlde kalıyordu (sonraki
+  "stres" görüntüsü bile eski arama ekranını gösteriyordu). 15 ve 16 Ara
+  çalıştırmalarında iOS kodu ve Mac ortamı aynıydı; fark yalnız zaman aşımı.
+  Süre düzelince stres denemesi TAMAM (4/4), PERF turları tam.
+- Geri dönüş denemesi takılırsa artık uygulamanın ana akış çağrı yığını
+  (`sample`) günlüğe "--- takılma örneği" diye düşer.
+
+## iPhone: veri sağlığı, kategori özeti, mutabakat notu + kod bakımı (19 Aralık 2026)
+
+> **Durum: bitti.** Kullanıcı "iPhone'u web'e yaklaştır" (madde 2) ve "kod
+> bakımı" (madde 4) dedi; "daha az elle iş" için öne çıkan banka yok.
+
+- **iPhone veri sağlığı** (`FinTrackCore/DataHealth.swift`, testleri
+  `DataHealthTests.swift`): web taramasının yalnız işlem satırlarından kesin
+  hesaplanan alt kümesi: taksit kuruşları, taksitli iadelerin işareti, taksit
+  tutarları (eksik/çift/sayı/sapan). Kimlikler web'dekiyle aynı biçimde
+  (`check:key`). `Derived.dataHealth` arka planda hesaplanır. Ana sayfa
+  "Dikkat" listesinde "Verilerinde N sorun var" satırı → `DataHealthView`
+  (Ayarlar → Veri sağlığı'ndan da açılır): bulgular kontrol başına, satıra
+  dokununca işlem penceresi. **Onarım iPhone'da yok** (web'de). "Ana sayfada
+  gösterme" o anki bulguları gizler (UserDefaults `fintrack.healthDismissed`);
+  yeni bulgu çıkınca geri gelir. Mükerrer, tek çekim taksit, kategori payı ve
+  borç kontrolleri iPhone'a geçmedi. Demo verideki 2/6 satırlık "Kulaklık"
+  grubu "4 taksit eksik" diye çıkar (ekran görüntüsü `16-veri-sagligi`).
+- **iPhone kategori işlemleri özeti** (`FinTrackCore/CategoryDrilldown.swift`,
+  web `buildDrilldownSummary`): Raporlar → Kategori raporu → kategori
+  ekranının üstünde İşlem · Ortalama · En büyük. "Son 6 ay" çubukları ve
+  sütun sıralaması yok (web telefonda da yalnız iki kutu gösteriyor).
+  Ekran görüntüsü `03o-kategori-islemleri` (`-cattx c-market`).
+- **iPhone hesap listesi mutabakat notu** (web `ReconcileLine`): son
+  mutabakatı olan hesapta kalkan ikonu + "3 Ara · 16 gün" (uzun metin
+  satıra sığmıyordu); 45 günden eskiyse
+  sarı. Hiç mutabakatı olmayanda not yok (web "Mutabakat yok" yazıyor).
+  "Mutabakattan bu yana" raporu ve tüm hesapların mutabakat görünümü hâlâ
+  yalnız web'de. Tarih aralığıyla dışa aktarma da iPhone'da yok (iPhone
+  süzülmüş listeyi CSV paylaşıyor).
+- **Kod bakımı (davranış aynı):** `TransactionList.tsx` 1989 → 680 satır;
+  satır bileşenleri, sütunlar, yardımcılar, silme penceresi
+  `components/transactions/list/` altında. `statement-import/classify.ts`
+  türleri `classify-types.ts`, saf yardımcıları `classify-helpers.ts`'e
+  ayrıldı; `buildImportPlan` tek büyük kapanış (paylaşılan çok durum) olduğu
+  için bölünmedi. Eski dışa aktarımlar yeniden dışa aktarılıyor; golden
+  anlık görüntüleri değişmedi.
+- **Kod bakımı (24 Ara 2026, kullanıcı isteğiyle yapıldı, davranış aynı):**
+  `StatementImport.tsx` 1293 → 994 (`UploadStep`, `DoneStep`,
+  `StatementSummary`, `TodoProgress`, `import-helpers.ts`);
+  `transactions.store.ts` 1391 → 369 (`transactions.helpers/types/
+  cross-workspace/installments/repairs.ts`); `AppModel.swift` 2300 → 1492
+  (`AppModel+*.swift` uzantıları; kayıt ve eşitleme çekirdeği ana dosyada
+  kaldı). `lib/sync/engine.ts` dokunulmaz (veri kaybı riski);
+  `tabler-icon-names.ts` hazır liste, bölünmez.
+## Veri sağlığı: arka plan taraması + başlıkta işaret (19 Aralık 2026)
+
+> **Durum: bitti.** "Uygulamada geliştirilmesi gereken yön" sorusuna öneri:
+> rakamlara güven. Kullanıcı 5 tasarımdan (canvas:
+> https://claude.ai/artifact/7suGDnn86AHuGSYEqaovrf) **C**'yi ("Başlıkta küçük
+> işaret") seçti.
+
+- **Arka plan taraması** (`src/lib/data-health/`): `scan.ts` Veri sağlığı
+  onarımlarının TARAMA adımlarını yazmadan çalıştırır (kuruş, pay, iade
+  işareti, tek çekim, mükerrer, borç ödemesi eksik, taksit tutarları). Her
+  bulgunun kararlı kimliği var (`check:key`). `DataHealthWatcher` (ana
+  yerleşimde) veri değişince 1,5 sn sonra tarar; sonuç bellekte
+  (`useDataHealthStore`). Ağ/veritabanı ya da canlı kur isteyenler (vadesiz
+  döküm iadeleri, döviz yatırım, satış kâr/zarar, demo) burada YOK; yalnız
+  "Tümünü tara"da. Borç "fazla ödenmiş" meşru olabildiği için sayılmaz.
+- **İşaret:** bilgisayarda başlıkta "N sorun" (`DataHealthPill`, Header'da her
+  sayfada), kenar çubuğunda Ayarlar'ın yanında sayı; telefonda üst çubukta
+  kalkan ikonu + sayı rozeti (diğer düğmelerle aynı 40 px; alan adı
+  `flex-[4]` ile öncelikli, yoksa "G…" diye kısalıyordu). Sorun yokken
+  hiçbir şey görünmez. Salt okunur alanda (Tüm alanlar) gizli.
+- Basınca `/settings#veri-sagligi` açılır ve "Tümünü tara" kendiliğinden
+  çalışır (`requestHealthScan`: sessionStorage + olay; Ayarlar açıksa da).
+- **Gizleme:** Veri sağlığı → "Başlıktaki işaret" satırı: "Başlıkta gösterme"
+  o anki bulguları gizler (`dismiss.ts`, localStorage, cihaza özel); yeni
+  bulgu çıkınca işaret geri gelir; "Yeniden göster" geri alır.
+- **Yeni kontrol "Taksit tutarları"** (`lib/utils/installment-anomalies.ts`,
+  `InstallmentAnomalyCheck.tsx`): işareti tutarlı gruplarda eksik taksit, çift
+  taksit, tutmayan taksit sayısı ve banka kuralından sapan tutar (fark ≥
+  taksit sayısı kadar kuruş). Alım toplamı saklanmadığı için doğru tutar
+  bilinemez → **onarım yok**, "Aç" ile işlem penceresi. Elle bilerek farklı
+  girilmiş planlar da çıkar; kullanıcı gizler. Kontrol sayısı 10 → 11.
+- Test: `installment-anomalies.test.ts`, `data-health/scan.test.ts`; e2e
+  `e2e/data-health.spec.ts` (bilgisayar + telefon).
+- **Düzeltme (aynı gün):** kullanıcı 10 "Tek çekim girilmiş taksit" uyarısı
+  gördü, hepsi abonelikti. Tarama "abonelik" etiketine bakmıyordu (yalnız aynı
+  tutarlı aylık tekrarlayan şablon koruyordu). `findInstallmentRegroups` artık
+  kart + işyeri düzeyinde (tutardan bağımsız, zam olsa da) şunları önermez:
+  işyerinin herhangi bir harcaması "abonelik" etiketli; aylık etkin şablon var;
+  bilinen abonelik markası (`detectBrand`; Apple/Google/Amazon/Microsoft/
+  Steam/PlayStation hariç); 12 aydan uzun aylık zincir; kullanıcı "Taksit
+  değil" dedi (`ignoreRegroup`, localStorage `fintrack:regroup-ignored`,
+  cihaza özel; "Yeniden göster" ile geri). e2e: `data-health.spec.ts` 3. test.
+- iPhone uygulamasına geçmedi.
+- **Belirsiz:** gerçek veride kaç "sapan taksit" çıkacağı görülmedi (bu
+  ortamdan kullanıcı verisine erişim yok). Çok çıkarsa eşik gözden geçirilir.
+
+## Raporlar: kategori işlemleri pencerede, sütundan sıralama (19 Aralık 2026)
+
+> **Durum: bitti.** Kullanıcı, rapordaki kategori grafiğine tıklayınca altta
+> açılan işlem listesinin pencere olmasını ve sütunlara tıklayınca
+> sıralanmasını istedi.
+
+- `CategoryDrilldowns.tsx`: satır içi kart yerine pencere (`Dialog`; Esc / ✕
+  kapatır, dışarı tıklama titretir). Başlıkta renk, ad, işlem sayısı, toplam.
+- `TransactionList` yeni `sortableColumns` seçeneği (yalnız `dense` ile):
+  Tarih, Açıklama, Hesap, Kategori, Tutar başlıkları `useColumnSort` +
+  `SortButton` ile sıralanır (aynı 3 tık döngüsü). Kolon seçiliyken liste düz.
+  Tutar ₺ karşılığıyla ve bölünmüş işlemde o kategorinin payıyla kıyaslanır.
+  Telefonda başlık olmadığından listenin üstünde "Sırala:" düğmeleri.
+  Diğer `TransactionList` kullanımları değişmedi (yürüyen bakiye nedeniyle
+  bilerek sıralanmıyor, bkz. aşağıdaki "Tüm kolonlu tablolarda" notu).
+- **Özet (19 Ara 2026, kullanıcı seçimi C):** 5 tasarım örneğinden
+  (canvas: https://claude.ai/artifact/Nq2o2S8Fk6tEmxQQR6nyrs) C seçildi.
+  Listenin üstünde İşlem · Ortalama · En büyük (açıklamasıyla) · Son 6 ay
+  çubukları. Hesap `buildDrilldownSummary` (`lib/reports/report-data.ts`;
+  bölünmüş işlemde yalnız kategorinin payı, kuruş üzerinden); 6 ay
+  `buildCategoryTrendData` (gelir için `type: 'income'`). Telefonda yalnız
+  İşlem ve Ortalama.
+- e2e: `e2e/report-category-drilldown.spec.ts` (bilgisayar + telefon).
+- iPhone uygulamasına geçmedi.
+
+## "Tüm alanlar": birleşik, salt okunur görünüm (19 Aralık 2026)
+
+> **Durum: bitti, canlıya alındı.** Kullanıcı birden çok alanın raporunu
+> birlikte görmek istedi; 5 HTML örneğinden (`docs/design/birlesik-rapor-demolar.html`)
+> D'yi ("Alan menüsünde Tüm alanlar") seçti.
+
+- Alan menüsünde (en az 2 alan varken) "Tüm alanlar". Aktif alan
+  `ALL_WORKSPACES` işaretine ayarlanır (`src/lib/workspace-context.ts`):
+  `rowInWorkspace` her satırı kabul eder, store'lar bütün alanları yükler.
+  Seçim sayfa yenilenince korunur.
+- **Salt okunur:** `sync/engine assertWritable` workspaces dışındaki her
+  yazmayı reddeder ve bildirir; `selectActiveReadOnly` true olduğu için ekleme
+  düğmeleri gizlenir; `maintenanceWritesAllowed` false. Belge arşivi ve Ekstre
+  Yükle de kapalı (açıklama gösterir).
+- **Birleştirme** (`src/lib/all-workspaces.ts`, yalnız bellekte): alanlar arası
+  transfer çifti tek `transfer` satırına çevrilir (gelir/gidere girmez, bakiye
+  aynı kalır; kur farklıysa gelen tutar canlı kurla); aynı tür + aynı üst +
+  aynı adlı kategoriler birleşir, kalan varsayılan alanınki; işlem ve
+  tekrarlayanların kategori bağları `getCategoryAlias()` ile yönlenir.
+- Bütçeler alan başına: birleşik görünümde yüklenmez, sayfa açıklama gösterir.
+- Her sayfanın üstünde koyu şerit (`AllWorkspacesBanner`): "N alan birleşik,
+  salt okunur" + "… alanına dön" (önceki alan: `lastSingleId`).
+- Test: `src/lib/all-workspaces.test.ts`, `workspace.store.test.ts`,
+  `engine.test.ts`; e2e `e2e/all-workspaces.spec.ts` (bilgisayar + telefon).
+- **iPhone (19 Ara 2026):** aynı görünüm `ios/` tarafına da eklendi.
+  `FinTrackCore/AllWorkspaces.swift` (web'deki birleştirmenin eşi, testleri
+  `AllWorkspacesTests.swift`); `AppModel.rescope()` birleşik modda bütün
+  alanları birleştirir, `write()`/`writeUnit()` yazmayı reddeder. Alan
+  menüsünde ve Ayarlar'da "Tüm alanlar"; + düğmesi gizli; her sekmenin üstünde
+  koyu şerit. Ekran görüntüleri `screens.txt` → `03k…03n` (`-allws`).
+
+## Dışa aktarmada tarih aralığı (18 Aralık 2026)
+
+> **Durum: bitti, canlıya alındı.** Kullanıcı "takvimle uğraştırma, kolay
+> olsun" dedi.
+
+- Ayarlar → İçe/dışa aktar → İşlemleri dışa aktar: hazır aralık düğmeleri
+  (Tümü, Bu ay, Geçen ay, Son 3 ay, Bu yıl, Geçen yıl) ve "Özel" (yalnız
+  işlemi olan aylardan başlangıç/bitiş ayı). Sayılar ve hesap listesi seçime
+  göre değişir; dosya adı aralığı taşır.
+- Hesap: `src/lib/utils/export-range.ts` (+ test). e2e: `e2e/export-range.spec.ts`.
+
+## Ayarlar içeriği: alt başlıklı liste (18 Aralık 2026)
+
+> **Durum: bitti, canlıya alındı.** Kullanıcı içerik için 5 HTML örneğinden
+> (`docs/design/ayarlar-icerik-demolar.html`) 2. öneriyi ("Alt başlıklı liste")
+> seçti. Şikâyet: sayfalar yazı yoğundu, ikon yoktu, aranan bulunmuyordu.
+
+- Ortak parçalar `src/components/settings/SettingRow.tsx`:
+  `SettingGroup` (küçük ara başlık + kart), `SettingRow` (34 px kutulu ikon,
+  ad, tek satırlık kısa açıklama, "Daha fazla" ile açılan uzun metin, sağda
+  durum + düğme, altta form/sonuç), `SettingSwitch` (açık/kapalı anahtarı;
+  `role="switch"` checkbox), `SettingNote`, `scanStatus` (Taranmadı / Sorun
+  yok / N kayıt / Onarıldı). **Yeni ayar bu parçalarla yazılır**; kısa
+  açıklama tek satır, ayrıntı `long`'a.
+- Telefonda durum yazısı açıklamanın altına iner, düğme satırın sağında kalır.
+- Bölümler ara başlıklara ayrıldı (Giriş/Güvenlik, Ekran/İnternet,
+  Görünüm/Hesaplama/Otomasyon, Alanların/Paylaşım, Aktarım/Yedek,
+  Taksitler/İşlemler/Yatırımlar, Örnek veri/Kalıcı silme).
+- Yatırımlar sayfası düzeni artık açılır listeden seçilir (önizleme kartları
+  kalktı). İşlem kaydı ve hata kayıtları "Göster" ile açılır; bulut
+  yedeklerinin son 3'ü görünür, gerisi "Tümünü göster".
+- Arama listesindeki adlar satır başlıklarıyla eşitlendi; Hesap ve Gizlilik
+  ayarları da artık doğrudan satıra kaydırır (`anchor`).
+
+## Ayarlar: menü + tek bölüm + arama (18 Aralık 2026)
+
+> **Durum: bitti, canlıya alındı.** Kullanıcı 5 HTML örneğinden
+> (`docs/design/ayarlar-demolar.html`) 3. öneriyi ("Menü + tek bölüm") seçti,
+> üstüne arama istedi.
+
+- 12 bölüm 9'a indi, 4 başlık altında: Hesap (Hesap ve güvenlik, Gizlilik),
+  Uygulama (Tercihler, Çalışma alanları), Veri (İçe/dışa aktar ve yedek, Veri
+  sağlığı, Geçmiş), Sistem (Tehlikeli işlemler, Hakkında). Liste tek kaynak:
+  `SETTINGS_SECTIONS` (`src/components/settings/SettingsSectionNav.tsx`).
+- Aynı anda yalnız seçilen bölüm görünür (adres `#bölüm`; bilgisayarda
+  varsayılan `#hesap`). Gizli bölümler kurulu kalır (açık formlar kaybolmaz).
+  Eski adresler (`#yedekleme`, `#demo-sifirlama`…) yeni bölümlere çevrilir.
+- Arama: bilgisayarda Ayarlar katmanının, telefonda giriş listesinin üstünde.
+  Kaynak `SETTINGS_SEARCH`; **yeni bir ayar eklenince oraya da satır eklenir**
+  (`anchor` verilirse seçilince o ayara kaydırıp vurgular).
+- 10 onarım "Veri sağlığı"nda; "Tümünü tara" hepsini birden tarar
+  (`ScanAllContext` + `useScanAll`, `scanAll.ts`). **Yeni onarım bileşeni
+  `useScanAll(handleScan)` çağırmalı.**
+- "Hesabı sil" Hesap'tan "Tehlikeli işlemler"e taşındı (`DeleteAccountRow`).
+- iPhone (SwiftUI) ayarları ayrı; bu değişiklik oraya geçmedi.
+- Test: `e2e/settings-layout.spec.ts` (bilgisayar), `e2e/mobile-shell.spec.ts`
+  (telefon).
+
 ## Net varlık her yerde "her şey dahil" (15 Aralık 2026)
+
+> **Durum: bitti, canlıda.** Web #269 (`3176d50`), iPhone #271 (`88d0074`).
+> İkisi aynı veride aynı rakamı veriyor. Kullanıcı canlıda doğruladı.
+
+### Net varlık bugün nasıl hesaplanıyor
+
+```
+Net varlık = hesap bakiyeleri
+           − kredi kartlarının vadesi gelmemiş taksitleri
+           + yatırım portföyünün piyasa değeri
+           − takip edilen kalan borçlar
+```
+
+Sade hâli: **"bugün her şeyi kapatsam elimde ne kalır".** Kartın henüz
+ekstreye düşmemiş taksitleri de borç sayılır, çünkü o para zaten harcanmıştır.
+
+Üç şey bunun DIŞINDA kalır, bilerek:
+
+- **Toplam Varlık** brüt kalır (yalnız pozitif bakiyeler + yatırım). Taksit
+  kartın borcunu büyütür, varlığını değil.
+- **Kullanılabilir limit** kendi kuralında: taksitleri zaten ilk günden
+  limitten düşüyordu, değişmedi.
+- **Tahmin** gelecek taksitleri vadesi geldiği gün olay olarak ekliyor; net
+  varlıktan da düşülseydi aynı para iki kez sayılırdı.
+
+Net varlık yazan her yer aynı kaynaktan okur: Hesaplar başlığı, Ana Sayfa
+kartı ve grafiği, kenar çubuğu, Raporlar trendi, Detaylı İstatistikler, telefon
+ana sayfası ve iPhone widget'ı.
+
+### Nasıl buraya gelindi
 
 Kullanıcının sözü: **"taksitler umrumda değil, her zaman net olarak her şey
 dahil hesaplama gösterilsin."** Önceki iş (#267, #268) kredi kartının TOPLAM
@@ -65,6 +640,12 @@ Doğrulama: 1893 test, lint 0, typecheck 0. Gerçek uygulamada (50.000 banka +
 Ana Sayfa kartı, grafik (düz çizgi — sahte düşüş yok), kenar çubuğu, Detaylı
 İstatistikler ve telefon şeridi hepsi ₺38.000,00. Yatay taşma 0.
 İlgili e2e: `e2e/networth-installments.spec.ts`.
+
+**iPhone (#271, ayrı sohbette yapıldı):** aynı kural iOS'a da taşındı —
+`Calculations.swift`'te `pendingInstallments` / `pendingInstallmentsAsOf` /
+`pendingInstallmentSeries`, oradan `AppModel`, `NetWorthHistory`, kart kartları
+ve widget. Web ile iPhone arasındaki fark kapandı; biri değişirse öteki de
+değişmeli.
 
 ## Kırpılmış işyeri adı eşleşmiyordu (15 Aralık 2026)
 
@@ -1329,27 +1910,11 @@ içgörü sütunu ve widget'lar (#108 – #110).
 
 ### Başlanmayan (öncelikleri belirsiz)
 
-- Şu an yok; kullanıcıyla yeni öncelik belirlenir.
+- Dosyanın başındaki "Kalan işler" listesine bak.
 
 ## 3. Sıradaki adım
 
-Kodlanacak açık iş yok (13 Ara 2026). Mutabakat zinciri tamamlandı: damga →
-kapsama → kayıt silme → kalan limit → "mutabakattan bu yana" raporu → genel
-görünüm. Belge arşivi de gerçek ekstreyle doğrulandı.
-
-Kullanıcıdan bekleyen tek doğrulama: taksitli iade onarımı sonrası kart
-limitinin bankayla tuttuğu. Artık kanıtlanabilir — o kartta kalan limit
-mutabakatı yapılır, fark sıfırsa madde kapanır (bkz. "Doğrulanmamış
-varsayımlar").
-
-Sıradaki iş kullanıcıyla belirlenir. Masada duran adaylar: (1) mutabakat
-özelliklerinin iOS uygulamasına taşınması — web'de var, iOS'ta yok, ayrı
-sohbette yürüyor; (2) "Kart kıyası, açılış bakiyesi gelecek taksitleri içeren
-kartta sahte fark" sınırının gerçek veriyle sınanması; (3) tutarı yanlış ama
-işaretleri tutarlı taksit gruplarını yakalayan bir onarım.
-
-Kullanıcı bu çalışmayı başka bir Claude hesabından sürdürecek; yeni oturum
-önce `AGENTS.md`, bu dosya ve `README.md`'yi okur.
+Dosyanın başındaki **"BURADAN DEVAM ET"** bölümüne bak; kalan işler orada.
 
 ## 4. Kararlar ve nedenleri
 
@@ -1396,8 +1961,9 @@ Kullanıcı bu çalışmayı başka bir Claude hesabından sürdürecek; yeni ot
 Tailwind v4 · Zustand · Dexie (IndexedDB) · Supabase (Auth, Postgres + RLS,
 Realtime, Storage) · Recharts 3.8 · Vitest · Playwright. Ayrıntı: `README.md`.
 
-**Komutlar:** `npm test` (1286 test, hepsi geçiyor) · `npm run lint` ·
-`npm run typecheck` · `npx playwright test` (63 e2e, hepsi geçiyor) · `npm run dev`.
+**Komutlar:** `npm test` (2030 test, hepsi geçiyor) · `npm run lint` ·
+`npm run typecheck` · `npx playwright test` (82 dosya, CI'da dört
+makinede) · `npm run dev`.
 
 **Yerelde çalıştırma (Supabase'siz):**
 `AUTH_BYPASS=1 NEXT_PUBLIC_SUPABASE_URL=https://e2e-placeholder.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=e2e-placeholder-anon-key npx next dev -p 3457`.
@@ -1423,14 +1989,13 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 
 ### Git ve dağıtım
 
-- Geliştirme dalı: **`claude/brave-archimedes-597en5`** (oturuma göre değişir;
-  ortamın verdiği dal kullanılır). Doğrudan `master`'a yazılmaz.
+- Geliştirme dalı oturuma göre değişir; ortamın verdiği dal kullanılır. Doğrudan `master`'a yazılmaz.
 - PR'lar **squash** ile merge ediliyor. Merge sonrası dal
   `git fetch origin master && git merge --no-edit FETCH_HEAD && git push` ile
   eşitlenir. **Force push yapılmıyor.**
 - Bir PR açıkken dala yeni commit itilmez (head sha değişir, merge düşer).
 - GitHub'a yalnız `gh api` (REST) ile erişiliyor.
-- Canlıya alma: PR → `check-runs` üçü yeşil →
+- Canlıya alma: PR → `check-runs` yeşil (iPhone'da `test` ve `build` şart) →
   `gh api -X PUT repos/mylifer/fintrack-os/pulls/N/merge -f merge_method=squash -f sha=<head>` →
   `deployments?sha=<merge>&environment=Production` durumu `success`.
 
@@ -1496,11 +2061,9 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 
 ## 8. Riskler ve açık sorular
 
-- **iOS 27 SDK zorunluluğu (Apple uyarısı ITMS-90725, 8 Ara 2026):** Nisan
-  2027'den itibaren App Store'a yükleme iOS 27 SDK (Xcode 27) ister. TestFlight
-  iş akışı runner'daki en yeni kararlı Xcode'u kendisi seçiyor; `macos-26`
-  imajında şu an en yenisi 26.6. GitHub Xcode 27'yi ekleyince kendiliğinden
-  geçer; Mart 2027'ye kadar gelmezse `runs-on` daha yeni imaja çevrilmeli.
+- **iOS 27 SDK (Apple ITMS-90725, Nisan 2027 şartı):** 24 Ara 2026'da iki iş
+  akışı da GitHub'ın `xcode-27` makinesine geçti (`macos-27` etiketi yok). En
+  yeni kararlı Xcode seçilir; "Release Candidate" ve beta atlanır.
 
 **Kullanıcıya sorulacaklar**
 
@@ -1508,8 +2071,8 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
 
 **Doğrulanmamış varsayımlar**
 
-- Onarım sonrası limitin bankayla tam tuttuğu — kullanıcının "sorun kalmadı"
-  beyanı; rakam görülmedi.
+- Şu an yok. (Kart limitleri artık taramada kendiliğinden denetlenir;
+  kullanıcıdan karşılaştırma istenmez.)
 
 **Bilinen sınırlar**
 
@@ -1518,11 +2081,11 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
   bildirilmedi; ekran görüntüleri artık perdenin kalkmasını beklediği için iş
   akışını bozmuyor.
 
-- Onarım, işaretleri karışık grupları yakalar. Hepsi aynı yönde ama **tutarı**
-  yanlış olan bir grup varsa yakalamaz.
+- İade işareti onarımı yalnız işaretleri karışık grupları yakalar; aynı yönde
+  ama tutarı sapan grupları "Taksit tutarları" kontrolü listeler.
 - "Tek iade olarak gir" aynı işyerinden alım bulamazsa bağ önermez; o zaman
   kullanıcı "Diğer…" listesinden seçer.
 - Kart kıyası, açılış bakiyesi gelecek taksitleri de içeren bir kartta sahte
   fark gösterebilir (gerçek veride denenmedi).
-- Bu geliştirme ortamından uygulamanın canlı adresine erişilemiyor (ağ politikası).
-  Üretim deploy'u yalnız Vercel'in GitHub'a bildirdiği durumla doğrulanıyor.
+- Canlı adrese bulut ortamından ancak ağ izni verilirse erişilir; izin yoksa
+  üretim deploy'u Vercel'in GitHub'a bildirdiği durumla doğrulanır.

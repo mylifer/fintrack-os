@@ -30,6 +30,21 @@ export const trDate = (d: Date) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}
 export function addDays(d: Date, n: number): Date { const x = new Date(d); x.setDate(x.getDate() + n); return x }
 export function addMonths(d: Date, n: number): Date { const x = new Date(d); x.setMonth(x.getMonth() + n); return x }
 
+export const SUPABASE_HOST = 'e2e-placeholder.supabase.co'
+export const USER_ID = '00000000-0000-4000-8000-000000000001'
+
+/** Bulutu taklit eden testler için sahte oturum çerezi (sb-e2e-placeholder-auth-token) */
+export function fakeSessionCookie(): string {
+  const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
+  const exp = Math.floor(Date.now() / 1000) + 3600
+  const jwt = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({ sub: USER_ID, exp, role: 'authenticated', aal: 'aal1' })}.sig`
+  const session = {
+    access_token: jwt, refresh_token: 'e2e-refresh', token_type: 'bearer', expires_in: 3600, expires_at: exp,
+    user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: 'e2e@example.com', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() },
+  }
+  return 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url')
+}
+
 /** Uygulamayı açar ve ilk yükleme (Dexie + store'lar) bitene kadar bekler. */
 export async function openApp(page: Page) {
   await page.goto('/dashboard')
@@ -60,7 +75,7 @@ export function memFile(name: string, content: string, mimeType = 'text/csv') {
 
 /** CSV'yi Ayarlar → İçe aktar'dan önizleyerek içe aktarır. */
 export async function importCsv(page: Page, _testInfo: { outputPath: (n: string) => string }, csv: string, rows: number) {
-  await page.goto('/settings')
+  await page.goto('/settings#veri-yonetimi')
   await page.getByRole('button', { name: /Dosya Yükle/ }).click()
   await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles(memFile('import.csv', csv))
   await page.getByRole('button', { name: /Önizle/ }).click()

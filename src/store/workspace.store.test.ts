@@ -25,7 +25,7 @@ vi.mock('@/lib/sync/engine', () => ({
   isLocalOnlyPull: () => false,
 }))
 vi.mock('@/lib/db', () => ({ db: { workspaces: { toArray: async () => [] } } }))
-vi.mock('@/lib/reload-stores', () => ({ reloadAllStores: async () => {} }))
+vi.mock('@/lib/reload-stores', () => ({ reloadAllStores: async () => {}, resetDataStores: () => {} }))
 
 const { useWorkspaceStore } = await import('./workspace.store')
 const { getDefaultWorkspaceId, setActiveWorkspaceId, setDefaultWorkspaceId } = await import('@/lib/workspace-context')
@@ -117,5 +117,38 @@ describe('workspace.store load — sekmenin aktif alanı korunur (veri denetimi 
     setActiveWorkspaceId('B')
     await useWorkspaceStore.getState().load()
     expect(useWorkspaceStore.getState().activeId).toBe('B')
+  })
+})
+
+describe('workspace.store — "Tüm alanlar" birleşik görünümü', () => {
+  it('birden çok alan varken seçim korunur, salt okunur sayılır', async () => {
+    const { ALL_WORKSPACES, rowInActiveWorkspace, maintenanceWritesAllowed } = await import('@/lib/workspace-context')
+    const { selectActiveReadOnly, selectAllWorkspaces } = await import('./workspace.store')
+    pulled = [ws('w-def', true), ws('B', false)]
+    useWorkspaceStore.setState({ activeId: ALL_WORKSPACES })
+    await useWorkspaceStore.getState().load()
+    const s = useWorkspaceStore.getState()
+    expect(s.activeId).toBe(ALL_WORKSPACES)
+    expect(selectAllWorkspaces(s)).toBe(true)
+    expect(selectActiveReadOnly(s)).toBe(true)
+    // Her alanın satırı görünür, bakım yazmaları koşmaz
+    expect(rowInActiveWorkspace({ workspaceId: 'B' })).toBe(true)
+    expect(rowInActiveWorkspace({})).toBe(true)
+    expect(maintenanceWritesAllowed()).toBe(false)
+  })
+
+  it('tek alan kalınca varsayılan alana döner', async () => {
+    const { ALL_WORKSPACES } = await import('@/lib/workspace-context')
+    pulled = [ws('w-def', true)]
+    useWorkspaceStore.setState({ activeId: ALL_WORKSPACES })
+    await useWorkspaceStore.getState().load()
+    expect(useWorkspaceStore.getState().activeId).toBe('w-def')
+  })
+
+  it('geçişte önceki alan hatırlanır ("… alanına dön")', async () => {
+    const { ALL_WORKSPACES } = await import('@/lib/workspace-context')
+    useWorkspaceStore.setState({ activeId: 'B', lastSingleId: null })
+    await useWorkspaceStore.getState().setActive(ALL_WORKSPACES)
+    expect(useWorkspaceStore.getState().lastSingleId).toBe('B')
   })
 })

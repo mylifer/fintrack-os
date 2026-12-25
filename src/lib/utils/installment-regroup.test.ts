@@ -118,4 +118,40 @@ describe('taksitleri geri gruplama taraması', () => {
     expect(out.candidates).toEqual([])
     expect(out.scope).toEqual({ cards: 1, rows: 2 })
   })
+
+  describe('abonelik korumaları (19 Ara 2026: 10 abonelik taksit sanıldı)', () => {
+    const monthly = (count: number, p: Partial<Transaction> = {}) =>
+      Array.from({ length: count }, (_, i) => {
+        const m = i % 12, y = 2025 + Math.floor(i / 12)
+        return tx({ amount: 229.99, date: `${y}-${String(m + 1).padStart(2, '0')}-05`, merchant: 'SPORSALONU', description: 'Spor Salonu', ...p })
+      })
+
+    it('işyerinin bir harcaması "abonelik" etiketliyse hiç önerilmez', () => {
+      const txs = monthly(3)
+      txs[2] = { ...txs[2], tags: ['abonelik'] }
+      expect(scan(txs).candidates).toEqual([])
+      expect(scan(monthly(3)).candidates).toHaveLength(1)
+    })
+
+    it('aylık tekrarlayan şablon, tutar farklı olsa da (zam) korur', () => {
+      const rec = [{ accountId: CARD, amount: 199.99, description: 'SPORSALONU', isActive: true, frequency: 'monthly' as const }]
+      expect(scan(monthly(3), rec).candidates).toEqual([])
+    })
+
+    it('bilinen abonelik markası önerilmez, genel marka (Amazon) önerilir', () => {
+      expect(scan(monthly(3, { merchant: 'NETFLIX.COM', description: 'Netflix' })).candidates).toEqual([])
+      expect(scan(monthly(3, { merchant: 'AMAZON MARKETPLACE', description: 'Amazon' })).candidates).toHaveLength(1)
+    })
+
+    it('12 aydan uzun aylık zincir abonelik sayılır', () => {
+      expect(scan(monthly(12)).candidates).toHaveLength(1)
+      expect(scan(monthly(13)).candidates).toEqual([])
+    })
+
+    it('"Taksit değil" denmiş kart + işyeri önerilmez', () => {
+      const [c] = scan(monthly(3)).candidates
+      expect(c.ignoreKey).toBe(`${CARD}|${c.ignoreKey.split('|')[1]}`)
+      expect(findInstallmentRegroups(monthly(3), accounts, [], { ignored: new Set([c.ignoreKey]) }).candidates).toEqual([])
+    })
+  })
 })

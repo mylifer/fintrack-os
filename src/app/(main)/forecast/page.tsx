@@ -1,5 +1,6 @@
 'use client'
 
+import { useSettledRecurring } from '@/store/recurring-settled'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useShallow } from 'zustand/react/shallow'
@@ -15,7 +16,10 @@ import { sumBy } from '@/lib/utils/money'
 import { formatCurrency, formatCompact } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
 import { FORECAST_VIEWS, type ForecastViewId } from '@/components/forecast/board/views'
+import { IncomePaceCard } from '@/components/forecast/IncomePaceCard'
 import { InstallmentsCard } from '@/components/forecast/InstallmentsCard'
+import { InstallmentEndsCard } from '@/components/forecast/InstallmentEndsCard'
+import { PurchaseSimModal } from '@/components/forecast/PurchaseSimModal'
 
 type Horizon = number | 'all'
 
@@ -70,7 +74,7 @@ function saveView(id: ForecastViewId) {
 export default function ForecastPage() {
   const accounts       = useAccountStore(useShallow(s => s.accounts.filter(a => !a.isArchived)))
   const accountsReady  = useAccountStore(s => s.ready)
-  const recurring      = useRecurringStore(s => s.recurring)
+  const recurring      = useSettledRecurring().recurring
   const recurringReady = useRecurringStore(s => s.ready)
   const transactions   = useTransactionStore(s => s.transactions)
   const txReady        = useTransactionStore(s => s.ready)
@@ -91,6 +95,7 @@ export default function ForecastPage() {
 
   const [horizon, setHorizon] = useState<Horizon>(6)
   const [mode, setMode] = useState<ForecastMode>('total')
+  const [simOpen, setSimOpen] = useState(false)
   const view = useSyncExternalStore(subscribeView, getSavedView, getServerView)
   const todayStr = today()
 
@@ -150,7 +155,7 @@ export default function ForecastPage() {
 
   return (
     <>
-      <Header title="Nakit Akışı Tahmini" />
+      <Header title="Nakit Akışı Tahmini" action={{ label: 'Bunu alsam ne olur?', onClick: () => setSimOpen(true), plain: true }} />
 
       <div className="p-6 flex flex-col gap-6">
 
@@ -218,6 +223,14 @@ export default function ForecastPage() {
           </div>
         </div>
 
+        {simOpen && (
+          <PurchaseSimModal
+            onClose={() => setSimOpen(false)}
+            ready={!isLoading}
+            data={{ accounts, recurring, transactions, debts, prices, investmentsTry, fundsTry, todayStr }}
+          />
+        )}
+
         {isLoading ? (
           <Card>
             <CardContent className="px-5 py-4">
@@ -226,19 +239,22 @@ export default function ForecastPage() {
             </CardContent>
           </Card>
         ) : drivers.length === 0 && chartPoints.length <= 1 ? (
-          <EmptyState
-            icon="📈"
-            title="Tahmin için yeterli veri yok"
-            description="Nakit akışı tahmini, aktif tekrarlayan gelir ve giderlerine göre hesaplanır. Önce tekrarlayan işlem ekle."
-            action={
-              <Link
-                href="/recurring"
-                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
-              >
-                Tekrarlayan İşlem Ekle
-              </Link>
-            }
-          />
+          <>
+            <EmptyState
+              icon="📈"
+              title="Tahmin için yeterli veri yok"
+              description="Nakit akışı tahmini, aktif tekrarlayan gelir ve giderlerine göre hesaplanır. Önce tekrarlayan işlem ekle."
+              action={
+                <Link
+                  href="/recurring"
+                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+                >
+                  Tekrarlayan İşlem Ekle
+                </Link>
+              }
+            />
+            <IncomePaceCard />
+          </>
         ) : (
           <>
             {/* ── Özet şeridi: tahmini bakiye + ufuk toplamları tek kartta ─── */}
@@ -301,10 +317,13 @@ export default function ForecastPage() {
               todayStr={todayStr}
               mode={mode}
               aside={installments}
+              pace={<IncomePaceCard />}
             />
 
             {/* ── Aralıktaki taksitler: Projeksiyon kendi sağ sütununa koyar ── */}
             {view !== 'projection' && installments}
+
+            <InstallmentEndsCard transactions={transactions} todayStr={todayStr} />
           </>
         )}
       </div>

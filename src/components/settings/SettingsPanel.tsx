@@ -8,7 +8,8 @@ import { SettingsSectionList } from './SettingsSectionNav'
    Ayarlar sayfasındayken kenar çubuğunun HEMEN YANINDA açılan ikinci bir
    sütun. Kenar çubuğunun yerini almaz ve durum tutmaz: görünürlüğü yalnızca
    yoldan çıkar, bu yüzden Ayarlar'a her girişte açık, çıkışta kapalıdır.
-   Yalnızca geniş ekranda; dar ekranda sayfadaki çipler kullanılır. */
+   Yalnızca geniş ekranda; telefonda aynı liste ve arama Ayarlar'ın giriş
+   ekranındadır (SettingsMobileIndex). */
 
 const rowCls = (active: boolean) => [
   'flex items-center gap-2.5 w-full h-9 px-2.5 rounded-lg text-[13px] transition-colors duration-100',

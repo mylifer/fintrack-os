@@ -6,7 +6,7 @@ import type { Budget, BudgetWithSpent, Transaction, MonthYear } from '@/types'
 import { enrichBudget, getBudgetCategoryIds, isMonthlyCategoryBudget, isTotalBudget, totalBudgetId, TOTAL_BUDGET_CATEGORY } from '@/lib/utils/calculations'
 import { isLive } from '@/lib/sync/tombstone'
 import { localUpsert, localPatch, softDelete } from '@/lib/sync/engine'
-import { getActiveWorkspaceId, maintenanceWritesAllowed, rowInActiveWorkspace } from '@/lib/workspace-context'
+import { getActiveWorkspaceId, maintenanceWritesAllowed, rowInActiveWorkspace, isAllWorkspaces } from '@/lib/workspace-context'
 import { loadEntities } from './entity-helpers'
 import { useCategoryStore } from './categories.store'
 import { useUndoStore, type RemoveOptions } from './undo.store'
@@ -49,6 +49,10 @@ export const useBudgetStore = create<BudgetState>()((set, get) => ({
 
   load: async () => {
     set({ loading: true })
+    // "Tüm alanlar" birleşik görünümünde bütçe gösterilmez: bütçeler alan
+    // başınadır, birleşen kategorilerde iki alanın bütçesi aynı harcamayı
+    // iki kez sayardı. Bütçe sayfası bunu açıklar (budgets/page.tsx).
+    if (isAllWorkspaces()) { set({ budgets: [], loading: false, ready: true }); return }
     const budgets = await loadEntities<Budget>(
       'budgets', 'budgets',
       async () => (await db.budgets.toArray()).filter(isLive).filter(rowInActiveWorkspace),

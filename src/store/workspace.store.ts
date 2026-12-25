@@ -7,6 +7,7 @@ import { localUpsert, localPatch, reconcilingPull, lastPullWasAuthoritative, pur
 import {
   getPersistedActiveWorkspaceId, setActiveWorkspaceId, setDefaultWorkspaceId,
   getMemberWorkspaceIds, setMemberWorkspaceIds, getReadOnlyWorkspaceIds, setReadOnlyWorkspaceIds,
+  ALL_WORKSPACES, setWorkspaceOrder,
 } from '@/lib/workspace-context'
 import { readOnlyWorkspaceIdsOf } from '@/lib/workspace-permissions'
 import { fetchMyMemberships, memberWorkspaceIdsOf, removeMember } from '@/lib/sharing'
@@ -27,6 +28,9 @@ export interface SharingState {
 interface WorkspaceState {
   workspaces: Workspace[]
   activeId: string | null
+  /** "Tüm alanlar"a geçmeden önce açık olan alan — birleşik görünümden
+   *  "… alanına dön" düğmesi buraya döner (yoksa varsayılan alana). */
+  lastSingleId: string | null
   ready: boolean
   sharing: SharingState
   /** Üyelikleri buluttan tazeler; erişimi kalkan alanların yerel verisini siler. */
@@ -49,12 +53,18 @@ function sortWorkspaces(list: Workspace[]): Workspace[] {
 /** Aktif alan salt okuma mı (0028)? Yalnız arayüz ipucu — asıl kilit
  *  yerel yazma katmanında (sync/engine) ve sunucuda. */
 export function selectActiveReadOnly(s: Pick<WorkspaceState, 'activeId' | 'sharing'>): boolean {
-  return s.activeId !== null && s.sharing.readOnly.includes(s.activeId)
+  return s.activeId === ALL_WORKSPACES || (s.activeId !== null && s.sharing.readOnly.includes(s.activeId))
+}
+
+/** "Tüm alanlar" (birleşik, salt okunur görünüm) seçili mi? */
+export function selectAllWorkspaces(s: Pick<WorkspaceState, 'activeId'>): boolean {
+  return s.activeId === ALL_WORKSPACES
 }
 
 export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
   workspaces: [],
   activeId: null,
+  lastSingleId: null,
   ready: false,
   sharing: { available: false, owned: [], member: getMemberWorkspaceIds(), readOnly: getReadOnlyWorkspaceIds() },
 
@@ -150,14 +160,20 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     // canlı eşitlemenin tetiklediği yeniden yükleme aktif alanı sessizce o
     // alana çeviriyor, açık formdan kaydedilen işlem yanlış alana yazılıyordu
     // (veri denetimi #6). Tarayıcı belleği yalnız ilk açılışta kullanılır.
+    // "Tüm alanlar" yalnız birden çok alan varken geçerlidir (tek alan
+    // kalırsa birleşik görünümün anlamı yok, o alana dönülür).
     const current = get().activeId
     const persisted = getPersistedActiveWorkspaceId()
-    const activeId = current && rows.some(w => w.id === current)
-      ? current
-      : rows.some(w => w.id === persisted) ? persisted! : defaultWs.id
+    const valid = (id: string | null) =>
+      !!id && (id === ALL_WORKSPACES ? rows.length > 1 : rows.some(w => w.id === id))
+    const activeId = valid(current)
+      ? current!
+      : valid(persisted) ? persisted! : defaultWs.id
     setActiveWorkspaceId(activeId)
 
-    set({ workspaces: sortWorkspaces(rows), activeId, ready: true })
+    const sorted = sortWorkspaces(rows)
+    setWorkspaceOrder(sorted.map(w => w.id))
+    set({ workspaces: sorted, activeId, ready: true })
   },
 
   add: async (name) => {
@@ -180,9 +196,10 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
   },
 
   setActive: async (id) => {
-    if (id === get().activeId) return
+    const prev = get().activeId
+    if (id === prev) return
     setActiveWorkspaceId(id)
-    set({ activeId: id })
+    set({ activeId: id, ...(id === ALL_WORKSPACES && prev ? { lastSingleId: prev } : {}) })
     // Eski alanın verisi ekranda kalmasın: önce "yükleniyor" hâline dön,
     // sayfalar ilk açılıştaki iskeletleri göstersin.
     resetDataStores()

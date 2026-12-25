@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { db } from './db'
+import { STORAGE_CLEARED_EVENT } from './storage-cleared'
 
 export async function getUserId(): Promise<string | undefined> {
   const { data } = await supabase.auth.getSession()
@@ -88,6 +89,7 @@ export function clearBrowserStorage(): void {
   } catch {
     /* storage kapalı/dolu — temizlenecek kalıcı bir şey de yok demektir */
   }
+  window.dispatchEvent?.(new Event(STORAGE_CLEARED_EVENT))
 }
 
 export async function clearLocalData(): Promise<void> {

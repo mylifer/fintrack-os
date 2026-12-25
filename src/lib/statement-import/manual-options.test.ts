@@ -61,6 +61,11 @@ describe('elle gir seçenekleri', () => {
     expect(txs(res)).toEqual([expect.objectContaining({ type: 'transfer', accountId: 'src', toAccountId: 'acc', amount: 500 })])
   })
 
+  it('kendi hesabından girişte karşı taraf adı yazılır (kaynak bir dahaki dökümde hatırlansın)', () => {
+    const res = commit(row({ amount: -500, kind: 'transfer-in' }), MANUAL_KEYS.transfer, { fromAccountId: 'src' })
+    expect(txs(res)[0].merchant).toBe('Damla Baytur · Akbank')
+  })
+
   it('elle transfer → bu alandaki borç: debtId\'li transfer + borç ödemesi', () => {
     expect(commit(row(), MANUAL_KEYS.transfer, { transferMode: 'debt' }).problems[0].message).toBe('Ödenecek borç seçilmedi')
     const res = commit(row(), MANUAL_KEYS.transfer, { transferMode: 'debt', debtId: 'd1', toAccountId: 'ignored' })

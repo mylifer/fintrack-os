@@ -137,14 +137,17 @@ enum SharedKeychain {
         return out as? Data
     }
 
-    static func write(_ data: Data, _ key: String, group: String?) {
-        guard let group else { return }
+    @discardableResult
+    static func write(_ data: Data, _ key: String, group: String?) -> Bool {
+        guard let group else { return false }
         let q = query(key, group)
         let attrs: [String: Any] = [kSecValueData as String: data,
                                     kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
-        if SecItemUpdate(q as CFDictionary, attrs as CFDictionary) == errSecItemNotFound {
-            _ = SecItemAdd(q.merging(attrs) { $1 } as CFDictionary, nil)
+        let status = SecItemUpdate(q as CFDictionary, attrs as CFDictionary)
+        if status == errSecItemNotFound {
+            return SecItemAdd(q.merging(attrs) { $1 } as CFDictionary, nil) == errSecSuccess
         }
+        return status == errSecSuccess
     }
 
     static func delete(_ key: String, group: String?) {
@@ -153,7 +156,8 @@ enum SharedKeychain {
     }
     #else
     static func read(_ key: String, group: String?) -> Data? { nil }
-    static func write(_ data: Data, _ key: String, group: String?) {}
+    @discardableResult
+    static func write(_ data: Data, _ key: String, group: String?) -> Bool { false }
     static func delete(_ key: String, group: String?) {}
     #endif
 }

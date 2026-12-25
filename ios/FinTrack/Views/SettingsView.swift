@@ -32,6 +32,7 @@ struct SettingsView: View {
                             set: { model.setActiveWorkspace($0) }
                         )) {
                             ForEach(model.workspaces) { Text($0.name).tag($0.id) }
+                            Text("Tüm alanlar (birleşik, salt okunur)").tag(AllWorkspaces.id)
                         }
                         .pickerStyle(.inline)
                         .labelsHidden()
@@ -54,6 +55,17 @@ struct SettingsView: View {
                     NavigationLink { WorkspacesManageView() } label: { Label("Çalışma alanları", systemImage: "rectangle.stack") }
                     NavigationLink { CardCalendarView() } label: { Label("Kart Takvimi", systemImage: "creditcard") }
                     NavigationLink { FundTaxSettingsView() } label: { Label("Fon stopajı", systemImage: "percent") }
+                }
+
+                Section {
+                    NavigationLink { DataHealthView() } label: {
+                        LabeledContent {
+                            let n = HealthDismiss.findings(model).count
+                            if n > 0 { Text("\(n) sorun").foregroundStyle(Theme.warning) }
+                        } label: {
+                            Label("Veri sağlığı", systemImage: "checkmark.shield")
+                        }
+                    }
                 }
 
                 Section {
@@ -136,7 +148,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Web")
                 } footer: {
-                    Text("Toplu içe aktarma (banka ekstresi), yedekleme / geri yükleme ve kategori yeniden düzenleme web'de.")
+                    Text("Yedekleme / geri yükleme ve kategori yeniden düzenleme web'de. Banka ekstresi: Menü → Ekstre Yükle ya da banka uygulamasında Paylaş → Orbit.")
                 }
 
                 PerfLogSection()

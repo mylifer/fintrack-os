@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Card, CardContent } from '@/components/ui/card'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingRow, SettingSwitch } from './SettingRow'
 import { useInvestmentStore, useSettingsStore } from '@/store'
 import { isTefasAsset, tefasAsset, tefasCodesIn } from '@/lib/tefas'
 import { formatCurrency } from '@/lib/utils/currency'
@@ -93,37 +94,37 @@ export function FundTaxSettings() {
   const noRate = enabled && defaultRate === 0 && Object.keys(rates).length === 0
 
   return (
-    <Card>
-      <CardContent>
-        <div className="text-xs font-medium text-muted-foreground mb-1">
-          TEFAS Fon Stopajı
-        </div>
-        <div className="text-xs text-muted-foreground mb-4">
-          TEFAS&apos;ın yayınladığı birim pay değeri <strong>brüttür</strong>: stopaj payı sattığında
-          kâr üzerinden kesilir. Bu ayar açıkken Yatırımlar özetine &quot;Net (stopaj sonrası)&quot;
-          satırı eklenir ve <strong>yeni</strong> fon satışlarında kârdan hesaplanan kesinti
-          &quot;… Satış Stopajı&quot; adıyla Vergi kategorisine gider olarak yazılır.
-          Geçmiş kayıtlara dokunulmaz.
-        </div>
+    <>
+      <SettingRow
+        id="ayar-fon-stopaji"
+        icon={IC.calc}
+        title="Fon stopajını hesapla"
+        short="Fon satışında kârdan stopaj düşülür"
+        long={<>
+          TEFAS&apos;ın yayınladığı birim pay değeri brüttür: stopaj payı sattığında kâr üzerinden kesilir.
+          Bu ayar açıkken Yatırımlar özetine &quot;Net (stopaj sonrası)&quot; satırı eklenir ve yeni fon
+          satışlarında kârdan hesaplanan kesinti &quot;… Satış Stopajı&quot; adıyla Vergi kategorisine gider
+          olarak yazılır. Geçmiş kayıtlara dokunulmaz.
+        </>}
+        value={enabled ? 'Açık' : 'Kapalı'}
+        tone={enabled ? 'ok' : 'off'}
+        action={<SettingSwitch label="Stopajı hesapla" checked={enabled} onChange={setEnabled} />}
+      >
+        {noRate && (
+          <div className="text-xs text-amber-600 dark:text-amber-500">
+            Oran girilmedi: stopaj %0 hesaplanıyor, yani hiçbir tutar değişmiyor. Fonunun tabi olduğu güncel oranı yaz.
+          </div>
+        )}
+      </SettingRow>
 
-        <label className="flex items-center gap-2 cursor-pointer select-none mb-4">
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={e => setEnabled(e.target.checked)}
-            className="h-3.5 w-3.5 rounded border-input accent-primary cursor-pointer"
-          />
-          <span className="text-sm font-medium text-foreground">Stopajı hesapla</span>
-        </label>
-
-        <div className={enabled ? '' : 'opacity-50 pointer-events-none'}>
-          <div className="flex items-center justify-between gap-3 py-2 border-t border-border">
-            <div className="min-w-0">
-              <div className="text-sm font-medium text-foreground">Varsayılan oran</div>
-              <div className="text-xs text-muted-foreground">
-                Fon bazında oran girilmemiş tüm fonlara uygulanır.
-              </div>
-            </div>
+      <SettingRow
+        icon={IC.receipt}
+        title="Varsayılan stopaj oranı"
+        short="Fon bazında oran girilmemiş fonlara uygulanır"
+        long="Fon bazında oran girilmemiş tüm fonlara bu oran uygulanır. Oran bilgisi uygulamaya gömülü değildir ve otomatik güncellenmez; yürürlükteki oranı kendin doğrula. Satış kesintisi oran o anda neyse ona göre yazılır, sonradan oranı değiştirmek eski kayıtları güncellemez."
+        value={totalTax > 0 && enabled ? <span className="tabular-nums">Karşılık {formatCurrency(totalTax)}</span> : undefined}
+        action={
+          <div className={enabled ? '' : 'opacity-50 pointer-events-none'}>
             <RateInput
               label="Varsayılan stopaj oranı"
               value={defaultRate ? String(defaultRate) : ''}
@@ -131,72 +132,52 @@ export function FundTaxSettings() {
               onChange={v => setDefault(parseRateInput(v) ?? 0)}
             />
           </div>
+        }
+      />
 
-          {codes.length > 0 && (
-            <div className="mt-3 pt-3 border-t border-border">
-              <div className="text-xs font-medium text-muted-foreground mb-2">
-                Fon bazında oran <span className="font-normal">— boş bırakılırsa varsayılan kullanılır, 0 yazmak istisna demektir</span>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                {codes.map(code => {
-                  const h = fundHoldings.find(x => x.asset === tefasAsset(code))
-                  const own = rates[code]
-                  const tax = h ? holdingTax(h, cfg) : 0
-                  return (
-                    <div key={code} className="flex items-center gap-3 py-1">
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium text-foreground">
-                          {code}
-                          {fundPrices[code]?.name && (
-                            <span className="ml-2 text-xs font-normal text-muted-foreground truncate">
-                              {fundPrices[code].name}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-muted-foreground tabular-nums">
-                          {h && h.pnl > 0
-                            ? `Gerçekleşmemiş kâr ${formatCurrency(h.pnl)} · karşılık ${formatCurrency(tax)}`
-                            : h
-                              ? 'Kâr yok — stopaj hesaplanmaz'
-                              : 'Açık pozisyon yok'}
-                        </div>
-                      </div>
-                      <RateInput
-                        label={`${code} stopaj oranı`}
-                        value={own === undefined ? '' : String(own)}
-                        placeholder={String(defaultRate)}
-                        onChange={v => setRate(code, parseRateInput(v))}
-                      />
+      {codes.length > 0 && (
+        <SettingRow
+          icon={IC.investments}
+          title="Fon bazında oran"
+          short={`${codes.length} fon · boş bırakılırsa varsayılan kullanılır`}
+          long="Boş bırakılırsa varsayılan oran kullanılır, 0 yazmak istisna demektir. Hesap fon bazındadır: zarardaki bir fon, kârdaki fonun matrahını düşürmez."
+        >
+          <div className={`flex flex-col gap-1.5 ${enabled ? '' : 'opacity-50 pointer-events-none'}`}>
+            {codes.map(code => {
+              const h = fundHoldings.find(x => x.asset === tefasAsset(code))
+              const own = rates[code]
+              const tax = h ? holdingTax(h, cfg) : 0
+              return (
+                <div key={code} className="flex items-center gap-3 py-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium text-foreground truncate">
+                      {code}
+                      {fundPrices[code]?.name && (
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          {fundPrices[code].name}
+                        </span>
+                      )}
                     </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {totalTax > 0 && (
-            <div className="mt-3 pt-3 border-t border-border text-xs text-muted-foreground tabular-nums">
-              Bugün tüm fonlar satılsaydı toplam stopaj karşılığı:{' '}
-              <strong className="text-foreground">{formatCurrency(totalTax)}</strong>
-            </div>
-          )}
-        </div>
-
-        {noRate && (
-          <div className="mt-3 text-xs text-amber-600 dark:text-amber-500">
-            Oran girilmedi — stopaj %0 hesaplanıyor, yani hiçbir tutar değişmiyor.
-            Fonunun tabi olduğu güncel oranı yaz.
+                    <div className="text-xs text-muted-foreground tabular-nums">
+                      {h && h.pnl > 0
+                        ? `Gerçekleşmemiş kâr ${formatCurrency(h.pnl)} · karşılık ${formatCurrency(tax)}`
+                        : h
+                          ? 'Kâr yok, stopaj hesaplanmaz'
+                          : 'Açık pozisyon yok'}
+                    </div>
+                  </div>
+                  <RateInput
+                    label={`${code} stopaj oranı`}
+                    value={own === undefined ? '' : String(own)}
+                    placeholder={String(defaultRate)}
+                    onChange={v => setRate(code, parseRateInput(v))}
+                  />
+                </div>
+              )
+            })}
           </div>
-        )}
-        {enabled && (
-          <div className="mt-3 text-xs text-muted-foreground">
-            Oran bilgisi uygulamaya gömülü değildir ve otomatik güncellenmez; yürürlükteki
-            oranı kendin doğrula. Hesap fon bazındadır — zarardaki bir fon, kârdaki fonun
-            matrahını düşürmez. Satış kesintisi oran o anda neyse ona göre yazılır, sonradan
-            oranı değiştirmek eski kayıtları güncellemez.
-          </div>
-        )}
-      </CardContent>
-    </Card>
+        </SettingRow>
+      )}
+    </>
   )
 }

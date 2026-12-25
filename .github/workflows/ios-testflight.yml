@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   upload:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       FT_BUNDLE_ID: ${{ vars.FT_BUNDLE_ID || 'com.mylifer.fintrack' }}
@@ -53,7 +53,8 @@ jobs:
       - name: Xcode
         if: steps.ready.outputs.ok == 'true'
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)"
+          # En yeni kararlı sürüm (ios.yml ile aynı)
+          sudo xcode-select -s "$(for a in /Applications/Xcode_*.app; do realpath "$a"; done | grep -E 'Xcode_[0-9]+\.[0-9.]+app$' | sort -uV | tail -1)"
           xcodebuild -version
 
       - name: Apple hesabı (paket kimlikleri, uygulama kaydı)
@@ -123,6 +124,7 @@ jobs:
           {
             echo "FT_PROFILE_FinTrack = $PROFILE_APP"
             echo "FT_PROFILE_FinTrackWidget = $PROFILE_WIDGET"
+            echo "FT_PROFILE_FinTrackShare = $PROFILE_SHARE"
             echo 'PROVISIONING_PROFILE_SPECIFIER = $(FT_PROFILE_$(TARGET_NAME))'
           } >> Config/Local.xcconfig
           extra=()
@@ -167,6 +169,7 @@ jobs:
             <key>provisioningProfiles</key><dict>
               <key>$FT_BUNDLE_ID</key><string>$PROFILE_APP</string>
               <key>$FT_BUNDLE_ID.widget</key><string>$PROFILE_WIDGET</string>
+              <key>$FT_BUNDLE_ID.share</key><string>$PROFILE_SHARE</string>
             </dict>
             <key>testFlightInternalTestingOnly</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>

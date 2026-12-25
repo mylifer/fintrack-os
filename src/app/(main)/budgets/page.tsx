@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Header } from '@/components/layout/Header'
-import { useBudgetStore, useTransactionStore, useCategoryStore, useUIStore, useWorkspaceStore, selectActiveReadOnly } from '@/store'
+import { useBudgetStore, useTransactionStore, useCategoryStore, useUIStore, useWorkspaceStore, selectActiveReadOnly, selectAllWorkspaces } from '@/store'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { Button } from '@/components/ui/button'
@@ -20,11 +20,12 @@ import { useIsMobile } from '@/lib/hooks/useIsMobile'
 import { ReadOnlyBadge } from '@/components/settings/ReadOnlyBadge'
 import { useSyncStatusStore } from '@/store/sync-status.store'
 import { READ_ONLY_MESSAGE } from '@/lib/workspace-permissions'
-import { formatCurrency, parseCurrencyInput } from '@/lib/utils/currency'
-import { formatMonthYear, prevMonth, nextMonth, today } from '@/lib/utils/date'
+import { formatCurrency, formatWhole, parseCurrencyInput } from '@/lib/utils/currency'
+import { formatDate, formatMonthYear, prevMonth, nextMonth, today } from '@/lib/utils/date'
 import { budgetPace, type BudgetPace } from '@/lib/utils/budget-pace'
 import { getBudgetCategoryIds, enrichBudget, resolveBudgetCategories, isCategoryBudget, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
+import { suggestBudget } from '@/lib/utils/budget-suggest'
 import type { Budget, BudgetWithSpent } from '@/types'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -170,6 +171,7 @@ export default function BudgetsPage() {
   // Salt okuma alanı (0028): düzenleme düğmeleri gizlenir — yalnız ipucu;
   // kilit yerel yazma katmanında ve sunucuda.
   const readOnly = useWorkspaceStore(selectActiveReadOnly)
+  const allWorkspaces = useWorkspaceStore(selectAllWorkspaces)
 
   // collapseInstallments: taksitli alışverişler Raporlar/İstatistikler ile aynı
   // "satın alma ayına toplu yaz" kuralıyla sayılır (bkz. installments.ts) — aksi
@@ -193,6 +195,13 @@ export default function BudgetsPage() {
   const [threshold, setThreshold]           = useState('80')
   const [rollover, setRollover]             = useState(false)
   const [loading, setLoading]               = useState(false)
+
+  // Seçilen kategorilerde son 3 tam ayın ortalaması — "ne kadar yazayım?" ipucu
+  const suggestion = useMemo(() => {
+    if (!showForm) return null
+    const [y, m] = today().split('-').map(Number)
+    return suggestBudget(selectedCatIds, reportTxs, allCategories, { month: m, year: y })
+  }, [showForm, selectedCatIds, reportTxs, allCategories])
 
   function startAdd() {
     if (readOnly) { useSyncStatusStore.getState().notify(READ_ONLY_MESSAGE); return }
@@ -306,6 +315,14 @@ export default function BudgetsPage() {
 
       {/* Grid */}
       <div className="p-4 lg:p-6 flex flex-col gap-4">
+        {allWorkspaces ? (
+          /* Bütçeler alan başınadır; birleşik görünümde gösterilmez (budgets.store) */
+          <EmptyState
+            icon="◎"
+            title="Bütçeler alan başına tutulur"
+            description="Tüm alanlar görünümünde bütçe gösterilmez. Bir alanın bütçesini görmek için alan menüsünden o alanı seç."
+          />
+        ) : <>
         {/* Telefonda toplam limit kartı halkaların altında: üstte "kalan" özeti */}
         {!(isMobile && budgets.length > 0) && (
           <TotalBudgetCard ledger={reportTxs} period={selectedPeriod} budgets={rawBudgets} readOnly={readOnly} />
@@ -337,6 +354,7 @@ export default function BudgetsPage() {
             ))}
           </div>
         )}
+        </>}
       </div>
 
       {/* ── Add / Edit form modal ────────────────────────────────────────────── */}
@@ -401,7 +419,27 @@ export default function BudgetsPage() {
             </div>
           </div>
 
-          <CurrencyInput label="Aylık Limit" value={amtStr} onChange={setAmtStr} />
+          <div className="flex flex-col gap-1.5">
+            <CurrencyInput label="Aylık Limit" value={amtStr} onChange={setAmtStr} />
+            {suggestion && (
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2" data-testid="budget-suggestion">
+                <div className="min-w-0 text-xs text-muted-foreground">
+                  Son {suggestion.months.length} ay ortalaması{' '}
+                  <span className="font-medium text-foreground tabular-nums">{formatWhole(suggestion.average)}</span>
+                  <div className="truncate tabular-nums">
+                    {suggestion.months.map(x => `${formatDate(`${x.my.year}-${String(x.my.month).padStart(2, '0')}-01`, 'MMM')} ${formatWhole(x.spent)}`).join(' · ')}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAmtStr(new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(suggestion.amount))}
+                  className="shrink-0 rounded-lg border border-border bg-background px-2.5 h-8 text-xs font-medium text-foreground hover:bg-accent"
+                >
+                  {formatWhole(suggestion.amount)} kullan
+                </button>
+              </div>
+            )}
+          </div>
           <Input
             label="Uyarı Eşiği (%)"
             type="number"

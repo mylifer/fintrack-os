@@ -187,7 +187,7 @@ export function SidebarPanel() {
   // Kısayol ipucu platforma bağlı (Mac'te ⌘K); sunucuda ve ilk karede "Ctrl K".
   const shortcut = useSyncExternalStore(noopSubscribe, shortcutLabel, () => 'Ctrl K')
   const {
-    pathname, accounts, accountMonthChange, accountsSummary, budgets, allCategories, dueCount, paymentAlertCount, draftCount,
+    pathname, accounts, accountMonthChange, accountsSummary, budgets, allCategories, dueCount, paymentAlertCount, draftCount, healthCount,
     totalWealth, animTotalWealth, trendAmount, trendPct, valuationNote,
     isOnAccounts, isOnBudgets,
     handleSignOut,
@@ -693,7 +693,13 @@ export function SidebarPanel() {
             className={`${row} ${rowPad} ${rowState(pathname === '/settings')} flex-1 min-w-0`}
           >
             <Ico as={Settings} />
-            <span className={fade}>Ayarlar</span>
+            <span className={`${fade} flex-1 min-w-0`}>Ayarlar</span>
+            {/* Veri sağlığı: başlıktaki "N sorun" işaretiyle aynı sayı */}
+            {healthCount > 0 && !mini && (
+              <span className={fade} data-testid="settings-health-badge">
+                <Badge n={healthCount} tone="warn" title="Veri sağlığı: olası sorun" />
+              </span>
+            )}
           </Link>
           {!mini && (
             <div className={`flex items-center gap-1 ${fade}`}>

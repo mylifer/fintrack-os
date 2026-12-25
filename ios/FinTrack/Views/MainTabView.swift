@@ -8,6 +8,7 @@ import FinTrackData
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Açılışta sekmeler örtünün altında bir kez kuruldu mu (süreç başına bir kez)
     @State private var warmed = MainTabView.didWarm
@@ -96,6 +97,22 @@ struct MainTabView: View {
         .sheet(isPresented: $router.searchOpen) { SearchSheet() }
         .sheet(isPresented: $router.settingsOpen) { SettingsView() }
         .sheet(isPresented: $router.quickAdd) { QuickAddSheet() }
+        .fullScreenCover(isPresented: $router.statementImport) { StatementImportView() }
+        // "Paylaş → Orbit" ile gelen dosya: uygulama öne gelince ya da açık form kapanınca
+        .onChange(of: scenePhase, initial: true) { _, p in if p == .active { router.checkShares() } }
+        .onChange(of: router.quickAdd || router.settingsOpen || router.searchOpen) { _, busy in
+            guard !busy else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(650))   // kapanış animasyonu
+                router.checkShares()
+            }
+        }
+        #if DEBUG
+        // `-sharepreview`: paylaşım ekranının görünümü (eklenti simülatörde açılamıyor)
+        .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-sharepreview"))) {
+            ShareStatusView(phase: .ready(["Dönem içi harcamalar.pdf"], notified: true), close: {})
+        }
+        #endif
     }
 
 
@@ -150,7 +167,7 @@ private struct TabStack<Root: View>: View, Equatable {
         // gövde yolun içeriğini okumaz. Aynı yol yeniden yazılmaz (TabPath).
         @Bindable var stack = router.stacks[tab]!
         NavigationStack(path: $stack.path) {
-            root().pageEntrance().mainToolbar(home: tab == .home).appDestinations()
+            root().pageEntrance().mainToolbar(home: tab == .home).allWorkspacesBanner().appDestinations()
         }
     }
 }
@@ -185,7 +202,8 @@ struct MainToolbar: ViewModifier {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { router.openSearch() } label: { Image(systemName: "magnifyingglass") }
                     .accessibilityLabel("Ara")
-                AddButton(isPresented: $router.quickAdd)
+                // "Tüm alanlar" salt okunur: ekleme yok (kilit yine AppModel.write'ta)
+                if !model.isAllWorkspaces { AddButton(isPresented: $router.quickAdd) }
                 if !home {
                     Button { amountsHidden.toggle() } label: {
                         Image(systemName: amountsHidden ? "eye.slash" : "eye")
@@ -228,6 +246,9 @@ struct DrawerButton: View {
 extension View {
     func mainToolbar(home: Bool = false) -> some View { modifier(MainToolbar(home: home)) }
 
+    /// "Tüm alanlar" seçiliyken ekranın üstündeki koyu şerit (web AllWorkspacesBanner)
+    func allWorkspacesBanner() -> some View { safeAreaInset(edge: .top, spacing: 0) { AllWorkspacesBanner() } }
+
     /// Sekmelerin ve Menü'nün gezinme hedefleri tek yerde: bir ekran hangi
     /// sekmeden açılırsa açılsın aynı sayfaya gider.
     func appDestinations() -> some View {
@@ -242,6 +263,7 @@ extension View {
             .navigationDestination(for: CategoryTxRoute.self) { CategoryTransactionsView(route: $0).pageAppear() }
             .navigationDestination(for: MonthlySummaryRoute.self) { _ in MonthlySummaryView().pageAppear() }
             .navigationDestination(for: TagRoute.self) { TagTransactionsView(route: $0).pageAppear() }
+            .navigationDestination(for: DataHealthRoute.self) { _ in DataHealthView().pageAppear() }
             .navigationDestination(for: RecurringTransaction.self) { RecurringDetailView(template: $0).pageAppear() }
             .navigationDestination(for: SubscriptionKey.self) { SubscriptionDetailView(key: $0.key).pageAppear() }
             .navigationDestination(for: InvestmentAssetRoute.self) { InvestmentDetailView(asset: $0.asset).pageAppear() }
@@ -280,10 +302,15 @@ struct WorkspaceMenu: View {
                 set: { model.setActiveWorkspace($0) }
             )) {
                 ForEach(model.workspaces) { Text($0.name).tag($0.id) }
+                // Birleşik, salt okunur görünüm (web "Tüm alanlar", kullanıcı seçimi D)
+                if model.workspaces.count > 1 {
+                    Label("Tüm alanlar", systemImage: "square.stack.3d.up").tag(AllWorkspaces.id)
+                }
             }
         } label: {
             HStack(spacing: 4) {
-                Text(model.workspaces.first { $0.id == model.activeWorkspaceId }?.name ?? "Çalışma alanı")
+                Text(model.isAllWorkspaces ? "Tüm alanlar"
+                     : model.workspaces.first { $0.id == model.activeWorkspaceId }?.name ?? "Çalışma alanı")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .frame(maxWidth: 150, alignment: .leading)
@@ -292,6 +319,38 @@ struct WorkspaceMenu: View {
             .foregroundStyle(.primary)
         }
         .accessibilityLabel("Çalışma alanı")
+    }
+}
+
+/// "Tüm alanlar" şeridi: kaç alanın birleştiğini, görünümün salt okunur olduğunu
+/// söyler ve önceki alana döndürür (web AllWorkspacesBanner).
+struct AllWorkspacesBanner: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.isAllWorkspaces {
+            HStack(spacing: 10) {
+                Text("**Tüm alanlar** · \(model.workspaces.count) alan birleşik, salt okunur")
+                    .font(.subheadline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let w = model.returnWorkspace {
+                    Button { model.setActiveWorkspace(w.id) } label: {
+                        Text("\(w.name) alanına dön")
+                            .font(.caption.weight(.medium))
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 32)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.4)))
+                    }
+                    .foregroundStyle(.white)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color.black)
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 

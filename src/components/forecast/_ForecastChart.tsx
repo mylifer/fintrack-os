@@ -203,7 +203,9 @@ export default function ForecastAreaChart({ points, shortfallDate, events = [], 
             axisLine={false}
             dy={6}
             ticks={xTicks}
-            interval={0}
+            // Yan yana düzende eğri dar: çakışan ay adı gizlenir ("Aralık"/"Ocak")
+            interval="preserveEnd"
+            minTickGap={4}
             tickFormatter={d => formatDate(d as string, tickFmt)}
             padding={{ left: 16, right: 16 }}
             tick={{ fontSize: 12, fill: 'currentColor', opacity: 0.5 }}

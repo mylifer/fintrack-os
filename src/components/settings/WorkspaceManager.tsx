@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingRow } from './SettingRow'
 import { Input } from '@/components/ui/Input'
 import { useWorkspaceStore } from '@/store'
 
@@ -60,93 +61,88 @@ export function WorkspaceManager() {
   }
 
   return (
-    <Card>
-      <CardContent>
-        <div className="text-xs font-medium text-muted-foreground mb-4">Çalışma Alanları</div>
-
-        <div className="flex flex-col gap-2">
-          {workspaces.map(ws => (
-            <div key={ws.id} className="flex items-center gap-3 py-1.5">
-              {editingId === ws.id ? (
-                <form onSubmit={handleRename} className="flex-1 flex items-center gap-2">
-                  <Input
-                    autoFocus
-                    value={editName}
-                    onChange={e => setEditName(e.target.value)}
-                    className="h-8 text-sm"
-                  />
-                  <Button type="submit" size="sm" className="rounded-lg h-8 px-3">Kaydet</Button>
-                  <Button type="button" size="sm" variant="secondary" className="rounded-lg h-8 px-3" onClick={() => setEditingId(null)}>
-                    İptal
+    <>
+      {workspaces.map(ws => {
+        const active = ws.id === activeId
+        const isMember = sharing.member.includes(ws.id)
+        const shared = isMember || sharing.owned.includes(ws.id)
+        return (
+          <SettingRow
+            key={ws.id}
+            icon={IC.folder}
+            iconTone={active ? 'ok' : undefined}
+            title={ws.name}
+            short={active
+              ? 'Şu an kullandığın alan'
+              : isMember ? 'Seninle paylaşılan alan' : 'Üstteki alan seçiciden de geçebilirsin'}
+            value={active ? 'Etkin' : shared ? (isMember ? 'Paylaşılan' : 'Paylaşılıyor') : undefined}
+            tone={active ? 'ok' : 'off'}
+            action={editingId !== ws.id && (
+              <>
+                {/* Paylaşılan alanı yalnız sahibi yeniden adlandırabilir (0021) —
+                    üyenin yazması sunucuda reddedilir ve kuyrukta takılırdı */}
+                {!isMember && (
+                  <Button size="sm" variant="secondary" className="rounded-xl" onClick={() => startEdit(ws.id, ws.name)}>
+                    Yeniden Adlandır
                   </Button>
-                </form>
-              ) : (
-                <>
-                  <div className="flex-1 min-w-0 flex items-center gap-2">
-                    <span className="text-sm font-medium truncate">{ws.name}</span>
-                    {ws.id === activeId && (
-                      <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary flex-shrink-0">
-                        Aktif
-                      </span>
-                    )}
-                    {(sharing.owned.includes(ws.id) || sharing.member.includes(ws.id)) && (
-                      <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-accent text-muted-foreground flex-shrink-0">
-                        {sharing.member.includes(ws.id) ? 'Seninle paylaşılan' : 'Paylaşılıyor'}
-                      </span>
-                    )}
-                  </div>
-                  {/* Paylaşılan alanı yalnız sahibi yeniden adlandırabilir (0021) —
-                      üyenin yazması sunucuda reddedilir ve kuyrukta takılırdı */}
-                  {!sharing.member.includes(ws.id) && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="flex-shrink-0 rounded-lg h-8 px-3"
-                      onClick={() => startEdit(ws.id, ws.name)}
-                    >
-                      Yeniden Adlandır
-                    </Button>
-                  )}
-                  {ws.id !== activeId && (
-                    <Button
-                      size="sm"
-                      className="flex-shrink-0 rounded-lg h-8 px-3"
-                      onClick={() => handleSwitch(ws.id)}
-                      loading={switchingId === ws.id}
-                    >
-                      Kullan
-                    </Button>
-                  )}
-                </>
-              )}
-            </div>
-          ))}
-
-          <div className="pt-3 border-t border-border mt-1">
-            {creating ? (
-              <form onSubmit={handleCreate} className="flex items-center gap-2">
+                )}
+                {!active && (
+                  <Button size="sm" className="rounded-xl" onClick={() => handleSwitch(ws.id)} loading={switchingId === ws.id}>
+                    Kullan
+                  </Button>
+                )}
+              </>
+            )}
+          >
+            {editingId === ws.id && (
+              <form onSubmit={handleRename} className="flex items-center gap-2 max-w-md">
                 <Input
                   autoFocus
-                  value={newName}
-                  onChange={e => setNewName(e.target.value)}
-                  placeholder="Alan adı (ör. Şirket Bütçesi)"
-                  className="h-9 text-sm flex-1"
+                  aria-label="Alan adı"
+                  value={editName}
+                  onChange={e => setEditName(e.target.value)}
+                  className="h-9 text-sm"
                 />
-                <Button type="submit" size="sm" className="rounded-lg h-9 px-4" loading={creatingBusy} disabled={!newName.trim()}>
-                  Ekle
-                </Button>
-                <Button type="button" size="sm" variant="secondary" className="rounded-lg h-9 px-4" onClick={() => { setCreating(false); setNewName('') }}>
+                <Button type="submit" size="sm" className="rounded-xl h-9 px-3">Kaydet</Button>
+                <Button type="button" size="sm" variant="secondary" className="rounded-xl h-9 px-3" onClick={() => setEditingId(null)}>
                   İptal
                 </Button>
               </form>
-            ) : (
-              <Button size="sm" variant="secondary" className="rounded-xl px-4 h-9" onClick={() => setCreating(true)}>
-                + Yeni Çalışma Alanı
-              </Button>
             )}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+          </SettingRow>
+        )
+      })}
+
+      <SettingRow
+        icon={IC.plus}
+        title="Yeni çalışma alanı"
+        short="Örneğin iş harcamalarını ayrı tut"
+        long="Her alanın hesapları, işlemleri ve bütçeleri ayrıdır. Üstteki alan seçiciden alanlar arasında geçiş yaparsın."
+        action={!creating && (
+          <Button size="sm" variant="secondary" className="rounded-xl" onClick={() => setCreating(true)}>
+            + Yeni Çalışma Alanı
+          </Button>
+        )}
+      >
+        {creating && (
+          <form onSubmit={handleCreate} className="flex items-center gap-2 max-w-md">
+            <Input
+              autoFocus
+              aria-label="Yeni alanın adı"
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
+              placeholder="Alan adı (ör. Şirket Bütçesi)"
+              className="h-9 text-sm flex-1"
+            />
+            <Button type="submit" size="sm" className="rounded-xl h-9 px-4" loading={creatingBusy} disabled={!newName.trim()}>
+              Ekle
+            </Button>
+            <Button type="button" size="sm" variant="secondary" className="rounded-xl h-9 px-4" onClick={() => { setCreating(false); setNewName('') }}>
+              İptal
+            </Button>
+          </form>
+        )}
+      </SettingRow>
+    </>
   )
 }

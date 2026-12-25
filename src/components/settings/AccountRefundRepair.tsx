@@ -9,6 +9,10 @@ import { findAccountRefundSignFixes, type AccountRefundScan } from '@/lib/statem
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate } from '@/lib/utils/date'
 import { sumBy } from '@/lib/utils/money'
+import { useScanAll } from './scanAll'
+import { IC } from '@/components/layout/sidebar/icons'
+import { SettingRow, scanStatus } from './SettingRow'
+import { NotProblemButton, NotProblemNote, useNotProblem } from './HealthIgnore'
 
 /* Vadesiz döküm yüklemesinde, daha önce iade olarak girilmiş karşı taraftan
    gelen paranın "artı gider" yazıldığı eski kayıtları onarır: tutar eksiye
@@ -23,7 +27,9 @@ export function AccountRefundRepair() {
   const workspaceId = useWorkspaceStore(s => s.activeId)
   const accName = useMemo(() => new Map(accounts.map(a => [a.id, a.name])), [accounts])
 
-  const [scan, setScan] = useState<AccountRefundScan | null>(null)
+  const [raw, setScan] = useState<AccountRefundScan | null>(null)
+  const np = useNotProblem('vadesiz-iade')
+  const scan = raw && { ...raw, fixes: np.visible(raw.fixes, f => f.tx.id), manual: np.visible(raw.manual, m => m.tx.id) }
   const [scanning, setScanning] = useState(false)
   const [fixing, setFixing] = useState(false)
   const [done, setDone] = useState<number | null>(null)
@@ -42,6 +48,7 @@ export function AccountRefundRepair() {
       setScanning(false)
     }
   }
+  useScanAll(handleScan)
 
   async function handleFix() {
     if (!scan?.fixes.length) return
@@ -66,31 +73,36 @@ export function AccountRefundRepair() {
   const fixes = scan?.fixes.filter(f => live.has(f.tx.id)) ?? []
   const delta = sumBy(fixes, f => -2 * f.to)
 
+  const status = scanStatus(!!scan, fixes.length, done)
+
   return (
-    <div className="pt-4 border-t border-border">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="text-sm font-semibold">Vadesiz Dökümde Gider Yazılan İadeleri Onar</div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Eski vadesiz döküm yüklemelerinde, daha önce iade olarak girdiğin bir yerden gelen para gider olarak
-            kaydedilebiliyordu (ör. Trendyol’dan gelen 400,00 TL, +400,00 TL gider). Hesap bakiyesi bu yüzden
-            artacağına azalmış görünür. Yalnız onayladığın dökümlerden girilen ve dökümde giriş olan kayıtlar bulunur;
-            tutar eksiye (iadeye) çevrilir, başka hiçbir alan değişmez.
-          </div>
-        </div>
-        <Button size="sm" variant="secondary" onClick={() => void handleScan()} loading={scanning} className="flex-shrink-0 rounded-xl px-4 h-9">
+    <SettingRow
+      testId="account-refund-repair"
+      icon={IC.restore}
+      title="Vadesiz dökümdeki iadeler"
+      short="Gider yazılmış iadeler"
+      long={<>
+        Eski vadesiz döküm yüklemelerinde, daha önce iade olarak girdiğin bir yerden gelen para gider olarak
+        kaydedilebiliyordu (ör. Trendyol’dan gelen 400,00 TL, +400,00 TL gider). Hesap bakiyesi bu yüzden
+        artacağına azalmış görünür. Yalnız onayladığın dökümlerden girilen ve dökümde giriş olan kayıtlar bulunur;
+        tutar eksiye (iadeye) çevrilir, başka hiçbir alan değişmez.
+      </>}
+      value={status.text}
+      tone={status.tone}
+      action={
+        <Button size="sm" variant="secondary" onClick={() => void handleScan()} loading={scanning} className="rounded-xl">
           Tara
         </Button>
-      </div>
-
+      }
+    >
       {done !== null && (
-        <div className="mt-3 text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
+        <div className="text-xs text-muted-foreground bg-background rounded-lg px-3 py-2">
           {done} kayıt iadeye çevrildi. Hemen ardından çıkan bildirimdeki “Geri al” ile birkaç saniye içinde geri alabilirsin.
         </div>
       )}
 
       {scan && (
-        <div className="mt-3 flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
+        <div className="flex flex-col gap-2 bg-background rounded-lg px-3 py-2">
           {scan.scanned === 0 ? (
             <div className="text-xs text-muted-foreground">Onaylanmış vadesiz döküm yok; taranacak kayıt bulunmadı.</div>
           ) : fixes.length === 0 ? (
@@ -112,11 +124,12 @@ export function AccountRefundRepair() {
               <ul className="max-h-60 overflow-y-auto overflow-x-hidden flex flex-col gap-2 text-xs">
                 {fixes.map(f => (
                   <li key={f.tx.id} className="flex flex-col gap-0.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="truncate font-medium">{f.tx.description || f.line}</span>
+                    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2">
+                      <span className="truncate font-medium basis-full sm:basis-0 flex-1 min-w-0">{f.tx.description || f.line}</span>
                       <span className="flex-shrink-0 tabular-nums">
                         {formatCurrency(f.tx.amount, f.tx.currency)} → <span className="text-foreground">{formatCurrency(f.to, f.tx.currency)}</span>
                       </span>
+                      <NotProblemButton check="vadesiz-iade" itemKey={f.tx.id} />
                     </div>
                     <div className="truncate text-muted-foreground">
                       {formatDate(f.tx.date, 'd MMM yyyy')} · {accName.get(f.tx.accountId) ?? 'Hesap'} · {f.fileName}
@@ -132,15 +145,17 @@ export function AccountRefundRepair() {
               İşlemler’den açıp elle kontrol etmen gerekir:
               <ul className="mt-1 flex flex-col gap-0.5">
                 {scan.manual.map(m => (
-                  <li key={m.tx.id} className="truncate">
-                    · {m.tx.description} · {formatDate(m.tx.date, 'd MMM yyyy')} · {formatCurrency(m.tx.amount, m.tx.currency)} ({m.reason})
+                  <li key={m.tx.id} className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 break-words">· {m.tx.description} · {formatDate(m.tx.date, 'd MMM yyyy')} · {formatCurrency(m.tx.amount, m.tx.currency)} ({m.reason})</span>
+                    <NotProblemButton check="vadesiz-iade" itemKey={m.tx.id} />
                   </li>
                 ))}
               </ul>
             </div>
           )}
+          <NotProblemNote check="vadesiz-iade" keys={raw ? [...raw.fixes.filter(f => live.has(f.tx.id)), ...raw.manual].map(f => f.tx.id) : []} />
         </div>
       )}
-    </div>
+    </SettingRow>
   )
 }

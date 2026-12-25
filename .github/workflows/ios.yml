@@ -1,7 +1,10 @@
-# iOS uygulaması: her ios/ değişikliğinde GitHub'ın Mac makinesinde
-#   1) FinTrackKit testleri (swift test)
-#   2) uygulama + widget simülatör için derlenir (imzasız)
-#   3) örnek veriyle (-demo) ana ekranların görüntüsü alınır → "ekranlar" eki
+# iOS uygulaması: her ios/ değişikliğinde GitHub'ın Mac makinelerinde, YAN YANA
+#   test      FinTrackKit testleri (swift test)           → yayın için şart
+#   build     uygulama + widget simülatör için derlenir   → yayın için şart
+#   ekranlar  örnek veriyle (-demo) ekran görüntüleri ve çökme/donma ölçümü (2
+#             makine; 4 makine Mac sırasını doldurup beklemeyi uzatıyordu); bilgi içindir, eskiden de denetimi kırmazdı. Yayın bunu
+#             beklemez; arayüz değiştiyse görüntülere yine bakılır.
+# Hepsi tek makinede sıradayken ~1 saat sürüyordu (24 Ara 2026'da bölündü).
 # Telefona kurulum bundan bağımsızdır (Xcode'dan, ios/README.md).
 name: iOS
 
@@ -19,23 +22,59 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: macos-26
-    timeout-minutes: 45
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
       - name: Xcode sürümü
         run: |
           ls -d /Applications/Xcode*.app
-          # Proje Xcode 27 ile oluşturuldu (LastUpgradeCheck 2700): en yenisi seçilir
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)"
+          # En yeni KARARLI sürüm: adlar kısayol olabilir (Xcode_27.3.app → …_Release_Candidate.app)
+          sudo xcode-select -s "$(for a in /Applications/Xcode_*.app; do realpath "$a"; done | grep -E 'Xcode_[0-9]+\.[0-9.]+app$' | sort -uV | tail -1)"
           xcodebuild -version
           xcrun simctl list runtimes | tail -5
 
+      # Testler 1 sn, derlemesi ~15 dk: dış paketlerin derlenmişi saklanır. Kendi
+      # dosyalarımız her çekimde yeni tarihli olduğundan hep yeniden derlenir.
+      - name: Paket önbelleği anahtarı
+        id: xc
+        run: echo "v=$(xcodebuild -version | tr -d ' \n')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ios/FinTrackKit/.build
+          key: spm-${{ steps.xc.outputs.v }}-${{ hashFiles('ios/FinTrackKit/Package.resolved', 'ios/FinTrackKit/Package.swift') }}
+
       - name: FinTrackKit testleri
         working-directory: ios/FinTrackKit
-        run: swift test 2>&1 | tail -40; exit ${PIPESTATUS[0]}
+        # Son 40 satır özet; kırılan beklentilerin kendisi (dosya:satır ve
+        # değerler) bu özetin dışında kalıyordu — ayrıca basılır.
+        run: |
+          code=0; swift test > "$RUNNER_TEMP/swift-test.log" 2>&1 || code=$?
+          tail -40 "$RUNNER_TEMP/swift-test.log"
+          grep -n -A6 "recorded an issue\|error:" "$RUNNER_TEMP/swift-test.log" | head -120 || true
+          # Xcode 27 her test hedefini ayrı raporlar: sayılar toplanır, koddaki
+          # testlerden azı çalıştıysa denetim kırılır (sessizce atlanan test olmasın)
+          ran=$(grep -oE "Test run with [0-9]+ tests?" "$RUNNER_TEMP/swift-test.log" | awk '{s+=$4} END {print s+0}')
+          want=$(grep -rhE '^[[:space:]]*@Test' Tests | wc -l | tr -d ' ')
+          echo "Çalışan test: $ran / koddaki test: $want"
+          if [ "$code" -eq 0 ] && [ "$ran" -lt "$want" ]; then echo "::error::Bazı testler çalışmadı ($ran/$want)"; code=1; fi
+          exit $code
+
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode sürümü
+        run: |
+          ls -d /Applications/Xcode*.app
+          # En yeni KARARLI sürüm: adlar kısayol olabilir (Xcode_27.3.app → …_Release_Candidate.app)
+          sudo xcode-select -s "$(for a in /Applications/Xcode_*.app; do realpath "$a"; done | grep -E 'Xcode_[0-9]+\.[0-9.]+app$' | sort -uV | tail -1)"
+          xcodebuild -version
+          xcrun simctl list runtimes | tail -5
 
       - name: Simülatör için derle
         working-directory: ios
@@ -43,29 +82,72 @@ jobs:
           set -o pipefail
           xcodebuild -project FinTrack.xcodeproj -scheme FinTrack -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 \
             | grep -E "error:|warning: .*(deprecated|will be an error)|BUILD (SUCCEEDED|FAILED)|\*\*" | head -200
+
+      - name: Uygulamayı paketle
+        run: tar cf FinTrack.app.tar -C ios/build/Build/Products/Debug-iphonesimulator FinTrack.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uygulama
+          path: FinTrack.app.tar
+          retention-days: 1
+
+  ekranlar:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 60
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: ['1', '2']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode sürümü
+        run: |
+          ls -d /Applications/Xcode*.app
+          # En yeni KARARLI sürüm: adlar kısayol olabilir (Xcode_27.3.app → …_Release_Candidate.app)
+          sudo xcode-select -s "$(for a in /Applications/Xcode_*.app; do realpath "$a"; done | grep -E 'Xcode_[0-9]+\.[0-9.]+app$' | sort -uV | tail -1)"
+          xcodebuild -version
+          xcrun simctl list runtimes | tail -5
+
+      - name: Simülatörü erken başlat
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          c=[x for k,v in d.items() if k.endswith("iOS-"+sys.argv[1].replace(".","-")) for x in v if x["name"]=="iPhone 17"]
+          print((c or [x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")])[0]["udid"])' "$(xcrun --sdk iphonesimulator --show-sdk-version)")
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid" 2>/dev/null || true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: uygulama
+          path: ios
+
+      - name: Uygulamayı simülatöre kur
+        working-directory: ios
+        timeout-minutes: 12
+        run: |
+          to() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # macOS'ta timeout yok
+          tar xf FinTrack.app.tar
+          to 420 xcrun simctl bootstatus "$SIM_UDID" -b || true
+          xcrun simctl status_bar "$SIM_UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$SIM_UDID" FinTrack.app
 
       - name: Ekran görüntüleri
         working-directory: ios
-        timeout-minutes: 20
+        # 68 ekran × ~25 sn: 1. makine üçte ikisini, 2. makine kalanını ve ölçümü yapar
+        timeout-minutes: 30
         continue-on-error: true
         run: |
           set -u
           to() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # macOS'ta timeout yok
-          udid=${SIM_UDID:-}
-          if [ -z "$udid" ]; then
-            udid=$(xcrun simctl list devices available -j | python3 -c '
-          import json,sys
-          d=json.load(sys.stdin)["devices"]
-          c=[x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone 16")]
-          print((c or [x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")])[0]["udid"])')
-          fi
-          xcrun simctl boot "$udid" 2>/dev/null || true
-          to 300 xcrun simctl bootstatus "$udid" -b || true
-          xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 || true
-          app=$(ls -d build/Build/Products/Debug-iphonesimulator/FinTrack.app)
-          xcrun simctl install "$udid" "$app"
+          udid=$SIM_UDID
           mkdir -p shots
           data=$(xcrun simctl get_app_container "$udid" com.mylifer.fintrack data 2>/dev/null || true)
           shot() { # ad, argümanlar…
@@ -90,7 +172,7 @@ jobs:
             to 60 xcrun simctl io "$udid" screenshot "shots/$name.png" >/dev/null 2>&1 \
               && echo "✓ $name" || echo "görüntü alınamadı: $name"
           }
-          grep -v "^#" scripts/screens.txt | while IFS="|" read -r name args; do
+          grep -v "^#" scripts/screens.txt | grep . | awk -v p="${{ matrix.parca }}" '(NR % 3 == 0) == (p == 2)' | while IFS="|" read -r name args; do
             [ -z "$name" ] && continue
             # shellcheck disable=SC2086
             shot "$name" $args
@@ -101,10 +183,12 @@ jobs:
           done
 
       - name: Çökme ve donma kaydı denemesi
+        if: matrix.parca == '2'
         working-directory: ios
         timeout-minutes: 8
         continue-on-error: true
         run: |
+          mkdir -p shots
           to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           udid=$(xcrun simctl list devices booted -j | python3 -c '
           import json,sys
@@ -139,7 +223,28 @@ jobs:
           for extra in "" "-stress"; do
             xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
             rm -f "$data/Documents/son-donma.txt" "$data/Documents/onceki-donma.txt"
-            to 60 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo $extra -smallstack -tab budgets -budgetdetail -budgetback > nav.txt 2>&1 || true
+            to 60 xcrun simctl launch --console-pty "$udid" com.mylifer.fintrack -demo $extra -smallstack -tab budgets -budgetdetail -budgetback > nav.txt 2>&1 &
+            navpid=$!
+            for _ in $(seq 1 50); do grep -aq "DEBUGNAV.*bitti" nav.txt 2>/dev/null && break; sleep 1; done
+            # Takıldıysa uygulamanın o anki çağrı yığını (Mac'te simülatör uygulaması
+            # sıradan bir süreçtir; `sample` ana akışın nerede beklediğini gösterir)
+            if ! grep -aq "DEBUGNAV.*bitti" nav.txt; then
+              apppid=$(pgrep -n -f "FinTrack.app/FinTrack" || true)
+              echo "--- takılma örneği (pid ${apppid:-yok})"
+              if [ -n "$apppid" ]; then
+                to 30 sample "$apppid" 3 -file sample.txt >/dev/null 2>&1 || true
+                python3 - <<'PY' || true
+          import re
+          t = open("sample.txt", errors="replace").read()
+          # Ana akış bölümü: en çok örneklenen yol, kısaltılmış
+          m = re.search(r"Thread_\d+\s+DispatchQueue_1: com.apple.main-thread.*?(?=\n\s*\d+ Thread_|\nTotal number)", t, re.S)
+          part = m.group(0) if m else t[:6000]
+          lines = [l for l in part.splitlines() if l.strip()]
+          print("\n".join(l[:220] for l in lines[:140]))
+          PY
+              fi
+            fi
+            wait $navpid 2>/dev/null || true
             grep -a "DEBUGNAV\|DEBUGSTACK" nav.txt || true
             if grep -aq "DEBUGNAV.*bitti" nav.txt; then r="TAMAM (4/4)"; else r="TAKILDI"; fi
             echo "=== GERİ DÖNÜŞ DENEMESİ $extra: $r · rapor $before → $(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | wc -l)"
@@ -159,6 +264,7 @@ jobs:
           xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
 
       - name: Sekme geçiş ölçümü
+        if: matrix.parca == '2'
         working-directory: ios
         timeout-minutes: 18
         continue-on-error: true
@@ -196,7 +302,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ekranlar
+          name: ekranlar-${{ matrix.parca }}
           path: ios/shots/
           if-no-files-found: ignore
           retention-days: 14

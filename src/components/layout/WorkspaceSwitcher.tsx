@@ -5,6 +5,7 @@ import { useWorkspaceStore } from '@/store'
 import { useEscapeKey } from '@/lib/hooks/useEscapeKey'
 import { ReadOnlyBadge } from '@/components/settings/ReadOnlyBadge'
 import { Input } from '@/components/ui/Input'
+import { ALL_WORKSPACES } from '@/lib/workspace-context'
 
 /* `brand`: Sade kenar çubuğunun başlığı — logo karesi, iri alan adı ve
    yukarı/aşağı oku; tetikleyici aynı zamanda uygulamanın başlığıdır. */
@@ -42,6 +43,9 @@ export function WorkspaceSwitcher({ brand = false }: { brand?: boolean }) {
   if (!ready) return null
 
   const active = workspaces.find(w => w.id === activeId)
+  const allActive = activeId === ALL_WORKSPACES
+  // "Tüm alanlar" (birleşik, salt okunur) yalnız birden çok alan varken anlamlı
+  const showAll = workspaces.length > 1
 
   async function handleSelect(id: string) {
     if (id === activeId) { setOpen(false); return }
@@ -100,7 +104,7 @@ export function WorkspaceSwitcher({ brand = false }: { brand?: boolean }) {
           </span>
         )}
         <span className={`${brand ? 'min-w-0 text-[15px]' : 'flex-1 min-w-0 text-xs'} truncate font-semibold text-foreground`}>
-          {switching ? 'Geçiş yapılıyor…' : (active?.name ?? 'Çalışma Alanı')}
+          {switching ? 'Geçiş yapılıyor…' : allActive ? 'Tüm alanlar' : (active?.name ?? 'Çalışma Alanı')}
         </span>
         {activeId && sharing.readOnly.includes(activeId) && !switching && <ReadOnlyBadge />}
         {brand ? (
@@ -147,6 +151,29 @@ export function WorkspaceSwitcher({ brand = false }: { brand?: boolean }) {
               )}
             </button>
           ))}
+
+          {showAll && (
+            <div className="border-t border-border mt-1 pt-1">
+              <button
+                type="button"
+                onClick={() => handleSelect(ALL_WORKSPACES)}
+                className={[
+                  'w-full flex items-center gap-2 px-3 py-2 text-sm text-left transition-colors',
+                  allActive ? 'bg-muted text-foreground font-medium' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                ].join(' ')}
+              >
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate">Tüm alanlar</span>
+                  <span className="block text-xs text-muted-foreground font-normal">Birleşik rapor · salt okunur</span>
+                </span>
+                {allActive && (
+                  <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" width={14} height={14} className="flex-shrink-0" aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          )}
 
           {error && (
             <p role="alert" className="px-3 py-1.5 text-xs text-destructive">{error}</p>

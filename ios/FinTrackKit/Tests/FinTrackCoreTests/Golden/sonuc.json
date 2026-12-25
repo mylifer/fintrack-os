@@ -1,0 +1,754 @@
+{
+ "accounts": [
+  {
+   "id": "vadesiz",
+   "balance": 226272,
+   "pending": 0,
+   "available": 0
+  },
+  {
+   "id": "nakit",
+   "balance": -20784.93,
+   "pending": 0,
+   "available": 0
+  },
+  {
+   "id": "kart",
+   "balance": -24645.53,
+   "pending": 5664.26,
+   "available": 29690.21
+  },
+  {
+   "id": "dolar",
+   "balance": -1474.71,
+   "pending": 0,
+   "available": 0
+  },
+  {
+   "id": "euro",
+   "balance": 406.27,
+   "pending": 0,
+   "available": 0
+  },
+  {
+   "id": "sterlin",
+   "balance": 100,
+   "pending": 0,
+   "available": 0
+  },
+  {
+   "id": "arsiv",
+   "balance": 999,
+   "pending": 0,
+   "available": 0
+  }
+ ],
+ "netWorth": 144942.78,
+ "netWorthAll": 139278.52,
+ "flows": [
+  {
+   "month": "2026-09",
+   "income": 54364.55,
+   "expense": 47993.1,
+   "net": 6371.45
+  },
+  {
+   "month": "2026-10",
+   "income": 26397.66,
+   "expense": 36384.65,
+   "net": -9986.99
+  },
+  {
+   "month": "2026-11",
+   "income": 55486.5,
+   "expense": 30958.11,
+   "net": 24528.39
+  },
+  {
+   "month": "2026-12",
+   "income": 58912.34,
+   "expense": 52566.25,
+   "net": 6346.09
+  }
+ ],
+ "expenseByCategory": {
+  "": 47394.27,
+  "fatura": 30689.93,
+  "giyim": 34135.34,
+  "kira": 12613.85,
+  "market": 25426.5,
+  "sebze": 18442.22
+ },
+ "incomeByCategory": {
+  "faiz": 97049,
+  "maas": 97812.05
+ },
+ "budgets": [
+  {
+   "id": "b1",
+   "month": "2026-09",
+   "spent": 17915.84,
+   "carryover": 0,
+   "limit": 9000,
+   "remaining": 0,
+   "status": "exceeded"
+  },
+  {
+   "id": "b2",
+   "month": "2026-09",
+   "spent": 26881.79,
+   "carryover": 0,
+   "limit": 5000,
+   "remaining": 0,
+   "status": "exceeded"
+  },
+  {
+   "id": "b3",
+   "month": "2026-09",
+   "spent": 2992.3,
+   "carryover": 0,
+   "limit": 100000,
+   "remaining": 97007.7,
+   "status": "ok"
+  },
+  {
+   "id": "b4",
+   "month": "2026-09",
+   "spent": 8296.61,
+   "carryover": 0,
+   "limit": 0,
+   "remaining": 0,
+   "status": "ok"
+  },
+  {
+   "id": "b1",
+   "month": "2026-10",
+   "spent": 8828.41,
+   "carryover": 0,
+   "limit": 9000,
+   "remaining": 171.59,
+   "status": "warning"
+  },
+  {
+   "id": "b2",
+   "month": "2026-10",
+   "spent": 18983.47,
+   "carryover": 0,
+   "limit": 5000,
+   "remaining": 0,
+   "status": "exceeded"
+  },
+  {
+   "id": "b3",
+   "month": "2026-10",
+   "spent": -20.85,
+   "carryover": 97007.7,
+   "limit": 197007.7,
+   "remaining": 197028.55,
+   "status": "ok"
+  },
+  {
+   "id": "b4",
+   "month": "2026-10",
+   "spent": 3274.52,
+   "carryover": 0,
+   "limit": 0,
+   "remaining": 0,
+   "status": "ok"
+  },
+  {
+   "id": "b1",
+   "month": "2026-11",
+   "spent": 10245.59,
+   "carryover": 171.59,
+   "limit": 9171.59,
+   "remaining": 0,
+   "status": "exceeded"
+  },
+  {
+   "id": "b2",
+   "month": "2026-11",
+   "spent": 13539.25,
+   "carryover": 0,
+   "limit": 5000,
+   "remaining": 0,
+   "status": "exceeded"
+  },
+  {
+   "id": "b3",
+   "month": "2026-11",
+   "spent": 3733.8,
+   "carryover": 100020.85,
+   "limit": 200020.85,
+   "remaining": 196287.05,
+   "status": "ok"
+  },
+  {
+   "id": "b4",
+   "month": "2026-11",
+   "spent": 2870.97,
+   "carryover": 0,
+   "limit": 0,
+   "remaining": 0,
+   "status": "ok"
+  },
+  {
+   "id": "b1",
+   "month": "2026-12",
+   "spent": 6878.88,
+   "carryover": 0,
+   "limit": 9000,
+   "remaining": 2121.12,
+   "status": "ok"
+  },
+  {
+   "id": "b2",
+   "month": "2026-12",
+   "spent": 5420.76,
+   "carryover": 0,
+   "limit": 5000,
+   "remaining": 0,
+   "status": "exceeded"
+  },
+  {
+   "id": "b3",
+   "month": "2026-12",
+   "spent": 5908.6,
+   "carryover": 96266.2,
+   "limit": 196266.2,
+   "remaining": 190357.6,
+   "status": "ok"
+  },
+  {
+   "id": "b4",
+   "month": "2026-12",
+   "spent": 4000.12,
+   "carryover": 0,
+   "limit": 0,
+   "remaining": 0,
+   "status": "ok"
+  }
+ ],
+ "deposits": [
+  {
+   "days": 32,
+   "gross": 3726.03,
+   "tax": 652.06,
+   "net": 3073.97,
+   "maturityValue": 103073.97,
+   "accruedNet": 3073.97,
+   "daysLeft": 0,
+   "matured": true
+  },
+  {
+   "days": 92,
+   "gross": 3129.68,
+   "tax": 469.45,
+   "net": 2660.23,
+   "maturityValue": 35993.56,
+   "accruedNet": 607.23,
+   "daysLeft": 71,
+   "matured": false
+  },
+  {
+   "days": 32,
+   "gross": 0,
+   "tax": 0,
+   "net": 0,
+   "maturityValue": 0,
+   "accruedNet": 0,
+   "daysLeft": 11,
+   "matured": false
+  },
+  {
+   "days": 59,
+   "gross": 18184.93,
+   "tax": 0,
+   "net": 18184.93,
+   "maturityValue": 268184.93,
+   "accruedNet": 18184.93,
+   "daysLeft": 0,
+   "matured": true
+  }
+ ],
+ "interest": [
+  {
+   "gross": 1000,
+   "tax": 175,
+   "net": 825
+  },
+  {
+   "gross": 1000,
+   "tax": 175,
+   "net": 825
+  },
+  {
+   "gross": 0.01,
+   "tax": 0,
+   "net": 0.01
+  },
+  {
+   "gross": 1452.44,
+   "tax": 217.87,
+   "net": 1234.57
+  },
+  {
+   "gross": 1234.57,
+   "tax": 92.59,
+   "net": 1141.98
+  },
+  {
+   "gross": 0,
+   "tax": 0,
+   "net": 0
+  }
+ ],
+ "cards": [
+  [
+   "2026-01 2025-11-25 2025-12-24 2026-01-05 false true false",
+   "2026-02 2025-12-25 2026-01-24 2026-02-03 false false false",
+   "2026-03 2026-01-25 2026-02-24 2026-03-06 false false false",
+   "2026-04 2026-02-25 2026-03-24 2026-04-03 false false false",
+   "2026-05 2026-03-25 2026-04-24 2026-05-04 false false false",
+   "2026-06 2026-04-25 2026-05-24 2026-06-03 false false false",
+   "2026-07 2026-05-25 2026-06-24 2026-07-06 false true false",
+   "2026-08 2026-06-25 2026-07-24 2026-08-03 false false false",
+   "2026-09 2026-07-25 2026-08-24 2026-09-03 false false false",
+   "2026-10 2026-08-25 2026-09-24 2026-10-05 false true false",
+   "2026-11 2026-09-25 2026-10-24 2026-11-03 false false false",
+   "2026-12 2026-10-25 2026-11-24 2026-12-04 false false false",
+   "2027-01 2026-11-25 2026-12-24 2027-01-04 false true false",
+   "2027-02 2026-12-25 2027-01-24 2027-02-03 false false false",
+   "2027-03 2027-01-25 2027-02-24 2027-03-08 false true false",
+   "2027-04 2027-02-25 2027-03-24 2027-04-05 false true false",
+   "2027-05 2027-03-25 2027-04-24 2027-05-04 false false false",
+   "2027-06 2027-04-25 2027-05-24 2027-06-03 false false false"
+  ],
+  [
+   "2026-01 2025-12-01 2026-01-02 2026-01-12 true true false",
+   "2026-02 2026-01-03 2026-01-31 2026-02-10 false false false",
+   "2026-03 2026-02-01 2026-02-28 2026-03-10 false false false",
+   "2026-04 2026-03-01 2026-03-31 2026-04-10 false false false",
+   "2026-05 2026-04-01 2026-05-01 2026-05-11 true true false",
+   "2026-06 2026-05-02 2026-05-31 2026-06-10 false false false",
+   "2026-07 2026-06-01 2026-06-30 2026-07-10 false false false",
+   "2026-08 2026-07-01 2026-07-31 2026-08-10 false false false",
+   "2026-09 2026-08-01 2026-08-31 2026-09-10 false false false",
+   "2026-10 2026-09-01 2026-10-02 2026-10-12 true true false",
+   "2026-11 2026-10-03 2026-10-31 2026-11-10 false false false",
+   "2026-12 2026-11-01 2026-11-30 2026-12-10 false false false",
+   "2027-01 2026-12-01 2027-01-01 2027-01-11 true true false",
+   "2027-02 2027-01-02 2027-01-31 2027-02-10 false false false",
+   "2027-03 2027-02-01 2027-03-02 2027-03-12 true true false",
+   "2027-04 2027-03-03 2027-04-02 2027-04-12 true true false",
+   "2027-05 2027-04-03 2027-04-30 2027-05-10 false false false",
+   "2027-06 2027-05-01 2027-05-31 2027-06-10 false false false"
+  ],
+  [
+   "2026-01 2025-12-12 2026-01-11 2026-01-16 false false false",
+   "2026-02 2026-01-12 2026-02-11 2026-02-16 false false false",
+   "2026-03 2026-02-12 2026-03-11 2026-03-16 false false false",
+   "2026-04 2026-03-12 2026-04-11 2026-04-16 false false false",
+   "2026-05 2026-04-12 2026-05-11 2026-05-16 false false false",
+   "2026-06 2026-05-12 2026-06-11 2026-06-16 false false false",
+   "2026-07 2026-06-12 2026-07-11 2026-07-16 false false false",
+   "2026-08 2026-07-12 2026-08-11 2026-08-16 false false false",
+   "2026-09 2026-08-12 2026-09-11 2026-09-16 false false false",
+   "2026-10 2026-09-12 2026-10-11 2026-10-16 false false false",
+   "2026-11 2026-10-12 2026-11-11 2026-11-16 false false false",
+   "2026-12 2026-11-12 2026-12-11 2026-12-16 false false false",
+   "2027-01 2026-12-12 2027-01-11 2027-01-16 false false false",
+   "2027-02 2027-01-12 2027-02-11 2027-02-16 false false false",
+   "2027-03 2027-02-12 2027-03-11 2027-03-16 false false false",
+   "2027-04 2027-03-12 2027-04-11 2027-04-16 false false false",
+   "2027-05 2027-04-12 2027-05-11 2027-05-16 false false false",
+   "2027-06 2027-05-12 2027-06-11 2027-06-16 false false false"
+  ],
+  [
+   "2026-01 2025-11-26 2025-12-25 2026-01-05 false false false",
+   "2026-02 2025-12-26 2026-01-25 2026-02-05 false false false",
+   "2026-03 2026-01-26 2026-02-25 2026-03-05 false false false",
+   "2026-04 2026-02-26 2026-03-25 2026-04-06 false true false",
+   "2026-05 2026-03-26 2026-04-25 2026-05-05 false false false",
+   "2026-06 2026-04-26 2026-05-25 2026-06-05 false false false",
+   "2026-07 2026-05-26 2026-06-25 2026-07-06 false true false",
+   "2026-08 2026-06-26 2026-07-25 2026-08-05 false false false",
+   "2026-09 2026-07-26 2026-08-25 2026-09-07 false true false",
+   "2026-10 2026-08-26 2026-09-25 2026-10-05 false false false",
+   "2026-11 2026-09-26 2026-10-27 2026-11-05 false false false",
+   "2026-12 2026-10-28 2026-11-25 2026-12-07 false true false",
+   "2027-01 2026-11-26 2026-12-25 2027-01-05 false false false",
+   "2027-02 2026-12-26 2027-01-25 2027-02-05 false false false",
+   "2027-03 2027-01-26 2027-02-25 2027-03-12 false false false",
+   "2027-04 2027-02-26 2027-03-25 2027-04-05 false false false",
+   "2027-05 2027-03-26 2027-04-25 2027-05-05 false false false",
+   "2027-06 2027-04-26 2027-05-25 2027-06-07 false true false"
+  ],
+  [
+   "2026-01 2026-01-01 2026-01-31 - false false false",
+   "2026-02 2026-02-01 2026-02-28 - false false false",
+   "2026-03 2026-03-01 2026-03-31 - false false false",
+   "2026-04 2026-04-01 2026-04-30 - false false false",
+   "2026-05 2026-05-01 2026-05-31 - false false false",
+   "2026-06 2026-06-01 2026-06-30 - false false false",
+   "2026-07 2026-07-01 2026-07-31 - false false false",
+   "2026-08 2026-08-01 2026-08-31 - false false false",
+   "2026-09 2026-09-01 2026-09-30 - false false false",
+   "2026-10 2026-10-01 2026-10-31 - false false false",
+   "2026-11 2026-11-01 2026-11-30 - false false false",
+   "2026-12 2026-12-01 2026-12-31 - false false false",
+   "2027-01 2027-01-01 2027-01-31 - false false false",
+   "2027-02 2027-02-01 2027-02-28 - false false false",
+   "2027-03 2027-03-01 2027-03-31 - false false false",
+   "2027-04 2027-04-01 2027-04-30 - false false false",
+   "2027-05 2027-05-01 2027-05-31 - false false false",
+   "2027-06 2027-06-01 2027-06-30 - false false false"
+  ],
+  [
+   "2026-01 2025-11-29 2025-12-28 2026-01-08 false false false",
+   "2026-02 2025-12-29 2026-01-29 2026-02-09 true true false",
+   "2026-03 2026-01-30 2026-03-01 2026-03-09 true true false",
+   "2026-04 2026-03-02 2026-03-28 2026-04-08 false false false",
+   "2026-05 2026-03-29 2026-04-28 2026-05-08 false false false",
+   "2026-06 2026-04-29 2026-05-28 2026-06-08 false false false",
+   "2026-07 2026-05-29 2026-06-28 2026-07-08 false false false",
+   "2026-08 2026-06-29 2026-07-30 2026-08-10 true true false",
+   "2026-09 2026-07-31 2026-08-28 2026-09-08 false false false",
+   "2026-10 2026-08-29 2026-09-28 2026-10-08 false false false",
+   "2026-11 2026-09-29 2026-10-29 2026-11-09 true true false",
+   "2026-12 2026-10-30 2026-11-28 2026-12-08 false false false",
+   "2027-01 2026-11-29 2026-12-28 2027-01-08 false false false",
+   "2027-02 2026-12-29 2027-01-28 2027-02-08 false false false",
+   "2027-03 2027-01-29 2027-02-28 2027-03-08 false false false",
+   "2027-04 2027-03-01 2027-03-28 2027-04-08 false false false",
+   "2027-05 2027-03-29 2027-04-30 2027-05-10 true true false",
+   "2027-06 2027-05-01 2027-05-28 2027-06-08 false false false"
+  ]
+ ],
+ "recurring": [
+  {
+   "id": "r1",
+   "occurrences": [
+    "2026-10-05",
+    "2026-11-05",
+    "2026-12-05",
+    "2027-01-05",
+    "2027-02-05",
+    "2027-03-05"
+   ],
+   "after": "2027-01-05",
+   "firstId": "cee7a922-fa77-4b0a-9c70-51ffb179c391",
+   "settledNext": "2026-12-05",
+   "settledPeriods": 2
+  },
+  {
+   "id": "r2",
+   "occurrences": [
+    "2026-11-30",
+    "2026-12-31",
+    "2027-01-31",
+    "2027-02-28",
+    "2027-03-31"
+   ],
+   "after": "2026-12-31",
+   "firstId": "4a16f66a-1500-47c7-aae1-c2060027949e",
+   "settledNext": "2026-12-31",
+   "settledPeriods": 1
+  },
+  {
+   "id": "r3",
+   "occurrences": [
+    "2026-12-01",
+    "2027-01-01",
+    "2027-02-01",
+    "2027-03-01"
+   ],
+   "after": "2027-01-01",
+   "firstId": "56f6ce03-bbd9-43e5-91d7-110550ac8dfe",
+   "settledNext": "2027-01-01",
+   "settledPeriods": 1
+  },
+  {
+   "id": "r4",
+   "occurrences": [
+    "2026-11-23",
+    "2026-11-30",
+    "2026-12-07",
+    "2026-12-14",
+    "2026-12-21",
+    "2026-12-28",
+    "2027-01-04",
+    "2027-01-11",
+    "2027-01-18",
+    "2027-01-25",
+    "2027-02-01",
+    "2027-02-08",
+    "2027-02-15",
+    "2027-02-22",
+    "2027-03-01",
+    "2027-03-08",
+    "2027-03-15",
+    "2027-03-22",
+    "2027-03-29"
+   ],
+   "after": "2026-12-28",
+   "firstId": "f0bd51fe-0583-4c5e-b854-e0ab028aee1b",
+   "settledNext": "2026-12-21",
+   "settledPeriods": 4
+  },
+  {
+   "id": "r5",
+   "occurrences": [
+    "2026-02-28",
+    "2027-02-28"
+   ],
+   "after": "2027-02-28",
+   "firstId": "25f47a2b-d08c-49f0-a308-eaa43c12993d",
+   "settledNext": "2026-02-28",
+   "settledPeriods": 0
+  },
+  {
+   "id": "r6",
+   "occurrences": [
+    "2026-12-18",
+    "2026-12-19",
+    "2026-12-20",
+    "2026-12-21"
+   ],
+   "after": "2026-12-23",
+   "firstId": "3364a5c6-545a-41fa-a46e-f44b5335b4d8",
+   "settledNext": "2026-12-18",
+   "settledPeriods": 0
+  },
+  {
+   "id": "r7",
+   "occurrences": [
+    "2027-01-15",
+    "2027-02-15",
+    "2027-03-15"
+   ],
+   "after": "2027-01-15",
+   "firstId": "fc2c242c-0f3a-45de-a80b-b0444dc7ca63",
+   "settledNext": "2027-01-15",
+   "settledPeriods": 0
+  },
+  {
+   "id": "r8",
+   "occurrences": [
+    "2026-10-05",
+    "2026-11-05",
+    "2026-12-05",
+    "2027-01-05",
+    "2027-02-05",
+    "2027-03-05"
+   ],
+   "after": "2027-01-05",
+   "firstId": "c07699c7-bfea-48f1-af5c-b24383309e26",
+   "settledNext": "2026-10-05",
+   "settledPeriods": 0
+  }
+ ],
+ "activity": [
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "transactions",
+   "entityId": "a1",
+   "label": "Kahve",
+   "action": "create",
+   "source": "app",
+   "changes": {
+    "id": [
+     null,
+     "a1"
+    ],
+    "type": [
+     null,
+     "expense"
+    ],
+    "amount": [
+     null,
+     80.5
+    ],
+    "accountId": [
+     null,
+     "kart"
+    ],
+    "description": [
+     null,
+     " Kahve "
+    ],
+    "tags": [
+     null,
+     [
+      "ofis"
+     ]
+    ],
+    "workspaceId": [
+     null,
+     "w1"
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": "2026-12-01T10:00:00.000Z",
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": "w1",
+   "deleted_at": null
+  },
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "transactions",
+   "entityId": "a1",
+   "label": "Kahve",
+   "action": "update",
+   "source": "app",
+   "changes": {
+    "amount": [
+     80,
+     95.5
+    ],
+    "tags": [
+     [
+      "ofis"
+     ],
+     [
+      "ofis",
+      "iş"
+     ]
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": "2026-12-02T10:00:00.000Z",
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": "w1",
+   "deleted_at": null
+  },
+  null,
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "transactions",
+   "entityId": "a1",
+   "label": "Kahve",
+   "action": "delete",
+   "source": "app",
+   "changes": {
+    "description": [
+     "Kahve",
+     null
+    ],
+    "workspaceId": [
+     "w1",
+     null
+    ],
+    "deleted_at": [
+     null,
+     "2026-12-02T10:00:00.000Z"
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": "2026-12-02T10:00:00.000Z",
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": "w1",
+   "deleted_at": null
+  },
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "transactions",
+   "entityId": "a1",
+   "label": "Kahve",
+   "action": "restore",
+   "source": "app",
+   "changes": {
+    "deleted_at": [
+     "2026-12-01T10:00:00.000Z",
+     null
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": "2026-12-02T10:00:00.000Z",
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": "w1",
+   "deleted_at": null
+  },
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "accounts",
+   "entityId": "h1",
+   "label": "Vadesiz TL",
+   "action": "update",
+   "source": "app",
+   "changes": {
+    "name": [
+     "Vadesiz",
+     "Vadesiz TL"
+    ],
+    "color": [
+     "#111",
+     null
+    ],
+    "deposit": [
+     {
+      "rate": 40
+     },
+     {
+      "rate": 45
+     }
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": "2026-12-02T10:00:00.000Z",
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": null,
+   "deleted_at": null
+  },
+  {
+   "id": "k1",
+   "at": "2026-12-22",
+   "entity": "debts",
+   "entityId": "b1",
+   "label": "Kredi",
+   "action": "update",
+   "source": "app",
+   "changes": {
+    "paidAmount": [
+     0,
+     5
+    ]
+   },
+   "batchId": "g1",
+   "rowUpdatedAt": null,
+   "partial": null,
+   "undoOf": null,
+   "device": "iPhone",
+   "createdAt": "2026-12-22",
+   "updatedAt": "2026-12-22",
+   "workspaceId": null,
+   "deleted_at": null
+  },
+  null
+ ]
+}

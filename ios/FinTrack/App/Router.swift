@@ -43,6 +43,11 @@ final class Router {
     var quickAdd = Router.debugFlag("-quickadd") {
         didSet { if !quickAdd { quickAddTemplate = nil; quickAddType = nil } }
     }
+    /// Ekstre Yükle (sitenin okuyucusu, uygulama içinde)
+    var statementImport = Router.debugFlag("-ekstre")
+    /// "Paylaş → Orbit" ile gelmiş, henüz okunmamış dosya var mı
+    private(set) var hasShares = false
+    private var shownShare: String?
     /// Boş hızlı ekleme hangi türle açılsın (kısayol: gelir / transfer)
     var quickAddType: TransactionType?
 
@@ -74,6 +79,15 @@ final class Router {
             select(.reports)
             stacks[.reports]?.path.append(CategoryReportRoute())
         }
+        // `-cattx <kategori id>`: Raporlar > Kategori raporu > kategorinin işlemleri (tüm zamanlar)
+        if let i = args.firstIndex(of: "-cattx"), i + 1 < args.count {
+            select(.reports)
+            stacks[.reports]?.path.append(CategoryReportRoute())
+            stacks[.reports]?.path.append(CategoryTxRoute(title: "Kategori", categoryIds: [args[i + 1]], uncategorized: false,
+                                                          from: "2000-01-01", to: "2100-12-31", type: .expense))
+        }
+        // `-datahealth`: Ana sayfa > Veri sağlığı
+        if args.contains("-datahealth") { stacks[.home]?.path.append(DataHealthRoute()) }
         if args.contains("-menu") { menuOpen = true }
         if args.contains("-searchsheet") { searchOpen = true }
         #endif
@@ -112,6 +126,31 @@ final class Router {
         stacks[t]?.path = NavigationPath()
         activePage = nil
         tab = t
+    }
+
+    func refreshShares() { hasShares = ShareInbox.shared.pendingId() != nil }
+
+    /// Bekleyen paylaşım varsa Ekstre Yükle açılır. Açık bir form (yarım işlem) varsa
+    /// kapanması beklenir; aynı dosya için bir kez açılır, kapatılırsa Menü'den açılır.
+    func checkShares() {
+        let id = ShareInbox.shared.pendingId()
+        hasShares = id != nil
+        guard let id, id != shownShare, !quickAdd, !settingsOpen, !searchOpen else { return }
+        shownShare = id
+        menuOpen = false
+        statementImport = true
+    }
+
+    func openStatementImport() {
+        menuOpen = false
+        // Arama penceresi kapanmadan yenisi açılamaz
+        let wait = searchOpen
+        searchOpen = false
+        statementImport = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(wait ? 650 : 30))
+            statementImport = true
+        }
     }
 
     func openSearch() {
@@ -173,6 +212,7 @@ final class Router {
                 .queryItems?.first { $0.name == "type" }?.value.flatMap(TransactionType.init(rawValue:))
             // Açık form varsa üstüne yenisi açılmaz
             if !quickAdd { quickAddType = type; quickAdd = true }
+        case "ekstre": checkShares()
         case "budgets": openPlan(.budgets)
         case "goals": openPlan(.goals)
         case "recurring": openPlan(.recurring)

@@ -119,6 +119,11 @@ function mode<T>(values: readonly (T | undefined | null)[], dates: readonly stri
 
 const allSame = <T,>(values: readonly (T | undefined | null)[]) => values.length > 0 && values.every(v => v === values[0])
 
+/** Yalnız yemek uygulamasının adı ("YEMEKSEPETI", "UBER EATS"): restoran her siparişte
+ *  değişir. Sipariş mailinden yazılan restoran adı (lib/orders) sonraki siparişe
+ *  öğrenilmez. Metinde restoran da varsa ("YEMEKPAY *BURGERCI") işyeri odur, öğrenilir. */
+export const isFoodPlatform = (text: string) => /^(yemeksep|yemekpay|ubereats)/.test(merchantCore(text).joined)
+
 /** Harcama geçmişinden bir kural çıkarır (iade/transfer sayılmaz). */
 /** Alıcı + kategori çiftinde kullanıcının hep aynı açıklamayı yazdığı durum
  *  (iTC + HGS → "HGS"); en az iki kayıt ve tek açıklama gerekir. */
@@ -165,7 +170,8 @@ function ruleFromHistory(txs: readonly Tx[], people: ReadonlyMap<string, Person>
     categorySure: !!categoryId && allSame(cats),
     // Tek kayıttan genelleme yapılmaz: bir kez "Meross Akıllı Priz" yazılan
     // işyerinin her alımı o ürün değildir
-    description: rows.length >= 2 && allSame(descs) ? descs[0] : (pairDescription(all, recipientId, categoryId) ?? recipientName),
+    description: rows.some(t => isFoodPlatform(t.merchant ?? '')) ? recipientName
+      : rows.length >= 2 && allSame(descs) ? descs[0] : (pairDescription(all, recipientId, categoryId) ?? recipientName),
     familyMemberId: rows.length >= 2 && allSame(fam) && fam[0] ? fam[0] : undefined,
     tags: tags.length ? tags : undefined,
     count: rows.length,
@@ -242,7 +248,7 @@ export function buildRuleBook(opts: {
       recipientId: p.id,
       categoryId,
       categorySure: !!categoryId && allSame(own.map(t => t.categoryId ?? undefined)),
-      description: pairDescription(opts.transactions, p.id, categoryId) ?? p.name,
+      description: (isFoodPlatform(p.name) ? undefined : pairDescription(opts.transactions, p.id, categoryId)) ?? p.name,
       count: own.length,
       source: 'recipient',
       confidence,

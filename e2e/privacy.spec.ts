@@ -16,7 +16,7 @@ test('tutarları gizle', async ({ page }) => {
 
 test('PIN kilidi: belirle, kilitle, yanlış/doğru PIN, yenileyince kilitli, kaldır', async ({ page }) => {
   await openApp(page)
-  await page.goto('/settings')
+  await page.goto('/settings#gizlilik')
   await page.getByRole('button', { name: 'PIN Belirle' }).click()
   await page.locator('[id="yeni-pin-(4–8-rakam)"]').fill('482915')
   await page.locator('[id="yeni-pin-tekrar"]').fill('482915')

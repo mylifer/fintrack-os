@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ayarlar sayfası önerileri</title>
+<meta name="claude:search" content="FinTrack OS uygulamasının Ayarlar sayfası için beş yerleşim önerisi. Üstteki düğmelerle sekmeli, kartlı, menülü, gruplu liste ve aramalı düzenler arasında geçilir; bilgisayar ve telefon görünümü ayrı ayrı denenebilir. Sade, gri tonlu bir uygulama ayarları ekranı taslağı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#f4f4f1; --app:#f7f7f5; --card:#ffffff; --line:#e3e3df; --soft:#efefec; --hover:#f3f3f0;
+  --fg:#151514; --muted:#64645f; --faint:#8a8a85;
+  --green:#15803d; --green-soft:#e7f5ec; --orange:#c2410c; --orange-soft:#fdeee5; --red:#c81e1e; --red-soft:#fdecec;
+  --font:"Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f0f0e; --app:#141413; --card:#1d1d1b; --line:#2e2e2b; --soft:#262624; --hover:#222220;
+  --fg:#f1f1ee; --muted:#a3a39d; --faint:#7d7d77;
+  --green:#4ade80; --green-soft:#16301f; --orange:#fb923c; --orange-soft:#3a2416; --red:#f87171; --red-soft:#3a1a1a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f0f0e; --app:#141413; --card:#1d1d1b; --line:#2e2e2b; --soft:#262624; --hover:#222220;
+  --fg:#f1f1ee; --muted:#a3a39d; --faint:#7d7d77;
+  --green:#4ade80; --green-soft:#16301f; --orange:#fb923c; --orange-soft:#3a2416; --red:#f87171; --red-soft:#3a1a1a; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.wrap{max-width:1240px;margin:0 auto;padding:28px 16px 48px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:30px;line-height:1.1;font-weight:600;margin:0}
+.lead{color:var(--muted);margin:6px 0 0;max-width:75ch;font-size:15px}
+.ctrls{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pills button{border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:40px;padding:8px 14px;font-weight:500}
+.pills button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.about{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.about div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.about b{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-bottom:3px}
+.common{font-size:13px;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:12px 14px}
+.common b{color:var(--fg);font-weight:600}
+@media (max-width:720px){.about{grid-template-columns:minmax(0,1fr)} h1{font-size:26px}}
+
+/* ── Sahne: uygulama çerçevesi ─────────────────────────── */
+.stage{display:flex;justify-content:center}
+.frame{width:100%;height:780px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--app);display:flex;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.frame.phone{max-width:406px;border:8px solid #1b1b1a;border-radius:40px;height:820px}
+.rail{width:60px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0;background:var(--app)}
+.rail .logo{width:30px;height:30px;border-radius:9px;background:var(--fg);color:var(--bg);display:grid;place-items:center;font-weight:700;margin-bottom:10px}
+.rail span{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--faint)}
+.rail span.on{background:var(--soft);color:var(--fg)}
+.app{flex:1;display:flex;flex-direction:column;min-width:0}
+.ahead{height:58px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 20px;font-weight:600;font-size:16px;background:var(--app)}
+.phone .ahead{padding-top:6px}
+.abody{flex:1;overflow-y:auto;overflow-x:hidden}
+
+/* ── Ortak parçalar ─────────────────────────────────────── */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.row{display:flex;align-items:center;gap:14px;padding:14px 18px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.tx{flex:1;min-width:0}
+.rt{font-size:14px;font-weight:500;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.rd{font-size:12px;color:var(--muted);margin-top:3px;max-width:62ch}
+.rc{display:flex;align-items:center;gap:10px;flex:none}
+.val{font-size:13px;color:var(--muted);white-space:nowrap}
+.val.warn,.sum.warn{color:var(--orange)}
+.val.ok{color:var(--green)}
+.danger-t{color:var(--red)}
+.btn{min-height:36px;padding:0 14px;border-radius:10px;border:0;background:var(--soft);font-weight:500;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--line)}
+.btn.pri{background:var(--fg);color:var(--bg)}
+.btn.danger{background:var(--red-soft);color:var(--red)}
+.btn.ghost{background:transparent;color:var(--muted)}
+.btn.ghost:hover{background:var(--soft);color:var(--fg)}
+.sw{width:42px;height:26px;border-radius:999px;border:0;background:var(--line);position:relative;flex:none;padding:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
+.sw[aria-checked="true"]{background:var(--fg)}
+.sw[aria-checked="true"]::after{left:19px}
+.sel{min-height:36px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 10px;font-size:14px}
+.pct{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:36px;background:var(--card)}
+.pct input{width:48px;border:0;background:transparent;font-size:14px;text-align:right;outline:0}
+.pct.off{opacity:.45}
+.exp{display:flex;gap:8px;align-items:center;margin-top:10px}
+.exp .sel{flex:1}
+h2{font-size:20px;font-weight:600;margin:0}
+.desc{color:var(--muted);font-size:13px;margin:4px 0 16px;max-width:70ch}
+.gh{font-size:12px;font-weight:500;color:var(--muted);margin:22px 4px 8px}
+.gh:first-child{margin-top:0}
+.back{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--muted);padding:6px 6px 6px 0;margin-bottom:8px;min-height:36px;font-weight:500}
+.back:hover{color:var(--fg)}
+.ico{width:34px;height:34px;border-radius:10px;background:var(--soft);display:grid;place-items:center;flex:none;color:var(--fg)}
+.ico.red{background:var(--red-soft);color:var(--red)}
+.chev{color:var(--faint)}
+.foot{color:var(--faint);font-size:12px;text-align:center;padding:18px 0 6px}
+
+/* Veri sağlığı kartı */
+.rhead{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.rhead .tx .rt{font-size:14px}
+.rrow{display:flex;align-items:center;gap:12px;padding:11px 18px;border-top:1px solid var(--line)}
+.rrow:first-of-type{border-top:0}
+.st{font-size:13px;color:var(--faint);white-space:nowrap;display:flex;align-items:center;gap:4px}
+.st.ok{color:var(--green)}
+.st.warn{color:var(--orange);font-weight:500}
+
+/* 1 · Sekmeler */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 20px;overflow-x:auto;scrollbar-width:none;background:var(--app);position:sticky;top:0;z-index:1}
+.tabs button{flex:none;border:0;background:transparent;padding:12px 10px;font-weight:500;color:var(--muted);white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px;min-height:44px}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--fg)}
+.tabs button.red{color:var(--red)}
+.pane{max-width:760px;margin:0 auto;padding:24px 20px 40px}
+
+/* 2 · Kartlar */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;max-width:980px;margin:0 auto;padding:24px 20px 8px}
+.tile{display:flex;flex-direction:column;gap:12px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:16px;min-height:132px}
+.tile:hover{border-color:var(--faint)}
+.tile .nm{font-weight:600;font-size:15px}
+.sum{font-size:13px;color:var(--muted);margin-top:2px}
+.phone .tiles{grid-template-columns:minmax(0,1fr);gap:8px;padding:16px}
+.phone .tile{flex-direction:row;align-items:center;min-height:0;padding:12px 14px}
+.phone .tile .tx{flex:1}
+
+/* 3 · Menü + tek bölüm */
+.v3{display:flex;height:100%}
+.snav{width:230px;flex:none;border-right:1px solid var(--line);padding:16px 10px;overflow-y:auto}
+.snav .gh{margin:16px 10px 6px}
+.snav .gh:first-child{margin-top:0}
+.snav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;border-radius:10px;padding:8px 10px;min-height:38px;text-align:left;color:var(--muted);font-weight:500}
+.snav button:hover{background:var(--hover);color:var(--fg)}
+.snav button[aria-current="true"]{background:var(--soft);color:var(--fg)}
+.snav button.red{color:var(--red)}
+.snav .dot{width:7px;height:7px;border-radius:50%;background:var(--orange);margin-left:auto}
+.v3 .pane{flex:1;overflow-y:auto;margin:0;max-width:none;padding:28px 36px}
+.v3 .pane>*{max-width:760px}
+.split .row{padding:18px 0;border-top:1px solid var(--line)}
+.split .row:first-child{border-top:0;padding-top:4px}
+.split .rd{max-width:52ch}
+.idx .row{cursor:pointer}
+
+/* 4 · Gruplu liste */
+.v4{max-width:620px;margin:0 auto;padding:22px 16px 30px}
+.list .row{padding:0 16px;min-height:52px;gap:12px}
+.list .row.click{cursor:pointer}
+.list .row.click:hover{background:var(--hover)}
+.list .row .rt{font-weight:400}
+.list .xp{padding:0 16px 14px 16px;margin-top:-4px}
+.list .xp .rd{margin:0 0 10px}
+.list .card{overflow:hidden}
+
+/* 5 · Arama + dikkat + akordeon */
+.v5{max-width:760px;margin:0 auto;padding:22px 20px 40px;display:flex;flex-direction:column;gap:14px}
+.search{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 14px;min-height:46px;color:var(--muted)}
+.search input{flex:1;border:0;background:transparent;font-size:16px;outline:0;color:var(--fg);min-height:44px}
+.att{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.att div{border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;font-size:13px;font-weight:500}
+.att .w{background:var(--orange-soft);color:var(--orange)}
+.att .o{background:var(--green-soft);color:var(--green)}
+.att .btn{background:var(--card);color:var(--fg)}
+.phone .att{grid-template-columns:minmax(0,1fr)}
+.phone .att div{flex-direction:row;align-items:center;justify-content:space-between}
+.acc{overflow:hidden}
+.acc>button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;padding:12px 16px;text-align:left;min-height:60px}
+.acc>button:hover{background:var(--hover)}
+.acc>button .nm{font-weight:600}
+.acc>button .chev{transition:transform .15s}
+.acc.open>button .chev{transform:rotate(90deg)}
+.acc .body{border-top:1px solid var(--line)}
+.hit{font-size:12px;color:var(--faint);margin-top:2px}
+mark{background:var(--orange-soft);color:inherit;border-radius:3px;padding:0}
+
+/* Telefon: satır düğmeleri alta iner */
+[hidden]{display:none!important}
+.phone .row{flex-wrap:wrap}
+.phone .row:has(.rd) .tx{flex-basis:100%}
+.phone .row .rc{margin-left:auto}
+.phone .pane{padding:18px 16px 30px}
+.phone .v5{padding:16px}
+.phone .tabs{padding:0 10px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13px;font-weight:500;transition:.2s;pointer-events:none;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Ayarlar sayfası: 5 yerleşim önerisi</h1>
+    <p class="lead">Bugünkü sayfada 12 bölüm alt alta duruyor; 10 onarım aracı "Veri Yönetimi"nin içine gömülü, düğmeler farklı stillerde, silme işlemleri iki ayrı yerde. Aşağıdaki beş öneri aynı ayarları farklı düzenle gösteriyor. Tıklayıp gezebilirsin; içerik örnektir, düğmeler bir şey değiştirmez.</p>
+  </header>
+  <div class="ctrls">
+    <div class="pills" id="picker" role="group" aria-label="Öneri seç"></div>
+    <div class="pills" id="device" role="group" aria-label="Ekran"></div>
+  </div>
+  <div class="about" id="about"></div>
+  <div class="common"><b>Beşinde de ortak:</b> 12 bölüm 9 konuya iner · 10 onarım aracı "Veri sağlığı" altında tek "Tümünü tara" düğmesiyle toplanır (önizle → onar akışı aynı kalır) · Hesabı sil ve Tüm veriyi sil "Tehlikeli işlemler"de birleşir · tek düğme stili · "Uygulama" kartı en alta "Hakkında"ya iner.</div>
+  <div class="stage"><div class="frame" id="frame"></div></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const IC = {
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M16 4.5a3.5 3.5 0 010 7M18 14.5c2.5.5 4 2.5 4 5.5"/>',
+  db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  pulse:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  history:'<path d="M3 12a9 9 0 103-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  chev:'<path d="M9 6l6 6-6 6"/>',
+  back:'<path d="M15 6l-6 6 6 6"/>',
+  check:'<path d="M5 12l5 5 9-10"/>',
+  home:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  cog:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+}
+const ic = (n, c='i') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`
+
+const GROUPS = [
+  {id:'guvenlik', name:'Hesap ve güvenlik', short:'Güvenlik', ic:'user', sec:'Hesap', sum:'İki adımlı doğrulama kapalı', warn:true,
+   desc:'Giriş bilgilerin, iki adımlı doğrulama, uygulama kilidi ve açık oturumların.', items:[
+    {t:'E-posta', d:'Yeni adrese onay bağlantısı gönderilir; onaylanınca değişir.', v:'sen@ornek.com', c:['btn','Değiştir']},
+    {t:'Şifre', d:'Şifreni değiştirmek için mevcut şifren istenir.', v:'3 ay önce değişti', c:['btn','Değiştir']},
+    {t:'İki adımlı doğrulama', d:'Girişte şifreye ek olarak doğrulama uygulamasındaki (Google Authenticator, Authy vb.) kod istenir.', v:'Kapalı', warn:true, c:['btn','Aç']},
+    {t:'Uygulama kilidi (PIN)', d:'Açılışta ve uygulamaya dönüldüğünde PIN istenir. Bu cihaza özeldir.', v:'Kapalı', c:['btn','PIN belirle']},
+    {t:'Diğer cihazlar', d:'Kaybolan bir telefon ya da paylaşılan bir bilgisayardaki oturumları kapat.', v:'2 oturum', c:['btn','Hepsinden çıkış yap']},
+  ]},
+  {id:'gizlilik', name:'Gizlilik', short:'Gizlilik', ic:'eye', sec:'Hesap', sum:'Tutarlar görünür · logolar açık',
+   desc:'Ekranda ne göründüğü ve dışarıya ne gönderildiği.', items:[
+    {t:'Tutarları gizle', d:'Tüm tutarlar ₺••• olarak görünür. Üst çubuktaki göz simgesiyle de açılıp kapanır.', c:['sw','hide']},
+    {t:'İnternetten logo getir', d:'Alıcı adları logo bulmak için dışarı gönderilir. Kapalıyken baş harf gösterilir; işlem açıklamaları hiçbir durumda gönderilmez.', c:['sw','logo']},
+  ]},
+  {id:'tercihler', name:'Tercihler', short:'Tercihler', ic:'sliders', sec:'Uygulama', sum:'Yatırım görünümü: Klasik · 12 kural',
+   desc:'Sayfaların nasıl görüneceği ve işlemlerin nasıl hesaplanacağı.', items:[
+    {t:'Yatırımlar sayfası düzeni', d:'Beşi de aynı tutarları gösterir; değişen yalnızca sunum.', c:['sel',['Klasik','Konsol','Sınıf','Dağılım','Odak']]},
+    {t:'Fon stopajını hesapla', d:'TEFAS fon satışlarında kârdan kesilen stopaj "Fon Satış Stopajı" adıyla gider yazılır. Geçmiş kayıtlara dokunulmaz.', c:['sw','stopaj']},
+    {t:'Varsayılan stopaj oranı', d:'Fon bazında oran girilmemiş tüm fonlara uygulanır.', c:['pct','17,5']},
+    {t:'İşlem kuralları', d:'Açıklamaya göre işlemlere otomatik kategori, etiket ve alıcı önerir.', v:'12 kural', c:['link','Kuralları yönet']},
+  ]},
+  {id:'paylasim', name:'Çalışma alanları ve paylaşım', short:'Paylaşım', ic:'users', sec:'Uygulama', sum:'1 alan · paylaşım yok',
+   desc:'Verini ayrı alanlara böl, istediğin alanı aileyle paylaş.', items:[
+    {t:'Genel', d:'Şu an kullandığın alan. Varsayılan alan paylaşılamaz.', v:'Etkin', c:['btn','Yeniden adlandır']},
+    {t:'Yeni çalışma alanı', d:'Örneğin iş harcamalarını ayrı tutmak için.', c:['btn','Ekle']},
+    {t:'Aile paylaşımı', d:'Bir alanı eşinle paylaş; düzenleyebilir ya da yalnız görebilir rolü verebilirsin.', c:['btn','Davet et']},
+  ]},
+  {id:'veri', name:'İçe aktar, dışa aktar, yedek', short:'Veri ve yedek', ic:'db', sec:'Veri', sum:'Son bulut yedeği: bugün 09:12', ok:true,
+   desc:'Dosyadan işlem yükle, işlemlerini indir, yedek al ya da yedekten dön.', items:[
+    {t:'İşlemleri içe aktar', d:'Banka dökümü ya da kart ekstresi (CSV veya Excel). Sütunları eşleştirip gözden geçirdikten sonra aktarılır.', c:['btn','Dosya yükle']},
+    {t:'İşlemleri dışa aktar', d:'Tüm işlemlerini ya da tek hesabın işlemlerini CSV olarak indir.', c:['exp']},
+    {t:'Bulut yedekleri', d:'Günde bir kez kendiliğinden alınır; son 14 yedek saklanır.', v:'Bugün 09:12', ok:true, c:['btn','Şimdi yedekle']},
+    {t:'Yedek dosyası indir', d:'Tüm verilerin tek bir JSON dosyasında.', c:['btn','İndir']},
+    {t:'Yedekten geri yükle', d:'Daha önce aldığın JSON yedeğini seç. Mevcut veriler yedektekiyle değiştirilir.', c:['btn','Dosya seç']},
+  ]},
+  {id:'saglik', name:'Veri sağlığı', short:'Veri sağlığı', ic:'pulse', sec:'Veri', sum:'Hiç taranmadı', warn:true, repair:true,
+   desc:'Eski sürümlerden kalan hatalı kayıtları bulur. Önce önizleme gösterir; onarım geri alınabilir.'},
+  {id:'gecmis', name:'Geçmiş', short:'Geçmiş', ic:'history', sec:'Veri', sum:'214 eylem · hata yok',
+   desc:'Yaptığın değişiklikler ve uygulamanın yakaladığı hatalar.', items:[
+    {t:'İşlem kaydı', d:'Son 90 günde yaptığın her ekleme, düzenleme ve silme. Buradan geri alabilirsin.', v:'214 eylem', c:['link','Aç']},
+    {t:'Hata kayıtları', d:'Son 30 günde yakalanan uygulama hataları. 30 gün sonra kendiliğinden silinir.', v:'Hata yok', ok:true, c:['link','Aç']},
+  ]},
+  {id:'tehlike', name:'Tehlikeli işlemler', short:'Tehlikeli', ic:'alert', sec:'Sistem', danger:true, sum:'Demo, sıfırlama, hesap silme',
+   desc:'Çok veriye dokunan ya da geri alınamayan işlemler. Hepsi yazılı onay ister.', items:[
+    {t:'Demo veri yükle', d:'6 aylık örnek işlem, hesap, bütçe ve borç yükler.', c:['btn','Yükle']},
+    {t:'Tüm veriyi sil', d:'Hesap, işlem, bütçe ve borçları kalıcı siler. Kategoriler ve paylaşılan alanlar korunur. Önce buluta güvenlik yedeği alınır.', red:true, c:['danger','Sıfırla']},
+    {t:'Hesabı sil', d:'Hesabın ve buluttaki tüm verin (yedekler dahil) kalıcı silinir. Geri alınamaz.', red:true, c:['danger','Hesabı sil']},
+  ]},
+  {id:'hakkinda', name:'Hakkında', short:'Hakkında', ic:'info', sec:'Sistem', sum:'FinTrack OS 1.0',
+   desc:'FinTrack OS: kişisel bütçe ve finans takibi.', items:[
+    {t:'Sürüm', d:'Açık uygulama yeni sürümü kendiliğinden alır.', v:'1.0'},
+    {t:'Verinin yeri', d:'Bu cihazda (IndexedDB) tutulur, hesabınla buluta eşitlenir.', v:'Cihaz ve bulut'},
+  ]},
+]
+
+const REPAIRS = [
+  ['Taksit kuruşlarını bankayla eşitle', 'Artan kuruş 1. taksite yazılır; toplam değişmez.', 0],
+  ['Taksitli işlemlerin kategori payları', 'Paylar yeniden dağıtılır; tutarlar değişmez.', 0],
+  ['Taksitli iadelerin işareti', 'Borç yazılmış iade taksitleri düzeltilir.', 3],
+  ['Tek çekim girilmiş taksitler', 'Aynı alımın taksitleri birbirine bağlanır.', 0],
+  ['Mükerrer işlemler', 'İki kez düşen aynı harcama bulunur.', 2],
+  ['Vadesiz dökümde gider yazılan iadeler', 'Gider görünen iadeler eksiye çevrilir.', 0],
+  ['Borç ödemeleri', '"Ödenen" toplamı ödeme işlemlerine çekilir.', 0],
+  ['Döviz hesabındaki yatırım kayıtları', 'TL yazılmış tutar hesabın para birimine çevrilir.', 1],
+  ['Yatırım satışlarının kâr/zarar satırları', 'Satırlar bugünkü alımlara göre yeniden hesaplanır.', 0],
+  ['Demo kalıntıları', 'Geçmişte yüklenmiş demo kayıtları bulunur.', 0],
+]
+const FOUND = REPAIRS.filter(r => r[2] > 0)
+
+const VARIANTS = [
+  {n:1, name:'Sekmeler',
+   what:'İkinci Ayarlar menüsü kalkar; sayfanın üstünde 9 sekme durur. Aynı anda tek konu görünür.',
+   plus:'Kısa sayfalar, az kaydırma. Ne nerede, sekme adından belli. Telefonda sekmeler yana kayar.',
+   minus:'9 sekmenin bir kısmı telefonda ekran dışında kalır; kaydırınca görünür.'},
+  {n:2, name:'Kategori kartları',
+   what:'Ayarlar açılınca 9 kart çıkar; her kartta konu ve tek satır durum yazar. Karta tıklayınca o konu açılır.',
+   plus:'Dikkat isteyen şey (ör. "İki adımlı doğrulama kapalı") ilk bakışta görünür. Telefonda da aynı mantık.',
+   minus:'Her ayara ulaşmak için bir tıklama fazla.'},
+  {n:3, name:'Menü + tek bölüm',
+   what:'Bugünkü düzene en yakın. Soldaki menü 4 başlık altında gruplanır; sağda yalnız seçilen bölüm durur, sonsuz kaydırma biter.',
+   plus:'Alışkanlık bozulmaz, geniş ekranı iyi kullanır. Telefonda önce liste, sonra bölüm (bugünkü gibi).',
+   minus:'Bilgisayarda menü yine yer kaplar; ayarlar arasında gezinmek sola gidip gelmek demek.'},
+  {n:4, name:'Gruplu liste',
+   what:'Telefon ayarları gibi: tek sütun, her ayar tek satır. Açıklama, satıra tıklayınca altında açılır.',
+   plus:'En sade ve en kısa görünüm; her şey tek sayfada ama kalabalık değil. Telefonda en doğal duran.',
+   minus:'Açıklamalar gizli; bir ayarın ne yaptığını görmek için tıklamak gerekir. Geniş ekranda ortada dar bir sütun kalır.'},
+  {n:5, name:'Arama + dikkat',
+   what:'Üstte ayarlarda arama, altında dikkat isteyen 3 kutu, sonra açılır kapanır bölümler.',
+   plus:'Aradığını yazarak bulursun ("yedek", "pin"). Önemli uyarılar kaçmaz.',
+   minus:'Bölümler kapalı başladığı için içerik ilk bakışta az görünür; açmak için tıklamak gerekir.'},
+]
+
+const S = {v:1, dev:'desk', sec:null, open:{}, t:{hide:false, logo:true, stopaj:true}, scanned:false, q:''}
+const $ = id => document.getElementById(id)
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const G = id => GROUPS.find(g => g.id === id)
+const narrow = () => innerWidth < 760
+const phone = () => S.dev === 'phone' || narrow()
+const lc = s => s.toLocaleLowerCase('tr-TR')
+
+/* ── Satır ve kontroller ───────────────────────────────── */
+function ctl(it){
+  const c = it.c; if (!c) return ''
+  const [k, a] = c
+  if (k === 'btn')    return `<button class="btn" data-act="${esc(a)}">${esc(a)}</button>`
+  if (k === 'danger') return `<button class="btn danger" data-act="${esc(a)}">${esc(a)}</button>`
+  if (k === 'link')   return `<button class="btn ghost" data-act="${esc(a)}">${esc(a)} ›</button>`
+  if (k === 'sw')     return `<button class="sw" role="switch" aria-checked="${S.t[a]}" aria-label="${esc(it.t)}" data-sw="${a}"></button>`
+  if (k === 'sel')    return `<select class="sel" aria-label="${esc(it.t)}">${a.map(o => `<option>${o}</option>`).join('')}</select>`
+  if (k === 'pct')    return `<label class="pct${S.t.stopaj ? '' : ' off'}"><input aria-label="${esc(it.t)}" inputmode="decimal" value="${a}" ${S.t.stopaj ? '' : 'disabled'}><span>%</span></label>`
+  return ''
+}
+function valH(it){
+  if (!it.v) return ''
+  return `<span class="val${it.warn ? ' warn' : it.ok ? ' ok' : ''}">${esc(it.v)}</span>`
+}
+function row(it, o = {}){
+  const exp = it.c && it.c[0] === 'exp'
+  const right = exp ? '' : `<div class="rc">${o.valRight === false ? '' : valH(it)}${ctl(it)}</div>`
+  return `<div class="row"><div class="tx">
+      <div class="rt${it.red ? ' danger-t' : ''}"><span>${o.mark ? o.mark(it.t) : esc(it.t)}</span>${o.valRight === false ? valH(it) : ''}</div>
+      ${o.desc === false ? '' : `<div class="rd">${o.mark ? o.mark(it.d) : esc(it.d)}</div>`}
+      ${exp ? `<div class="exp"><select class="sel" aria-label="Hesap"><option>Tüm hesaplar (1.284 işlem)</option><option>Garanti Bonus (412 işlem)</option><option>İş Bankası Vadesiz (530 işlem)</option></select><button class="btn" data-act="CSV indir">CSV indir</button></div>` : ''}
+    </div>${right}</div>`
+}
+function repairCard(o = {}){
+  const n = FOUND.reduce((s, r) => s + r[2], 0)
+  const head = S.scanned
+    ? `${FOUND.length} kontrolde ${n} kayıt bulundu`
+    : `${REPAIRS.length} kontrol · hiç taranmadı`
+  return `<div class="card">
+    <div class="rhead"><div class="tx"><div class="rt">${head}</div><div class="rd">Tarama hiçbir şeyi değiştirmez. Bulunanları tek tek önizleyip onarırsın; borca bağlı ve çok kategorili kayıtlar "elle kontrol et" diye listelenir.</div></div>
+      <button class="btn pri" data-scan>${S.scanned ? 'Yeniden tara' : 'Tümünü tara'}</button></div>
+    ${REPAIRS.map(r => `<div class="rrow"><div class="tx"><div class="rt" style="font-weight:400">${esc(r[0])}</div>${o.desc === false ? '' : `<div class="rd">${esc(r[1])}</div>`}</div>
+      ${!S.scanned ? `<span class="st">Taranmadı</span>`
+        : r[2] ? `<span class="st warn">${r[2]} kayıt</span><button class="btn" data-act="Önizle: ${esc(r[0])}">Önizle</button>`
+        : `<span class="st ok">${ic('check')}Sorun yok</span>`}
+    </div>`).join('')}
+  </div>`
+}
+function groupBody(g, o = {}){
+  if (g.repair) return repairCard(o)
+  return `<div class="card">${g.items.map(it => row(it, o)).join('')}</div>`
+}
+const sumH = g => {
+  let s = g.sum, w = g.warn, ok = g.ok
+  if (g.id === 'saglik' && S.scanned){ s = `${FOUND.reduce((a, r) => a + r[2], 0)} kayıt onarım bekliyor`; w = true }
+  if (g.id === 'gizlilik') s = `${S.t.hide ? 'Tutarlar gizli' : 'Tutarlar görünür'} · logolar ${S.t.logo ? 'açık' : 'kapalı'}`
+  return `<div class="sum${w ? ' warn' : ''}"${ok ? ' style="color:var(--green)"' : ''}>${esc(s)}</div>`
+}
+
+/* ── 1 · Sekmeler ───────────────────────────────────────── */
+function v1(){
+  const g = G(S.sec) || GROUPS[0]
+  return {title:'Ayarlar', body:`
+    <nav class="tabs" role="tablist" aria-label="Ayar konuları">${GROUPS.map(x =>
+      `<button role="tab" aria-selected="${x.id === g.id}" class="${x.danger ? 'red' : ''}" data-sec="${x.id}">${esc(x.short)}</button>`).join('')}</nav>
+    <div class="pane"><h2 class="${g.danger ? 'danger-t' : ''}">${esc(g.name)}</h2><p class="desc">${esc(g.desc)}</p>${groupBody(g)}</div>`}
+}
+
+/* ── 2 · Kategori kartları ──────────────────────────────── */
+function v2(){
+  const g = G(S.sec)
+  if (g) return {title: phone() ? g.short : 'Ayarlar', back:true, body:`<div class="pane">
+      ${phone() ? '' : `<button class="back" data-back>${ic('back')}Tüm ayarlar</button>`}
+      <h2 class="${g.danger ? 'danger-t' : ''}">${esc(g.name)}</h2><p class="desc">${esc(g.desc)}</p>${groupBody(g)}</div>`}
+  return {title:'Ayarlar', body:`<div class="tiles">${GROUPS.map(x => `
+      <button class="tile" data-sec="${x.id}">
+        <span class="ico${x.danger ? ' red' : ''}">${ic(x.ic)}</span>
+        <span class="tx"><div class="nm${x.danger ? ' danger-t' : ''}">${esc(x.name)}</div>${sumH(x)}</span>
+        ${phone() ? ic('chev', 'i chev') : ''}
+      </button>`).join('')}</div>`}
+}
+
+/* ── 3 · Menü + tek bölüm ───────────────────────────────── */
+const SECS = ['Hesap', 'Uygulama', 'Veri', 'Sistem']
+function v3(){
+  const g = G(S.sec)
+  if (phone()){
+    if (g) return {title:g.short, back:true, body:`<div class="pane"><p class="desc" style="margin-top:0">${esc(g.desc)}</p>${groupBody(g)}</div>`}
+    return {title:'Ayarlar', body:`<div class="pane idx">${SECS.map(s => `<div class="gh">${s}</div><div class="card">${
+      GROUPS.filter(x => x.sec === s).map(x => `<div class="row" data-sec="${x.id}" role="button" tabindex="0">
+        <span class="ico${x.danger ? ' red' : ''}">${ic(x.ic)}</span><div class="tx"><div class="rt${x.danger ? ' danger-t' : ''}">${esc(x.name)}</div>${sumH(x)}</div>${ic('chev', 'i chev')}</div>`).join('')
+    }</div>`).join('')}</div>`}
+  }
+  const cur = g || GROUPS[0]
+  return {title:'Ayarlar', body:`<div class="v3">
+    <aside class="snav" aria-label="Ayar bölümleri">${SECS.map(s => `<div class="gh">${s}</div>${
+      GROUPS.filter(x => x.sec === s).map(x => `<button data-sec="${x.id}" aria-current="${x.id === cur.id}" class="${x.danger ? 'red' : ''}">${ic(x.ic)}${esc(x.short)}${x.warn ? '<span class="dot" title="Dikkat"></span>' : ''}</button>`).join('')
+    }`).join('')}</aside>
+    <div class="pane"><h2 class="${cur.danger ? 'danger-t' : ''}">${esc(cur.name)}</h2><p class="desc">${esc(cur.desc)}</p>
+      ${cur.repair ? repairCard() : `<div class="split">${cur.items.map(it => row(it)).join('')}</div>`}</div>
+  </div>`}
+}
+
+/* ── 4 · Gruplu liste ───────────────────────────────────── */
+function v4row(g, it, i){
+  const key = g.id + i
+  const open = S.open[key]
+  const k = it.c && it.c[0]
+  const inline = k === 'sw' || k === 'sel' || k === 'pct'
+  const click = !inline && (it.d || it.c)
+  return `<div class="row${click ? ' click' : ''}" ${click ? `data-open="${key}" role="button" tabindex="0" aria-expanded="${!!open}"` : ''}>
+      <div class="tx"><div class="rt${it.red ? ' danger-t' : ''}">${esc(it.t)}</div></div>
+      <div class="rc">${valH(it)}${inline ? ctl(it) : click ? ic('chev', 'i chev') : ''}</div></div>
+    ${open ? `<div class="xp"><div class="rd">${esc(it.d)}</div>${k === 'exp' ? row(it, {desc:false}).replace('class="row"', 'class=""') : ctl(it)}</div>` : ''}`
+}
+function v4(){
+  return {title:'Ayarlar', body:`<div class="v4">${GROUPS.map(g => `<div class="gh">${esc(g.name)}</div>${
+    g.repair ? repairCard({desc:false}) : `<div class="card list">${g.items.map((it, i) => v4row(g, it, i)).join('')}</div>`
+  }`).join('')}<div class="foot">FinTrack OS 1.0 · veri bu cihazda ve bulutta</div></div>`}
+}
+
+/* ── 5 · Arama + dikkat + akordeon ──────────────────────── */
+function v5results(){
+  const q = lc(S.q.trim())
+  if (!q) return GROUPS.map(g => {
+    const open = S.open[g.id] ?? g.id === 'guvenlik'
+    return `<div class="card acc${open ? ' open' : ''}" id="acc-${g.id}">
+      <button data-acc="${g.id}" aria-expanded="${open}"><span class="ico${g.danger ? ' red' : ''}">${ic(g.ic)}</span>
+        <span class="tx"><div class="nm${g.danger ? ' danger-t' : ''}">${esc(g.name)}</div>${sumH(g)}</span>${ic('chev', 'i chev')}</button>
+      ${open ? `<div class="body">${g.repair ? repairCard().replace('<div class="card">', '<div>') : g.items.map(it => row(it)).join('')}</div>` : ''}
+    </div>`}).join('')
+  const mark = s => { const t = esc(s), i = lc(t).indexOf(esc(q)); return i < 0 ? t : t.slice(0, i) + '<mark>' + t.slice(i, i + esc(q).length) + '</mark>' + t.slice(i + esc(q).length) }
+  const hits = []
+  for (const g of GROUPS){
+    if (g.repair){ REPAIRS.forEach(r => { if (lc(r[0] + ' ' + r[1] + ' onar').includes(q)) hits.push(`<div class="row"><div class="tx"><div class="rt">${mark(r[0])}</div><div class="hit">Veri sağlığı</div></div><div class="rc"><button class="btn" data-goto="saglik">Göster</button></div></div>`) }); continue }
+    g.items.forEach(it => { if (lc(it.t + ' ' + it.d + ' ' + g.name).includes(q)) hits.push(row(it, {mark}).replace('<div class="rd">', `<div class="hit">${esc(g.name)}</div><div class="rd">`)) })
+  }
+  return hits.length ? `<div class="card">${hits.join('')}</div>` : `<div class="card"><div class="row"><div class="tx"><div class="rt">"${esc(S.q)}" için ayar bulunamadı</div><div class="rd">Başka bir kelime dene: yedek, pin, taksit, paylaş…</div></div></div></div>`
+}
+function v5(){
+  const att = [
+    ['w', 'İki adımlı doğrulama kapalı', 'Aç', 'guvenlik'],
+    S.scanned ? ['w', `${FOUND.reduce((a, r) => a + r[2], 0)} kayıt onarım bekliyor`, 'Göster', 'saglik'] : ['w', 'Veri sağlığı hiç taranmadı', 'Tara', 'saglik'],
+    ['o', 'Bulut yedeği bugün 09:12’de alındı', '', ''],
+  ]
+  return {title:'Ayarlar', body:`<div class="v5">
+    <label class="search">${ic('search')}<input id="q" type="search" placeholder="Ayarlarda ara: yedek, pin, taksit…" value="${esc(S.q)}" autocomplete="off"></label>
+    <div class="att" ${S.q ? 'hidden' : ''}>${att.map(a => `<div class="${a[0]}"><span>${esc(a[1])}</span>${a[2] ? `<button class="btn" data-goto="${a[3]}">${a[2]}</button>` : ''}</div>`).join('')}</div>
+    <div id="res" style="display:flex;flex-direction:column;gap:10px">${v5results()}</div>
+  </div>`}
+}
+
+/* ── Çizim ──────────────────────────────────────────────── */
+function render(keep){
+  const body = document.querySelector('.abody')
+  const top = keep && body ? body.scrollTop : 0
+  const ph = phone()
+  const view = [v1, v2, v3, v4, v5][S.v - 1]()
+  const f = $('frame')
+  f.className = 'frame' + (ph ? ' phone' : '')
+  f.innerHTML = `${ph ? '' : `<nav class="rail" aria-hidden="true"><div class="logo">F</div>${['home', 'list', 'chart', 'db'].map(n => `<span>${ic(n)}</span>`).join('')}<span class="on" style="margin-top:auto">${ic('cog')}</span></nav>`}
+    <div class="app"><div class="ahead">${view.back && ph ? `<button class="back" style="margin:0" data-back aria-label="Geri">${ic('back')}</button>` : ''}${esc(view.title)}</div>
+    <div class="abody">${view.body}</div></div>`
+  const nb = document.querySelector('.abody'); if (nb) nb.scrollTop = top
+  const v3p = document.querySelector('.v3 .pane'); if (v3p && keep && keep.v3) v3p.scrollTop = keep.v3
+
+  const v = VARIANTS[S.v - 1]
+  $('picker').innerHTML = VARIANTS.map(x => `<button type="button" data-v="${x.n}" aria-pressed="${S.v === x.n}">${x.n} · ${esc(x.name)}</button>`).join('')
+  $('device').innerHTML = narrow() ? '' : [['desk', 'Bilgisayar'], ['phone', 'Telefon']].map(d => `<button type="button" data-dev="${d[0]}" aria-pressed="${S.dev === d[0]}">${d[1]}</button>`).join('')
+  $('about').innerHTML = `<div><b>Ne değişir</b>${esc(v.what)}</div><div><b>Artısı</b>${esc(v.plus)}</div><div><b>Eksisi</b>${esc(v.minus)}</div>`
+  window.claude?.hot?.snapshot?.(() => S)
+}
+
+let tt
+function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200) }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button,[data-sec],[data-open]'); if (!b) return
+  const d = b.dataset
+  const keepScroll = () => ({v3: document.querySelector('.v3 .pane')?.scrollTop || 0})
+  if (d.v){ S.v = +d.v; S.sec = null; S.open = {}; S.q = ''; return render() }
+  if (d.dev){ S.dev = d.dev; return render(true) }
+  if (d.sec){ S.sec = d.sec; return render() }
+  if ('back' in d){ S.sec = null; return render() }
+  if (d.sw){ S.t[d.sw] = !S.t[d.sw]; return render(keepScroll()) }
+  if ('scan' in d){ S.scanned = true; toast('10 kontrol tarandı: ' + FOUND.length + ' kontrolde kayıt bulundu'); return render(keepScroll()) }
+  if (d.open){ S.open[d.open] = !S.open[d.open]; return render(true) }
+  if (d.acc){ S.open[d.acc] = !(S.open[d.acc] ?? d.acc === 'guvenlik'); return render(true) }
+  if (d.goto){ S.q = ''; S.open[d.goto] = true; render(true); $('acc-' + d.goto)?.scrollIntoView({block:'start', behavior:'smooth'}); return }
+  if (d.act){ toast('Örnek düğme: "' + d.act + '" gerçek uygulamada açılır') }
+})
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')){ e.preventDefault(); e.target.click() }
+})
+document.addEventListener('input', e => {
+  if (e.target.id !== 'q') return
+  S.q = e.target.value
+  $('res').innerHTML = v5results()
+  const a = document.querySelector('.att'); if (a) a.hidden = !!S.q
+  window.claude?.hot?.snapshot?.(() => S)
+})
+let rw = narrow()
+addEventListener('resize', () => { if (narrow() !== rw){ rw = narrow(); render() } })
+
+const start = d => { if (d && d.v) Object.assign(S, d); render() }
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {})
+}
+</script>
+</body>
+</html>

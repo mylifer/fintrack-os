@@ -416,7 +416,7 @@ struct RecurringContent: View {
     @State private var busy: Set<String> = []
     @State private var errorMessage: String?
 
-    private var active: [RecurringTransaction] { model.recurring.filter { $0.isActive && !Recurrence.isDue($0) } }
+    private var active: [RecurringTransaction] { model.settledRecurring.filter { $0.isActive && !Recurrence.isDue($0) } }
     private var paused: [RecurringTransaction] { model.recurring.filter { !$0.isActive } }
 
     var body: some View {
@@ -588,12 +588,14 @@ struct RecurringDetailView: View {
 
     /// Güncel hali (onay/duraklatma sonrası)
     private var r: RecurringTransaction { model.recurring.first { $0.id == template.id } ?? template }
+    /// Ödenmiş dönemler düşülmüş hali: yalnız gösterim (düzenleme ham `r` ile)
+    private var due: RecurringTransaction { model.settledRecurring.first { $0.id == template.id } ?? r }
 
     private var upcoming: [String] {
         guard r.isActive,
               let t = DateUtil.parseDay(DateUtil.today()),
               let h = DateUtil.calendar.date(byAdding: .month, value: 12, to: t) else { return [] }
-        return Array(Recurrence.occurrences(r, asOf: DateUtil.day(h)).prefix(6))
+        return Array(Recurrence.occurrences(due, asOf: DateUtil.day(h)).prefix(6))
     }
 
     /// Bu şablondan yazılmış işlemler (deterministik kimlikle tanınır)
@@ -617,13 +619,14 @@ struct RecurringDetailView: View {
                 LabeledContent("Başlangıç", value: DateUtil.display(r.startDate))
                 if let e = r.endDate { LabeledContent("Bitiş", value: DateUtil.display(e)) }
                 if let l = r.lastGeneratedDate { LabeledContent("Son kayıt", value: DateUtil.display(l)) }
+                if let n = model.settledPeriods[r.id] { LabeledContent("Ödemesi bulunan", value: "\(n) dönem") }
             }
             Section {
                 Toggle("Etkin", isOn: Binding(get: { r.isActive }, set: { v in
                     run { try await model.setRecurringActive(r, v) }
                 }))
-                if Recurrence.isDue(r) {
-                    Button("Bekleyen dönemi atla (\(DateUtil.display(r.nextDueDate, "d MMM")))") {
+                if Recurrence.isDue(due) {
+                    Button("Bekleyen dönemi atla (\(DateUtil.display(due.nextDueDate, "d MMM")))") {
                         run { try await model.skipRecurring(r) }
                     }
                 }

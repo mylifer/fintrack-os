@@ -9,7 +9,12 @@
 03e-raporlar-alt|-tab reports -reportsscroll bottom
 03i-kategori-raporu|-catreport
 03j-kategori-raporu-tumu|-catreport -catperiod allTime
+03o-kategori-islemleri|-cattx c-market
 03c-butce-detay|-tab budgets -budgetdetail
+03k-tum-alanlar-ana-sayfa|-allws
+03l-tum-alanlar-islemler|-allws -tab transactions
+03m-tum-alanlar-raporlar|-allws -tab reports
+03n-tum-alanlar-butce|-allws -tab budgets
 04-odemeler|-page payments
 05-menu|-menu
 06-hesaplar|-page accounts
@@ -31,6 +36,9 @@
 10-hizli-ekle|-quickadd
 11-tahmin|-page forecast
 12-ayarlar|-settings
+12c-ekstre-yukle|-ekstre
+12d-paylasim|-sharepreview
+12b-veri-sagligi|-datahealth
 13-istatistik|-page statistics
 14-kart-takvimi|-page cardCalendar
 15-yeni-hesap|-page accounts -newaccount

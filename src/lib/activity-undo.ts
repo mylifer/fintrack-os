@@ -49,6 +49,13 @@ function chainStart(pairs: [unknown, unknown][]): unknown {
   return pairs[0][0]
 }
 
+/** Aynı an mı: başka cihazdan (iPhone, buluttan çekilen satır) gelen damga
+ *  "+00:00", buradaki "Z" ile bitebilir; ikisi de aynı sürümdür. */
+function sameInstant(a: unknown, b: string): boolean {
+  if (a === b) return true
+  return typeof a === 'string' && Date.parse(a) === Date.parse(b)
+}
+
 /** `current`: kaydın ŞU ANKİ yerel satırı (`table:id` → satır). */
 export function planUndo(
   entries: ActivityLogEntry[],
@@ -99,7 +106,7 @@ export function planUndo(
     // Çakışma: grubun en son damgası ile kaydın şu anki damgası
     const stamps = group.map(e => e.rowUpdatedAt).filter((s): s is string => !!s).sort()
     const lastStamp = stamps[stamps.length - 1]
-    if (lastStamp && row.updatedAt !== lastStamp) {
+    if (lastStamp && !sameInstant(row.updatedAt, lastStamp)) {
       plan.conflicts.push(group.find(e => e.label)?.label ?? 'Adsız kayıt')
     }
 

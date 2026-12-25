@@ -334,6 +334,27 @@ public final class SupabaseService: Sendable {
         } catch { return nil }
     }
 
+    // MARK: Veri sağlığında "Sorun değil" kararları (0042, web ignore-cloud.ts)
+
+    private struct IgnoredRow: Decodable { let id: String }
+
+    /// Web'de "Sorun değil" denmiş bulguların kimlikleri (`check:key`); okunamazsa nil.
+    func readHealthIgnored() async -> Set<String>? {
+        let page = 1000
+        var out: Set<String> = []
+        var from = 0
+        do {
+            while true {
+                let rows: [IgnoredRow] = try await client.from("health_ignored")
+                    .select("id").eq("ignored", value: true)
+                    .order("id", ascending: true).range(from: from, to: from + page - 1).execute().value
+                out.formUnion(rows.map(\.id))
+                if rows.count < page { return out }
+                from += page
+            }
+        } catch { return nil }
+    }
+
     // MARK: Son fon / hisse fiyatları (0040, web fund-price-cloud.ts)
 
     private struct FundPriceRow: Decodable {
@@ -432,6 +453,17 @@ public final class SupabaseService: Sendable {
         // Cevap okunamazsa eski davranış: yazma kabul edilmiş sayılır
         let rows = (try? JSONDecoder().decode([JSONObject].self, from: response.data)) ?? []
         return Self.keptCloudVersion(sent: row, returned: rows)
+    }
+
+    /// İşlem kaydı satırları topluca (migration 0030). Kimlik çakışırsa aynı satır
+    /// yeniden yazılır: yarım kalan gönderim tekrarlanabilir.
+    func insertLogs(_ rows: [JSONObject], userId: String) async throws {
+        let list = rows.map { row -> JSONObject in
+            var r = row
+            r["user_id"] = .string(userId)
+            return r
+        }
+        _ = try await client.from(ActivityLog.table).upsert(list, onConflict: "id", returning: .minimal).execute()
     }
 
     /// Sunucunun sakladığı satır (bizim gönderdiğimizden farklı sürüm).

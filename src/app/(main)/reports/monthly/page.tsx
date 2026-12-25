@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useShallow } from 'zustand/react/shallow'
 import { Header } from '@/components/layout/Header'
 import { PrintButton } from '@/components/layout/PrintSupport'
-import { CategoryIcon } from '@/components/categories/CategoryIcon'
+import { CatMark, Delta, KpiCard, Section } from '@/components/reports/summary-bits'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { useTransactionStore, useCategoryStore, useBudgetStore, useSettingsStore, useAccountStore } from '@/store'
 import { Modal } from '@/components/ui/Modal'
@@ -16,7 +16,6 @@ import { formatDate, formatMonthYear, prevMonth, nextMonth, currentMonthYear, to
 import { enrichBudget, resolveBudgetCategories, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { baseAmount } from '@/lib/utils/fx'
-import { pctChange } from '@/lib/utils/period-compare'
 import { buildMonthlySummary, type CategoryRow, type MonthFlow } from '@/lib/utils/monthly-summary'
 import type { MonthYear } from '@/types'
 
@@ -38,49 +37,6 @@ function sameMonth(a: MonthYear, b: MonthYear) {
 function rangeLabel(f: MonthFlow) {
   const from = formatDate(f.from, 'd'), to = formatDate(f.to, 'd MMMM yyyy')
   return `${from}–${to}`
-}
-
-/** % değişim rozeti. `goodWhenUp`: gelir/net için artış iyi, gider için kötü. */
-function Delta({ current, prev, goodWhenUp, label }: { current: number; prev: number; goodWhenUp: boolean; label: string }) {
-  const pct = pctChange(current, prev)
-  if (pct === null) return <div className="text-xs text-muted-foreground">{label}: <span className="font-medium">yeni</span></div>
-  const rounded = Math.round(pct)
-  if (rounded === 0) return <div className="text-xs text-muted-foreground">{label}: <span className="font-medium">aynı</span> ({formatCurrency(prev)})</div>
-  const tone = (rounded > 0) === goodWhenUp ? 'text-green-600' : 'text-destructive'
-  return (
-    <div className="text-xs text-muted-foreground">
-      {label}: <span className={`font-semibold ${tone}`}>{rounded > 0 ? '▲' : '▼'} %{Math.abs(rounded)}</span>
-      <span className="ml-1">({formatCurrency(prev)})</span>
-    </div>
-  )
-}
-
-function KpiCard({ title, value, tone, children }: { title: string; value: string; tone?: string; children?: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-4 flex flex-col gap-1.5 break-inside-avoid">
-      <div className="text-xs font-medium text-muted-foreground">{title}</div>
-      <div className={`text-xl font-semibold tabular-nums ${tone ?? ''}`}>{value}</div>
-      {children}
-    </div>
-  )
-}
-
-/** Kategori simgesi; silinmiş/kategorisiz satırda renkli nokta. */
-function CatMark({ icon, color }: { icon?: string; color?: string }) {
-  if (icon) return <CategoryIcon icon={icon} color={color} size={14} />
-  return <span className="inline-block w-6 h-6 flex-shrink-0 rounded-md" style={{ background: color ?? '#8C8C8C', opacity: 0.35 }} aria-hidden />
-}
-
-function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
-  return (
-    <section className="rounded-xl border border-border bg-card p-5 break-inside-avoid">
-      <div className="flex items-baseline justify-between gap-3 mb-4">
-        <h2 className="text-xs font-medium text-muted-foreground">{title}</h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  )
 }
 
 export default function MonthlySummaryPage() {
