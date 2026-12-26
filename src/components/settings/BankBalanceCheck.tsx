@@ -73,6 +73,7 @@ export function BankBalanceCheck() {
                         <div className="text-sm truncate">{account.name}: <span className="tabular-nums">{formatCurrency(Math.abs(i.diff.diff))}</span> fark</div>
                         <div className="text-xs text-muted-foreground tabular-nums">
                           {formatDate(i.diff.date, 'd MMMM')} {i.diff.kind === 'card' ? 'borcu' : 'bakiyesi'}: bankada {formatCurrency(i.diff.bank)}, burada {formatCurrency(i.diff.after)}
+                          {i.diff.openingFuture > 0 && <> (açılış borcundaki gelecek taksitler hariç: {formatCurrency(i.diff.openingFuture)})</>}
                         </div>
                       </div>
                       <Button size="sm" variant="secondary" className="flex-shrink-0 rounded-xl" aria-expanded={open} onClick={() => setOpenKey(open ? null : i.accountId)}>

@@ -1,11 +1,11 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 25 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 26 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
-## BURADAN DEVAM ET (25 Aralık 2026)
+## BURADAN DEVAM ET (26 Aralık 2026)
 
 Kullanıcı geliştirmeyi başka bir bilgisayardan, başka bir Claude hesabıyla
 sürdürecek. Yeni oturum önce `AGENTS.md`'yi ve bu bölümü okur; alttaki bölümler
@@ -14,8 +14,10 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 ### Durum
 
 - Yarım kalan iş yok. Her şey `master`'da ve canlıda
-  (https://fintrack-os-ten.vercel.app). Son kod PR'ları #296 (web) ve #297
-  (iPhone); bu sürüm 24 Aralık'ta TestFlight'a yüklendi.
+  (https://fintrack-os-ten.vercel.app). Son iPhone PR'ı #302; TestFlight'ta
+  derleme 65 (açılış, Face ID kilidi ve gizlilik perdesi tek sayfa).
+- iPhone uygulamasının adı FinTrack, ikonu cüzdan. App Store Connect'teki ad
+  kullanıcıda.
 - Veritabanı 0042'ye kadar uygulandı.
 - `ios-testflight-tekrar.yml` gerçek bir "Mac bulunamadı" durumunda henüz
   çalışmadı (son yükleme ilk denemede geçti). İlk böyle yüklemede bakılır.
@@ -24,12 +26,15 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 
 **Küçük işler** (önerildi, kullanıcı henüz onay vermedi)
 
-1. **Kredi kartı kıyasında sahte fark:** açılış bakiyesi gelecek taksitleri de
-   içeren kartta "bankayla tutmuyor" uyarısı yanlış çıkabilir. Denenmedi. Önce
-   böyle bir kartla test yazılır, gerekiyorsa düzeltilir (`bank-diff.ts`,
-   `bank-balance-check.ts`).
-2. **PR #270** (testleri üçe bölme, 15 Aralık, başka sohbetten): gereksiz kaldı,
-   testler dört parça çalışıyor. Kapatmak için kullanıcının onayı gerekir.
+1. **Güvenlik denetiminin önerileri** (`audit/security-audit-2026-12-26.md`):
+   kritik, yüksek ya da orta bulgu yok. Bir düşük bulgu (G1: geri almanın alan
+   denetimi) ve sekiz küçük not var. Uygulanması kullanıcının onayına bağlı.
+2. **Canlı veritabanı kurallarının salt okunur doğrulanması.** Denetim depodaki
+   kuralları sınadı, canlıya bakmadı. Kullanıcının onayı gerekir.
+
+Biten küçük işler (26 Ara 2026): açılış borcunda gelecek taksit olan kartta
+"bankayla tutmuyor" uyarısı yanlış çıkıyordu; testle doğrulandı ve düzeltildi
+(`opening-installments.ts`). PR #270 kullanıcı onayıyla kapatıldı.
 
 **Kullanıcıdan örnek bekleyenler** (acele yok, hatırlatılıp durulmaz)
 
@@ -2129,7 +2134,8 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
   ama tutarı sapan grupları "Taksit tutarları" kontrolü listeler.
 - "Tek iade olarak gir" aynı işyerinden alım bulamazsa bağ önermez; o zaman
   kullanıcı "Diğer…" listesinden seçer.
-- Kart kıyası, açılış bakiyesi gelecek taksitleri de içeren bir kartta sahte
-  fark gösterebilir (gerçek veride denenmedi).
+- Kart kıyası, açılış borcundaki gelecek taksitleri yalnız ekstrede o taksitin
+  satırı varsa ayırabilir (`opening-installments.ts`). Açılış borcu o taksitleri
+  kapsamıyorsa ya da fark onlarla açıklanmıyorsa hiçbir şey düşülmez, uyarı kalır.
 - Canlı adrese bulut ortamından ancak ağ izni verilirse erişilir; izin yoksa
   üretim deploy'u Vercel'in GitHub'a bildirdiği durumla doğrulanır.
