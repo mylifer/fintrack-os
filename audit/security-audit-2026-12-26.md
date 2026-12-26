@@ -4,7 +4,9 @@
 uygulaması, yayın iş akışları, bağımlılıklar, git geçmişi.
 **Yöntem:** Salt okunur inceleme (`audit/security-audit-prompt.md`). Veritabanı kuralları
 depodaki SQL'den **boş, yerel bir Postgres'te** kurulup saldırı denemeleriyle sınandı.
-Canlı Supabase'e ve canlı siteye hiçbir istek atılmadı; kod ve veri değiştirilmedi.
+Denetim sırasında canlı Supabase'e ve canlı siteye hiçbir istek atılmadı; kod ve veri
+değiştirilmedi. Düzeltmeler ve canlı kuralların doğrulanması kullanıcı onayından sonra
+yapıldı (8. bölüm).
 **Önceki denetimler:** 29 Ağustos 2026 (`security-audit-2026-08-29.md`), 8 Aralık 2026 (`sast/`).
 
 ## 1. Yönetici özeti
@@ -78,10 +80,8 @@ Canlı Supabase'e ve canlı siteye hiçbir istek atılmadı; kod ve veri değiş
 
 ## 6. Bakılamayanlar
 
-- **Canlı veritabanı kurallarının gerçek hali.** Depodaki kurallar sınandı; canlıda elle yapılmış
-  bir değişiklik varsa bu denetim görmez. Salt okunur bir katalog sorgusuyla doğrulanabilir.
-- **Supabase giriş ayarları:** yeni kayıt açık mı, e-posta doğrulaması ve sunucudaki şifre kuralı.
 - **Canlı sitenin yanıt başlıkları** (bu ortamdan siteye erişim yok).
+- Canlı veritabanı kuralları ve giriş ayarları denetimden sonra okundu: 8. bölüm.
 
 ## 7. Önerilen sıra
 
@@ -90,4 +90,30 @@ Canlı Supabase'e ve canlı siteye hiçbir istek atılmadı; kod ve veri değiş
 3. S4, S5, S8 (iPhone, sıradaki sürümle).
 4. Canlı kuralların salt okunur doğrulanması.
 
-Bu denetimde düzeltme yapılmadı; uygulanması ayrı onaya bağlı.
+## 8. Düzeltmeler (26 Aralık 2026, kullanıcı onayıyla)
+
+| No | Durum | Ne değişti |
+|---|---|---|
+| G1 | **Düzeltildi** | Geçmiş satırının alanı kaydın şu anki alanıyla aynı değilse geri alınmıyor; `id`, `user_id`, `updatedAt` hiç geri yazılmıyor (`activity-undo.ts`). `workspaceId` ayrıca yasaklanmadı: ilk kural, başka alandaki bir kaydın paylaşılan alana taşınmasını zaten engelliyor |
+| S1 | **Düzeltildi** | `0043`: kalıcı silme yalnız satırın ya da alanın sahibinde. Üyenin geri alınabilir silmesi değişmedi |
+| S2 | **Düzeltildi** | 5 yanlış PIN'den sonra 30 saniyeden 15 dakikaya uzayan bekleme; sayfa yenilenince sıfırlanmıyor |
+| S3 | **Kısmen** | `0043`: yedek başına 25 MB, kullanıcı başına 60 yedek. Yeni kayıtların kapatılması ürün kararı: aşağıda |
+| S4 | **Düzeltildi** | Widget özeti ve bekleyen dosya `ThisDeviceOnly` |
+| S5 | **Düzeltildi** | Çıkışta gizlenen öneriler siliniyor |
+| S6 | Değişmedi | Tercih konusu |
+| S7 | **Düzeltildi** | `0043`: hata kayıtlarını okumak iki adımlı giriş istiyor; yazmak serbest |
+| S8 | **Düzeltildi** | Eski dal TestFlight akışından çıkarıldı |
+
+### Canlı ortamın salt okunur kontrolü
+
+Yalnız katalog ve ayarlar okundu, hiçbir kullanıcının kaydına bakılmadı.
+
+- **Erişim kuralları, tetikleyiciler ve fonksiyonlar** depodakiyle aynı. Tek fark, tablo
+  açılışında RLS'i kendiliğinden açan yardımcının (`rls_auto_enable`) canlıdaki sürümü: hata
+  olursa uyarıyı yalnız sunucu günlüğüne yazıyor.
+- **S9 — Eski tablo izinleri (yeni not, açık).** Bazı tablolarda Supabase'in eski varsayılanından
+  kalma, uygulamanın kullanmadığı izinler duruyor. Bugün işe yaramıyorlar: erişim kuralları
+  girişsiz role hiçbir satır vermiyor. Depodaki kurulum bu izinleri vermiyor. Öneri: canlıda da kaldır.
+- **S10 — Giriş ayarları (yeni not, açık).** Supabase'deki kayıt ve şifre ayarları uygulamadaki
+  kurallardan daha gevşek. Yönlendirme adresleri yalnız kendi sitemiz. Ayrıntı ve öneri
+  kullanıcıya iletildi; burada yazılmaz (depo herkese açık).

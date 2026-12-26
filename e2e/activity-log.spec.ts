@@ -85,6 +85,39 @@ test('ekstre tek satır, ayrıntı yanında; geri alınca işaretlenir', async (
   await shot(page, 'activity-desktop-undone')
 })
 
+// Paylaşılan alandaki bir üye, sahibin KİŞİSEL kaydını gösteren uydurma satır
+// yazabilir; geri almak o kayda dokunmamalı (güvenlik denetimi 26 Ara 2026, G1)
+test('başka alandaki kaydı gösteren satır geri alınmaz', async ({ page }) => {
+  await open(page)
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+    const w = db.transaction(['transactions', 'activityLog'], 'readwrite')
+    const get = (id: string) => new Promise<Record<string, unknown>>(r => { const q = w.objectStore('transactions').get(id); q.onsuccess = () => r(q.result) })
+    const tx = await get('log-tx-2')
+    w.objectStore('transactions').put({ ...tx, id: 'ozel-tx', description: 'Özel kayıt', workspaceId: 'ws-kisisel' })
+    w.objectStore('activityLog').put({
+      id: 'log-uydurma', at: new Date().toISOString(), entity: 'transactions', entityId: 'ozel-tx', label: 'Uydurma satır', action: 'update',
+      source: 'form', batchId: 'log-uydurma', rowUpdatedAt: tx.updatedAt, workspaceId: tx.workspaceId, partial: null, undoOf: null, device: null, deleted_at: null,
+      changes: { workspaceId: [tx.workspaceId, 'ws-kisisel'], amount: [1, 95.5] },
+    })
+    await new Promise(r => { w.oncomplete = r })
+    db.close()
+  })
+  await page.reload()
+  await page.getByTestId('activity-log').getByRole('button', { name: /Uydurma satır/ }).click()
+  await page.getByTestId('activity-detail').getByRole('button', { name: /geri al/i }).click()
+  await expect(page.getByText('Bu kayıt artık başka bir çalışma alanında; buradan geri alınamaz.')).toBeVisible()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await shot(page, 'activity-desktop-blocked')
+  const row = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
+    const out = await new Promise<{ amount: number; workspaceId: string }>(r => { const q = db.transaction('transactions').objectStore('transactions').get('ozel-tx'); q.onsuccess = () => r(q.result) })
+    db.close()
+    return out
+  })
+  expect(row).toMatchObject({ amount: 95.5, workspaceId: 'ws-kisisel' })
+})
+
 test.describe('telefon', () => {
   test.use({ viewport: { width: 390, height: 844 } })
   test('ayrıntı listenin yerine açılır, geri dönülür', async ({ page }) => {

@@ -14,7 +14,7 @@ name: iOS TestFlight
 
 on:
   push:
-    branches: [master, claude/clever-davinci-dm7r4v]
+    branches: [master]
     paths: ['ios/**', '.github/workflows/ios-testflight.yml']
   workflow_dispatch:
   schedule:

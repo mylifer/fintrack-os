@@ -18,7 +18,7 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
   derleme 65 (açılış, Face ID kilidi ve gizlilik perdesi tek sayfa).
 - iPhone uygulamasının adı FinTrack, ikonu cüzdan. App Store Connect'teki ad
   kullanıcıda.
-- Veritabanı 0042'ye kadar uygulandı.
+- Veritabanı 0043'e kadar uygulandı.
 - `ios-testflight-tekrar.yml` gerçek bir "Mac bulunamadı" durumunda henüz
   çalışmadı (son yükleme ilk denemede geçti). İlk böyle yüklemede bakılır.
 
@@ -26,15 +26,18 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 
 **Küçük işler** (önerildi, kullanıcı henüz onay vermedi)
 
-1. **Güvenlik denetiminin önerileri** (`audit/security-audit-2026-12-26.md`):
-   kritik, yüksek ya da orta bulgu yok. Bir düşük bulgu (G1: geri almanın alan
-   denetimi) ve sekiz küçük not var. Uygulanması kullanıcının onayına bağlı.
-2. **Canlı veritabanı kurallarının salt okunur doğrulanması.** Denetim depodaki
-   kuralları sınadı, canlıya bakmadı. Kullanıcının onayı gerekir.
+1. **Güvenlik denetiminden kalan iki not** (`audit/security-audit-2026-12-26.md`
+   8. bölüm): S9 (canlıda duran eski, işlevsiz tablo izinleri) ve S10 (Supabase
+   giriş ayarları). Kullanıcının kararı.
 
-Biten küçük işler (26 Ara 2026): açılış borcunda gelecek taksit olan kartta
-"bankayla tutmuyor" uyarısı yanlış çıkıyordu; testle doğrulandı ve düzeltildi
-(`opening-installments.ts`). PR #270 kullanıcı onayıyla kapatıldı.
+Biten küçük işler (26 Ara 2026):
+- Açılış borcunda gelecek taksit olan kartta "bankayla tutmuyor" uyarısı yanlış
+  çıkıyordu; testle doğrulandı ve düzeltildi (`opening-installments.ts`, #303).
+- Güvenlik denetiminin önerileri uygulandı: geri almada çalışma alanı denetimi,
+  PIN'de yanlış deneme beklemesi, `0043_security_hardening.sql` (üye kalıcı
+  silemez, yedek sınırı, hata kaydını okumak iki adımlı giriş ister), iPhone'da
+  widget verisi cihaza bağlı ve çıkışta öneri listesi temizliği.
+- PR #270 kullanıcı onayıyla kapatıldı.
 
 **Kullanıcıdan örnek bekleyenler** (acele yok, hatırlatılıp durulmaz)
 

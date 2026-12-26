@@ -200,7 +200,13 @@ public final class AppModel {
         saveTask?.cancel()   // gecikmeli önbellek yazımı çıkıştan sonra dosyayı geri yazmasın
         if !isDemo, let uid = userId { cache.clear(userId: uid) }
         derivedStore = nil
-        if discardPending { outbox?.clear() }
+        if discardPending {
+            outbox?.clear()
+            // Yalnız bu telefonda duran karar listesi: sonraki kullanıcıya kalmasın. Oturum
+            // kendiliğinden düştüyse durur, aynı kişi girince öneriler yeniden çıkmaz.
+            dismissedSuggestions = []
+            UserDefaults.standard.removeObject(forKey: Self.dismissedSuggestionsKey)
+        }
         outbox = nil
         actionLogs = []
         pendingWrites = 0
