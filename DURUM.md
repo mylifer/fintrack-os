@@ -88,6 +88,11 @@ sohbete ve bu depoya **yazılmaz** (depo herkese açık).
   hemen sorulur; kilit düğmesi animasyondan ve Face ID'den sonra görünür.
 - 1,2 sn; ön kurulum daha erken biterse animasyonun sonu beklenir. "Hareketi Azalt"
   açıksa duran logo. Denetim görüntüsü: `42-acilis` (`-splashstrip`).
+- **Açılış, kilit ve gizlilik perdesi tek sayfadır** (`SecureScreen`; kullanıcı
+  talebi): Face ID okunurken iPhone uygulamayı "etkin değil" sayar ve perde gelir;
+  eskiden perde ve kilit ayrı tasarımdı, sayfa değişmiş gibi görünüyordu. Şimdi
+  hepsi animasyonun son karesi; kilitte yalnız alttaki düğme eklenir, örtü solarak
+  kalkar. Görüntüler: `24-kilit`, `43-perde`.
 - Sitede açılış ekranı yok; değişmedi.
 
 ## Abonelikler: yenileme takvimi, logolar; iPhone adı FinTrack (25 Aralık 2026)
