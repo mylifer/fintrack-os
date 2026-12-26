@@ -144,13 +144,15 @@ struct SharedRulesTests {
 
         let y = g["year"]?.object ?? [:]
         let yearTxs = txs + rows(y, "transactions").map(Transaction.init(raw:))
+        // Uygulama Yıl Özeti'ne AppModel.reportTransactions'ı (taksitleri toplanmış liste) verir
+        let yearReport = Installments.collapse(yearTxs, fx: fx)
         let yearCats = categories + rows(y, "categories").map(Category.init(raw:))
         let people = rows(y, "people").map(Person.init(raw:))
         func flow(_ f: YearSummary.Flow) -> JSONValue {
             .object(["income": n(f.income), "expense": n(f.expense), "net": n(f.net), "savingsRate": JSONValue(f.savingsRate)])
         }
         got["year"] = .array((y["years"]?.array ?? []).compactMap(\.double).map { v in
-            let s = YearSummary.build(yearTxs, year: Int(v), people: people, fx: fx, asOf: asOf)
+            let s = YearSummary.build(yearReport, year: Int(v), people: people, fx: fx, asOf: asOf)
             let fees = BankFees.build(yearTxs, year: Int(v), categories: yearCats, accounts: accounts, fx: fx, asOf: asOf)
             var o: JSONObject = [:]
             o["year"] = n(v)
