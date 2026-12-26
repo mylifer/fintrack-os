@@ -72,7 +72,9 @@ public struct BackupFile: Codable, Sendable {
         let pattern = "^\\.?FinTrack-yedek-([0-9]{4}-[0-9]{2}-[0-9]{2})-\(suffix(userId))\\.json(\\.icloud)?$"
         let own = names.filter { $0.range(of: pattern, options: .regularExpression) != nil }
         // Ad günle sıralanır; baştaki nokta sıralamayı bozmasın
-        return Array(own.sorted { $0.drop { $0 == "." } > $1.drop { $0 == "." } }.dropFirst(keep))
+        func bare(_ s: String) -> String { s.hasPrefix(".") ? String(s.dropFirst()) : s }
+        let newestFirst = own.sorted { bare($0) > bare($1) }
+        return Array(newestFirst.dropFirst(keep))
     }
 
     public static func isDue(last: Date?, now: Date = Date()) -> Bool {

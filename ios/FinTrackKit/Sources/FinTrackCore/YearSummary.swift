@@ -57,6 +57,15 @@ public struct YearSummary: Sendable {
         (Int(today.prefix(4)) ?? 0) - (today.dropFirst(5).prefix(2) == "01" ? 1 : 0)
     }
 
+    private struct Spot {
+        /// İlk görülme sırası (eşit tutarda web'deki sıra)
+        var order: Int
+        var key: String
+        var name: String
+        var minor = 0
+        var count = 0
+    }
+
     /// `reportTransactions`: taksitleri toplanmış liste (AppModel.reportTransactions).
     public static func build(_ reportTransactions: [Transaction], year: Int, people: [Person], fx: FX,
                              includeRealizedPnl: Bool = true,
@@ -114,26 +123,29 @@ public struct YearSummary: Sendable {
 
         let names = Dictionary(people.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         let spend = curTxs.filter { $0.type == .expense && $0.icon == nil && Calc.isFlow($0, asOf: asOf) }
-        var order: [String] = []
-        var places: [String: (name: String, minor: Int, count: Int)] = [:]
+        var placeIndex: [String: Int] = [:]
+        var places: [Spot] = []
         for t in spend {
             guard let name = t.recipientId.flatMap({ names[$0] }) ?? t.merchant, !name.isEmpty else { continue }
             let key = name.lowercased(with: Locale(identifier: "tr_TR"))
-            if places[key] == nil { order.append(key); places[key] = (name, 0, 0) }
-            places[key]!.minor += Money.toMinor(fx.baseAmount(t))
-            if t.amount > 0 { places[key]!.count += 1 }
+            let i = placeIndex[key] ?? places.count
+            if i == places.count {
+                placeIndex[key] = i
+                places.append(Spot(order: i, key: key, name: name))
+            }
+            places[i].minor += Money.toMinor(fx.baseAmount(t))
+            if t.amount > 0 { places[i].count += 1 }
         }
-        let topPlaces = order.enumerated()
-            .map { (offset: $0.offset, key: $0.element, p: places[$0.element]!) }
-            .filter { $0.p.minor > 0 }
-            .sorted { $0.p.minor != $1.p.minor ? $0.p.minor > $1.p.minor : $0.offset < $1.offset }
-            .prefix(5)
-            .map { Place(key: $0.key, name: $0.p.name, amount: Money.toMajor($0.p.minor), count: $0.p.count) }
+        let positive: [Spot] = places.filter { $0.minor > 0 }
+        let ranked: [Spot] = positive.sorted { a, b in a.minor != b.minor ? a.minor > b.minor : a.order < b.order }
+        let topPlaces: [Place] = ranked.prefix(5).map { p in
+            Place(key: p.key, name: p.name, amount: Money.toMajor(p.minor), count: p.count)
+        }
 
-        let largest = spend.filter { $0.amount > 0 }.enumerated()
-            .map { (offset: $0.offset, t: $0.element, base: fx.baseAmount($0.element)) }
-            .sorted { $0.base != $1.base ? $0.base > $1.base : $0.offset < $1.offset }
-            .prefix(5).map { $0.t }
+        var bySize: [(order: Int, base: Double, tx: Transaction)] = []
+        for t in spend where t.amount > 0 { bySize.append((bySize.count, fx.baseAmount(t), t)) }
+        bySize.sort { a, b in a.base != b.base ? a.base > b.base : a.order < b.order }
+        let largest: [Transaction] = bySize.prefix(5).map { $0.tx }
 
         let elapsed = partial ? Int(monthDay.prefix(2)) ?? 12 : 12
         // Kayıtlar yıl ortasında başladıysa boş aylar ortalamayı düşürmesin
@@ -144,7 +156,7 @@ public struct YearSummary: Sendable {
             previous: prevTxs.contains { $0.type != .transfer } ? flow(prev) : nil,
             months: months, topMonth: top, bestMonth: best,
             avgExpense: Money.toMajor(Money.safeInt(Money.jsRound(Double(Money.toMinor(current.expense)) / spanned))),
-            categories: Array(categories), places: Array(topPlaces), largest: Array(largest),
+            categories: Array(categories), places: topPlaces, largest: largest,
             txCount: curTxs.filter { $0.type != .transfer }.count)
     }
 }
@@ -213,9 +225,10 @@ public enum BankFees {
                 minor[k, default: 0] += Money.toMinor(s.amountTry ?? fx.toBaseTry(s.amount, t.currency))
             }
         }
-        let kinds = order.enumerated().filter { minor[$0.element] != 0 }
-            .sorted { minor[$0.element]! != minor[$1.element]! ? minor[$0.element]! > minor[$1.element]! : $0.offset < $1.offset }
-            .map { Item(kind: $0.element, amount: Money.toMajor(minor[$0.element]!)) }
+        var ranked: [(order: Int, kind: Kind, minor: Int)] = []
+        for k in order { if let m = minor[k], m != 0 { ranked.append((ranked.count, k, m)) } }
+        ranked.sort { a, b in a.minor != b.minor ? a.minor > b.minor : a.order < b.order }
+        let kinds: [Item] = ranked.map { Item(kind: $0.kind, amount: Money.toMajor($0.minor)) }
         return Summary(total: Money.toMajor(minor.values.reduce(0, +)), kinds: kinds)
     }
 }

@@ -294,9 +294,9 @@ private struct Parser {
         let found = findAccounts(accounts)
         // "Migros'a verdim": ek, adın tamamı hesap değilse yön sayılmaz
         func isPlace(_ m: Match) -> Bool {
-            !(m.dir != nil && m.full) && places.contains(f[m.start...m.end].map { w in
-                w.firstIndex(of: "'").map { String(w[..<$0]) } ?? w
-            }.joined(separator: " "))
+            if m.dir != nil && m.full { return false }
+            let bare: [String] = f[m.start...m.end].map { String($0.prefix { $0 != "'" }) }
+            return places.contains(bare.joined(separator: " "))
         }
         // Hepsi yer olabiliyorsa cümlenin başındaki yerdir: "Getir 250 kahve" / "kahve 250 Getir"
         let first = f.indices.first { !used[$0] && !isNumber($0) && currency($0) == nil }
@@ -360,7 +360,8 @@ private struct Parser {
             guard parts.count == 2, parts[0].count >= 2, Self.suffixes.contains(parts[1]) else { return raw[i] }
             return String(raw[i].prefix(parts[0].count))
         }.joined(separator: " ")
-        out.description = text.isEmpty ? "" : String(text.prefix(1)).uppercased(with: Locale(identifier: "tr_TR")) + String(text.dropFirst())
+        let initial = String(text.prefix(1)).uppercased(with: Locale(identifier: "tr_TR"))
+        out.description = initial + String(text.dropFirst())
         out.amount = amount?.value
         out.currency = amount?.currency
         out.installments = out.type == nil || (out.type == .expense && !out.refund) ? installments : nil
