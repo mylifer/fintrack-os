@@ -12,6 +12,7 @@ import { buildYearSummary } from '@/lib/reports/year-summary'
 import { buildBankFees } from '@/lib/reports/bank-fees'
 import { formatCurrency, formatWhole } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
+import { useMounted } from '@/lib/hooks/useMounted'
 
 /* Yıl Özeti — Aylık Özet'in yıllık hâli: ne kazandın, ne harcadın, ne kadar
    biriktirdin; en pahalı ay, en çok harcanan kategoriler ve yerler, bankalara
@@ -22,6 +23,10 @@ const monthName = (m: string) => formatDate(`${m}-01`, 'MMMM')
 const defaultYear = (t: string) => Number(t.slice(0, 4)) - (t.slice(5, 7) === '01' ? 1 : 0)
 
 export default function YearSummaryPage() {
+  return useMounted() ? <YearSummary /> : <Header title="Yıl Özeti" />
+}
+
+function YearSummary() {
   const asOf = today()
   const thisYear = Number(asOf.slice(0, 4))
   const [year, setYear] = useState(() => defaultYear(asOf))

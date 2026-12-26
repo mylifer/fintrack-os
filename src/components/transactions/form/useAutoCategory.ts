@@ -33,19 +33,23 @@ export function useAutoCategory({
   // Kullanıcının işlem kuralları (lib/utils/transaction-rules) hepsinden ÖNCE
   // gelir; ilk eşleşen kural kazanır. Tutar/hesap koşulu formun o anki
   // değerleriyle denenir (tutar henüz girilmemişse tutar koşullu kural tutmaz).
-  function ruleFor(description: string, amountRaw = amountStr) {
-    if (tab === 'transfer') return undefined
+  // `type`/`accountId`: "tek cümleyle yaz" türü ve hesabı state'e yazmadan önce dener.
+  function ruleFor(description: string, amountRaw = amountStr, type: Tab = tab, accountId = form.accountId) {
+    if (type === 'transfer') return undefined
     const amount = parseCurrencyInput(amountRaw)
     return matchRule(rules, {
-      description, type: tab, accountId: form.accountId, amount: amount > 0 ? amount : undefined,
+      description, type, accountId, amount: amount > 0 ? amount : undefined,
     }, categories, allPeople)
   }
 
-  function autoPick(description: string, recipientId: string | null | undefined, amountRaw = amountStr): string | undefined {
-    if (tab === 'transfer') return undefined
-    return ruleFor(description, amountRaw)?.categoryId
-      ?? keywordCategory(description, tab, categories)
-      ?? (recipientId ? recipientCategory(recipientId, tab, transactions, categories) : undefined)
+  function autoPick(
+    description: string, recipientId: string | null | undefined, amountRaw = amountStr,
+    type: Tab = tab, accountId = form.accountId,
+  ): string | undefined {
+    if (type === 'transfer') return undefined
+    return ruleFor(description, amountRaw, type, accountId)?.categoryId
+      ?? keywordCategory(description, type, categories)
+      ?? (recipientId ? recipientCategory(recipientId, type, transactions, categories) : undefined)
   }
 
   // Kuralın etiket ve alıcı eylemleri (yalnız yeni kayıtta). Önceki kuraldan
@@ -82,5 +86,5 @@ export function useAutoCategory({
     patch(withAutoCategory({}, raw))
   }
 
-  return { autoPick, withAutoCategory, rerunRulesForAmount }
+  return { ruleFor, autoPick, withAutoCategory, rerunRulesForAmount }
 }

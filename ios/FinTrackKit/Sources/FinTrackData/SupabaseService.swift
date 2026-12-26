@@ -234,6 +234,24 @@ public final class SupabaseService: Sendable {
         return acc
     }
 
+    /// Yedek dosyası için: tablonun bana ait satırları (ham; silinmişler dahil,
+    /// BackupFile eler).
+    func backupRows(_ table: String, userId: String) async throws -> [JSONObject] {
+        let page = 1000
+        var acc: [JSONObject] = []
+        var lastId: String?
+        while true {
+            var query = client.from(table).select("*").eq("user_id", value: userId)
+            if let lastId { query = query.gt("id", value: lastId) }
+            let response: PostgrestResponse<Void> = try await query
+                .order("id", ascending: true).limit(page).execute()
+            let rows = try JSONDecoder().decode([JSONObject].self, from: response.data)
+            acc += rows
+            guard rows.count == page, let id = rows.last?["id"]?.string else { return acc }
+            lastId = id
+        }
+    }
+
     static func isUUID(_ s: String) -> Bool {
         s.count == 36 && UUID(uuidString: s) != nil
     }

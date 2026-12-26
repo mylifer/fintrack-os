@@ -26,7 +26,7 @@ export function useTransactionSubmit({
   isRecurring, isCollection, selectedReceivable, receivableRemaining, isInterest, taxRate,
   interestSplit, linkedTaxTx, convertibleTx, crossWs, targetWorkspaceId, targetAccountId,
   crossWsDebt, targetDebtId, linkedEditable, crossWsDirection, canKeepOpen, keepOpen, sessionEditId, setSession, setSessionEditId,
-  resetForNext,
+  resetForNext, keepDate,
 }: {
   closeModal: () => void
   loading: boolean
@@ -65,6 +65,8 @@ export function useTransactionSubmit({
   keepOpen: boolean
   sessionEditId: string | null
   resetForNext: (keepDate: string) => void
+  /** Sonraki formun açılacağı tarih (cümledeki "dün" taşınmaz) */
+  keepDate: string
 } & Pick<TransactionFormState, 'setLoading' | 'setErrors' | 'setSession' | 'setSessionEditId'>) {
   const addTx        = useTransactionStore(s => s.add)
   const addGroup     = useTransactionStore(s => s.addInstallmentGroup)
@@ -407,8 +409,8 @@ export function useTransactionSubmit({
         accountName: account?.name ?? r.accountName,
       } : r))
       setSessionEditId(null)
-      rememberAddedDate(formData.date)
-      resetForNext(formData.date)
+      rememberAddedDate(keepDate)
+      resetForNext(keepDate)
       return
     } else {
       const base = {
@@ -455,7 +457,7 @@ export function useTransactionSubmit({
           updatedAt:     now,
         })
       }
-      rememberAddedDate(formData.date)
+      rememberAddedDate(keepDate)
       rememberLastAccount(formData.accountId)
       if (isDebtPay && isGroup && formData.debtId) {
         await useDebtStore.getState().recordPayment(formData.debtId, amountTry)
@@ -473,7 +475,7 @@ export function useTransactionSubmit({
           accountName: account?.name ?? '',
           editable:    !isGroup && !isDebtPay && !wroteTax,
         }])
-        resetForNext(formData.date)
+        resetForNext(keepDate)
         return
       }
     }

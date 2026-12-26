@@ -34,6 +34,8 @@
 03f-butce-buyuk-yazi-koyu|-tab budgets -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 03g-raporlar-buyuk-yazi-koyu|-tab reports -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 10-hizli-ekle|-quickadd
+10b-tek-cumle|-quickadd -sentence dün_migros_1.250,50_nakit
+12b-yil-ozeti|-page yearly
 11-tahmin|-page forecast
 12-ayarlar|-settings
 12c-ekstre-yukle|-ekstre
@@ -49,6 +51,8 @@
 18c-abonelikler-koyu|-page subscriptions
 19-kategoriler|-settings -manage categories
 20-kisiler|-settings -manage people
+20b-yedek-kopyasi|-settings -manage backup
+20c-yedek-kopyasi-secili|-settings -manage backup -backupdemo
 21-hedefler|-page goals
 22-toplu-duzenle|-tab transactions -bulk
 23-etiketler|-tab transactions -tags
