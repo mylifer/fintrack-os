@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>FinTrack geri dönüş ekranı</title>
+<meta name="claude:search" content="FinTrack iPhone uygulamasına geri dönünce görünen ekran için beş animasyonlu örnek. Telefonda uygulamadan çıkış, geri dönüş, Face ID ve sayfanın açılışı sırayla oynar. Listeden örnek seçilir, şu anki hâliyle karşılaştırılır. Kilit ekranı, gizlilik perdesi, splash screen seçim sayfası.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ff8a65,#131c42);--ink:light-dark(#131c42,#fff);--row:light-dark(#ffffff47,#ffffff14);--sel:light-dark(#fff,#ff8a65);--on:#131c42;--soft:light-dark(#2d3866,#dfe5fa)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:auto;min-height:100vh;padding:32px max(16px,4vw);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px 56px;align-items:center}
+h1{font-size:clamp(32px,4.2vw,46px);line-height:1.05;letter-spacing:-.025em;margin:0 0 10px;text-wrap:balance}p{margin:0}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid #3e72ff;outline-offset:3px}
+#l{display:grid;gap:8px;margin:22px 0 18px}
+#l button{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:8px 16px 8px 10px;border-radius:18px;background:var(--row)}
+#l .tx b{display:block}#l .tx span{font-size:15px;color:var(--soft)}#l [aria-pressed=true]{background:var(--sel);color:var(--on)}#l [aria-pressed=true] .tx span{color:#2d3866}
+.c{display:flex;flex-wrap:wrap;gap:8px}.c button{padding:0 18px;border-radius:22px;background:var(--row);font-weight:600}.c [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#w{display:grid;justify-items:center;gap:14px;text-align:center}#o{font-weight:600;min-height:1.5em}
+.th{width:44px;aspect-ratio:9/16;border-radius:9px}
+/* Telefon */
+#ph,.th{--sb:#eef2fb;--hb:#f7f7f6;--hc:#fff;--hi:#18181b;--hs:#6b6b75;--ln:#ececef}
+#ph.d,.d .th{--sb:#0b1020;--hb:#0a0a0a;--hc:#1a1a1c;--hi:#fafafa;--hs:#a1a1aa;--ln:#29292d}
+#ph{width:min(320px,76vw);aspect-ratio:393/852;border-radius:13.5%/6.2%;background:#090c18;padding:9px;box-shadow:0 0 0 2px #56618d}
+#s{position:relative;height:100%;border-radius:12%/5.4%;overflow:hidden;cursor:pointer;container-type:inline-size;background:linear-gradient(#3e72ff,#131c42)}
+.th{position:relative;overflow:hidden;container-type:inline-size;display:block}
+#hs{position:absolute;inset:0;padding:22cqw 8cqw;display:grid;grid-template-columns:repeat(4,1fr);gap:7cqw 6cqw;align-content:start}
+#hs i{aspect-ratio:1;border-radius:24%;background:#ffffff2b}#hs svg{display:block;width:100%}
+#app{position:absolute;inset:0;overflow:hidden;background:var(--hb);border-radius:12cqw}
+.f{position:absolute;inset:0}
+.isl{position:absolute;z-index:9;left:34%;right:34%;top:1.5%;height:4%;border-radius:5cqw;background:#000}
+#fi{position:absolute;z-index:10;left:50%;top:9.4cqw;width:16cqw;margin-left:-8cqw;opacity:0}
+/* Ana sayfa */
+.pg{position:absolute;inset:0;background:var(--hb);color:var(--hi);padding:15cqw 5cqw 0;font-size:3.5cqw;line-height:1.35;text-align:left}
+.pg em{font-style:normal;color:var(--hs)}.gr{font-weight:550;color:var(--hs);width:max-content}
+.pg h2{font-size:8.4cqw;letter-spacing:-.02em;line-height:1.2;margin:0 0 4cqw}
+.cs{display:flex;gap:3cqw;margin-right:-5cqw;overflow:hidden}.cs div{flex:none;width:56cqw;height:32cqw;border-radius:5cqw;padding:4cqw;color:#fff;display:flex;flex-direction:column;justify-content:space-between}.cs strong{font-size:5.6cqw}
+.mo{background:var(--hc);border-radius:5cqw;padding:4.5cqw;margin:5cqw 0;display:flex;justify-content:space-between;align-items:flex-end}.mo strong{display:block;font-size:7cqw;letter-spacing:-.02em}
+.mo span{display:flex;align-items:flex-end;gap:1.4cqw;height:12cqw}.mo i{width:3cqw;border-radius:1cqw;background:#3e72ff}
+.ls{background:var(--hc);border-radius:5cqw;padding:1cqw 4cqw}.ls div{display:flex;justify-content:space-between;gap:8px;padding:3cqw 0}.ls div+div{border-top:1px solid var(--ln)}
+.tb{position:absolute;left:5cqw;right:5cqw;bottom:5cqw;height:14cqw;border-radius:9cqw;background:var(--hc);display:flex;justify-content:space-around;align-items:center;box-shadow:0 1cqw 5cqw #0002}.tb i{width:6cqw;height:6cqw;border-radius:2cqw;background:var(--hs);opacity:.45}.tb i:first-child{background:var(--hi);opacity:1}
+/* Örtüler */
+.sp{background:var(--sb)}.mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:visible}
+.nm{position:absolute;left:0;right:0;top:55%;text-align:center;font-size:9.4cqw;font-weight:750;letter-spacing:-.03em;color:var(--hi)}
+.gl{overflow:hidden;background:var(--hb)}.gl .pg{filter:blur(4.4cqw);transform:scale(1.12)}.gl .v{background:var(--hb);opacity:.28}
+.gl u{position:absolute;top:-20%;bottom:-20%;left:-70%;width:55%;transform:skewX(-14deg);background:linear-gradient(90deg,#fff0,#ffffff8c,#fff0)}.d .gl u{background:linear-gradient(90deg,#fff0,#ffffff26,#fff0)}
+.bn div{position:absolute;left:0;right:0}.bn .x{top:0;height:62%;background:#ff8a65}.bn .y{top:25%;height:50%;background:#3e72ff;border-radius:14cqw 14cqw 0 0}.bn .z{top:50%;bottom:0;background:linear-gradient(#2b3c7d,#131c42);border-radius:14cqw 14cqw 0 0}
+.dt{background:linear-gradient(#24336b,#131c42)}.dt b,.dt u{position:absolute;left:50%;top:50%;width:18cqw;height:18cqw;margin:-9cqw;border-radius:50%}.dt b{background:#fff}.dt u{border:.8cqw solid #ff8a65;opacity:0}
+.sk{overflow:hidden}.sk>i{position:absolute;left:50%;top:56%;width:64cqw;height:64cqw;margin-left:-14cqw;border-radius:50%}
+.sk p{position:absolute;left:8cqw;top:33%;font-size:13cqw;font-weight:750;letter-spacing:-.035em;line-height:1.05;white-space:nowrap;transform-origin:0 0}.sk small{position:absolute;left:8.6cqw;top:41.5%;font-size:4.6cqw}
+@media(max-width:760px){main{display:flex;flex-direction:column;align-items:stretch;padding-block:24px}#w{order:-1}#ph{width:min(230px,60vw)}}
+</style></head><body><main>
+<div><h1>Geri dönünce ne karşılasın?</h1>
+<p>İlk açılıştaki animasyon aynı kalıyor. Bunlar yalnız uygulamadan çıkıp geri geldiğinde görünen ekran için. Beğendiğinin numarasını sohbete yaz.</p>
+<div id="l"></div>
+<div class="c"><button id="now" aria-pressed="false">Şu anki hâli</button><button id="quick" aria-pressed="false">Face ID sorulmadan</button><button id="slow" aria-pressed="false">Yavaş</button><button id="dark" aria-pressed="false">Koyu telefon</button></div></div>
+<div id="w"><div id="ph"><div id="s" role="img" aria-label="Seçilen örneğin telefonda oynayan hâli">
+<div id="hs"></div>
+<div id="app"><div class="f" id="cb"></div><div class="f" id="pp"></div><div class="f" id="cf"></div></div>
+<div class="isl" id="is"></div>
+<svg id="fi" viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><g id="fc"><path d="M6 18V12a6 6 0 0 1 6-6h6M46 6h6a6 6 0 0 1 6 6v6M58 46v6a6 6 0 0 1-6 6h-6M18 58h-6a6 6 0 0 1-6-6v-6M21 23v5M43 23v5M33 23v11h-3M22 42c5 5 15 5 20 0"/></g><path id="fk" d="M14 34l12 12 24-26" stroke="#6ee7b7" stroke-width="6" opacity="0"/></svg>
+</div></div><div id="o"></div><p style="font-size:14px">Ana sayfadaki tutarlar örnektir.</p></div></main>
+<script>{
+const $=x=>document.getElementById(x),q=(e,s)=>e.querySelector(s);
+/* ── Çizimler ── */
+const DEF='<defs><linearGradient id="g1" x2="0" y2="1"><stop stop-color="#EAF0FF"/><stop offset="1" stop-color="#C9D8FF"/></linearGradient><linearGradient id="g2" x2="0" y2="1"><stop stop-color="#2b3c7d"/><stop offset="1" stop-color="#131C42"/></linearGradient></defs>';
+const CARDS='<rect class="ca" x="272" y="244" width="480" height="300" rx="52" fill="#FF8A65"/><rect class="cc" x="236" y="318" width="552" height="300" rx="56" fill="#3E72FF"/>';
+const BODY='<rect x="196" y="404" width="632" height="396" rx="84" fill="url(#g2)"/><path d="M828 520H700a82 82 0 0 0 0 164H828z" fill="#4a5fae"/><circle cx="706" cy="602" r="32" fill="#fff"/>';
+const ICON=`<svg viewBox="0 0 1024 1024">${DEF}<rect width="1024" height="1024" rx="230" fill="url(#g1)"/>${CARDS}${BODY}</svg>`;
+const mid=(x,w,c='')=>`<svg class="mid ${c}" style="width:${w}cqw" viewBox="0 0 1024 1024">${DEF}${x}</svg>`;
+const DAY=new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'long',weekday:'long'}).format(new Date());
+/* [selam, gökyüzü, güneş/ay, yazı rengi] */
+const SKY=[['Günaydın','linear-gradient(#ffe3c4,#ffb08c)','#ff7a4f','#131c42'],['İyi günler','linear-gradient(#a9c8ff,#e6f0ff)','#ffc845','#131c42'],['İyi akşamlar','linear-gradient(#24336b,#c2543a)','#ffb27a','#fff'],['İyi geceler','linear-gradient(#0d1433,#2f4391)','#f1ead0','#fff']];
+const hr=new Date().getHours();let sky=hr>=5&&hr<12?0:hr>=12&&hr<18?1:hr>=18&&hr<23?2:3;
+const page=()=>`<div class="pg"><div class="gr">${SKY[sky][0]} · ${DAY}</div><h2>Ana Sayfa</h2>
+<div class="cs"><div style="background:linear-gradient(135deg,#3e72ff,#24336b)"><span>Vadesiz</span><strong>₺48.250,00</strong></div><div style="background:linear-gradient(135deg,#ff8a65,#c2543a)"><span>Kredi kartı</span><strong>₺12.340,00</strong></div></div>
+<div class="mo"><div><em>Aralık harcaması</em><strong>₺18.420</strong><em>Bütçede ₺6.580 kaldı</em></div><span>${[45,70,55,90,62,80].map(h=>`<i style="height:${h}%"></i>`).join('')}</span></div>
+<div class="ls">${[['Market','−₺842,50'],['Netflix','−₺229,99'],['Maaş','+₺62.000,00'],['Kahve','−₺145,00']].map(r=>`<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>
+<div class="tb"><i></i><i></i><i></i><i></i><i></i></div></div>`;
+/* ── Örnekler: b = sayfanın arkası, f = sayfanın önü ── */
+const X=[
+{n:'Şu anki hâli',d:'',f:()=>`<div class="f sp">${mid(ICON.replace(/^<svg[^>]*>|<\/svg>$/g,''),28).replace('style="','style="top:46%;')}<div class="nm">FinTrack</div></div>`},
+{n:'Buğulu sayfa',d:'Logo yok. Kaldığın sayfa buğulu durur, sen olduğun anlaşılınca netleşir.',ms:380,
+ f:()=>`<div class="f gl">${page()}<div class="f v"></div><u></u></div>`,
+ w:c=>go(q(c,'u'),1100,[[0,{transform:'translateX(0) skewX(-14deg)'}],[1,{transform:'translateX(420%) skewX(-14deg)'}]]),
+ r:c=>{go(q(c,'.gl'),380,[[0,{opacity:1},'ease-in-out'],[1,{opacity:0}]]);go('pp',420,[[0,{transform:'scale(1.05)'},OUT],[1,{transform:'none'}]])}},
+{n:'Cüzdandan çıkar',d:'Küçük bir cüzdan bekler, sayfan içinden bir kart gibi çıkıp ekranı kaplar.',ms:620,hide:1,
+ b:()=>`<div class="f sp">${mid(CARDS,56)}</div>`,f:()=>mid(BODY,56,'bd'),
+ w:()=>{const m=1100;go(q($('cb'),'.ca'),m,[[0,{transform:'none'},SPR],[.35,{transform:'translateY(-90px)'},'ease-in-out'],[1,{transform:'none'}]]);go(q($('cb'),'.cc'),m,[[0,{transform:'none'}],[.15,{transform:'none'},SPR],[.5,{transform:'translateY(-60px)'},'ease-in-out'],[1,{transform:'none'}]])},
+ r:()=>{go('pp',620,[[0,{opacity:1,transform:'translateY(38%) scale(.3)',clipPath:'inset(0 0 72% 0 round 16cqw)'},OUT],[.42,{opacity:1,transform:'translateY(4%) scale(.34)',clipPath:'inset(0 0 46% 0 round 16cqw)'},IO],[1,{opacity:1,transform:'none',clipPath:'inset(0 0 0% 0 round 12cqw)'}]]);
+  go(q($('cf'),'.bd'),620,[[0,{transform:'translate(-50%,-50%)'}],[.4,{transform:'translate(-50%,-46%)'},IO],[1,{transform:'translate(-50%,190%) scale(1.7)'}]]);
+  go(q($('cb'),'svg'),300,[[0,{opacity:1}],[1,{opacity:0}]],200)}},
+{n:'Kartlar çekilir',d:'Ekranı logonun renkleri kaplar. Turuncu ve mavi yukarı, lacivert aşağı çekilir.',ms:520,
+ f:()=>'<div class="f bn"><div class="x"></div><div class="y"></div><div class="z"></div></div>',
+ w:c=>[['.x',-1.5],['.y',-4],['.z',3]].forEach(([s,y],i)=>go(q(c,s),1000,[[0,{transform:'none'},'ease-in-out'],[.5,{transform:`translateY(${y}cqw)`},'ease-in-out'],[1,{transform:'none'}]],i*60)),
+ r:c=>{go(q(c,'.z'),480,[[0,{transform:'none'},IO],[1,{transform:'translateY(105%)'}]]);go(q(c,'.x'),380,[[0,{transform:'none'},IO],[1,{transform:'translateY(-105%)'}]]);go(q(c,'.y'),440,[[0,{transform:'none'},IO],[1,{transform:'translateY(-155%)'}]],80);
+  go('pp',560,[[0,{transform:'scale(.93)'},OUT],[1,{transform:'none'}]],60)}},
+{n:'Düğmeden açılır',d:'Lacivert ekranda yalnız cüzdanın beyaz düğmesi durur. Düğme büyür, sayfan içinden görünür.',ms:500,hide:1,
+ b:()=>'<div class="f dt"><u></u><u></u><b></b></div>',
+ w:()=>{const [a,b]=$('cb').querySelectorAll('u');[a,b].forEach((u,i)=>go(u,900,[[0,{opacity:.95,transform:'scale(.9)'},OUT],[1,{opacity:0,transform:'scale(2.7)'}]],i*350));go(q($('cb'),'b'),900,[[0,{transform:'none'},'ease-in-out'],[.5,{transform:'scale(.86)'},SPR],[1,{transform:'none'}]])},
+ r:()=>{go(q($('cb'),'b'),160,[[0,{transform:'none'},OUT],[1,{transform:'scale(.8)'}]]);go('pp',440,[[0,{opacity:1,clipPath:'circle(6.5cqw at 50% 50%)',transform:'scale(1.12)'},IO],[1,{opacity:1,clipPath:'circle(125cqw at 50% 50%)',transform:'none'}]],70)}},
+{n:'Selam',d:'Saate göre gökyüzü ve “İyi geceler” gibi bir selam. Yazı küçülüp ana sayfadaki yerine geçer.',ms:640,cycle:1,
+ f:(t)=>`<div class="f sk" style="background:${SKY[sky][1]};color:${SKY[sky][3]}"><i style="background:${SKY[sky][2]}"></i><p${t?'':' style="opacity:0"'}>${SKY[sky][0]}</p><small${t?'':' style="opacity:0"'}>${DAY}</small></div>`,
+ w:c=>{go(q(c,'i'),900,[[0,{transform:'none'},OUT],[1,{transform:'translateY(-12cqw)'}]]);go(q(c,'p'),460,[[0,{opacity:0,transform:'translateY(9cqw)'},OUT],[1,{opacity:1,transform:'none'}]],60);go(q(c,'small'),460,[[0,{opacity:0,transform:'translateY(6cqw)'},OUT],[1,{opacity:1,transform:'none'}]],180)},
+ r:c=>{const p=q(c,'p'),g=q($('pp'),'.gr'),z=e=>parseFloat(getComputedStyle(e).fontSize),k=z(g)/z(p),dx=g.offsetLeft-p.offsetLeft,dy=g.offsetTop-p.offsetTop;
+  /* Yazı gökyüzünden ayrılıp selam satırına uçar */
+  const fly=p.cloneNode(true);fly.style.cssText='opacity:1';const h=document.createElement('div');h.className='f sk';h.style.color=SKY[sky][3];h.append(fly);$('cf').append(h);p.style.visibility='hidden';
+  const to=getComputedStyle(g).color;go(g,1,[[0,{opacity:0}],[1,{opacity:0}]]);
+  go(fly,440,[[0,{transform:'none',color:SKY[sky][3],fontWeight:750},IO],[.7,{color:SKY[sky][3]}],[1,{transform:`translate(${dx}px,${dy}px) scale(${k})`,color:to,fontWeight:550}]]);
+  go(q(c,'small'),180,[[0,{opacity:1}],[1,{opacity:0}]]);go(q(c,'.sk'),320,[[0,{opacity:1}],[1,{opacity:0}]],270);
+  go('pp',380,[[0,{transform:'translateY(2.5%)'},OUT],[1,{transform:'none'}]],250);
+  go(h,100,[[0,{opacity:1}],[1,{opacity:0}]],540);go(g,100,[[0,{opacity:0}],[1,{opacity:1}]],520)}}];
+X[0].r=c=>go(q(c,'.sp'),250,[[0,{opacity:1}],[1,{opacity:0}]]);X[0].ms=250;
+/* ── Oynatıcı ── */
+const OUT='cubic-bezier(.2,.8,.2,1)',SPR='cubic-bezier(.3,1.6,.5,1)',IO='cubic-bezier(.65,0,.25,1)';
+let cur=1,slow=false,quick=false,run=0,anims=[];
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* Kare dizisi: [zaman 0-1, biçim, (sonraki kareye) yumuşatma] */
+const go=(e,ms,fr,at=0)=>{const x=(typeof e==='string'?$(e):e).animate(fr.map(([offset,st,easing='ease'])=>({offset,easing,...st})),{duration:ms,delay:at,fill:'both'});x.playbackRate=slow?.3:1;anims.push(x);return x};
+$('hs').innerHTML=Array.from({length:20},(_,i)=>i===13?`<div id="ic">${ICON}</div>`:'<i></i>').join('');
+const thumbs=()=>{$('l').innerHTML=X.slice(1).map((x,j)=>`<button id="b${j+1}" aria-pressed="${j+1===cur}"><div class="th" aria-hidden="true">${x.b?x.b(1):''}${x.f?x.f(1):''}</div><div class="tx"><b>${j+1}. ${x.n}</b><span>${x.d}</span></div></button>`).join('')};
+const press=()=>{X.forEach((_,i)=>i&&$('b'+i).setAttribute('aria-pressed',i===cur));$('now').setAttribute('aria-pressed',cur===0)};
+const stop=()=>{run++;anims.forEach(a=>a.cancel());anims=[]};
+const cover=on=>{const x=X[cur];$('cb').innerHTML=on&&x.b?x.b():'';$('cf').innerHTML=on&&x.f?x.f():'';$('pp').style.opacity=on&&x.hide?0:1};
+const face=on=>{if(on){go('is',260,[[0,{transform:'none',borderRadius:'5cqw'},OUT],[1,{transform:'none',borderRadius:'7cqw',left:'29%',right:'29%',height:'13%'}]]);go('fi',200,[[0,{opacity:0}],[1,{opacity:1}]],120)}
+ else{go('fc',120,[[0,{opacity:1}],[1,{opacity:0}]]);go('fk',160,[[0,{opacity:0}],[1,{opacity:1}]],60);go('fi',160,[[0,{opacity:1}],[1,{opacity:0}]],420);go('is',240,[[0,{borderRadius:'7cqw',left:'29%',right:'29%',height:'13%'},OUT],[1,{borderRadius:'5cqw',left:'34%',right:'34%',height:'4%'}]],480)}};
+const icon=()=>{const a=$('s').getBoundingClientRect(),b=$('ic').getBoundingClientRect();return{transform:`translate(${b.x+b.width/2-a.x-a.width/2}px,${b.y+b.height/2-a.y-a.height/2}px) scale(${b.width/a.width},${b.height/a.height})`}};
+const play=async()=>{stop();const me=run,k=slow?.3:1,x=X[cur],say=t=>$('o').textContent=t,w=t=>new Promise(r=>setTimeout(r,t/k)),off=()=>me!==run;
+ if(x.cycle&&play.last===cur)sky=(sky+1)%4;play.last=cur;
+ $('pp').innerHTML=page();cover(false);press();
+ say('Uygulamadasın');await w(800);if(off())return;
+ cover(true);say('Çıkıyorsun');const to=icon();
+ go('app',420,[[0,{transform:'none',opacity:1},IO],[.75,{opacity:1}],[1,{...to,opacity:0}]]);await w(1000);if(off())return;
+ say('Geri döndün');go('ic',160,[[0,{transform:'none'}],[.5,{transform:'scale(.88)'}],[1,{transform:'none'}]]);await w(140);if(off())return;
+ go('app',400,[[0,{...to,opacity:0},OUT],[.2,{opacity:1}],[1,{transform:'none',opacity:1}]]);await w(quick?300:360);if(off())return;
+ if(x.w&&!(quick&&!x.cycle))x.w($('cf'));
+ if(!quick){say('Face ID bakıyor');face(true);await w(1000);if(off())return;face(false)}else if(x.cycle){await w(520);if(off())return}
+ say(`Açıldı: ${(x.ms/1000).toFixed(1).replace('.',',')} saniye`);x.r($('cf'));await w(x.ms+1900);if(!off()&&!still)play()};
+const pick=i=>{cur=i;play();if(innerWidth<=760)scrollTo({top:0,behavior:still?'auto':'smooth'})};
+thumbs();
+$('l').onclick=e=>{const b=e.target.closest('button');if(b)pick(+b.id[1])};
+$('now').onclick=()=>pick(cur===0?1:0);
+$('slow').onclick=e=>{slow=!slow;e.currentTarget.setAttribute('aria-pressed',slow);play()};
+$('quick').onclick=e=>{quick=!quick;e.currentTarget.setAttribute('aria-pressed',quick);play()};
+$('dark').onclick=e=>{const d=$('ph').classList.toggle('d');$('l').classList.toggle('d',d);e.currentTarget.setAttribute('aria-pressed',d);play()};
+$('s').onclick=play;
+/* Denetim: i numaralı örneğin bekleme (w) ya da açılış (r) hareketini t. milisaniyede durdurur */
+window.__seek=(i,ph,t)=>{stop();cur=i;$('pp').innerHTML=page();cover(true);press();if(ph==='r'&&X[i].w){X[i].w($('cf'));anims.forEach(a=>a.finish())}if(ph)X[i][ph]?.($('cf'));if(ph)anims.forEach(a=>{if(a.playState!=='finished'){a.pause();a.currentTime=t}})};
+play();
+}</script></body></html>
