@@ -25,7 +25,7 @@ describe('bankDiff — kart', () => {
   ]
 
   it('kesim tarihindeki borç bankanın dönem borcuyla birebir: fark 0', () => {
-    expect(bankDiff(cardStmt(1500), card, txs, 0)).toEqual({ kind: 'card', date: '2026-11-20', before: 1500, after: 1500, bank: 1500, diff: 0 })
+    expect(bankDiff(cardStmt(1500), card, txs, 0)).toEqual({ kind: 'card', date: '2026-11-20', before: 1500, after: 1500, bank: 1500, diff: 0, openingFuture: 0 })
   })
 
   it('eksik faiz satırı: banka 3,25 ₺ fazla borç diyor', () => {
@@ -63,7 +63,7 @@ describe('bankDiff — vadesiz', () => {
   ]
 
   it('dönem sonu bakiyesi ve onaydan sonraki hali', () => {
-    expect(bankDiff(stmt(700), bank, txs, 100)).toEqual({ kind: 'checking', date: '2026-11-30', before: 800, after: 700, bank: 700, diff: 0 })
+    expect(bankDiff(stmt(700), bank, txs, 100)).toEqual({ kind: 'checking', date: '2026-11-30', before: 800, after: 700, bank: 700, diff: 0, openingFuture: 0 })
     expect(bankDiff(stmt(750), bank, txs, 100)?.diff).toBe(50)
   })
 

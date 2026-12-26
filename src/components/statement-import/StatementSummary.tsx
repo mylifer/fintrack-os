@@ -51,6 +51,7 @@ export function StatementSummary({ statement, plan, balance, calChanges, applyCa
           <span className="text-muted-foreground tabular-nums" title="Sistemdeki rakam kesim tarihi / dönem sonu itibarıyla; ileri tarihli taksitler dahil değil.">
             {balance.kind === 'card' ? 'Sistemde kesim tarihindeki borç' : 'Sistemde dönem sonu bakiyesi'} {formatCurrency(balance.before)}{balance.after !== balance.before && <> → onaydan sonra {formatCurrency(balance.after)}</>} · bankayla fark{' '}
             <b className={cn('font-semibold', balance.diff === 0 ? 'text-green-600' : 'text-amber-700 dark:text-amber-400')}>{formatCurrency(balance.diff)}</b>
+            {balance.openingFuture > 0 && <> · açılış borcundaki gelecek taksitler ({formatCurrency(balance.openingFuture)}) hariç</>}
           </span>
         )}
         {plan && (

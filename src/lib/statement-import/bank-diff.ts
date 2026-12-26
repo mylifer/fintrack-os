@@ -1,6 +1,7 @@
 import type { Account, ReconcileStamp, Transaction } from '@/types'
 import { toMajor, toMinor } from '@/lib/utils/money'
 import { systemBalance } from './classify-account'
+import { openingInstallments } from './opening-installments'
 import type { ParsedStatement } from './statement'
 
 /* Sistemdeki bakiye bankanın ekstredeki rakamıyla tutuyor mu?
@@ -10,7 +11,8 @@ import type { ParsedStatement } from './statement'
 
    Taksitler ayrı ayrı, her biri kendi ayına tarihli kayıt olduğu için kesim
    tarihine kadarki kayıtlar tam olarak o ekstreye yansıyan borcu verir;
-   ileri tarihli taksitler dışarıda kalır. Fark varsa bir kayıt eksik,
+   ileri tarihli taksitler dışarıda kalır. Kart eklenirken açılış borcuna
+   katılmış gelecek taksitler de düşülür (opening-installments.ts). Fark varsa bir kayıt eksik,
    fazla ya da yanlış tutarlıdır (ör. işareti bozuk taksitli iade — Aralık
    2026'da kullanılabilir limiti 2.970 ₺ kaydıran sorun buydu). */
 
@@ -26,6 +28,9 @@ export interface BankDiff {
   bank: number
   /** bank − after; 0 = birebir */
   diff: number
+  /** Kart: açılış bakiyesinde duran, bankanın henüz borca yazmadığı gelecek
+   *  taksitler. `before` ve `after` bunlar düşülmüş halidir. */
+  openingFuture: number
 }
 
 /**
@@ -34,8 +39,8 @@ export interface BankDiff {
  *   kayıtlar zaten `transactions` içindedir.
  */
 export function bankDiff(
-  statement: Pick<ParsedStatement, 'type' | 'summary' | 'account' | 'statementDate' | 'provisional' | 'mapped'>,
-  account: Pick<Account, 'id' | 'type' | 'initialBalance' | 'currency'> | null | undefined,
+  statement: Pick<ParsedStatement, 'type' | 'summary' | 'account' | 'statementDate' | 'provisional' | 'mapped'> & Partial<Pick<ParsedStatement, 'lines'>>,
+  account: (Pick<Account, 'id' | 'type' | 'initialBalance' | 'currency'> & Partial<Pick<Account, 'createdAt'>>) | null | undefined,
   transactions: readonly Transaction[],
   effect: number,
 ): BankDiff | null {
@@ -46,10 +51,12 @@ export function bankDiff(
     // Kesilmemiş dönem ya da elle eşlenmiş döküm: bankanın dönem borcu yok
     if (account.type !== 'credit_card' || !statement.summary || statement.provisional || statement.mapped) return null
     const date = statement.statementDate
-    const before = -toMinor(systemBalance(account, transactions, date))
-    const after = before + fx
+    const debt = -toMinor(systemBalance(account, transactions, date))
     const bank = toMinor(statement.summary.debt)
-    return { kind: 'card', date, before: toMajor(before), after: toMajor(after), bank: toMajor(bank), diff: toMajor(bank - after) }
+    const { future } = openingInstallments(statement, account, transactions, debt + fx, bank)
+    const before = debt - future
+    const after = before + fx
+    return { kind: 'card', date, before: toMajor(before), after: toMajor(after), bank: toMajor(bank), diff: toMajor(bank - after), openingFuture: toMajor(future) }
   }
 
   const info = statement.account
@@ -58,14 +65,14 @@ export function bankDiff(
   const before = toMinor(systemBalance(account, transactions, date))
   const after = before - fx
   const bank = toMinor(info.closingBalance)
-  return { kind: 'checking', date, before: toMajor(before), after: toMajor(after), bank: toMajor(bank), diff: toMajor(bank - after) }
+  return { kind: 'checking', date, before: toMajor(before), after: toMajor(after), bank: toMajor(bank), diff: toMajor(bank - after), openingFuture: 0 }
 }
 
 /** Banka rakamı birebir tuttuysa atılacak mutabakat damgası; tutmadıysa null.
  *  Bakiye hesabın İŞARETLİ bakiyesidir (kartta borç eksi), Bakiye Eşitle'nin
  *  yazdığıyla aynı biçim. Fark sıfır olduğu için düzeltme işlemi yazılmaz. */
-export function statementStamp(d: BankDiff | null, nowIso: string): ReconcileStamp | null {
+export function statementStamp(d: Omit<BankDiff, 'openingFuture'> & Partial<Pick<BankDiff, 'openingFuture'>> | null, nowIso: string): ReconcileStamp | null {
   if (!d || toMinor(d.diff) !== 0) return null
-  const balance = d.kind === 'card' ? toMajor(-toMinor(d.after)) : d.after
+  const balance = d.kind === 'card' ? toMajor(-toMinor(d.after) - toMinor(d.openingFuture ?? 0)) : d.after
   return { at: nowIso, through: d.date, balance, diff: 0 }
 }
