@@ -287,6 +287,42 @@ do $$ begin
 end $$;
 \echo ok - paylaşım: editör okur, düzenler, ekler; satırlar alan sahibinde kalır
 
+-- Editör kalıcı silemez (0043); geri alınabilir silme (tombstone) serbest
+begin; :asA
+insert into transaction_history (id, user_id, "txId", at, "action", "createdAt", "updatedAt", "workspaceId")
+values ('h-sahip', auth.uid(), 's1', '2026-10-05T10:00:00.000Z', 'create', '2026-10-05T10:00:00.000Z', '2026-10-05T10:00:00.000Z', 'wsA-aile');
+insert into activity_log (id, user_id, at, entity, "entityId", "action", "createdAt", "updatedAt", "workspaceId")
+values ('l-sahip', auth.uid(), '2026-10-05T10:00:00.000Z', 'transactions', 's1', 'create', '2026-10-05T10:00:00.000Z', '2026-10-05T10:00:00.000Z', 'wsA-aile');
+insert into transactions (id, user_id, type, amount, currency, date, "accountId", description, "isInstallment", "createdAt", "updatedAt", "workspaceId")
+values ('s-sil', auth.uid(), 'expense', 7, 'TRY', '2026-10-05', 'a1', 'silinecek', false, '2026-10-05', '2026-10-05T10:00:00.000Z', 'wsA-aile');
+commit;
+begin; :asB
+do $$
+declare t text; n int;
+begin
+  foreach t in array array['transactions', 'transaction_history', 'activity_log'] loop
+    execute format('delete from public.%I where "workspaceId" = ''wsA-aile''', t);
+    get diagnostics n = row_count;
+    if n <> 0 then raise exception 'paylaşım: editör % tablosundan % satırı kalıcı sildi', t, n; end if;
+  end loop;
+  update transactions set deleted_at = now(), "updatedAt" = '2026-10-05T12:00:00.000Z' where id = 's-sil';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'paylaşım: editör kaydı geri alınabilir biçimde silemedi'; end if;
+end $$;
+commit;
+begin; :asA
+do $$
+declare n int;
+begin
+  delete from transactions where id = 's-sil';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'paylaşım: sahip kendi kaydını kalıcı silemedi'; end if;
+  delete from transaction_history where id = 'h-sahip';
+  delete from activity_log where id = 'l-sahip';
+end $$;
+commit;
+\echo ok - paylaşım: editör kaydı ve geçmişi kalıcı silemez, geri alınabilir silebilir; sahip silebilir
+
 -- Editör de eski damgayla ezemez (keep_newer_row paylaşılan alanda da geçerli)
 begin; :asB
 update transactions set amount = 1, "updatedAt" = '2026-10-05T09:00:00.000Z' where id = 's1';
@@ -723,7 +759,8 @@ do $$ begin
 end $$;
 \echo ok - viewer: paylaşılan alanı okur; ekleyemez, düzenleyemez, silemez, upsert edemez; kendi alanına yazar
 
--- Kapsam şemadan türetilir: set_workspace_owner taşıyan HER tabloda 3 kilit.
+-- Kapsam şemadan türetilir: set_workspace_owner taşıyan HER tabloda 3 kilit +
+-- 0043'ün kalıcı silme kilidi.
 -- (run.sh / sync-rules.sh 0021 ve 0025'i 0028'den SONRA yeniden çalıştırır —
 -- 0025 transaction_rules politikalarını tamamen silip yeniden kurar; olay
 -- tetikleyicisi kilidi geri getirmiş olmalı.)
@@ -732,7 +769,7 @@ declare missing text;
 begin
   select string_agg(c.relname || ':' || k, ',') into missing
     from pg_trigger g join pg_class c on c.oid = g.tgrelid
-    cross join unnest(array['_viewer_no_insert', '_viewer_no_update', '_viewer_no_delete']) k
+    cross join unnest(array['_viewer_no_insert', '_viewer_no_update', '_viewer_no_delete', '_member_no_delete']) k
    where c.relnamespace = 'public'::regnamespace and g.tgname = 'set_workspace_owner'
      and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname
                       and p.policyname = c.relname || k and p.permissive = 'RESTRICTIVE');
@@ -746,7 +783,7 @@ create table public._viewer_probe (id text primary key, user_id uuid, "workspace
 create trigger set_workspace_owner before insert or update on public._viewer_probe
   for each row execute function public.set_workspace_owner();
 do $$ begin
-  if (select count(*) from pg_policies where tablename = '_viewer_probe' and policyname like '%\_viewer\_no\_%') <> 3 then
+  if (select count(*) from pg_policies where tablename = '_viewer_probe' and (policyname like '%\_viewer\_no\_%' or policyname like '%\_member\_no\_delete')) <> 4 then
     raise exception 'viewer: yeni paylaşılan tabloya salt okuma kilidi kendiliğinden kurulmadı';
   end if;
 end $$;
@@ -1026,3 +1063,53 @@ end $$;
 commit;
 delete from auth.mfa_factors where user_id = :A;
 \echo ok - belge arşivi: kova ve kayıt yalnız sahibine açık, aynı dosya tekrar arşivlenmez, MFA ister
+
+-- ============================================================================
+-- Güvenlik denetimi 26 Ara 2026 (0043): yedek sınırı, hata kaydını okuma
+-- ============================================================================
+begin; :asA
+do $$
+declare i int; have int;
+begin
+  begin
+    insert into user_backups (user_id, kind, payload)
+    values (auth.uid(), 'manual', jsonb_build_object('x', repeat('a', 26214400)));
+    raise exception 'yedek: 25 MB''tan büyük yedek yazılabildi';
+  exception when check_violation then null;
+  end;
+  select count(*) into have from user_backups;
+  for i in have + 1 .. 60 loop
+    insert into user_backups (user_id, kind, payload) values (auth.uid(), 'manual', '{"x":1}');
+  end loop;
+  begin
+    insert into user_backups (user_id, kind, payload) values (auth.uid(), 'manual', '{"x":1}');
+    raise exception 'yedek: 60 yedekten fazlası yazılabildi';
+  exception when program_limit_exceeded then null;
+  end;
+end $$;
+commit;
+-- Birinin sınırı ötekini etkilemez
+begin; :asB
+insert into user_backups (user_id, kind, payload) values (auth.uid(), 'manual', '{"x":1}');
+commit;
+delete from user_backups where payload = '{"x":1}';
+\echo ok - yedek: 25 MB ve kullanıcı başına 60 yedek sınırı
+
+insert into auth.mfa_factors (user_id, status) values (:A, 'verified');
+begin; :asA
+insert into error_logs (kind, message) values ('error', 'giriş ekranı hatası');
+do $$ begin
+  if exists (select 1 from error_logs) then
+    raise exception 'hata kaydı: iki adımlı doğrulama tamamlanmadan okunabiliyor';
+  end if;
+end $$;
+commit;
+delete from auth.mfa_factors where user_id = :A;
+begin; :asA
+do $$ begin
+  if not exists (select 1 from error_logs where message = 'giriş ekranı hatası') then
+    raise exception 'hata kaydı: aal1 oturumda yazılamadı ya da sahibi okuyamıyor';
+  end if;
+end $$;
+commit;
+\echo ok - hata kaydı: aal1 oturumda yazılır, okumak iki adımlı doğrulama ister

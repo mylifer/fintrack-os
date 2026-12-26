@@ -57,6 +57,34 @@ describe('planUndo', () => {
     expect(plan.skipped).toBe(1)
   })
 
+  it('başka alandaki kayda dokunan satır geri alınmaz (paylaşılan alandan uydurma kayıt)', () => {
+    const forged = e({ workspaceId: 'ws-aile', changes: { workspaceId: ['ws-aile', 'ws-kisisel'], name: ['X', 'Kasa'] } })
+    for (const workspaceId of ['ws-kisisel', null, undefined]) {
+      const plan = planUndo([forged], cur({ 'accounts:a1': { updatedAt: 'u1', name: 'Kasa', workspaceId } }), AT)
+      expect(plan.ops).toEqual([])
+      expect(plan.blocked).toContain('başka bir çalışma alanında')
+    }
+    // Uydurma "oluşturma" kaydı kişisel kaydı silemez; aynı gruptaki gerçek satır da onu geçiremez
+    const plan = planUndo([
+      e({ workspaceId: 'ws-kisisel', changes: { name: ['A', 'Kasa'] } }),
+      e({ workspaceId: 'ws-aile', action: 'create' }),
+    ], cur({ 'accounts:a1': { updatedAt: 'u1', name: 'Kasa', workspaceId: 'ws-kisisel' } }), AT)
+    expect(plan.blocked).toBeTruthy()
+  })
+
+  it('aynı alandaki kayıt ve alanı yazılmamış eski kayıt eskisi gibi geri alınır', () => {
+    const row = { updatedAt: 'u1', name: 'B' }
+    const change = { name: ['A', 'B'] as [unknown, unknown] }
+    expect(planUndo([e({ workspaceId: 'ws1', changes: change })], cur({ 'accounts:a1': { ...row, workspaceId: 'ws1' } }), AT).ops[0].patch).toEqual({ name: 'A' })
+    expect(planUndo([e({ workspaceId: null, changes: change })], cur({ 'accounts:a1': { ...row, workspaceId: 'ws1' } }), AT).ops[0].patch).toEqual({ name: 'A' })
+  })
+
+  it('kimlik, sahiplik ve sürüm damgası geri yazılmaz', () => {
+    const plan = planUndo([e({ changes: { id: ['a9', 'a1'], user_id: ['u9', 'u1'], updatedAt: ['z', 'u1'], name: ['A', 'B'] } })],
+      cur({ 'accounts:a1': { id: 'a1', updatedAt: 'u1', user_id: 'u1', name: 'B' } }), AT)
+    expect(plan.ops).toEqual([{ table: 'accounts', id: 'a1', patch: { name: 'A' } }])
+  })
+
   it('geri alınan gruplar undoOf ile bulunur', () => {
     expect([...undoneBatches([e({ undoOf: 'b0' }), e({})])]).toEqual(['b0'])
   })
