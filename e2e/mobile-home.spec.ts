@@ -40,7 +40,8 @@ test('telefon ana sayfası: kartlar, ay özeti, dikkat listesi ve yeni alt menü
       for (const r of [tx(card.id, 1500, 'E2E Market alışverişi'), tx(bank.id, 20000, 'E2E Maaş', 'income')]) t.objectStore('transactions').put(r)
       t.oncomplete = res; t.onerror = rej
     })
-  }, { today: iso(now), dueDay: due.getDate(), month: iso(now).slice(0, 7) })
+    // Plan, ödemenin düştüğü aydan başlar: ay sonunda bu ay verilirse ayın 1'i "Gecikti" görünür
+  }, { today: iso(now), dueDay: due.getDate(), month: iso(due).slice(0, 7) })
   await page.reload()
   await expect(page.locator('header h1').first()).toHaveText('Ana Sayfa')
 

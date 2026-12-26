@@ -41,7 +41,7 @@ test('telefonda bütçe halkaları, ödeme haftası ve hesap kartı', async ({ p
       t.oncomplete = res; t.onerror = rej
     })
     return { card: card.id }
-  }, { today: iso(now), dueDay: due.getDate(), month: iso(now).slice(0, 7) })
+  }, { today: iso(now), dueDay: due.getDate(), month: iso(due).slice(0, 7) })
   await page.reload()
   await expect(page.locator('header h1').first()).toBeVisible()
 
