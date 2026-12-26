@@ -1,0 +1,97 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>FinTrack açılış animasyonları</title>
+<meta name="claude:search" content="FinTrack iPhone uygulamasının açılış ekranı için beş logo animasyonu. Büyük telefonda seçilen animasyon oynar, listeden ötekine geçilir; yavaş oynatma ve koyu telefon seçeneği var. Splash screen, cüzdan logosu, seçim sayfası.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2450cf,#131c42);--ink:#fff;--card:light-dark(#fff,#24336b);--on:light-dark(#131c42,#fff);--soft:light-dark(#4a5577,#b9c4ea)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;min-height:100vh;padding:32px max(16px,4vw);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px 56px;align-items:center}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;letter-spacing:-.025em;margin:0 0 10px;text-wrap:balance}p{margin:0}
+#l{display:grid;gap:8px;margin:24px 0 20px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid #ff8a65;outline-offset:3px}
+#l button{text-align:left;padding:12px 16px;border-radius:16px;background:#ffffff1a}#l b{display:block}#l span{font-size:15px;opacity:.95}
+#l [aria-pressed=true]{background:var(--card);color:var(--on)}#l [aria-pressed=true] span{color:var(--soft);opacity:1}
+.c{display:flex;flex-wrap:wrap;gap:8px}.c button{padding:0 18px;border-radius:22px;background:#ffffff1f;font-weight:600}.c [aria-pressed=true]{background:#ff8a65;color:#131c42}
+#w{display:grid;justify-items:center;gap:12px;font-size:14px;text-align:center}
+#ph{--sb:#eef2fb;--hb:#f5f5f6;--hc:#fff;--hi:#111;--hs:#73737c;width:min(330px,78vw);aspect-ratio:393/852;border-radius:13.5%/6.2%;background:#090c18;padding:9px;box-shadow:0 0 0 2px #56618d}
+#ph.d{--sb:#0b1020;--hb:#0a0a0b;--hc:#1b1b1e;--hi:#f4f4f5;--hs:#a1a1aa}
+#s{position:relative;height:100%;border-radius:12%/5.4%;overflow:hidden;background:var(--sb);cursor:pointer;container-type:inline-size}
+#s>*{position:absolute}#i{width:30.5%;left:34.75%;top:50%;margin-top:-15.25cqw;overflow:visible}
+#i *{transform-box:view-box}
+#n{left:0;right:0;top:50%;margin-top:9cqw;display:flex;justify-content:center;font-size:9.4cqw;font-weight:750;letter-spacing:-.03em;color:var(--hi)}#n i{font-style:normal;opacity:0}
+#h{inset:0;z-index:2;background:var(--hb);color:var(--hi);padding:17cqw 5cqw 0;opacity:0;font-size:3.7cqw;line-height:1.4;text-align:left}
+#h em{font-style:normal;color:var(--hs)}#h strong{display:block;font-size:9.5cqw;letter-spacing:-.03em;line-height:1.25;margin-bottom:5cqw}
+#h div{display:flex;justify-content:space-between;gap:8px;background:var(--hc);padding:3.6cqw 4cqw;margin-bottom:2.4cqw;border-radius:4cqw}
+.isl{left:34%;right:34%;top:1.4%;height:4%;border-radius:99px;background:#000;z-index:3}
+@media(max-width:760px){main{display:flex;flex-direction:column;align-items:stretch;padding-block:24px}#w{order:-1}#ph{width:min(236px,62vw)}}
+</style></head><body><main>
+<div><h1>Cüzdan nasıl açılsın?</h1><p>Birini seç, telefonda oynasın. Beğendiğinin numarasını sohbete yaz.</p><div id="l"></div>
+<div class="c"><button id="slow" aria-pressed="false">Yavaş oynat</button><button id="dark" aria-pressed="false">Koyu telefon</button><button id="again">Yeniden oynat</button></div></div>
+<div id="w"><div id="ph"><div id="s"><div class="isl"></div>
+<div id="h"><em>Net varlık</em><strong>₺128.450</strong><div><span>Market</span><span>−₺842,50</span></div><div><span>Netflix</span><span>−₺229,99</span></div><div><span>Maaş</span><span>+₺62.000</span></div><div><span>Kira</span><span>−₺18.500</span></div></div>
+<svg id="i" viewBox="0 0 1024 1024" aria-label="FinTrack cüzdan logosu"><defs><linearGradient id="g1" x2="0" y2="1"><stop stop-color="#EAF0FF"/><stop offset="1" stop-color="#C9D8FF"/></linearGradient><linearGradient id="g2" x2="0" y2="1"><stop stop-color="#24336B"/><stop offset="1" stop-color="#131C42"/></linearGradient></defs>
+<circle id="r" cx="512" cy="512" r="500" fill="none" stroke="#3E72FF" stroke-width="26" opacity="0"/>
+<g id="all"><rect id="t" width="1024" height="1024" rx="230" fill="url(#g1)"/>
+<g id="wl"><rect x="206" y="440" width="612" height="392" rx="84" fill="#22336F" opacity=".16"/>
+<rect id="a" x="272" y="244" width="480" height="300" rx="52" fill="#FF8A65"/><rect id="b" x="236" y="318" width="552" height="300" rx="56" fill="#3E72FF"/>
+<g id="p" opacity="0"><circle cx="512" cy="300" r="150" fill="#F5A300"/><circle cx="512" cy="300" r="122" fill="#FFD24A"/><path d="M490 226V372C545 372 574 342 576 300M450 296 540 256M450 338 540 298" fill="none" stroke="#7A4B00" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/></g>
+<rect x="196" y="404" width="632" height="396" rx="84" fill="url(#g2)"/>
+<g id="k"><path d="M828 520H700a82 82 0 0 0 0 164H828z" fill="#3A4C90"/><circle id="d" cx="706" cy="602" r="32" fill="#fff"/></g></g></g></svg>
+<div id="n"></div></div></div><div id="o"></div></div></main>
+<script>{
+const $=x=>document.getElementById(x),L=[
+['Yelpaze','Kartlar cüzdandan yelpaze gibi açılır, sonra yerine oturur.',1100],
+['Tık','Kartlar içeri girer, düğme kapanır ve bir halka yayılır.',1000],
+['Para düşüyor','Yukarıdan bir lira cüzdana düşer, cüzdan hafifçe zıplar.',1150],
+['İsimle','Logo yukarı kayar, altında FinTrack harf harf belirir.',1200],
+['İçine dal','Kartlar oynar, ekran düğmenin içine yaklaşır ve ana sayfa oradan açılır.',1050]];
+let cur=0,slow=false,run=0,anims=[];
+$('n').innerHTML=[...'FinTrack'].map(c=>`<i>${c}</i>`).join('');
+$('l').innerHTML=L.map((x,i)=>`<button id="b${i}" aria-pressed="false"><b>${i+1}. ${x[0]}</b><span>${x[1]}</span></button>`).join('');
+const OUT='cubic-bezier(.2,.8,.2,1)',SPR='cubic-bezier(.3,1.7,.5,1)',IN='cubic-bezier(.5,0,.9,.4)';
+/* Kare dizisi: [zaman 0-1, biçim, (sonraki kareye) yumuşatma] */
+const go=(e,ms,fr,at=0)=>{const x=(typeof e==='string'?$(e):e).animate(fr.map(([offset,st,easing='ease'])=>({offset,easing,...st})),{duration:ms,delay:at,fill:'both'});x.playbackRate=slow?.3:1;anims.push(x);return x};
+const T=(t,o)=>o?{transform:t,transformOrigin:o}:{transform:t};
+const show=(at,ms=220)=>go('h',ms,[[0,{opacity:0}],[1,{opacity:1}]],at);
+const F=[
+()=>{const o='512px 700px',m=900;
+ go('a',m,[[0,T('none',o),OUT],[.14,T('translateY(90px)',o),SPR],[.55,T('translate(-60px,-120px) rotate(-17deg)',o),'ease-in-out'],[1,T('none',o)]]);
+ go('b',m,[[0,T('none',o),OUT],[.2,T('translateY(60px)',o),SPR],[.6,T('translate(70px,-70px) rotate(13deg)',o),'ease-in-out'],[1,T('none',o)]]);
+ show(960)},
+()=>{const o='706px 602px',c='512px 512px';
+ go('a',900,[[0,T('none'),IN],[.3,T('translateY(210px)')],[1,T('translateY(210px)')]]);
+ go('b',900,[[0,T('none')],[.12,T('none'),IN],[.38,T('translateY(140px)')],[1,T('translateY(140px)')]]);
+ go('k',900,[[0,T('none',o)],[.38,T('none',o),OUT],[.48,T('scale(.8)',o),SPR],[.75,T('none',o)],[1,T('none',o)]]);
+ go('all',900,[[0,T('none',c)],[.4,T('none',c),OUT],[.5,T('scale(.93)',c),SPR],[.8,T('none',c)],[1,T('none',c)]]);
+ go('r',520,[[0,{opacity:.9,...T('scale(.9)',c)},OUT],[1,{opacity:0,...T('scale(2.1)',c)}]],430);
+ show(880)},
+()=>{const o='512px 800px';
+ go('p',560,[[0,{opacity:1,...T('translateY(-1700px) rotate(-120deg)','512px 300px')},IN],[.75,{opacity:1,...T('translateY(60px) rotate(0deg)','512px 300px')},'ease-out'],[1,{opacity:1,...T('translateY(290px)','512px 300px')}]]);
+ go('wl',520,[[0,T('none',o),OUT],[.25,T('scale(1.07,.88)',o),OUT],[.55,T('translateY(-46px) scale(.97,1.05)',o),'ease-in'],[.8,T('scale(1.03,.96)',o)],[1,T('none',o)]],440);
+ go('a',420,[[0,T('none'),OUT],[.45,T('translateY(-70px)'),'ease-in'],[1,T('none')]],520);
+ show(1010)},
+()=>{const c='512px 512px';
+ go('all',480,[[0,T('none',c),OUT],[1,T('translateY(-300px) scale(.92)',c)]]);
+ [...$('n').children].forEach((x,i)=>go(x,340,[[0,{opacity:0,transform:'translateY(60%)'},OUT],[1,{opacity:1,transform:'none'}]],200+i*45));
+ go('a',420,[[0,T('none'),OUT],[.5,T('translateY(-60px)'),'ease-in-out'],[1,T('none')]],520);
+ show(1060)},
+()=>{const o='706px 602px',hb=getComputedStyle($('h')).backgroundColor;
+ go('a',420,[[0,T('none'),OUT],[.5,T('translateY(-80px)'),'ease-in-out'],[1,T('none')]]);
+ go('b',420,[[0,T('none')],[.15,T('none'),OUT],[.6,T('translateY(-50px)'),'ease-in-out'],[1,T('none')]]);
+ go('d',500,[[0,{fill:'#fff'}],[1,{fill:hb}]],430);
+ /* Düğme ekranın ortasına gelirken büyür; 150 kat büyüyünce ekranı kaplar */
+ go('all',560,[[0,T('none',o),'cubic-bezier(.7,0,.6,1)'],[1,T('translate(-194px,-90px) scale(150)',o)]],380);
+ show(860,190)}];
+const stop=()=>{run++;anims.forEach(a=>a.cancel());anims=[]};
+const play=async()=>{stop();const me=run,[ad,,ms]=L[cur],k=slow?.3:1,w=t=>new Promise(r=>setTimeout(r,t));
+ $('o').textContent=`${cur+1}. ${ad}, ${(ms/1000).toFixed(1).replace('.',',')} saniye. Ana sayfadaki tutarlar örnektir.`;
+ for(let i=0;i<5;i++)$('b'+i).setAttribute('aria-pressed',i===cur);
+ await w(600);if(me!==run)return;F[cur]();await w(ms/k+1500);if(me===run&&!still)play()};
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+$('l').onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=+b.id[1];play();if(innerWidth<=760)scrollTo({top:0,behavior:still?'auto':'smooth'})};
+$('slow').onclick=e=>{slow=!slow;e.currentTarget.setAttribute('aria-pressed',slow);play()};
+$('dark').onclick=e=>{e.currentTarget.setAttribute('aria-pressed',$('ph').classList.toggle('d'));play()};
+$('again').onclick=$('s').onclick=play;
+window.__seek=(i,t)=>{stop();cur=i;F[i]();anims.forEach(a=>{a.pause();a.currentTime=t})};
+play();
+}</script></body></html>
