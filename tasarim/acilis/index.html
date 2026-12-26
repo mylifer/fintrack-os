@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>FinTrack açılış animasyonları</title>
-<meta name="claude:search" content="FinTrack iPhone uygulamasının açılış ekranı için beş logo animasyonu. Büyük telefonda seçilen animasyon oynar, listeden ötekine geçilir; yavaş oynatma ve koyu telefon seçeneği var. Splash screen, cüzdan logosu, seçim sayfası.">
+<meta name="claude:search" content="FinTrack iPhone uygulamasının açılış ekranı için altı logo animasyonu. Büyük telefonda seçilen animasyon oynar, listeden ötekine geçilir; yavaş oynatma ve koyu telefon seçeneği var. Splash screen, cüzdan logosu, seçim sayfası.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#2450cf,#131c42);--ink:#fff;--card:light-dark(#fff,#24336b);--on:light-dark(#131c42,#fff);--soft:light-dark(#4a5577,#b9c4ea)}
@@ -7,9 +7,9 @@
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 main{max-width:1080px;margin:auto;min-height:100vh;padding:32px max(16px,4vw);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px 56px;align-items:center}
 h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;letter-spacing:-.025em;margin:0 0 10px;text-wrap:balance}p{margin:0}
-#l{display:grid;gap:8px;margin:24px 0 20px}
+#l{display:grid;gap:6px;margin:24px 0 20px}
 button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid #ff8a65;outline-offset:3px}
-#l button{text-align:left;padding:12px 16px;border-radius:16px;background:#ffffff1a}#l b{display:block}#l span{font-size:15px;opacity:.95}
+#l button{text-align:left;padding:9px 16px;border-radius:16px;background:#ffffff1a}#l b{display:block}#l span{font-size:15px;opacity:.95}
 #l [aria-pressed=true]{background:var(--card);color:var(--on)}#l [aria-pressed=true] span{color:var(--soft);opacity:1}
 .c{display:flex;flex-wrap:wrap;gap:8px}.c button{padding:0 18px;border-radius:22px;background:#ffffff1f;font-weight:600}.c [aria-pressed=true]{background:#ff8a65;color:#131c42}
 #w{display:grid;justify-items:center;gap:12px;font-size:14px;text-align:center}
@@ -44,10 +44,11 @@ const $=x=>document.getElementById(x),L=[
 ['Tık','Kartlar içeri girer, düğme kapanır ve bir halka yayılır.',1000],
 ['Para düşüyor','Yukarıdan bir lira cüzdana düşer, cüzdan hafifçe zıplar.',1150],
 ['İsimle','Logo yukarı kayar, altında FinTrack harf harf belirir.',1200],
-['İçine dal','Kartlar oynar, ekran düğmenin içine yaklaşır ve ana sayfa oradan açılır.',1050]];
-let cur=0,slow=false,run=0,anims=[];
+['İçine dal','Kartlar oynar, ekran düğmenin içine yaklaşır ve ana sayfa oradan açılır.',1050],
+['Yelpaze ve isim','1 ile 4 birlikte: logo yukarı kayarken kartlar açılır, FinTrack belirirken yerine oturur.',1400]];
+let cur=5,slow=false,run=0,anims=[];
 $('n').innerHTML=[...'FinTrack'].map(c=>`<i>${c}</i>`).join('');
-$('l').innerHTML=L.map((x,i)=>`<button id="b${i}" aria-pressed="false"><b>${i+1}. ${x[0]}</b><span>${x[1]}</span></button>`).join('');
+$('l').innerHTML=[5,0,1,2,3,4].map(i=>[L[i],i]).map(([x,i])=>`<button id="b${i}" aria-pressed="false"><b>${i+1}. ${x[0]}</b><span>${x[1]}</span></button>`).join('');
 const OUT='cubic-bezier(.2,.8,.2,1)',SPR='cubic-bezier(.3,1.7,.5,1)',IN='cubic-bezier(.5,0,.9,.4)';
 /* Kare dizisi: [zaman 0-1, biçim, (sonraki kareye) yumuşatma] */
 const go=(e,ms,fr,at=0)=>{const x=(typeof e==='string'?$(e):e).animate(fr.map(([offset,st,easing='ease'])=>({offset,easing,...st})),{duration:ms,delay:at,fill:'both'});x.playbackRate=slow?.3:1;anims.push(x);return x};
@@ -81,11 +82,18 @@ const F=[
  go('d',500,[[0,{fill:'#fff'}],[1,{fill:hb}]],430);
  /* Düğme ekranın ortasına gelirken büyür; 150 kat büyüyünce ekranı kaplar */
  go('all',560,[[0,T('none',o),'cubic-bezier(.7,0,.6,1)'],[1,T('translate(-194px,-90px) scale(150)',o)]],380);
- show(860,190)}];
+ show(860,190)},
+/* 6: süreler ios/FinTrack/App/SplashLogo.swift ile aynı */
+()=>{const o='512px 700px',c='512px 512px';
+ go('all',520,[[0,T('none',c),OUT],[1,T('translateY(-300px) scale(.92)',c)]],100);
+ go('a',1050,[[0,T('none',o),OUT],[.12/1.05,T('translateY(90px)',o),SPR],[.52/1.05,T('translate(-60px,-120px) rotate(-17deg)',o)],[.68/1.05,T('translate(-60px,-120px) rotate(-17deg)',o),'ease-in-out'],[1,T('none',o)]]);
+ go('b',1080,[[0,T('none',o),OUT],[.17/1.08,T('translateY(60px)',o),SPR],[.56/1.08,T('translate(70px,-70px) rotate(13deg)',o)],[.72/1.08,T('translate(70px,-70px) rotate(13deg)',o),'ease-in-out'],[1,T('none',o)]]);
+ [...$('n').children].forEach((x,i)=>go(x,340,[[0,{opacity:0,transform:'translateY(60%)'},OUT],[1,{opacity:1,transform:'none'}]],420+i*45));
+ show(1200)}];
 const stop=()=>{run++;anims.forEach(a=>a.cancel());anims=[]};
 const play=async()=>{stop();const me=run,[ad,,ms]=L[cur],k=slow?.3:1,w=t=>new Promise(r=>setTimeout(r,t));
  $('o').textContent=`${cur+1}. ${ad}, ${(ms/1000).toFixed(1).replace('.',',')} saniye. Ana sayfadaki tutarlar örnektir.`;
- for(let i=0;i<5;i++)$('b'+i).setAttribute('aria-pressed',i===cur);
+ for(let i=0;i<L.length;i++)$('b'+i).setAttribute('aria-pressed',i===cur);
  await w(600);if(me!==run)return;F[cur]();await w(ms/k+1500);if(me===run&&!still)play()};
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 $('l').onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=+b.id[1];play();if(innerWidth<=760)scrollTo({top:0,behavior:still?'auto':'smooth'})};

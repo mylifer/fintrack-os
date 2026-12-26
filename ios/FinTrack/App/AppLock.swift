@@ -102,6 +102,9 @@ final class AppLock {
 
 struct LockView: View {
     @Environment(AppLock.self) private var lock
+    /// Uygulama yeni açılıyor: önce açılış animasyonu, sonra kilit düğmesi. Face ID
+    /// beklemez, hemen sorulur; animasyon bitmeden açılırsa alttaki açılış ekranı sürdürür.
+    @State private var opening = SplashClock.remaining > 0
 
     private var icon: String {
         switch lock.biometryName {
@@ -113,6 +116,30 @@ struct LockView: View {
     }
 
     var body: some View {
+        ZStack {
+            controls
+                .opacity(opening ? 0 : 1)
+                .accessibilityHidden(opening)
+            if opening { SplashView().transition(.opacity) }
+        }
+        .task {
+            guard opening else { return }
+            await SplashClock.waitUntilDone()
+            // Face ID hâlâ bakıyorsa düğme bir an görünüp kaybolmasın
+            while lock.isAuthenticating { try? await Task.sleep(for: .milliseconds(100)) }
+            guard lock.isLocked, !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.25)) { opening = false }
+        }
+        .task {
+            #if DEBUG
+            // `-noautounlock`: istem açılmasın (kilit penceresi ekran doğrulaması)
+            if ProcessInfo.processInfo.arguments.contains("-noautounlock") { return }
+            #endif
+            await lock.unlock()
+        }
+    }
+
+    private var controls: some View {
         VStack(spacing: 18) {
             Spacer()
             BrandMark(size: 96)
@@ -138,13 +165,6 @@ struct LockView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.backdrop.ignoresSafeArea())
-        .task {
-            #if DEBUG
-            // `-noautounlock`: istem açılmasın (kilit penceresi ekran doğrulaması)
-            if ProcessInfo.processInfo.arguments.contains("-noautounlock") { return }
-            #endif
-            await lock.unlock()
-        }
     }
 }
 
@@ -207,7 +227,8 @@ final class SecureOverlay {
         }
         let root: AnyView = newMode == .lock
             ? AnyView(LockView().environment(lock).tint(Theme.tint))
-            : AnyView(PrivacyCover())
+            // Açılışta Face ID penceresi kapanırken perde bir an görünür: animasyon sürsün
+            : SplashClock.remaining > 0 ? AnyView(SplashView()) : AnyView(PrivacyCover())
         let host = UIHostingController(rootView: root)
         host.view.backgroundColor = .systemGroupedBackground
         host.view.accessibilityViewIsModal = true   // VoiceOver alttaki içeriğe geçmesin
