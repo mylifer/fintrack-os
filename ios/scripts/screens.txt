@@ -73,3 +73,5 @@
 # Açılış animasyonunun altı anı tek karede
 42-acilis|-splashstrip
 42b-acilis-koyu|-splashstrip
+# Gizlilik perdesi kilit ekranıyla (24-kilit) aynı sayfa olmalı
+43-perde|-cover

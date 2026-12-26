@@ -8,9 +8,10 @@ import UIKit
    Core Animation ile yazıldı: açılışta sekmeler kurulurken ana akış meşguldür,
    SwiftUI animasyonu takılırdı. Bu katmanları sistem ayrı süreçte oynatır.
 
-   Açılışta logo üç ayrı yerde görünebilir (başlangıç, Face ID kilit penceresi,
+   Açılışta logo üç ayrı yerde görünebilir (başlangıç, kilit/gizlilik penceresi,
    sekmelerin ön kurulum perdesi). Hepsi aynı saate bakar (SplashClock), biri
-   ötekine geçerken animasyon kaldığı yerden sürer. */
+   ötekine geçerken animasyon kaldığı yerden sürer. Bittikten sonra hepsi aynı son
+   kareyi gösterir: kilit ve gizlilik perdesi de bu sayfadır (SecureScreen). */
 
 @MainActor
 enum SplashClock {
@@ -42,6 +43,8 @@ enum SplashClock {
 
 /// Açılış ekranı: sistemin duran açılış ekranıyla aynı zemin ve yer, üstünde canlı logo.
 struct SplashView: View {
+    var label = "FinTrack açılıyor"
+
     var body: some View {
         ZStack {
             Color("LaunchBackground")
@@ -50,7 +53,7 @@ struct SplashView: View {
         // Sistem logoyu ekranın tam ortasına koyar (UIImageRespectsSafeAreaInsets = false)
         .ignoresSafeArea()
         .accessibilityElement()
-        .accessibilityLabel("FinTrack açılıyor")
+        .accessibilityLabel(label)
     }
 }
 
@@ -209,7 +212,18 @@ final class SplashLogoView: UIView {
         started = true
         // "Hareketi Azalt": logo sistemin gösterdiği gibi durur
         guard frozenAt != nil || !UIAccessibility.isReduceMotionEnabled else { return }
-        animate()
+        settle()
+        if frozenAt != nil || SplashClock.remaining > 0 { animate() }
+    }
+
+    /// Katmanların asıl hâli son karedir: animasyon bitince, hiç oynamayınca ya da
+    /// sistem onu arka planda silince logo ve isim hep aynı yerde durur.
+    private func settle() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        logo.transform = CATransform3DScale(CATransform3DMakeTranslation(0, Self.u(-300), 0), 0.92, 0.92, 1)
+        for t in letters { t.opacity = 1 }
+        CATransaction.commit()
     }
 
     // MARK: Hareket

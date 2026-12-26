@@ -111,6 +111,10 @@ struct RootView: View {
 
     private var overlayMode: SecureOverlay.Mode {
         guard model.userId != nil else { return .none }
+        #if DEBUG
+        // `-cover`: gizlilik perdesinin görünümü (ekran doğrulaması)
+        if ProcessInfo.processInfo.arguments.contains("-cover") { return .cover }
+        #endif
         if lock.isLocked { return .lock }
         return scenePhase == .active ? .none : .cover
     }

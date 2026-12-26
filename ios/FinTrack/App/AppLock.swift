@@ -100,10 +100,25 @@ final class AppLock {
     }
 }
 
-struct LockView: View {
+/// Uygulamayı örten TEK sayfa: açılış, Face ID kilidi ve gizlilik perdesi (uygulama
+/// değiştirici, Face ID penceresi, Denetim Merkezi). Logo, isim ve zemin açılış
+/// animasyonunun son karesidir; aralarında geçerken sayfa değişmiş gibi görünmez
+/// (kullanıcı talebi, 26 Ara 2026). Kilitte yalnız alttaki düğme eklenir.
+struct SecureScreen: View {
+    let state: SecureOverlay.State
+
+    var body: some View {
+        ZStack {
+            SplashView(label: state.mode == .lock ? "FinTrack kilitli" : "FinTrack")
+            if state.mode == .lock { LockControls() }
+        }
+    }
+}
+
+private struct LockControls: View {
     @Environment(AppLock.self) private var lock
     /// Uygulama yeni açılıyor: önce açılış animasyonu, sonra kilit düğmesi. Face ID
-    /// beklemez, hemen sorulur; animasyon bitmeden açılırsa alttaki açılış ekranı sürdürür.
+    /// beklemez, hemen sorulur.
     @State private var opening = SplashClock.remaining > 0
 
     private var icon: String {
@@ -116,38 +131,11 @@ struct LockView: View {
     }
 
     var body: some View {
-        ZStack {
-            controls
-                .opacity(opening ? 0 : 1)
-                .accessibilityHidden(opening)
-            if opening { SplashView().transition(.opacity) }
-        }
-        .task {
-            guard opening else { return }
-            await SplashClock.waitUntilDone()
-            // Face ID hâlâ bakıyorsa düğme bir an görünüp kaybolmasın
-            while lock.isAuthenticating { try? await Task.sleep(for: .milliseconds(100)) }
-            guard lock.isLocked, !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.25)) { opening = false }
-        }
-        .task {
-            #if DEBUG
-            // `-noautounlock`: istem açılmasın (kilit penceresi ekran doğrulaması)
-            if ProcessInfo.processInfo.arguments.contains("-noautounlock") { return }
-            #endif
-            await lock.unlock()
-        }
-    }
-
-    private var controls: some View {
         VStack(spacing: 18) {
             Spacer()
-            BrandMark(size: 96)
-            Text("FinTrack kilitli").font(.title2.bold())
             if let e = lock.errorMessage {
                 Text(e).font(.footnote).foregroundStyle(.secondary)
             }
-            Spacer()
             Button {
                 Task { await lock.unlock() }
             } label: {
@@ -164,21 +152,23 @@ struct LockView: View {
             .padding(.bottom, 40)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.backdrop.ignoresSafeArea())
-    }
-}
-
-/// Uygulama değiştiricide / bildirim merkezi açıkken içeriği örten perde
-/// (kilit kapalı olsa da tutarlar anlık görüntüde görünmesin).
-struct PrivacyCover: View {
-    var body: some View {
-        VStack(spacing: 14) {
-            BrandMark(size: 88)
-            Text("FinTrack").font(.title3.bold())
+        .opacity(opening ? 0 : 1)
+        .accessibilityHidden(opening)
+        .task {
+            guard opening else { return }
+            await SplashClock.waitUntilDone()
+            // Face ID hâlâ bakıyorsa düğme bir an görünüp kaybolmasın
+            while lock.isAuthenticating { try? await Task.sleep(for: .milliseconds(100)) }
+            guard lock.isLocked, !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.25)) { opening = false }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.backdrop.ignoresSafeArea())
-        .accessibilityHidden(true)
+        .task {
+            #if DEBUG
+            // `-noautounlock`: istem açılmasın (kilit penceresi ekran doğrulaması)
+            if ProcessInfo.processInfo.arguments.contains("-noautounlock") { return }
+            #endif
+            await lock.unlock()
+        }
     }
 }
 
@@ -191,13 +181,20 @@ final class SecureOverlay {
 
     enum Mode: Equatable { case none, cover, lock }
 
+    @MainActor @Observable
+    final class State {
+        var mode: Mode
+        init(_ mode: Mode) { self.mode = mode }
+    }
+
     private var window: UIWindow?
+    private var state: State?
     private var mode: Mode = .none
 
-    /// Yalnız mod DEĞİŞİNCE kök görünüm yenilenir: LockView her görünüşte Face ID
-    /// istediği için gereksiz yenileme, iptal sonrası istem döngüsüne yol açardı.
-    /// Sahne yeniden bağlandıysa (sistem arka plandaki sahneyi kapatıp açtıysa)
-    /// aynı modda da pencere yeni sahnede yeniden kurulur.
+    /// Örtü görünürken kilit ↔ perde geçişinde kök görünüm DEĞİŞMEZ, yalnız durumu
+    /// değişir: logo yerinde kalır. Kilide her girişte LockControls yeniden doğar ve
+    /// Face ID'yi bir kez ister. Sahne yeniden bağlandıysa (sistem arka plandaki
+    /// sahneyi kapatıp açtıysa) aynı modda da pencere yeni sahnede yeniden kurulur.
     func update(_ newMode: Mode, lock: AppLock) {
         let scene = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
@@ -207,13 +204,14 @@ final class SecureOverlay {
 
         guard newMode != .none else {
             mode = .none
-            window?.isHidden = true
-            window?.rootViewController = nil
             // Ana pencere yeniden anahtar olsun (klavye / VoiceOver oraya dönsün)
             scene?.windows.first { $0 !== window && !$0.isHidden && $0.windowLevel == .normal }?.makeKey()
+            fadeOut()
             return
         }
         guard let scene else { return }   // mod kaydedilmez: sahne gelince yeniden denenir
+        let reuse = mode != .none && showing
+        mode = newMode   // solma yarıda kesilirse bitiş bloğu yeni örtüyü kaldırmasın
         if window == nil || window?.windowScene !== scene {
             let w = UIWindow(windowScene: scene)
             w.windowLevel = .alert + 1
@@ -225,16 +223,38 @@ final class SecureOverlay {
         if newMode == .lock {
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
-        let root: AnyView = newMode == .lock
-            ? AnyView(LockView().environment(lock).tint(Theme.tint))
-            // Açılışta Face ID penceresi kapanırken perde bir an görünür: animasyon sürsün
-            : SplashClock.remaining > 0 ? AnyView(SplashView()) : AnyView(PrivacyCover())
-        let host = UIHostingController(rootView: root)
-        host.view.backgroundColor = .systemGroupedBackground
-        host.view.accessibilityViewIsModal = true   // VoiceOver alttaki içeriğe geçmesin
-        window?.rootViewController = host
+        if reuse, let state {
+            state.mode = newMode
+        } else {
+            let state = State(newMode)
+            self.state = state
+            let host = UIHostingController(rootView: SecureScreen(state: state).environment(lock).tint(Theme.tint))
+            host.view.backgroundColor = UIColor(named: "LaunchBackground")
+            host.view.accessibilityViewIsModal = true   // VoiceOver alttaki içeriğe geçmesin
+            window?.rootViewController = host
+        }
+        // Tutarlar bir an bile görünmesin: örtü solarak değil, hemen tam görünür gelir
+        // (yarıda kalmış bir solma varsa o da kesilir)
+        window?.layer.removeAllAnimations()
+        window?.alpha = 1
+        window?.isUserInteractionEnabled = true
         window?.accessibilityViewIsModal = true
         if newMode == .lock { window?.makeKeyAndVisible() } else { window?.isHidden = false }
-        mode = newMode
+    }
+
+    /// Örtü açılış perdesi gibi solarak kalkar; bu sırada dokunuşlar uygulamaya geçer.
+    private func fadeOut() {
+        guard let window else { return }
+        window.isUserInteractionEnabled = false
+        window.accessibilityViewIsModal = false
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            window.alpha = 0
+        } completion: { [weak self] _ in
+            // Solarken yeniden örtüldüyse dokunma
+            guard let self, self.mode == .none else { return }
+            window.isHidden = true
+            window.rootViewController = nil
+            self.state = nil
+        }
     }
 }

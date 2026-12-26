@@ -132,7 +132,7 @@ Debug derlemede `-demo` başlatma argümanı gerçek hesap yerine örnek veri y�
 Ekran doğrulaması için ek argümanlar (yalnız DEBUG): `-tab transactions|accounts|investments|budgets`,
 `-plan budgets|goals|recurring|subscriptions`, `-quickadd`, `-search <metin>`,
 `-account <hesap-id> [-statements] [-reconcile] [-processdeposit]`, `-debt <id>`, `-payments`, `-forecast`, `-report`, `-monthly`, `-tags`, `-edit <açıklama>`, `-openurl <fintrack://…>`,
-`-settings`, `-newrecurring`, `-newbudget`, `-lock -noautounlock`, `-stats`, `-cardcalendar`, `-newaccount`,
+`-settings`, `-newrecurring`, `-newbudget`, `-lock -noautounlock`, `-cover`, `-splashstrip`, `-stats`, `-cardcalendar`, `-newaccount`,
 `-newdebt`, `-trade`, `-bulk`, `-manage categories|people|workspaces|cards` (`-settings` ile).
 
 Performans: `-demo -stress` örnek veriye 20 bin işlem ekler. Ağır hesaplar (aylık akış,
