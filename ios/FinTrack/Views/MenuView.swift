@@ -43,6 +43,7 @@ enum MenuCatalog {
                 MenuItem(label: "Yatırımlar", icon: "chart.line.uptrend.xyaxis", target: .tab(.investments)),
                 MenuItem(label: "Raporlar", icon: "chart.bar.xaxis", target: .tab(.reports)),
                 MenuItem(label: "Aylık Özet", icon: "calendar", target: .page(.monthly)),
+                MenuItem(label: "Yıl Özeti", icon: "calendar.badge.checkmark", target: .page(.yearly)),
                 MenuItem(label: "İstatistikler", icon: "chart.bar.xaxis", target: .page(.statistics)),
                 MenuItem(label: "Tahmin", icon: "waveform.path.ecg", target: .page(.forecast)),
             ]),
@@ -415,6 +416,7 @@ struct MenuPageView: View {
         case .investments: InvestmentsView()
         case .reports: CategoryReportView()
         case .monthly: MonthlySummaryView()
+        case .yearly: YearSummaryView()
         case .statistics: StatisticsView()
         case .forecast: ForecastView()
         case .goals: GoalsPage()

@@ -178,7 +178,8 @@ private struct TabStack<Root: View>: View, Equatable {
 struct QuickAddSheet: View {
     @Environment(Router.self) private var router
     var body: some View {
-        TransactionFormView(editing: nil, template: router.quickAddTemplate, initialType: router.quickAddType)
+        TransactionFormView(editing: nil, template: router.quickAddTemplate, initialType: router.quickAddType,
+                            initialSentence: router.quickAddSentence)
     }
 }
 

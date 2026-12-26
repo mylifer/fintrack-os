@@ -13,6 +13,7 @@ import { AccountAvatar } from '@/components/accounts/AccountAvatar'
 import { TransactionList } from '@/components/transactions/TransactionList'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDate, formatMonthYear, prevMonth, nextMonth, currentMonthYear, today } from '@/lib/utils/date'
+import { useMounted } from '@/lib/hooks/useMounted'
 import { enrichBudget, resolveBudgetCategories, isMonthlyCategoryBudget } from '@/lib/utils/calculations'
 import { collapseInstallments } from '@/lib/utils/installments'
 import { baseAmount } from '@/lib/utils/fx'
@@ -40,6 +41,10 @@ function rangeLabel(f: MonthFlow) {
 }
 
 export default function MonthlySummaryPage() {
+  return useMounted() ? <MonthlySummaryBody /> : <Header title="Aylık Özet" />
+}
+
+function MonthlySummaryBody() {
   const [my, setMy] = useState<MonthYear>(defaultMonth)
   const transactions = useTransactionStore(s => s.transactions)
   const categories   = useCategoryStore(s => s.categories)
