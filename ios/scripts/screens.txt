@@ -70,3 +70,6 @@
 39-gecis-hesaplar|-pushafter accounts
 40-gecis-raporlar|-openafter reports
 41-gecis-yatirimlar-push|-pushafter investments
+# Açılış animasyonunun altı anı tek karede
+42-acilis|-splashstrip
+42b-acilis-koyu|-splashstrip

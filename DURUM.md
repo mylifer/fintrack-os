@@ -77,6 +77,19 @@ sohbete ve bu depoya **yazılmaz** (depo herkese açık).
   `--no-sandbox` ekler), `npx playwright test -c pw.local.config.ts <dosyalar>
   --trace off` ile koşulur, sonra silinir; commit edilmez.
 
+## iPhone açılış animasyonu: "Yelpaze ve isim" (26 Aralık 2026)
+
+- Kullanıcı 5 örnekten 1 ile 4'ün birleşimini istedi (`tasarim/acilis/index.html`,
+  6 numara; süreler oradakiyle aynı). Kod `ios/FinTrack/App/SplashLogo.swift`.
+- Core Animation katmanları: açılışta ana akış sekmeleri kurarken meşgul, SwiftUI
+  animasyonu takılırdı.
+- Logo üç yerde görünebilir (başlangıç, Face ID kilit penceresi, ön kurulum
+  perdesi); hepsi `SplashClock`'a bakar, animasyon yer değiştirse de sürer. Face ID
+  hemen sorulur; kilit düğmesi animasyondan ve Face ID'den sonra görünür.
+- 1,2 sn; ön kurulum daha erken biterse animasyonun sonu beklenir. "Hareketi Azalt"
+  açıksa duran logo. Denetim görüntüsü: `42-acilis` (`-splashstrip`).
+- Sitede açılış ekranı yok; değişmedi.
+
 ## Abonelikler: yenileme takvimi, logolar; iPhone adı FinTrack (25 Aralık 2026)
 
 - **Takvim** web'de (bilgisayar + telefon) ve iPhone'da: ay ızgarası, güne dokununca

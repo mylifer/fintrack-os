@@ -116,6 +116,14 @@ struct RootView: View {
     }
 
     @ViewBuilder private var content: some View {
+        #if DEBUG
+        if SplashStrip.enabled { SplashStrip() } else { phaseContent }
+        #else
+        phaseContent
+        #endif
+    }
+
+    @ViewBuilder private var phaseContent: some View {
         switch model.phase {
         case .starting:
             SplashView()

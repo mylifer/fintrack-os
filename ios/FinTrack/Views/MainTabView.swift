@@ -147,6 +147,8 @@ struct MainTabView: View {
         router.tab = original
         try? await Task.sleep(for: .milliseconds(60))
         PerfRecorder.shared.note("ön kurulum bitti")
+        // Kurulum animasyondan önce bittiyse yarıda kesilmesin
+        await SplashClock.waitUntilDone()
         withAnimation(.easeOut(duration: 0.25)) { warmed = true }
         markReadyForScreenshots()
     }

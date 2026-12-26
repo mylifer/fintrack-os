@@ -140,16 +140,6 @@ struct BrandMark: View {
     }
 }
 
-/// Açılış ekranının (Info.plist UILaunchScreen) aynısı: veriler yüklenirken geçiş dikişsiz olsun.
-struct SplashView: View {
-    var body: some View {
-        ZStack {
-            Color("LaunchBackground").ignoresSafeArea()
-            Image("LaunchMark")
-        }
-    }
-}
-
 extension View {
     /// Ekran zemini (web --background); listelerin kendi zemini gizlenir.
     /// Uygulama genelindeki liste görünümü: ana sayfa zemini, belirgin başlıklar, ferah bölüm aralığı
