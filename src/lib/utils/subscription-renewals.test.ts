@@ -51,6 +51,24 @@ describe('abonelik yenilemeleri', () => {
     expect(dates([tx('2025-01-08'), tx('2026-01-08')], '2027-12-31')).toEqual(['2027-01-08'])
   })
 
+  it('ara verip dönülen aylık abonelik üç aylık sanılmaz', () => {
+    // Eylül ortasında bırakılmış, aralıkta yeniden alınmış
+    expect(dates([tx('2026-09-08', 'Cursor', 1000), tx('2026-09-16', 'Cursor', 2500), tx('2026-12-05', 'Cursor', 2600)], '2027-01-31'))
+      .toEqual(['2027-01-05'])
+    expect(dates([tx('2026-09-08'), tx('2026-12-05')], '2027-01-31')).toEqual(['2027-01-05'])
+    expect(dates([tx('2025-12-10'), tx('2026-01-10'), tx('2026-12-10')], '2027-01-31')).toEqual(['2027-01-10'])
+  })
+
+  it('üç aylık dönem iki kez üst üste görülünce kabul edilir', () => {
+    expect(dates([tx('2026-06-20'), tx('2026-09-20'), tx('2026-12-20')], '2027-06-30')).toEqual(['2027-03-20', '2027-06-20'])
+  })
+
+  it('yıllık ücret, aynı markanın küçük aylık ücretine karışmaz', () => {
+    const txs = [tx('2025-12-20', 'APPLE.COM/BILL', 1000), tx('2026-11-03', 'APPLE.COM/BILL', 40),
+      tx('2026-12-03', 'APPLE.COM/BILL', 40), tx('2026-12-20', 'APPLE.COM/BILL', 1200)]
+    expect(dates(txs, '2027-01-31')).toEqual(['2027-01-03'])
+  })
+
   it('31 çeken aydan sonra 31 korunur', () => {
     expect(dates([tx('2026-10-31'), tx('2026-11-30')], '2027-01-31')).toEqual(['2026-12-31', '2027-01-31'])
   })

@@ -5,6 +5,7 @@ import Foundation
    1. Aboneliğe denk gelen AKTİF tekrarlayan şablon varsa tarih ve tutar ondandır.
    2. Yoksa her ödeme kendi döneminden (1/3/6/12 ay) sonraya uzatılır. Beklenen
       günün ±6 gününde yeni bir ödeme varsa eskisi "devam etmiş" sayılır.
+   3. Dönem aylık sayılır; uzun dönem kanıt ister (`period`).
    Beklenen günü 45 günden çok geçmiş ödeme bitmiş aboneliktir.
    Kural değişirse önce web + testi, sonra burası ve SubscriptionRenewalsTests. */
 
@@ -75,18 +76,40 @@ public enum SubscriptionRenewals {
         let next: String
     }
 
-    /// Bir önceki ödemesine bakarak dönem: en kısa uyan aralık, yoksa aylık
+    /// Aynı aboneliğin ücreti mi: aynı para birimi, en çok iki kat fark (zam payı)
+    private static func similar(_ a: Transaction, _ b: Transaction) -> Bool {
+        a.currency == b.currency && a.amount <= b.amount * 2 && b.amount <= a.amount * 2
+    }
+
+    /// Dönem ve o dönemin önceki ödemesi. Aylık için tek eşleşme yeter. Uzun dönemde
+    /// tutar benzemeli ve arada benzer ödeme olmamalı; 3 ve 6 aylıkta aralık iki kez
+    /// üst üste görülmeli. Kanıt yoksa aylık.
+    private static func period(_ tx: Transaction, _ txs: [Transaction]) -> (months: Int, prev: Transaction?) {
+        let date = day(tx), anchor = parts(date).d
+        func back(_ n: Int, _ ok: (Transaction) -> Bool) -> Transaction? {
+            let expected = addMonths(date, -n, anchor: anchor)
+            return txs.first { $0.id != tx.id && day($0) < date && near(day($0), expected) && ok($0) }
+        }
+        for p in [1, 3, 6, 12] {
+            guard let prev = back(p, { p == 1 || similar($0, tx) }) else { continue }
+            if p > 1 {
+                if txs.contains(where: { $0.date > prev.date && $0.date < tx.date && similar($0, tx) }) { continue }
+                if p < 12, back(2 * p, { similar($0, tx) }) == nil { continue }
+            }
+            return (p, prev)
+        }
+        return (1, nil)
+    }
+
+    /// Ödemenin bir sonraki beklenen günü
     private static func lead(_ tx: Transaction, _ txs: [Transaction]) -> Lead {
         let date = day(tx), p = parts(date)
-        var months = 1, anchor = p.d
-        for period in [1, 3, 6, 12] {
-            let expected = addMonths(date, -period, anchor: p.d)
-            guard let prev = txs.first(where: { $0.id != tx.id && day($0) < date && near(day($0), expected) }) else { continue }
-            months = period
+        let (months, prev) = period(tx, txs)
+        var anchor = p.d
+        if let prev {
             // 31'inde yenilenen abonelik şubatta 28'inde çekilir; sonraki ay 31'ine döner
             let prevDay = parts(day(prev)).d
             if p.d == daysIn(p.y, p.m), prevDay > p.d { anchor = prevDay }
-            break
         }
         return Lead(tx: tx, months: months, anchor: anchor, next: addMonths(date, months, anchor: anchor))
     }

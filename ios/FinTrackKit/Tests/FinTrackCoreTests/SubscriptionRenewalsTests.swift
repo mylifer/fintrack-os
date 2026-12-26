@@ -41,6 +41,21 @@ struct SubscriptionRenewalsTests {
     @Test func yearly() {
         #expect(upcoming([pay("1", "2025-01-08"), pay("2", "2026-01-08")], to: "2027-12-31").map(\.date) == ["2027-01-08"])
     }
+    @Test func pausedMonthlyIsNotQuarterly() {
+        let paused = [pay("1", "2026-09-08", "Cursor", 1000), pay("2", "2026-09-16", "Cursor", 2500), pay("3", "2026-12-05", "Cursor", 2600)]
+        #expect(upcoming(paused, to: "2027-01-31").map(\.date) == ["2027-01-05"])
+        #expect(upcoming([pay("1", "2026-09-08"), pay("2", "2026-12-05")], to: "2027-01-31").map(\.date) == ["2027-01-05"])
+        #expect(upcoming([pay("1", "2025-12-10"), pay("2", "2026-01-10"), pay("3", "2026-12-10")], to: "2027-01-31").map(\.date) == ["2027-01-10"])
+    }
+    @Test func quarterlyNeedsTwoIntervals() {
+        let txs = [pay("1", "2026-06-20"), pay("2", "2026-09-20"), pay("3", "2026-12-20")]
+        #expect(upcoming(txs, to: "2027-06-30").map(\.date) == ["2027-03-20", "2027-06-20"])
+    }
+    @Test func yearlyIgnoresSmallMonthlyOfSameBrand() {
+        let txs = [pay("1", "2025-12-20", "APPLE.COM/BILL", 1000), pay("2", "2026-11-03", "APPLE.COM/BILL", 40),
+                   pay("3", "2026-12-03", "APPLE.COM/BILL", 40), pay("4", "2026-12-20", "APPLE.COM/BILL", 1200)]
+        #expect(upcoming(txs, to: "2027-01-31").map(\.date) == ["2027-01-03"])
+    }
     @Test func keepsThirtyFirst() {
         #expect(upcoming([pay("1", "2026-10-31"), pay("2", "2026-11-30")], to: "2027-01-31").map(\.date) == ["2026-12-31", "2027-01-31"])
     }

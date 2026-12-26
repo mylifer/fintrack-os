@@ -7,6 +7,8 @@
       günün ±6 gününde yeni bir ödeme varsa eskisi "devam etmiş" sayılır ve
       yalnız yenisi uzar. Böylece aynı markanın ayda iki ayrı ödemesi (Apple'da
       iCloud + Music) iki ayrı yenileme olur.
+   3. Dönem aylık sayılır; uzun dönem kanıt ister (`periodOf`). Ara verip geri
+      dönülen aylık abonelik "3 ayda bir" sanılıp sıradaki ay kaybolmasın.
 
    Beklenen günü 45 günden çok geçmiş ödeme bitmiş aboneliktir, uzatılmaz. Süre
    geniş: ekstreler ay sonunda topluca yüklenebiliyor.
@@ -62,22 +64,43 @@ const near = (a: string, b: string) => Math.abs(dayNo(a) - dayNo(b)) <= MATCH_DA
 
 interface Lead { tx: Transaction; months: number; anchor: number; next: string }
 
-/** Bir önceki ödemesine bakarak dönemi bulur: en kısa uyan aralık, yoksa aylık. */
+/** Aynı aboneliğin ücreti mi: aynı para birimi, en çok iki kat fark (zam payı). */
+const similar = (a: Transaction, b: Transaction) =>
+  a.currency === b.currency && a.amount <= b.amount * 2 && b.amount <= a.amount * 2
+
+/** `tx`'in dönemi ve o dönemin önceki ödemesi. Aylık için tek eşleşme yeter. Uzun
+ *  dönemde tutar benzemeli ve arada benzer ödeme olmamalı; 3 ve 6 aylıkta aralık
+ *  iki kez üst üste görülmeli. Kanıt yoksa aylık. */
+function periodOf(tx: Transaction, txs: readonly Transaction[]): { months: number; prev?: Transaction } {
+  const date = tx.date.slice(0, 10)
+  const day = Number(date.slice(8, 10))
+  const back = (n: number, ok: (t: Transaction) => boolean) => {
+    const expected = addMonthsAnchored(date, -n, day)
+    return txs.find(t => t !== tx && t.date.slice(0, 10) < date && near(t.date.slice(0, 10), expected) && ok(t))
+  }
+  for (const p of PERIODS) {
+    const prev = back(p, t => p === 1 || similar(t, tx))
+    if (!prev) continue
+    if (p > 1) {
+      if (txs.some(t => t.date > prev.date && t.date < tx.date && similar(t, tx))) continue
+      if (p < 12 && !back(2 * p, t => similar(t, tx))) continue
+    }
+    return { months: p, prev }
+  }
+  return { months: 1 }
+}
+
+/** Ödemenin bir sonraki beklenen günü. */
 function leadOf(tx: Transaction, txs: readonly Transaction[]): Lead {
   const date = tx.date.slice(0, 10)
   const day = Number(date.slice(8, 10))
-  let months = 1
+  const { months, prev } = periodOf(tx, txs)
   let anchor = day
-  for (const p of PERIODS) {
-    const expected = addMonthsAnchored(date, -p, day)
-    const prev = txs.find(t => t !== tx && t.date.slice(0, 10) < date && near(t.date.slice(0, 10), expected))
-    if (!prev) continue
-    months = p
+  if (prev) {
     // 31'inde yenilenen abonelik şubatta 28'inde çekilir; sonraki ay 31'ine döner
     const [y, m] = date.split('-').map(Number)
     const prevDay = Number(prev.date.slice(8, 10))
     if (day === new Date(Date.UTC(y, m, 0)).getUTCDate() && prevDay > day) anchor = prevDay
-    break
   }
   return { tx, months, anchor, next: addMonthsAnchored(date, months, anchor) }
 }

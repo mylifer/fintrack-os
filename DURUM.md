@@ -84,6 +84,10 @@ sohbete ve bu depoya **yazılmaz** (depo herkese açık).
   `src/lib/utils/subscription-renewals.ts` ↔ `SubscriptionRenewals.swift` (aynı
   testler): aktif tekrarlayan şablon varsa tarih ondan, yoksa son ödemeden
   (1/3/6/12 ay). Beklenen günü 45 gün geçen abonelik bitmiş sayılır.
+- **Dönem kuralı (26 Ara):** abonelik aylık sayılır; 3/6 aylık için aralık iki kez
+  üst üste, yıllık için bir kez görülmeli, tutar benzemeli, arada benzer ödeme
+  olmamalı. Kullanıcının ara verip yeniden aldığı aylık aboneliği "3 ayda bir"
+  sanılıp sıradaki ay takvimde çıkmıyordu.
 - **Logolar:** iPhone Abonelikler sayfası logoyu hiç istemiyor, baş harf çiziyordu;
   artık işlem satırıyla aynı sıra (`SubscriptionIcon`). Web'de siyah logolar koyu
   temada görünmüyordu; ayrıca 17 marka eklendi (Claude, Strava, 1Password…).
