@@ -19,6 +19,8 @@ async function seed(page: Page) {
       t.objectStore('accounts').put(acc('qs-vadesiz', 'Garanti Vadesiz', 'checking'))
       t.objectStore('categories').put({ id: 'qs-market', name: 'E2E Market', icon: '🛒', color: '#16a34a', scope: 'expense', isSystem: false, sortOrder: 999 })
       t.objectStore('transactions').put({ id: 'qs-old', type: 'expense', amount: 90, currency: 'TRY', accountId: 'qs-nakit', categoryId: 'qs-market', description: 'Migros', date: day, tags: [], isInstallment: false, createdAt: ts, updatedAt: ts })
+      t.objectStore('categories').put({ id: 'qs-maas', name: 'E2E Maaş', icon: '💼', color: '#16a34a', scope: 'income', isSystem: false, sortOrder: 999 })
+      t.objectStore('transactions').put({ id: 'qs-old2', type: 'income', amount: 500, currency: 'TRY', accountId: 'qs-nakit', categoryId: 'qs-maas', description: 'Maaş', date: day, tags: [], isInstallment: false, createdAt: ts, updatedAt: ts })
       t.oncomplete = res; t.onerror = rej
     })
   }, iso(addDays(new Date(), -20)))
@@ -29,7 +31,7 @@ async function seed(page: Page) {
 const added = (page: Page): Promise<Tx[]> => page.evaluate(async () => {
   const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
   const all = await new Promise<(Tx & { id: string })[]>(r => { const q = db.transaction('transactions').objectStore('transactions').getAll(); q.onsuccess = () => r(q.result) })
-  return all.filter(t => t.id !== 'qs-old')
+  return all.filter(t => !t.id.startsWith('qs-old'))
 })
 
 for (const [name, viewport] of VIEWPORTS) {
@@ -81,6 +83,26 @@ for (const [name, viewport] of VIEWPORTS) {
       expect((await added(page)).find(t => t.type === 'transfer')).toMatchObject({
         accountId: 'qs-vadesiz', toAccountId: 'qs-nakit', amount: 500, date: iso(new Date()),
       })
+    })
+
+    test('art arda eklemede cümlenin türü ve tarihi sonrakine taşınmaz', async ({ page }) => {
+      await openApp(page)
+      await seed(page)
+      await page.getByRole('button', { name: /^(\+ ?Ekle|İşlem ekle)$/ }).filter({ visible: true }).first().click()
+      const dlg = page.getByRole('dialog')
+      const line = dlg.getByLabel('Tek cümleyle yaz')
+      await dlg.getByText('Art arda ekle').click()
+      await line.fill('dün maaş 51000 nakit')
+      await line.press('Enter')
+      await expect(line).toHaveValue('')
+      await expect(line).toBeFocused()
+      await line.fill('migros 90')
+      await line.press('Enter')
+      await expect(line).toHaveValue('')
+      const rows = await added(page)
+      expect(rows).toHaveLength(2)
+      expect(rows.find(t => t.type === 'income')).toMatchObject({ description: 'Maaş', amount: 51000, date: iso(addDays(new Date(), -1)) })
+      expect(rows.find(t => t.type === 'expense')).toMatchObject({ description: 'Migros', amount: 90, accountId: 'qs-nakit', date: iso(new Date()) })
     })
   })
 }
