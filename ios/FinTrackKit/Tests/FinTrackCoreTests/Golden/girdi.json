@@ -249,5 +249,53 @@
     {"id": "s17", "type": "expense", "amount": 300, "currency": "TRY", "date": "2026-06-20", "accountId": "vadesiz", "description": "Grammarly", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-06-20"},
     {"id": "s18", "type": "expense", "amount": 300, "currency": "TRY", "date": "2026-09-20", "accountId": "vadesiz", "description": "Grammarly", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-09-20"},
     {"id": "s19", "type": "expense", "amount": 330, "currency": "TRY", "date": "2026-12-20", "accountId": "vadesiz", "description": "Grammarly", "tags": ["abonelik"], "isInstallment": false, "createdAt": "2026-12-20"}
-  ]
+  ],
+  "quick": {
+    "today": "2026-12-26",
+    "accounts": [
+      {"id": "bonus", "name": "Garanti Bonus", "currency": "TRY"},
+      {"id": "gvad", "name": "Garanti Vadesiz", "currency": "TRY"},
+      {"id": "axess", "name": "Akbank Axess", "currency": "TRY"},
+      {"id": "nakit", "name": "Nakit", "currency": "TRY"},
+      {"id": "is", "name": "İş Bankası Maximum", "currency": "TRY"},
+      {"id": "money", "name": "Migros Money Kart", "currency": "TRY"},
+      {"id": "usd", "name": "Dolar", "currency": "USD"}
+    ],
+    "places": ["migros", "sok market"],
+    "lines": [
+      "Migros 250 Bonus", "250 migros bonus", "bonus migros 250", "Migros'ta 250 lira harcadım bonusla", "Migros’ta 250 lira harcadım",
+      "migros 250tl garanti bonus kartımla", "Migros ₺250 Bonus ile", "Migros'a 250 verdim bonus", "ŞOK Market 1.250,50 İŞ BANKASI",
+      "Shell 1.500", "Kahve 12,5", "Kahve 26.12", "Teknosa 12 bin", "Teknosa 2,5 bin lira", "Simit 15 lira 50 kuruş", "A101", "A101 45",
+      "2 kahve 180", "95 oktan 40 lira", "dün Migros 250", "Migros 250 evvelsi gün", "Migros 250 20 aralık", "Migros 20 Aralık'ta 250",
+      "Kira 9000 5 ocak", "Kira 9000 5 ocak 2026", "Migros 250 24.12", "Migros 250 24/12/2025", "Migros 250 cuma", "Migros 250 cumartesi",
+      "geçen cumartesi Migros 250", "Migros 250 31 şubat", "Pazar 300", "Migros 300 pazar günü", "Salı pazarı 300", "Migros 250", "Bonus",
+      "Migros 250 Garanti", "Migros 250 garanti vadesiz", "Yemek 250 migros money", "İş yemeği 300", "Kredi ödemesi 5000", "Yemek 300 iş bankası",
+      "Garanti Vadesiz'den Nakit'e 500", "nakite 500 axessten", "garanti vadesiz nakit 500 transfer", "Bonus'a 500 transfer",
+      "garanti vadesiz hesabımdan bonus kartına 5000", "Maaş 50000 garanti vadesiz", "Kira geliri 9000", "Gelir vergisi 1200",
+      "Ali'den 500 geldi nakit", "Trendyol iade 250 Bonus", "Teknosa 12.000 6 taksit Bonus", "Teknosa 6 taksitle 12 bin", "Netflix 20 dolar",
+      "Netflix $20", "Netflix 20 dolar Bonus", "Otel 100 euro", "migros kahve 250", "kahve 250 migros", "Domino's 320", "ikea 900", "Mig", "", "  ", "250", "-250 Migros.", "\"Migros\" 250,"
+    ]
+  },
+  "year": {
+    "years": [2026, 2025],
+    "people": [{"id": "p-migros", "name": "Migros"}],
+    "categories": [{"id": "banka", "name": "Banka Giderleri", "type": "expense"}, {"id": "banka-alt", "name": "Kart", "type": "expense", "parentId": "banka"}],
+    "transactions": [
+      {"id": "y1", "type": "expense", "amount": 1000, "currency": "TRY", "date": "2025-03-10", "accountId": "kart", "categoryId": "market", "recipientId": "p-migros", "description": "MIGROS 4412"},
+      {"id": "y2", "type": "income", "amount": 30000, "currency": "TRY", "date": "2025-03-01", "accountId": "vadesiz", "description": "Maaş"},
+      {"id": "y3", "type": "expense", "amount": 700, "currency": "TRY", "date": "2025-12-30", "accountId": "kart", "categoryId": "market", "merchant": "migros", "description": "Migros Jet"},
+      {"id": "y4", "type": "expense", "amount": 450.5, "currency": "TRY", "date": "2026-06-10", "accountId": "kart", "categoryId": "market", "recipientId": "p-migros", "description": "MIGROS 4412"},
+      {"id": "y5", "type": "expense", "amount": -50.5, "currency": "TRY", "date": "2026-06-12", "accountId": "kart", "categoryId": "market", "merchant": "Migros", "description": "Migros iade"},
+      {"id": "y6", "type": "expense", "amount": 640, "currency": "TRY", "date": "2026-07-01", "accountId": "kart", "description": "Yıllık kart üyelik ücreti"},
+      {"id": "y7", "type": "expense", "amount": 320.75, "currency": "TRY", "date": "2026-07-15", "accountId": "kart", "categoryId": "banka-alt", "description": "Dönem faizi"},
+      {"id": "y8", "type": "expense", "amount": 48.11, "currency": "TRY", "date": "2026-07-15", "accountId": "kart", "description": "KKDF"},
+      {"id": "y9", "type": "expense", "amount": 12.5, "currency": "TRY", "date": "2026-08-02", "accountId": "vadesiz", "description": "EFT ücreti"},
+      {"id": "y10", "type": "expense", "amount": 900, "currency": "TRY", "date": "2026-08-05", "accountId": "vadesiz", "description": "Apartman aidatı"},
+      {"id": "y11", "type": "expense", "amount": 75, "currency": "TRY", "date": "2026-08-06", "accountId": "vadesiz", "categoryId": "banka", "description": "Dekont"},
+      {"id": "y12", "type": "expense", "amount": 200, "currency": "TRY", "date": "2025-07-15", "accountId": "kart", "description": "Gecikme faizi"},
+      {"id": "y13", "type": "expense", "amount": 99, "currency": "TRY", "date": "2026-12-28", "accountId": "kart", "merchant": "Gelecek", "description": "Henüz gelmedi"},
+      {"id": "y14", "type": "expense", "amount": 600, "currency": "TRY", "date": "2026-09-09", "accountId": "kart", "description": "Karışık", "merchant": "Carrefour",
+        "categorySplits": [{"categoryId": "market", "amount": 400}, {"categoryId": "banka", "amount": 200}]}
+    ]
+  }
 }

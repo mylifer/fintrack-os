@@ -156,7 +156,7 @@ struct AttentionList: View {
     @AppStorage(HealthDismiss.key) private var healthDismissed = ""
 
     enum Tone { case danger, warn, info }
-    enum Action: Hashable { case budget(BudgetRoute), payments, recurring, approvals, dataHealth }
+    enum Action: Hashable { case budget(BudgetRoute), payments, recurring, approvals, dataHealth, backup }
 
     struct Item: Identifiable {
         var id: String
@@ -234,6 +234,13 @@ struct AttentionList: View {
                             sub: Array(Set(health.map(\.check.title))).sorted().joined(separator: " · "),
                             action: .dataHealth, order: 3))
         }
+        // Seçilen klasöre yedek kopyası iki haftadır yazılamıyor
+        if BackupCopier.shared.isStale(model) {
+            out.append(Item(id: "backup", pill: "Yedek", tone: .warn,
+                            title: "Yedek kopyası alınamıyor",
+                            sub: "Ayarlar'dan klasörü yeniden seç",
+                            action: .backup, order: 3))
+        }
         // Sıra korunarak öncelik: gecikmiş/bugün ödeme, aşılan bütçe, yaklaşanlar, %80
         return Array(out.enumerated().sorted { ($0.element.order, $0.offset) < ($1.element.order, $1.offset) }
             .map(\.element).prefix(Self.maxItems))
@@ -299,6 +306,8 @@ struct AttentionList: View {
             Button { router.showPendingTransactions() } label: { content() }.buttonStyle(PressStyle())
         case .dataHealth:
             NavigationLink(value: DataHealthRoute()) { content() }.buttonStyle(PressStyle())
+        case .backup:
+            Button { router.settingsOpen = true } label: { content() }.buttonStyle(PressStyle())
         }
     }
 
@@ -310,6 +319,7 @@ struct AttentionList: View {
         case .recurring: router.openPage(.recurring)
         case .approvals: router.showPendingTransactions()
         case .dataHealth: router.push(DataHealthRoute())
+        case .backup: router.settingsOpen = true
         }
     }
 
@@ -374,6 +384,7 @@ struct AttentionList: View {
         case .recurring: "repeat"
         case .approvals: "checkmark.seal.fill"
         case .dataHealth: "exclamationmark.shield.fill"
+        case .backup: "externaldrive.badge.xmark"
         }
         let tint = Self.color(item.tone)
         return Image(systemName: symbol)

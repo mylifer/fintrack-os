@@ -14,8 +14,7 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 ### Durum
 
 - Yarım kalan iş yok. Her şey `master`'da ve canlıda
-  (https://fintrack-os-ten.vercel.app). Son iPhone PR'ı #302; TestFlight'ta
-  derleme 65 (açılış, Face ID kilidi ve gizlilik perdesi tek sayfa).
+  (https://fintrack-os-ten.vercel.app).
 - iPhone uygulamasının adı FinTrack, ikonu cüzdan. App Store Connect'teki ad
   kullanıcıda.
 - Veritabanı 0043'e kadar uygulandı.
@@ -84,6 +83,27 @@ sohbete ve bu depoya **yazılmaz** (depo herkese açık).
   `launchOptions`'a `executablePath: '/opt/pw-browsers/chromium'` ve
   `--no-sandbox` ekler), `npx playwright test -c pw.local.config.ts <dosyalar>
   --trace off` ile koşulur, sonra silinir; commit edilmez.
+
+## Tek cümleyle ekleme, iPhone Yıl Özeti, yedek kopyası (26 Aralık 2026)
+
+- **Tek cümle:** yeni işlem penceresinin üstünde bir alan. "dün migros 1.250,50
+  bonus" yazınca tutar, tarih, hesap, açıklama ve kategori dolar; kullanıcının
+  elle değiştirdiği alan ezilmez. Kural `src/lib/quick-entry.ts` ↔ `QuickEntry.swift`
+  (ortak test setinde `quick`), form doldurma `form/quick-fill.ts` ↔ `QuickFill.swift`.
+  İnternete bir şey gönderilmez, yapay zeka kullanılmaz.
+  - Birden çok hesaba uyan ad ("garanti") hesap seçmez, uyarı gösterir. Para birimi
+    hesaba uymazsa tutar yazılmaz.
+  - Son işlem cümleyle eklendiyse pencere bir dahakine bu alanla açılır.
+  - Siri: "FinTrack'e ekle" → "Ne ekleyeyim?" → form dolu açılır, kaydeden kullanıcıdır.
+- **iPhone Yıl Özeti:** `YearSummary.swift` ↔ `year-summary.ts` + `bank-fees.ts`
+  (ortak sette `year`). Menü → Analiz ve Raporlar → Diğer raporlar.
+- **Yedek kopyası (iPhone Ayarlar):** kullanıcı bir klasör seçer; uygulama açılıp
+  veriler tazelenince, son kopya 7 günden eskiyse yenisi yazılır (telefon kapalıyken
+  çalışmaz). Yazılan dosya geri okunup denetlenir, son 8 kopya durur, yalnız kendi
+  dosyalarını siler. İki hafta yazılamazsa Ana Sayfa "Dikkat"te çıkar. Dosya sitenin
+  yedeğiyle aynı biçimde (`BackupFile.tables`, ortak sette `backup`) ve şifresizdir.
+- **Gece hatası (düzeltildi):** Aylık ve Yıl Özeti "bugün"ü yayın sırasında sunucuda
+  hesaplıyordu, tarayıcınınkiyle uyuşmayınca sayfa baştan çiziliyordu (`useMounted`).
 
 ## iPhone açılış animasyonu: "Yelpaze ve isim" (26 Aralık 2026)
 

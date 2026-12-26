@@ -18,7 +18,8 @@ Canlı: https://fintrack-os-ten.vercel.app
   tekrarlayan işlemler (geçmişten öneri), abonelikler (zam tespiti), nakit akışı tahmini.
 - **Yatırımlar** — altın/döviz, TEFAS ve BES fonları, BIST hisseleri, kripto; gerçekleşen
   K/Z, yıllık getiri (XIRR), fon stopajı.
-- **Raporlar** — dönem kıyası (önceki dönem / geçen yıl), aylık özet, yazdır/PDF.
+- **Tek cümleyle ekleme** — "dün migros 1.250,50 bonus" yazınca form dolar (site + iPhone, Siri dahil).
+- **Raporlar** — dönem kıyası (önceki dönem / geçen yıl), aylık özet, yıl özeti, yazdır/PDF.
 - **Aile paylaşımı** — varsayılan olmayan bir çalışma alanı davet bağlantısıyla eşle paylaşılır;
   iki hesap da aynı veriyi görür ve düzenler (0021).
 - **Güvenlik ve gizlilik** — 2FA (TOTP), tutarları gizle, cihaz PIN kilidi, RLS, özel

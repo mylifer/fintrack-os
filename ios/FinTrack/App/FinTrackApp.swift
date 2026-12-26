@@ -98,6 +98,10 @@ struct RootView: View {
             Reminders.schedule(model)
             BudgetAlerts.check(model)
         }
+        // Veriler tazelenince: haftalık yedek kopyasının vakti geldiyse yazılır
+        .onChange(of: model.lastSync) {
+            Task { await BackupCopier.shared.copyIfDue(model) }
+        }
         .onChange(of: model.userId) { _, id in
             if id == nil {
                 Task { await Reminders.clear() }

@@ -141,6 +141,8 @@ struct SettingsView: View {
                     .disabled(model.isRefreshing)
                 }
 
+                BackupCopySection()
+
                 Section {
                     Link(destination: WebLinks.base) {
                         Label("Web'de aç", systemImage: "safari")
@@ -148,7 +150,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Web")
                 } footer: {
-                    Text("Yedekleme / geri yükleme ve kategori yeniden düzenleme web'de. Banka ekstresi: Menü → Ekstre Yükle ya da banka uygulamasında Paylaş → FinTrack.")
+                    Text("Geri yükleme ve kategori yeniden düzenleme web'de. Banka ekstresi: Menü → Ekstre Yükle ya da banka uygulamasında Paylaş → FinTrack.")
                 }
 
                 PerfLogSection()
@@ -177,6 +179,7 @@ struct SettingsView: View {
                 case "people": PeopleManageView()
                 case "workspaces": WorkspacesManageView()
                 case "cards": CardCalendarView()
+                case "backup": Form { BackupCopySection() }
                 default: CategoriesManageView()
                 }
             }

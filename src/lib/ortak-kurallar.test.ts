@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { readFileSync } from 'node:fs'
-import type { Account, Budget, Category, PriceData, RecurringTransaction, Transaction } from '@/types'
+import type { Account, Budget, Category, Person, PriceData, RecurringTransaction, Transaction } from '@/types'
 import { activityRowFor } from '@/lib/sync/activity'
+import type { BackupData } from '@/lib/backup-sync'
+import type { SyncTable } from '@/lib/sync/engine'
+import { buildBankFees } from '@/lib/reports/bank-fees'
+import { buildYearSummary } from '@/lib/reports/year-summary'
+import { parseQuickEntry, type QuickAccount } from '@/lib/quick-entry'
 import { cardCycles, type CardDays, type CycleOverride } from '@/lib/payments/card-cycles'
 import {
   calcAvailableCredit, calcMonthlyFlow, calcNetWorth, calcPendingInstallments, computeTransactionEffect,
@@ -32,6 +37,9 @@ interface Input {
   recurring: RecurringTransaction[]; horizon: string; transactions: Transaction[]
   activity: { table: string; prev: Record<string, unknown> | null; next: Record<string, unknown> }[]
   subscriptions: Transaction[]
+  quick: { today: string; accounts: QuickAccount[]; places: string[]; lines: string[] }
+  /** Yıl Özeti: ana işlemlere eklenen satırlar, kategoriler ve kişiler */
+  year: { years: number[]; people: Person[]; categories: Category[]; transactions: Transaction[] }
 }
 const g = JSON.parse(readFileSync(new URL(DIR + 'girdi.json', import.meta.url), 'utf8')) as Input
 
@@ -40,6 +48,15 @@ afterAll(() => { vi.useRealTimers() })
 
 const byKey = (m: Map<string, number>) => Object.fromEntries([...m].sort(([a], [b]) => (a < b ? -1 : 1)))
 
+/** Yedek dosyasındaki anahtar → bulut tablosu. iPhone'un klasöre yazdığı kopya sitede
+ *  geri yüklenir: yedeğe tablo eklenirse tür denetimi burayı, bu da Swift'i kırar. */
+const BACKUP_TABLES: Record<keyof BackupData, SyncTable> = {
+  accounts: 'accounts', transactions: 'transactions', categories: 'categories', budgets: 'budgets', debts: 'debts',
+  investmentTransactions: 'investment_transactions', people: 'people', recurringTransactions: 'recurring_transactions',
+  paymentPlans: 'payment_plans', paymentOccurrences: 'payment_occurrences', savingsGoals: 'savings_goals',
+  transactionRules: 'transaction_rules', workspaces: 'workspaces',
+}
+
 function compute() {
   const txs = g.transactions
   const posted = excludeFuture(txs)
@@ -47,6 +64,7 @@ function compute() {
   const my = (m: string) => ({ year: +m.slice(0, 4), month: +m.slice(5) })
   const subs = groupSubscriptions(g.subscriptions)
   const settled = settleRecurring(g.recurring, txs, g.asOf)
+  const yearTxs = [...txs, ...g.year.transactions], yearCats = [...g.categories, ...g.year.categories]
   return {
     accounts: accounts.map(a => ({
       id: a.id, balance: a.balance, pending: calcPendingInstallments(a, txs), available: calcAvailableCredit(a, txs),
@@ -77,6 +95,18 @@ function compute() {
         .map(i => ({ id: i.id, group: i.groupKey, amount: i.amount, amountTry: i.amountTry, kind: i.kind })),
       next: Object.fromEntries([...nextRenewals(subs, g.recurring, g.asOf)].map(([k, i]) => [k, i.date])),
     },
+    backup: BACKUP_TABLES,
+    quick: g.quick.lines.map(line => ({ line, ...parseQuickEntry(line, g.quick.accounts, g.quick.today, new Set(g.quick.places)) })),
+    year: g.year.years.map(y => {
+      const s = buildYearSummary(yearTxs, y, { categories: yearCats, people: g.year.people, includeRealizedPnl: true, asOf: g.asOf })
+      const fees = buildBankFees(yearTxs, y, { categories: yearCats, accounts, asOf: g.asOf })
+      return {
+        ...s,
+        categories: s.categories.map(({ categoryId, amount, share, change }) => ({ categoryId, amount, share, change })),
+        largest: s.largest.map(t => t.id),
+        fees: { total: fees.total, kinds: fees.kinds },
+      }
+    }),
   }
 }
 

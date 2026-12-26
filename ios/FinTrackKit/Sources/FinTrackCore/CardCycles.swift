@@ -376,9 +376,12 @@ public enum BankRules {
         let lowered = s.lowercased(with: Locale(identifier: "tr_TR"))
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let map: [Character: Character] = ["ı": "i", "ş": "s", "ğ": "g", "ü": "u", "ö": "o", "ç": "c", "â": "a", "î": "i", "û": "u"]
-        return String(lowered.map { map[$0] ?? $0 })
+        return foldLetters(lowered)
     }
+
+    private static let letters: [Character: Character] = ["ı": "i", "ş": "s", "ğ": "g", "ü": "u", "ö": "o", "ç": "c", "â": "a", "î": "i", "û": "u"]
+    /// Küçük harfli metnin Türkçe harflerini ASCII karşılığına çevirir (foldText'in son adımı).
+    static func foldLetters(_ lowered: String) -> String { String(lowered.map { letters[$0] ?? $0 }) }
 
     /// Kart adından banka kuralı (bulunamazsa genel kural).
     public static func bankRuleFor(_ cardName: String) -> BankRule {

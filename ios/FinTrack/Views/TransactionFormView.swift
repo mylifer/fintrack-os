@@ -12,6 +12,8 @@ struct TransactionFormView: View {
     var template: TransactionDraft? = nil
     /// Boş form bu türle açılsın (ana ekran kısayolu)
     var initialType: TransactionType? = nil
+    /// Form bu cümleyle doldurulmuş açılsın (Siri / Kestirmeler)
+    var initialSentence: String? = nil
 
     @State private var draft = TransactionDraft()
     @State private var categoryTouched = false
@@ -31,6 +33,14 @@ struct TransactionFormView: View {
     @State private var confirmDelete = false
     @State private var refunding = false
     @FocusState private var amountFocused: Bool
+    /// "Tek cümleyle yaz" alanı (kurallar QuickFill / QuickEntry)
+    @State private var sentence = ""
+    @State private var entry: QuickEntry?
+    /// Cümleden önceki form ve cümlenin bıraktığı son hâl
+    @State private var sentenceTrack: (base: QuickFill, last: QuickFill)?
+    @FocusState private var sentenceFocused: Bool
+    /// Son işlem cümleyle eklendiyse form bir dahakine bu alanla açılır
+    @AppStorage("fintrack.quickSentence") private var prefersSentence = false
 
     private static let lastAccountKey = "fintrack.lastAccountId"
     /// Borç ödemesi / alacak tahsilatı düzenlenebilir (borç mutabakatıyla); diğer bağlılar salt okunur
@@ -62,6 +72,8 @@ struct TransactionFormView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+
+                if showSentence { sentenceSection }
 
                 Group {
                     Section {
@@ -317,6 +329,7 @@ struct TransactionFormView: View {
             // Daha önce aynı açıklamayla girilmiş işlemin kategorisi (kullanıcı
             // kategoriyi kendisi seçmediyse)
             guard editing == nil, !categoryTouched, draft.type != .transfer, !draft.isCollection,
+                  d != sentenceTrack?.last.description,   // cümle kategoriyi kendisi seçti
                   let c = model.derived?.suggestionIndex.exactCategory(d, type: draft.type)
                       ?? Suggestions.exactCategory(d, type: draft.type, in: model.transactions),
                   model.category(c).map({ !$0.isArchived }) ?? false
@@ -653,8 +666,86 @@ struct TransactionFormView: View {
             // Son kullanılan hesap; yoksa ilk TL nakit/vadesiz hesap
             if let initialType { draft.type = initialType }
             draft.accountId = defaultAccountId
-            amountFocused = true
+            if let initialSentence {
+                sentence = initialSentence   // dolu form: klavye açılmasın, Kaydet görünsün
+                fillFromSentence()
+            } else if prefersSentence {
+                sentenceFocused = true
+            } else {
+                amountFocused = true
+            }
         }
+    }
+
+    // MARK: Tek cümleyle yaz
+
+    private var showSentence: Bool { editing == nil && template == nil }
+
+    private var sentenceSection: some View {
+        Section {
+            HStack(spacing: 10) {
+                Image(systemName: "pencil.line").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Tek cümleyle yaz: Migros 250 Bonus", text: $sentence)
+                    .focused($sentenceFocused)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .accessibilityLabel("Tek cümleyle yaz")
+                if !sentence.isEmpty {
+                    Button { sentence = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Cümleyi sil")
+                }
+            }
+            .onChange(of: sentence) { _, _ in fillFromSentence() }
+            // Siri ile soğuk açılışta hesaplar ve geçmiş formdan sonra gelir: cümle yeniden okunur
+            .onChange(of: model.derivedStamp) { _, _ in fillFromSentence() }
+            .onChange(of: model.activeAccounts.count) { _, _ in
+                if draft.accountId == nil { draft.accountId = defaultAccountId }
+                fillFromSentence()
+            }
+        } footer: {
+            if let h = sentenceHint { Text(h).foregroundStyle(Theme.warning) }
+        }
+        .disabled(saving)
+    }
+
+    /// Hesap elle değiştirilince uyarı da güncellenir
+    private var sentenceHint: String? {
+        guard let entry, let hint = QuickFill.hint(entry, account: account) else { return nil }
+        let clash = entry.currency != nil && entry.currency != account?.currency
+        return !clash && draft.accountId != sentenceTrack?.last.accountId ? nil : hint
+    }
+
+    /// Cümle yazıldıkça formu doldurur; elle değiştirilen alan ezilmez.
+    private func fillFromSentence() {
+        let text = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard showSentence, !text.isEmpty || sentenceTrack != nil else { return }
+        let now = QuickFill(draft, installments: installments ? installmentCount : 1)
+        var base = sentenceTrack?.base ?? now
+        let last = sentenceTrack?.last ?? now
+        guard !text.isEmpty else {
+            entry = nil
+            sentenceTrack = nil
+            write(now.merged(last: last, next: base))
+            return
+        }
+        if base.accountId == nil { base.accountId = defaultAccountId }
+        let context = QuickFill.Context(accounts: model.activeAccounts, categories: model.categories,
+                                        people: model.pickerPeople(.familyMember) + model.pickerPeople(.recipient),
+                                        index: model.derived?.suggestionIndex ?? Suggestions.Index())
+        let read = context.parse(text)
+        let next = QuickFill.build(read, base: base, context)
+        entry = read
+        sentenceTrack = (base, next)
+        write(now.merged(last: last, next: next))
+    }
+
+    private func write(_ f: QuickFill) {
+        f.write(to: &draft)
+        installments = f.installments > 1
+        if f.installments > 1 { installmentCount = f.installments }
     }
 
     private var defaultAccountId: String? {
@@ -748,6 +839,9 @@ struct TransactionFormView: View {
                     try await model.save(draft, editing: editing, newId: newId)
                 }
                 if editing == nil { UserDefaults.standard.set(draft.accountId, forKey: Self.lastAccountKey) }
+                let bySentence = !sentence.isEmpty
+                // Siri ile gelen cümle klavye tercihini değiştirmez
+                if showSentence && initialSentence == nil { prefersSentence = bySentence }
                 Haptics.success()
                 if another {
                     savedCount += 1
@@ -758,11 +852,19 @@ struct TransactionFormView: View {
                     next.toAccountId = draft.toAccountId
                     next.date = draft.date
                     next.tags = draft.tags   // art arda girişte (ör. #Tatil) etiket kalsın
+                    // Cümledeki "dün" ve "maaş" yalnız o işlem içindir
+                    if let t = sentenceTrack {
+                        if DateUtil.day(draft.date) == t.last.day { next.date = DateUtil.parseDay(t.base.day) ?? next.date }
+                        if draft.type == t.last.type { next.type = t.base.type }
+                    }
+                    sentenceTrack = nil
+                    entry = nil
+                    sentence = ""
                     draft = next
                     installments = false
                     categoryTouched = false
                     suggestedPeople = (nil, nil)
-                    amountFocused = true
+                    if bySentence { sentenceFocused = true } else { amountFocused = true }
                     saving = false
                     return
                 }

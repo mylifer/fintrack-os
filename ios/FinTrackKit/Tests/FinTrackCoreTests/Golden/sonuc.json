@@ -918,5 +918,1231 @@
    "brand:notion": "2027-01-02",
    "brand:grammarly": "2027-03-20"
   }
- }
+ },
+ "backup": {
+  "accounts": "accounts",
+  "transactions": "transactions",
+  "categories": "categories",
+  "budgets": "budgets",
+  "debts": "debts",
+  "investmentTransactions": "investment_transactions",
+  "people": "people",
+  "recurringTransactions": "recurring_transactions",
+  "paymentPlans": "payment_plans",
+  "paymentOccurrences": "payment_occurrences",
+  "savingsGoals": "savings_goals",
+  "transactionRules": "transaction_rules",
+  "workspaces": "workspaces"
+ },
+ "quick": [
+  {
+   "line": "Migros 250 Bonus",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": "bonus",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "250 migros bonus",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": "bonus",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "bonus migros 250",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": "bonus",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros'ta 250 lira harcadım bonusla",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": "TRY",
+   "date": null,
+   "accountId": "bonus",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros’ta 250 lira harcadım",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": "TRY",
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "migros 250tl garanti bonus kartımla",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": "TRY",
+   "date": null,
+   "accountId": "bonus",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros ₺250 Bonus ile",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": "TRY",
+   "date": null,
+   "accountId": "bonus",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros'a 250 verdim bonus",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": "bonus",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "ŞOK Market 1.250,50 İŞ BANKASI",
+   "type": null,
+   "refund": false,
+   "amount": 1250.5,
+   "currency": null,
+   "date": null,
+   "accountId": "is",
+   "toAccountId": null,
+   "installments": null,
+   "description": "ŞOK Market",
+   "ambiguous": null
+  },
+  {
+   "line": "Shell 1.500",
+   "type": null,
+   "refund": false,
+   "amount": 1500,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Shell",
+   "ambiguous": null
+  },
+  {
+   "line": "Kahve 12,5",
+   "type": null,
+   "refund": false,
+   "amount": 12.5,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Kahve",
+   "ambiguous": null
+  },
+  {
+   "line": "Kahve 26.12",
+   "type": null,
+   "refund": false,
+   "amount": 26.12,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Kahve",
+   "ambiguous": null
+  },
+  {
+   "line": "Teknosa 12 bin",
+   "type": null,
+   "refund": false,
+   "amount": 12000,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Teknosa",
+   "ambiguous": null
+  },
+  {
+   "line": "Teknosa 2,5 bin lira",
+   "type": null,
+   "refund": false,
+   "amount": 2500,
+   "currency": "TRY",
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Teknosa",
+   "ambiguous": null
+  },
+  {
+   "line": "Simit 15 lira 50 kuruş",
+   "type": null,
+   "refund": false,
+   "amount": 15.5,
+   "currency": "TRY",
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Simit",
+   "ambiguous": null
+  },
+  {
+   "line": "A101",
+   "type": null,
+   "refund": false,
+   "amount": null,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "A101",
+   "ambiguous": null
+  },
+  {
+   "line": "A101 45",
+   "type": null,
+   "refund": false,
+   "amount": 45,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "A101",
+   "ambiguous": null
+  },
+  {
+   "line": "2 kahve 180",
+   "type": null,
+   "refund": false,
+   "amount": 180,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "2 kahve",
+   "ambiguous": null
+  },
+  {
+   "line": "95 oktan 40 lira",
+   "type": null,
+   "refund": false,
+   "amount": 40,
+   "currency": "TRY",
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "95 oktan",
+   "ambiguous": null
+  },
+  {
+   "line": "dün Migros 250",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": "2026-12-25",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros 250 evvelsi gün",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": "2026-12-24",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros 250 20 aralık",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": "2026-12-20",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros 20 Aralık'ta 250",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": "2026-12-20",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Kira 9000 5 ocak",
+   "type": null,
+   "refund": false,
+   "amount": 9000,
+   "currency": null,
+   "date": "2027-01-05",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Kira",
+   "ambiguous": null
+  },
+  {
+   "line": "Kira 9000 5 ocak 2026",
+   "type": null,
+   "refund": false,
+   "amount": 9000,
+   "currency": null,
+   "date": "2026-01-05",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Kira",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros 250 24.12",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": "2026-12-24",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros 250 24/12/2025",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": "2025-12-24",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros 250 cuma",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": "2026-12-25",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros 250 cumartesi",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": "2026-12-26",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "geçen cumartesi Migros 250",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": "2026-12-19",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros 250 31 şubat",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros 31 şubat",
+   "ambiguous": null
+  },
+  {
+   "line": "Pazar 300",
+   "type": null,
+   "refund": false,
+   "amount": 300,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Pazar",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros 300 pazar günü",
+   "type": null,
+   "refund": false,
+   "amount": 300,
+   "currency": null,
+   "date": "2026-12-20",
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Salı pazarı 300",
+   "type": null,
+   "refund": false,
+   "amount": 300,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Salı pazarı",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros 250",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Bonus",
+   "type": null,
+   "refund": false,
+   "amount": null,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Bonus",
+   "ambiguous": null
+  },
+  {
+   "line": "Migros 250 Garanti",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": "Garanti"
+  },
+  {
+   "line": "Migros 250 garanti vadesiz",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": "gvad",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "Yemek 250 migros money",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": "money",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Yemek",
+   "ambiguous": null
+  },
+  {
+   "line": "İş yemeği 300",
+   "type": null,
+   "refund": false,
+   "amount": 300,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "İş yemeği",
+   "ambiguous": null
+  },
+  {
+   "line": "Kredi ödemesi 5000",
+   "type": null,
+   "refund": false,
+   "amount": 5000,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Kredi ödemesi",
+   "ambiguous": null
+  },
+  {
+   "line": "Yemek 300 iş bankası",
+   "type": null,
+   "refund": false,
+   "amount": 300,
+   "currency": null,
+   "date": null,
+   "accountId": "is",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Yemek",
+   "ambiguous": null
+  },
+  {
+   "line": "Garanti Vadesiz'den Nakit'e 500",
+   "type": "transfer",
+   "refund": false,
+   "amount": 500,
+   "currency": null,
+   "date": null,
+   "accountId": "gvad",
+   "toAccountId": "nakit",
+   "installments": null,
+   "description": "",
+   "ambiguous": null
+  },
+  {
+   "line": "nakite 500 axessten",
+   "type": "transfer",
+   "refund": false,
+   "amount": 500,
+   "currency": null,
+   "date": null,
+   "accountId": "axess",
+   "toAccountId": "nakit",
+   "installments": null,
+   "description": "",
+   "ambiguous": null
+  },
+  {
+   "line": "garanti vadesiz nakit 500 transfer",
+   "type": "transfer",
+   "refund": false,
+   "amount": 500,
+   "currency": null,
+   "date": null,
+   "accountId": "gvad",
+   "toAccountId": "nakit",
+   "installments": null,
+   "description": "",
+   "ambiguous": null
+  },
+  {
+   "line": "Bonus'a 500 transfer",
+   "type": "transfer",
+   "refund": false,
+   "amount": 500,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": "bonus",
+   "installments": null,
+   "description": "",
+   "ambiguous": null
+  },
+  {
+   "line": "garanti vadesiz hesabımdan bonus kartına 5000",
+   "type": "transfer",
+   "refund": false,
+   "amount": 5000,
+   "currency": null,
+   "date": null,
+   "accountId": "gvad",
+   "toAccountId": "bonus",
+   "installments": null,
+   "description": "",
+   "ambiguous": null
+  },
+  {
+   "line": "Maaş 50000 garanti vadesiz",
+   "type": "income",
+   "refund": false,
+   "amount": 50000,
+   "currency": null,
+   "date": null,
+   "accountId": "gvad",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Maaş",
+   "ambiguous": null
+  },
+  {
+   "line": "Kira geliri 9000",
+   "type": "income",
+   "refund": false,
+   "amount": 9000,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Kira geliri",
+   "ambiguous": null
+  },
+  {
+   "line": "Gelir vergisi 1200",
+   "type": null,
+   "refund": false,
+   "amount": 1200,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Gelir vergisi",
+   "ambiguous": null
+  },
+  {
+   "line": "Ali'den 500 geldi nakit",
+   "type": "income",
+   "refund": false,
+   "amount": 500,
+   "currency": null,
+   "date": null,
+   "accountId": "nakit",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Ali",
+   "ambiguous": null
+  },
+  {
+   "line": "Trendyol iade 250 Bonus",
+   "type": "expense",
+   "refund": true,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": "bonus",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Trendyol",
+   "ambiguous": null
+  },
+  {
+   "line": "Teknosa 12.000 6 taksit Bonus",
+   "type": null,
+   "refund": false,
+   "amount": 12000,
+   "currency": null,
+   "date": null,
+   "accountId": "bonus",
+   "toAccountId": null,
+   "installments": 6,
+   "description": "Teknosa",
+   "ambiguous": null
+  },
+  {
+   "line": "Teknosa 6 taksitle 12 bin",
+   "type": null,
+   "refund": false,
+   "amount": 12000,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": 6,
+   "description": "Teknosa",
+   "ambiguous": null
+  },
+  {
+   "line": "Netflix 20 dolar",
+   "type": null,
+   "refund": false,
+   "amount": 20,
+   "currency": "USD",
+   "date": null,
+   "accountId": "usd",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Netflix",
+   "ambiguous": null
+  },
+  {
+   "line": "Netflix $20",
+   "type": null,
+   "refund": false,
+   "amount": 20,
+   "currency": "USD",
+   "date": null,
+   "accountId": "usd",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Netflix",
+   "ambiguous": null
+  },
+  {
+   "line": "Netflix 20 dolar Bonus",
+   "type": null,
+   "refund": false,
+   "amount": 20,
+   "currency": "USD",
+   "date": null,
+   "accountId": "bonus",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Netflix",
+   "ambiguous": null
+  },
+  {
+   "line": "Otel 100 euro",
+   "type": null,
+   "refund": false,
+   "amount": 100,
+   "currency": "EUR",
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Otel",
+   "ambiguous": null
+  },
+  {
+   "line": "migros kahve 250",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros kahve",
+   "ambiguous": null
+  },
+  {
+   "line": "kahve 250 migros",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": "money",
+   "toAccountId": null,
+   "installments": null,
+   "description": "Kahve",
+   "ambiguous": null
+  },
+  {
+   "line": "Domino's 320",
+   "type": null,
+   "refund": false,
+   "amount": 320,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Domino's",
+   "ambiguous": null
+  },
+  {
+   "line": "ikea 900",
+   "type": null,
+   "refund": false,
+   "amount": 900,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "İkea",
+   "ambiguous": null
+  },
+  {
+   "line": "Mig",
+   "type": null,
+   "refund": false,
+   "amount": null,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Mig",
+   "ambiguous": null
+  },
+  {
+   "line": "",
+   "type": null,
+   "refund": false,
+   "amount": null,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "",
+   "ambiguous": null
+  },
+  {
+   "line": "  ",
+   "type": null,
+   "refund": false,
+   "amount": null,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "",
+   "ambiguous": null
+  },
+  {
+   "line": "250",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "",
+   "ambiguous": null
+  },
+  {
+   "line": "-250 Migros.",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  },
+  {
+   "line": "\"Migros\" 250,",
+   "type": null,
+   "refund": false,
+   "amount": 250,
+   "currency": null,
+   "date": null,
+   "accountId": null,
+   "toAccountId": null,
+   "installments": null,
+   "description": "Migros",
+   "ambiguous": null
+  }
+ ],
+ "year": [
+  {
+   "year": 2026,
+   "partial": true,
+   "current": {
+    "income": 195161.05,
+    "expense": 175812.73,
+    "net": 19348.32,
+    "savingsRate": 9.91402741479409
+   },
+   "previous": {
+    "income": 30000,
+    "expense": 1200,
+    "net": 28800,
+    "savingsRate": 96
+   },
+   "months": [
+    {
+     "month": "2026-01",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2026-02",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2026-03",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2026-04",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2026-05",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2026-06",
+     "income": 0,
+     "expense": 400,
+     "future": false
+    },
+    {
+     "month": "2026-07",
+     "income": 0,
+     "expense": 1008.86,
+     "future": false
+    },
+    {
+     "month": "2026-08",
+     "income": 0,
+     "expense": 987.5,
+     "future": false
+    },
+    {
+     "month": "2026-09",
+     "income": 54364.55,
+     "expense": 48593.1,
+     "future": false
+    },
+    {
+     "month": "2026-10",
+     "income": 26397.66,
+     "expense": 44717.98,
+     "future": false
+    },
+    {
+     "month": "2026-11",
+     "income": 55486.5,
+     "expense": 30148.57,
+     "future": false
+    },
+    {
+     "month": "2026-12",
+     "income": 58912.34,
+     "expense": 49956.72,
+     "future": false
+    }
+   ],
+   "topMonth": {
+    "month": "2026-12",
+    "expense": 49956.72
+   },
+   "bestMonth": {
+    "month": "2026-11",
+    "net": 25337.93
+   },
+   "avgExpense": 25116.1,
+   "categories": [
+    {
+     "categoryId": null,
+     "amount": 48994.88,
+     "share": 27.741420451402345,
+     "change": 24397.44
+    },
+    {
+     "categoryId": "giyim",
+     "amount": 39049.6,
+     "share": 22.11029748535114,
+     "change": null
+    },
+    {
+     "categoryId": "fatura",
+     "amount": 30689.93,
+     "share": 17.376963710373538,
+     "change": null
+    },
+    {
+     "categoryId": "market",
+     "amount": 26226.5,
+     "share": 14.849722327490209,
+     "change": 2522.65
+    },
+    {
+     "categoryId": "sebze",
+     "amount": 18442.22,
+     "share": 10.442180470229976,
+     "change": null
+    },
+    {
+     "categoryId": "kira",
+     "amount": 12613.85,
+     "share": 7.142095589598779,
+     "change": null
+    },
+    {
+     "categoryId": "banka-alt",
+     "amount": 320.75,
+     "share": 0.18161205027519817,
+     "change": null
+    },
+    {
+     "categoryId": "banka",
+     "amount": 275,
+     "share": 0.1557079152788137,
+     "change": null
+    }
+   ],
+   "places": [
+    {
+     "key": "carrefour",
+     "name": "Carrefour",
+     "amount": 600,
+     "count": 1
+    },
+    {
+     "key": "migros",
+     "name": "Migros",
+     "amount": 400,
+     "count": 1
+    }
+   ],
+   "largest": [
+    "t100",
+    "t106",
+    "t156",
+    "t119",
+    "t154"
+   ],
+   "txCount": 131,
+   "fees": {
+    "total": 1296.36,
+    "kinds": [
+     {
+      "kind": "card",
+      "amount": 640
+     },
+     {
+      "kind": "interest",
+      "amount": 320.75
+     },
+     {
+      "kind": "service",
+      "amount": 287.5
+     },
+     {
+      "kind": "tax",
+      "amount": 48.11
+     }
+    ]
+   }
+  },
+  {
+   "year": 2025,
+   "partial": false,
+   "current": {
+    "income": 30000,
+    "expense": 1900,
+    "net": 28100,
+    "savingsRate": 93.66666666666667
+   },
+   "previous": null,
+   "months": [
+    {
+     "month": "2025-01",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2025-02",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2025-03",
+     "income": 30000,
+     "expense": 1000,
+     "future": false
+    },
+    {
+     "month": "2025-04",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2025-05",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2025-06",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2025-07",
+     "income": 0,
+     "expense": 200,
+     "future": false
+    },
+    {
+     "month": "2025-08",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2025-09",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2025-10",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2025-11",
+     "income": 0,
+     "expense": 0,
+     "future": false
+    },
+    {
+     "month": "2025-12",
+     "income": 0,
+     "expense": 700,
+     "future": false
+    }
+   ],
+   "topMonth": {
+    "month": "2025-03",
+    "expense": 1000
+   },
+   "bestMonth": {
+    "month": "2025-03",
+    "net": 29000
+   },
+   "avgExpense": 190,
+   "categories": [
+    {
+     "categoryId": "market",
+     "amount": 1700,
+     "share": 89.47368421052632,
+     "change": null
+    },
+    {
+     "categoryId": null,
+     "amount": 200,
+     "share": 10.526315789473683,
+     "change": null
+    }
+   ],
+   "places": [
+    {
+     "key": "migros",
+     "name": "Migros",
+     "amount": 1700,
+     "count": 2
+    }
+   ],
+   "largest": [
+    "y1",
+    "y3",
+    "y12"
+   ],
+   "txCount": 4,
+   "fees": {
+    "total": 200,
+    "kinds": [
+     {
+      "kind": "interest",
+      "amount": 200
+     }
+    ]
+   }
+  }
+ ]
 }

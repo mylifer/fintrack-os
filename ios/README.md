@@ -102,13 +102,13 @@ değişirse iki taraf birlikte güncellenir.
 
 | Sekme | İçerik |
 | --- | --- |
-| Özet | Onay bekleyenler, ay harcaması, kategori halkası, yaklaşanlar, son 6 ay, hesaplar, bütçeler, **Raporlar** (İstatistikler + net varlık trendi, Aylık özet, Kategori raporu, Nakit akışı tahmini), son işlemler |
+| Özet | Onay bekleyenler, ay harcaması, kategori halkası, yaklaşanlar, son 6 ay, hesaplar, bütçeler, **Raporlar** (İstatistikler + net varlık trendi, Aylık özet, Yıl özeti, Kategori raporu, Nakit akışı tahmini), son işlemler |
 | İşlemler | Arama, süzgeç, etiketler (yeniden adlandır), CSV; kaydır/basılı tut: düzenle · sil · kopyala · onayla · **iade**; **görünenleri toplu düzenle/sil** |
 | Hesaplar | + **hesap / borç ekle**; hesap detayı → **düzenle, arşivle, sil**; Ödeme Takibi (öde, **düzenle, atla, geri al, plan ayarları**), tahmin, borçlar (**düzenle, sil, ödeme yap / tahsilat al**), kart ekstreleri, **Kart Takvimi** |
 | Yatırımlar | Portföy; + **alım / satım** (bağlı defter satırları, K/Z, fon stopajı), işlemi düzenle / sil |
 | Plan | Bütçe · Hedef · Tekrarlayan (**geçmişten öneriler**) · Abonelik |
 
-İşlem formu: gider/gelir/transfer; **transfer → hesaba / borca / diğer çalışma alanına (borç öde dahil)**;
+İşlem formu: **tek cümleyle yaz** ("dün migros 1.250,50 bonus"; kural `QuickEntry` ↔ web `quick-entry.ts`); gider/gelir/transfer; **transfer → hesaba / borca / diğer çalışma alanına (borç öde dahil)**;
 gelir → **alacak tahsilatı**; Faiz kategorisinde **stopaj** (brüt · stopaj · net); **kategorilere böl**;
 **taksitli** (yeni, mevcut grubu düzenle, sonradan taksitlendir); **fiş / fatura fotoğrafı**; etiket, kişiler.
 
@@ -116,13 +116,17 @@ Ayarlar → Düzenle: **Kategoriler, Kişiler, Çalışma alanları (paylaşım 
 
 Bildirimler (Ayarlar → Hatırlatmalar): kart son ödeme günü, tekrarlayan ve planlı işlemler (sabah 9),
 bütçe uyarı eşiği geçilince / aşılınca. Hızlı erişim: simgeye basılı tut, widget'lar, Denetim Merkezi
-düğmesi (iOS 18), Siri ("FinTrack ile harcama ekle", "FinTrack bu ay ne kadar harcadım").
+düğmesi (iOS 18), Siri ("FinTrack ile harcama ekle", "FinTrack bu ay ne kadar harcadım",
+"FinTrack'e ekle" → söylenen cümleyle dolu form).
 
 **Ekstre yükleme:** banka uygulamasında ya da Fotoğraflar'da **Paylaş → FinTrack** (`FinTrackShare` eklentisi) ya da
 Menü → Ekstre Yükle. Dosya ortak keychain'de bekler (`ShareInbox`), uygulama sitenin `/ekstre-yukle` sayfasını kendi
 içinde açıp dosyayı verir (`StatementImportView` ↔ web `src/lib/orbit-bridge.ts`). İlk seferde orada bir kez giriş gerekir.
 
-Web'de kalanlar: **yedekleme / geri yükleme**, kategori ağacını
+**Yedek kopyası** (Ayarlar): seçilen klasöre (ör. iCloud Drive) haftada bir, uygulama açılınca yazılır
+(`BackupCopier`, `BackupFile`); dosya şifresizdir, son 8 kopya durur.
+
+Web'de kalanlar: **geri yükleme**, kategori ağacını
 toplu yeniden düzenleme, PIN kilidi (iPhone'da Face ID).
 
 ## Simülatörde örnek veriyle çalıştırma
@@ -130,7 +134,7 @@ toplu yeniden düzenleme, PIN kilidi (iPhone'da Face ID).
 Debug derlemede `-demo` başlatma argümanı gerçek hesap yerine örnek veri yükler; buluta hiçbir
 şey yazılmaz. Xcode'da: Product → Scheme → Edit Scheme → Run → Arguments → `-demo`.
 Ekran doğrulaması için ek argümanlar (yalnız DEBUG): `-tab transactions|accounts|investments|budgets`,
-`-plan budgets|goals|recurring|subscriptions`, `-quickadd`, `-search <metin>`,
+`-plan budgets|goals|recurring|subscriptions`, `-quickadd`, `-sentence <boşluk yerine _>`, `-search <metin>`,
 `-account <hesap-id> [-statements] [-reconcile] [-processdeposit]`, `-debt <id>`, `-payments`, `-forecast`, `-report`, `-monthly`, `-tags`, `-edit <açıklama>`, `-openurl <fintrack://…>`,
 `-settings`, `-newrecurring`, `-newbudget`, `-lock -noautounlock`, `-cover`, `-splashstrip`, `-stats`, `-cardcalendar`, `-newaccount`,
 `-newdebt`, `-trade`, `-bulk`, `-manage categories|people|workspaces|cards` (`-settings` ile).

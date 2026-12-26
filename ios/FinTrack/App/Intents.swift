@@ -15,6 +15,25 @@ struct QuickAddIntent: AppIntent {
     }
 }
 
+/// "FinTrack'e ekle" → "Ne ekleyeyim?" → "Migros 250 Bonus". Form dolu açılır;
+/// kaydeden yine kullanıcıdır (yanlış duyulan tutar kendiliğinden yazılmasın).
+struct QuickSentenceIntent: AppIntent {
+    static let title: LocalizedStringResource = "Tek cümleyle işlem ekle"
+    static let description = IntentDescription("Söylediğin cümleyi okur, yeni işlem sayfasını doldurulmuş açar. Örnek: Migros 250 Bonus.")
+    static let openAppWhenRun = true
+
+    @Parameter(title: "Cümle", requestValueDialog: "Ne ekleyeyim? Örneğin: Migros 250 Bonus")
+    var sentence: String
+
+    static var parameterSummary: some ParameterSummary { Summary("FinTrack'e ekle: \(\.$sentence)") }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        Router.shared.addSentence(sentence)
+        return .result()
+    }
+}
+
 struct OpenBudgetsIntent: AppIntent {
     static let title: LocalizedStringResource = "Bütçeleri göster"
     static let openAppWhenRun = true
@@ -70,6 +89,11 @@ struct FinTrackShortcuts: AppShortcutsProvider {
             "\(.applicationName) ile işlem ekle",
             "\(.applicationName)'e harcama ekle",
         ], shortTitle: "İşlem ekle", systemImageName: "plus.circle")
+        AppShortcut(intent: QuickSentenceIntent(), phrases: [
+            "\(.applicationName)'e ekle",
+            "\(.applicationName)'e yaz",
+            "\(.applicationName) ile hızlı ekle",
+        ], shortTitle: "Tek cümleyle ekle", systemImageName: "text.bubble")
         AppShortcut(intent: MonthSpendIntent(), phrases: [
             "\(.applicationName) bu ay ne kadar harcadım",
             "\(.applicationName) harcamam ne kadar",

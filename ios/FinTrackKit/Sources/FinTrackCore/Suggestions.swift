@@ -31,6 +31,8 @@ public enum Suggestions {
         var entries: [Entry] = []
         /// "<tür>|<anahtar>" → en yeni kategorili satırın kategorisi
         var exact: [String: String] = [:]
+        /// Türkçe harfsiz anahtar → `entries` sırası ("sok market" → "ŞOK Market"); en yeni kazanır
+        var byFold: [String: Int] = [:]
 
         public init() {}
 
@@ -43,6 +45,8 @@ public enum Suggestions {
                     entries[i].item.count += 1
                 } else {
                     byKey[k] = entries.count
+                    let f = BankRules.foldLetters(k)
+                    if byFold[f] == nil { byFold[f] = entries.count }
                     entries.append(Entry(key: k, item: Item(
                         description: t.description.trimmingCharacters(in: .whitespacesAndNewlines),
                         type: t.type, categoryId: t.categoryId, accountId: t.accountId,
@@ -70,6 +74,14 @@ public enum Suggestions {
             let q = Suggestions.key(description)
             return q.isEmpty ? nil : exact["\(type.rawValue)|\(q)"]
         }
+
+        /// "Tek cümleyle yaz": açıklaması birebir bilinen işlem (Türkçe harf ve büyüklük farkı sayılmaz)
+        public func known(_ description: String) -> Item? {
+            byFold[QuickEntry.fold(description)].map { entries[$0].item }
+        }
+
+        /// Daha önce yazılmış açıklamalar (QuickEntry.parse `places`)
+        public var places: Set<String> { Set(byFold.keys) }
     }
 
     /// `txs` tarih ↓ sıralı (AppModel.transactions). Aynı açıklama tek öneri olur;
