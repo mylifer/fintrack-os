@@ -247,8 +247,10 @@ final class WelcomeView: UIView {
     private func paintSky() {
         sky.colors = part.sky
         sun.backgroundColor = part.sun
-        stars.opacity = part == .night ? 0.85 : 0
+        stars.opacity = Self.starOpacity(part)
     }
+
+    private static func starOpacity(_ part: DayPart) -> Float { part == .night ? 0.85 : 0 }
 
     /// Uygulama öne geldi: gökyüzü şimdiki saate geçer, selam belirir. Yinelenen çağrı etkisizdir.
     func greet() {
@@ -266,7 +268,7 @@ final class WelcomeView: UIView {
             paintSky()
             blend(sky, "colors", from: old.sky, base: base)
             blend(sun, "backgroundColor", from: old.sun, base: base)
-            blend(stars, "opacity", from: old == .night ? 0.85 : 0, base: base)
+            blend(stars, "opacity", from: Self.starOpacity(old), base: base)
         }
         writeHelloIfReady()
         run(sun, .y, 0, 10 * u, base, for: 1.0)

@@ -1,5 +1,6 @@
 import SwiftUI
 import LocalAuthentication
+import FinTrackCore
 
 /// Face ID kilidi (web'deki PIN kilidinin yerine). Uygulama arka plana geçip
 /// seçilen süreden uzun kalınca kilitlenir; açarken Face ID, olmazsa cihaz parolası.

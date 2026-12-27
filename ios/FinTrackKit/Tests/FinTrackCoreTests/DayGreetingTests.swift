@@ -13,12 +13,12 @@ struct DayGreetingTests {
     @Test func daySpendingMatchesFlow() {
         let day = "2026-12-26"
         let txs = [
-            tx(["type": "expense", "amount": 842.5, "amountTry": 842.5, "date": day]),
-            tx(["type": "expense", "amount": 145, "amountTry": 145, "date": day]),
-            tx(["type": "expense", "amount": -45, "amountTry": -45, "date": day]),
-            tx(["type": "income", "amount": 62000, "amountTry": 62000, "date": day]),
+            tx(["type": "expense", "amount": 842.5, "amountTry": 842.5, "date": .string(day)]),
+            tx(["type": "expense", "amount": 145, "amountTry": 145, "date": .string(day)]),
+            tx(["type": "expense", "amount": -45, "amountTry": -45, "date": .string(day)]),
+            tx(["type": "income", "amount": 62000, "amountTry": 62000, "date": .string(day)]),
             tx(["type": "expense", "amount": 500, "amountTry": 500, "date": "2026-12-25"]),
-            tx(["type": "expense", "amount": 9999, "amountTry": 9999, "date": day, "systemKind": "reconciliation"]),
+            tx(["type": "expense", "amount": 9999, "amountTry": 9999, "date": .string(day), "systemKind": "reconciliation"]),
         ]
         let s = DaySpending(txs, day: day, fx: fx)
         #expect(s == DaySpending(amount: 942.5, count: 3))
