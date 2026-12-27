@@ -14,7 +14,7 @@ public struct BackupFile: Codable, Sendable {
         "accounts": "accounts", "transactions": "transactions", "categories": "categories", "budgets": "budgets",
         "debts": "debts", "investmentTransactions": "investment_transactions", "people": "people",
         "recurringTransactions": "recurring_transactions", "paymentPlans": "payment_plans",
-        "paymentOccurrences": "payment_occurrences", "savingsGoals": "savings_goals",
+        "paymentOccurrences": "payment_occurrences", "savingsGoals": "savings_goals", "trips": "trips",
         "transactionRules": "transaction_rules", "workspaces": "workspaces",
     ]
 

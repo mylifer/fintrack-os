@@ -265,6 +265,7 @@ extension View {
             .navigationDestination(for: CategoryReportRoute.self) { _ in CategoryReportView().pageAppear() }
             .navigationDestination(for: CategoryTxRoute.self) { CategoryTransactionsView(route: $0).pageAppear() }
             .navigationDestination(for: MonthlySummaryRoute.self) { _ in MonthlySummaryView().pageAppear() }
+            .navigationDestination(for: TripRoute.self) { TripDetailView(route: $0).pageAppear() }
             .navigationDestination(for: TagRoute.self) { TagTransactionsView(route: $0).pageAppear() }
             .navigationDestination(for: DataHealthRoute.self) { _ in DataHealthView().pageAppear() }
             .navigationDestination(for: RecurringTransaction.self) { RecurringDetailView(template: $0).pageAppear() }

@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Account, Transaction, Category, Budget, Debt, InvestmentTransaction, Person, RecurringTransaction, OutboxEntry, Workspace, PaymentPlan, PaymentOccurrence, SavingsGoal, TransactionRule, TransactionHistoryEntry, ActivityLogEntry } from '@/types'
+import type { Account, Transaction, Category, Budget, Debt, InvestmentTransaction, Person, RecurringTransaction, OutboxEntry, Workspace, PaymentPlan, PaymentOccurrence, SavingsGoal, Trip, TransactionRule, TransactionHistoryEntry, ActivityLogEntry } from '@/types'
 // Shared legacy→Tabler icon map (single source of truth). The v6 migration only
 // ever encounters the noto: subset, but lookups are by exact key so the
 // superset is harmless and correct. A plain module import is safe inside the
@@ -19,6 +19,7 @@ class FinTrackDB extends Dexie {
   paymentPlans!: EntityTable<PaymentPlan, 'id'>
   paymentOccurrences!: EntityTable<PaymentOccurrence, 'id'>
   savingsGoals!: EntityTable<SavingsGoal, 'id'>
+  trips!: EntityTable<Trip, 'id'>
   transactionRules!: EntityTable<TransactionRule, 'id'>
   transactionHistory!: EntityTable<TransactionHistoryEntry, 'id'>
   activityLog!: EntityTable<ActivityLogEntry, 'id'>
@@ -302,6 +303,12 @@ class FinTrackDB extends Dexie {
     // Supabase karşılığı: supabase/migrations/0030_activity_log.sql.
     this.version(17).stores({
       activityLog: '&id, at, entityId, batchId, deleted_at, workspaceId',
+    })
+
+    // v18: Seyahatler. Tek YENİ tablo — mevcut tablolara ve verilere dokunulmaz.
+    // Supabase karşılığı: supabase/migrations/0044_trips.sql.
+    this.version(18).stores({
+      trips: '&id, deleted_at, workspaceId',
     })
   }
 }

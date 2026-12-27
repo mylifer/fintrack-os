@@ -54,6 +54,10 @@
 20b-yedek-kopyasi|-settings -manage backup
 20c-yedek-kopyasi-secili|-settings -manage backup -backupdemo
 21-hedefler|-page goals
+21b-seyahatler|-page trips
+21c-seyahat-detay|-page trips -trip trip-ege
+21d-seyahat-secim|-page trips -trip trip-ege -trippick
+21e-seyahat-formu|-page trips -newtrip
 22-toplu-duzenle|-tab transactions -bulk
 23-etiketler|-tab transactions -tags
 24-kilit|-lock -noautounlock

@@ -6,7 +6,7 @@ import FinTrackCore
 enum MenuPage: String, Hashable, CaseIterable {
     case accounts, debts, categories, tags, people
     case investments, reports, monthly, yearly, statistics, forecast
-    case goals, recurring, subscriptions, cardCalendar, payments
+    case goals, trips, recurring, subscriptions, cardCalendar, payments
 }
 
 /// Bir sekmenin gezinme yolu. Her sekmenin kendi kalıcı nesnesi var: NavigationStack
@@ -108,6 +108,8 @@ final class Router {
             stacks[.reports]?.path.append(CategoryTxRoute(title: "Kategori", categoryIds: [args[i + 1]], uncategorized: false,
                                                           from: "2000-01-01", to: "2100-12-31", type: .expense))
         }
+        // `-trip <seyahat kimliği>`: Seyahatler > detay
+        if let i = args.firstIndex(of: "-trip"), i + 1 < args.count { push(TripRoute(id: args[i + 1])) }
         // `-datahealth`: Ana sayfa > Veri sağlığı
         if args.contains("-datahealth") { stacks[.home]?.path.append(DataHealthRoute()) }
         if args.contains("-menu") { menuOpen = true }

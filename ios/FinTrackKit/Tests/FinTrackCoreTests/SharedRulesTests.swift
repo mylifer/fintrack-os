@@ -181,6 +181,36 @@ struct SharedRulesTests {
             })])
             return .object(o)
         })
+        let tr = g["trips"]?.object ?? [:]
+        let trips = rows(tr, "trips").map(Trip.init(raw:))
+        let tripInput = Trips.Input(transactions: Installments.collapse(rows(tr, "transactions").map(Transaction.init(raw:)), fx: fx),
+                                    recurring: rows(tr, "recurring").map(RecurringTransaction.init(raw:)), fx: fx, asOf: asOf)
+        func ids(_ a: [String]) -> JSONValue { .array(a.map { .string($0) }) }
+        var tripsOut: JSONObject = [:]
+        tripsOut["order"] = ids(Trips.sorted(trips, asOf: asOf).map(\.id))
+        tripsOut["summaries"] = .array(trips.map { t -> JSONValue in
+            let s = Trips.summary(t, tripInput)
+            var o: JSONObject = [:]
+            o["status"] = .string(s.status.rawValue)
+            o["days"] = n(Double(s.days))
+            o["elapsed"] = n(Double(s.elapsed))
+            o["items"] = ids(s.items.map(\.id))
+            o["skipped"] = .array(s.skipped.map { ids([$0.tx.id, $0.reason.rawValue]) })
+            o["total"] = n(s.total)
+            o["outside"] = n(s.outside)
+            o["daily"] = JSONValue(s.daily)
+            o["categories"] = .array(s.categories.map { c -> JSONValue in
+                .object(["categoryId": JSONValue(c.categoryId), "amount": n(c.amount), "share": n(c.share)])
+            })
+            return .object(o)
+        })
+        tripsOut["changes"] = .array(try rows(tr, "changes").map { c -> JSONValue in
+            let trip = try #require(trips.first { $0.id == c.str("trip") })
+            let tx = try #require(tripInput.transactions.first { $0.id == c.str("tx") })
+            let out = Trips.setMember(trip, tx, c.flag("member") ?? false, tripInput)
+            return .object(["includedIds": ids(out.includedIds), "excludedIds": ids(out.excludedIds)])
+        })
+        got["trips"] = .object(tripsOut)
         got["backup"] = .object(BackupFile.tables.mapValues { .string($0) })
 
         let d = diff("", .object(want), .object(got))

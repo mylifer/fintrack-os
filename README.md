@@ -16,6 +16,8 @@ Canlı: https://fintrack-os-ten.vercel.app
   stopaj, vade sonu işleme), bakiye eşitleme.
 - **Planlama** — bütçe (devir dahil), birikim hedefleri, borç takibi, ödeme takibi,
   tekrarlayan işlemler (geçmişten öneri), abonelikler (zam tespiti), nakit akışı tahmini.
+- **Seyahatler** — adını ve tarihlerini yaz; o günlerdeki harcamalar kendiliğinden bağlanır, toplam ve
+  günlük ortalama çıkar. Kira, abonelik ve borç ödemesi sayılmaz (site + iPhone).
 - **Yatırımlar** — altın/döviz, TEFAS ve BES fonları, BIST hisseleri, kripto; gerçekleşen
   K/Z, yıllık getiri (XIRR), fon stopajı.
 - **Tek cümleyle ekleme** — "dün migros 1.250,50 bonus" yazınca form dolar (site + iPhone, Siri dahil).

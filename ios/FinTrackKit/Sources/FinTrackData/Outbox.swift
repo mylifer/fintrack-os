@@ -158,6 +158,7 @@ extension Snapshot {
         case Transaction.table: put(\.transactions)
         case RecurringTransaction.table: put(\.recurring)
         case SavingsGoal.table: put(\.goals)
+        case Trip.table: put(\.trips)
         case Account.table: put(\.accounts)
         case Budget.table: put(\.budgets)
         case Debt.table: put(\.debts)

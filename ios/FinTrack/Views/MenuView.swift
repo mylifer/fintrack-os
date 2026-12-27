@@ -50,6 +50,7 @@ enum MenuCatalog {
             MenuGroup(title: "Planlama", items: [
                 MenuItem(label: "Bütçeler", icon: "chart.pie.fill", target: .tab(.budgets)),
                 MenuItem(label: "Hedefler", icon: "target", target: .page(.goals)),
+                MenuItem(label: "Seyahatler", icon: "airplane", target: .page(.trips)),
                 MenuItem(label: "Borçlar", icon: "arrow.left.arrow.right", target: .page(.debts)),
                 MenuItem(label: "Ödeme Takibi", icon: "calendar.badge.checkmark", target: .page(.payments),
                          badge: model.derived?.paymentBadge ?? 0, danger: true),
@@ -420,6 +421,7 @@ struct MenuPageView: View {
         case .statistics: StatisticsView()
         case .forecast: ForecastView()
         case .goals: GoalsPage()
+        case .trips: TripsPage()
         case .recurring: RecurringPage()
         case .subscriptions: SubscriptionsPage()
         case .cardCalendar: CardCalendarView()

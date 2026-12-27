@@ -137,7 +137,7 @@ Ekran doğrulaması için ek argümanlar (yalnız DEBUG): `-tab transactions|acc
 `-plan budgets|goals|recurring|subscriptions`, `-quickadd`, `-sentence <boşluk yerine _>`, `-search <metin>`,
 `-account <hesap-id> [-statements] [-reconcile] [-processdeposit]`, `-debt <id>`, `-payments`, `-forecast`, `-report`, `-monthly`, `-tags`, `-edit <açıklama>`, `-openurl <fintrack://…>`,
 `-settings`, `-newrecurring`, `-newbudget`, `-lock -noautounlock`, `-cover`, `-splashstrip`, `-return` (kilit/perde dönüş ekranı olarak), `-welcomestrip`, `-returntest`, `-stats`, `-cardcalendar`, `-newaccount`,
-`-newdebt`, `-trade`, `-bulk`, `-manage categories|people|workspaces|cards` (`-settings` ile).
+`-newdebt`, `-trip <seyahat-id> [-trippick]`, `-newtrip`, `-trade`, `-bulk`, `-manage categories|people|workspaces|cards` (`-settings` ile).
 
 Performans: `-demo -stress` örnek veriye 20 bin işlem ekler. Ağır hesaplar (aylık akış,
 kategori dağılımı, bütçe durumları, kart ekstreleri, öneri dizini) arka planda bir kez yapılır
@@ -160,6 +160,7 @@ her sekme birkaç saniye içinde açılmalı.
   kimlikli işlem, sonra şablonun `nextDueDate` / `lastGeneratedDate`'i. Atla yalnız imleci ilerletir.
 - Tekrarlayan şablon ve bütçe ekleme/düzenleme web formlarının kurallarıyla (`RecurringDraft`,
   `BudgetDraft`); yazmada yalnız değişen alanlar ham satırın üstüne konur.
+- Seyahatler: iOS tüm alanları yazar (`trips`); hangi harcamanın sayıldığı yazılmaz, `Trips.swift` hesaplar.
 - Hedefler: iOS tüm alanları yazar; "Ekle/Çıkar" yalnız `savedAmount` (işlem oluşturmaz).
 - Borç ödemesi: tek bacaklı transfer (`debtId`, `toAccountId` yok, "<ad> ödemesi") + borç satırı
   (`paidAmount` += TRY değeri, `paidInstallments` +1, `isSettled`). Düz borç ödemesi silinince borç

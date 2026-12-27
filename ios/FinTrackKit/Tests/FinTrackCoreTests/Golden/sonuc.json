@@ -931,6 +931,7 @@
   "paymentPlans": "payment_plans",
   "paymentOccurrences": "payment_occurrences",
   "savingsGoals": "savings_goals",
+  "trips": "trips",
   "transactionRules": "transaction_rules",
   "workspaces": "workspaces"
  },
@@ -2144,5 +2145,212 @@
     ]
    }
   }
- ]
+ ],
+ "trips": {
+  "order": [
+   "kar",
+   "ocak",
+   "kapadokya",
+   "bos"
+  ],
+  "summaries": [
+   {
+    "status": "past",
+    "days": 7,
+    "elapsed": 7,
+    "items": [
+     "s-bilet-iade",
+     "s-yemek-iade",
+     "s-baglantisiz",
+     "s-kategorisiz",
+     "s-migros-4",
+     "s-t1",
+     "s-migros-3",
+     "s-usd",
+     "s-yemek",
+     "s-bilet"
+    ],
+    "skipped": [
+     [
+      "s-kahve-iade",
+      "manual"
+     ],
+     [
+      "s-l1",
+      "manual"
+     ],
+     [
+      "s-kahve",
+      "manual"
+     ],
+     [
+      "s-borc",
+      "debt"
+     ],
+     [
+      "s-abone",
+      "subscription"
+     ],
+     [
+      "s-netflix",
+      "regular"
+     ],
+     [
+      "s-aidat",
+      "regular"
+     ],
+     [
+      "s-kira-10",
+      "regular"
+     ]
+    ],
+    "total": 10449.95,
+    "outside": 3500,
+    "daily": 992.85,
+    "categories": [
+     {
+      "categoryId": "giyim",
+      "amount": 8575.51,
+      "share": 82.06268929516409
+     },
+     {
+      "categoryId": "market",
+      "amount": 1550,
+      "share": 14.83260685457825
+     },
+     {
+      "categoryId": "sebze",
+      "amount": 280,
+      "share": 2.6794386576012323
+     },
+     {
+      "categoryId": null,
+      "amount": 44.44,
+      "share": 0.42526519265642415
+     }
+    ]
+   },
+   {
+    "status": "active",
+    "days": 7,
+    "elapsed": 3,
+    "items": [
+     "s-kar-2",
+     "s-kar-1"
+    ],
+    "skipped": [],
+    "total": 500.1,
+    "outside": 0,
+    "daily": 166.7,
+    "categories": [
+     {
+      "categoryId": "giyim",
+      "amount": 300,
+      "share": 59.98800239952009
+     },
+     {
+      "categoryId": "market",
+      "amount": 200.1,
+      "share": 40.0119976004799
+     }
+    ]
+   },
+   {
+    "status": "upcoming",
+    "days": 5,
+    "elapsed": 0,
+    "items": [
+     "s-otel"
+    ],
+    "skipped": [],
+    "total": 5000,
+    "outside": 5000,
+    "daily": null,
+    "categories": [
+     {
+      "categoryId": "fatura",
+      "amount": 5000,
+      "share": 100
+     }
+    ]
+   },
+   {
+    "status": "past",
+    "days": 1,
+    "elapsed": 1,
+    "items": [],
+    "skipped": [],
+    "total": 0,
+    "outside": 0,
+    "daily": 0,
+    "categories": []
+   }
+  ],
+  "changes": [
+   {
+    "includedIds": [
+     "s-bilet"
+    ],
+    "excludedIds": [
+     "s-kahve",
+     "g-lastik",
+     "s-usd"
+    ]
+   },
+   {
+    "includedIds": [
+     "s-bilet"
+    ],
+    "excludedIds": [
+     "s-kahve",
+     "g-lastik",
+     "g-hali"
+    ]
+   },
+   {
+    "includedIds": [
+     "s-bilet",
+     "s-kira-10"
+    ],
+    "excludedIds": [
+     "s-kahve",
+     "g-lastik"
+    ]
+   },
+   {
+    "includedIds": [
+     "s-bilet"
+    ],
+    "excludedIds": [
+     "g-lastik"
+    ]
+   },
+   {
+    "includedIds": [],
+    "excludedIds": [
+     "s-kahve",
+     "g-lastik"
+    ]
+   },
+   {
+    "includedIds": [
+     "s-bilet"
+    ],
+    "excludedIds": [
+     "s-kahve"
+    ]
+   },
+   {
+    "includedIds": [],
+    "excludedIds": []
+   },
+   {
+    "includedIds": [
+     "s-otel",
+     "s-sonra"
+    ],
+    "excludedIds": []
+   }
+  ]
+ }
 }

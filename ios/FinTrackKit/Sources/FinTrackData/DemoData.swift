@@ -258,6 +258,11 @@ enum DemoData {
         ])]
         snap.recurring = recurringList
         snap.goals = goals
+        func trip(_ id: String, _ name: String, _ from: Int, _ to: Int, out: [String] = []) -> Trip {
+            Trip(raw: ["id": .string(id), "name": .string(name), "startDate": .string(day(from)), "endDate": .string(day(to)),
+                       "excludedIds": .array(out.map { .string($0) }), "createdAt": .string(day(-40)), "workspaceId": .string(ws)])
+        }
+        snap.trips = [trip("trip-ege", "Ege turu", -25, -6, out: ["g1"]), trip("trip-kars", "Kars", 24, 27)]
         snap.people = [
             Person(raw: ["id": "p-ayse", "name": "Ayşe", "role": "family_member", "workspaceId": .string(ws)]),
             Person(raw: ["id": "p-can", "name": "Can", "role": "family_member", "workspaceId": .string(ws)]),

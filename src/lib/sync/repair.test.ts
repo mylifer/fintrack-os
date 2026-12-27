@@ -67,7 +67,7 @@ const tables = {
   accounts: new FakeTable(), transactions: new FakeTable(), categories: new FakeTable(),
   budgets: new FakeTable(), debts: new FakeTable(), investmentTransactions: new FakeTable(),
   people: new FakeTable(), recurringTransactions: new FakeTable(), workspaces: new FakeTable(),
-  paymentPlans: new FakeTable(), paymentOccurrences: new FakeTable(), savingsGoals: new FakeTable(),
+  paymentPlans: new FakeTable(), paymentOccurrences: new FakeTable(), savingsGoals: new FakeTable(), trips: new FakeTable(),
   _outbox: new FakeTable(),
 }
 

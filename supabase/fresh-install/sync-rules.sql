@@ -933,11 +933,11 @@ do $$ begin
   end if;
 end $$;
 
--- 13 tablonun hepsinde sütun ve tetik var
+-- 14 tablonun hepsinde sütun ve tetik var
 do $$ begin
   if (select count(distinct event_object_table) from information_schema.triggers
-       where trigger_name = 'zz_stamp_synced_at') <> 13 then
-    raise exception 'synced_at: tetik 13 tabloda değil';
+       where trigger_name = 'zz_stamp_synced_at') <> 14 then
+    raise exception 'synced_at: tetik 14 tabloda değil';
   end if;
 end $$;
 drop table _s;

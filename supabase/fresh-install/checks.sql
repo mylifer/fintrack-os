@@ -231,6 +231,50 @@ do $$ begin
   if has_table_privilege('anon', 'public.health_ignored', 'select') then raise exception 'anon health_ignored okuyabiliyor'; end if;
 end $$;
 
+-- 6d. Seyahatler (0044): üye görür/düzenler, sahiplik alan sahibinde kalır, eski
+--     damgalı yazma yeniyi ezemez, üye kalıcı silemez, anon okuyamaz
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+select set_config('request.jwt.claims', '{"email":"sahip@test","aal":"aal1"}', true);
+insert into trips (id, user_id, name, "startDate", "endDate", "includedIds", "createdAt", "updatedAt", "workspaceId")
+  values ('t1', auth.uid(), 'Tatil', '2026-08-01', '2026-08-07', '["x1"]', '2026-07-01', '2026-07-01T10:00:00.000Z', 'ws-aile');
+insert into trips (id, user_id, name, "startDate", "endDate", "createdAt", "updatedAt")
+  values ('t-ozel', auth.uid(), 'Gizli', '2026-08-01', '2026-08-02', '2026-07-01', '2026-07-01T10:00:00.000Z');
+commit;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+select set_config('request.jwt.claims', '{"email":"es@test","aal":"aal1"}', true);
+do $$ begin
+  if (select string_agg(id, ',') from trips) is distinct from 't1' then
+    raise exception 'eş paylaşılan seyahati görmüyor ya da kişisel alandakini görüyor';
+  end if;
+end $$;
+update trips set name = 'eski', "updatedAt" = '2026-07-01T09:00:00.000Z' where id = 't1';
+update trips set "endDate" = '2026-08-08', "updatedAt" = '2026-07-01T11:00:00.000Z' where id = 't1';
+delete from trips where id = 't1';
+commit;
+do $$ begin
+  if (select name || '|' || "endDate" || '|' || user_id::text from trips where id = 't1')
+     is distinct from 'Tatil|2026-08-08|11111111-1111-1111-1111-111111111111' then
+    raise exception 'seyahat: eski yazma kabul edildi, eşin düzenlemesi yazılmadı, sahiplik değişti ya da üye kalıcı sildi';
+  end if;
+  if (select relforcerowsecurity from pg_class where relnamespace = 'public'::regnamespace and relname = 'trips') is not true then
+    raise exception 'trips FORCE RLS değil';
+  end if;
+  if has_table_privilege('anon', 'public.trips', 'select') then raise exception 'anon trips okuyabiliyor'; end if;
+  if (select count(*) from pg_policies where schemaname = 'public' and tablename = 'trips') <> 9 then
+    raise exception 'trips: beklenen 9 politika yok';
+  end if;
+  if (select count(*) from pg_trigger where tgrelid = 'public.trips'::regclass and not tgisinternal) <> 5 then
+    raise exception 'trips: beklenen 5 tetikleyici yok';
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'trips') then
+    raise exception 'trips Realtime yayınında değil';
+  end if;
+end $$;
+
 -- 7. Girişsiz erişim reddedilir
 begin;
 set local role anon;

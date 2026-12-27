@@ -54,13 +54,13 @@ export interface ActivityView {
 const NOUN: Record<string, string> = {
   accounts: 'hesabı', transactions: 'işlemi', categories: 'kategorisi', budgets: 'bütçesi', debts: 'borcu',
   investment_transactions: 'yatırım işlemi', people: 'kişisi', recurring_transactions: 'tekrarlayan işlemi',
-  payment_plans: 'ödeme planı', payment_occurrences: 'ödeme takibi kaydı', savings_goals: 'hedefi', transaction_rules: 'kuralı',
+  payment_plans: 'ödeme planı', payment_occurrences: 'ödeme takibi kaydı', savings_goals: 'hedefi', trips: 'seyahati', transaction_rules: 'kuralı',
 }
 /** Adı olmayan ya da birden çok kayıt: "2 bütçe" */
 const PLAIN: Record<string, string> = {
   accounts: 'hesap', transactions: 'işlem', categories: 'kategori', budgets: 'bütçe', debts: 'borç',
   investment_transactions: 'yatırım işlemi', people: 'kişi', recurring_transactions: 'tekrarlayan işlem',
-  payment_plans: 'ödeme planı', payment_occurrences: 'ödeme takibi kaydı', savings_goals: 'hedef', transaction_rules: 'kural',
+  payment_plans: 'ödeme planı', payment_occurrences: 'ödeme takibi kaydı', savings_goals: 'hedef', trips: 'seyahat', transaction_rules: 'kural',
 }
 const VERB: Record<string, string> = { create: 'eklendi', update: 'düzenlendi', delete: 'silindi', restore: 'geri getirildi' }
 

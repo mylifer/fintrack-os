@@ -114,6 +114,7 @@ export async function clearLocalData(): Promise<void> {
     db.paymentPlans.clear(),
     db.paymentOccurrences.clear(),
     db.savingsGoals.clear(),
+    db.trips.clear(),
     db.transactionRules.clear(),
     db.transactionHistory.clear(),
     db.activityLog.clear(),
