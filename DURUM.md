@@ -1,11 +1,11 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 26 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 27 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
-## BURADAN DEVAM ET (26 Aralık 2026)
+## BURADAN DEVAM ET (27 Aralık 2026)
 
 Kullanıcı geliştirmeyi başka bir bilgisayardan, başka bir Claude hesabıyla
 sürdürecek. Yeni oturum önce `AGENTS.md`'yi ve bu bölümü okur; alttaki bölümler
@@ -17,6 +17,13 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
   (https://fintrack-os-ten.vercel.app).
 - iPhone uygulamasının adı FinTrack, ikonu cüzdan. App Store Connect'teki ad
   kullanıcıda.
+- iPhone'da uygulamaya geri dönünce logo yerine "Günün özeti" çıkar (kullanıcı
+  seçimi, 27 Ara 2026; örnekler `tasarim/donus/index.html`, 10 numara). İlk
+  açılıştaki logo animasyonu aynıdır. Kod: `ios/FinTrack/App/WelcomeBack.swift`,
+  örtü sırası `AppLock.swift` → `SecureOverlay`.
+- iPhone ekran görüntüleri iş günlüğünde de var ("Ekran görüntüleri (günlükte,
+  küçültülmüş)" adımı, SHOT-BEGIN/base64); ek dosya indirilemeyen ortamda
+  oradan bakılır.
 - Veritabanı 0043'e kadar uygulandı.
 - `ios-testflight-tekrar.yml` gerçek bir "Mac bulunamadı" durumunda henüz
   çalışmadı (son yükleme ilk denemede geçti). İlk böyle yüklemede bakılır.

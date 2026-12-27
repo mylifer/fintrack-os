@@ -58,11 +58,13 @@ struct FinTrackApp: App {
             switch phase {
             case .background:
                 lock.didEnterBackground()
+                SecureOverlay.shared.didLeave()
                 model.stopPriceTicker()
                 // Yerel değişiklikler (onay, yeni işlem) hatırlatmalara yansısın
                 Reminders.schedule(model)
             case .active:
                 lock.willBecomeActive()
+                SecureOverlay.shared.didReturn()
                 if lock.isLocked && !Self.noAutoUnlock { Task { await lock.unlock() } }
                 model.refreshDerivedIfStale()
                 model.startPriceTicker()
@@ -89,6 +91,11 @@ struct RootView: View {
             // Kilit yalnız oturum açıkken anlamlı; uygulama değiştiricide (inactive)
             // içerik de gizlenir. Ayrı pencerede: açık sayfaları da örter.
             .onChange(of: overlayMode, initial: true) { _, m in SecureOverlay.shared.update(m, lock: lock) }
+            // Dönüş ekranındaki "Bugünkü harcaman"
+            .onAppear { SecureOverlay.shared.spending = { DaySpending(model.reportTransactions, fx: model.fx) } }
+            #if DEBUG
+            .task { await SecureOverlay.shared.runReturnTest(lock: lock) }
+            #endif
         .onChange(of: amountsHidden, initial: true) { _, v in
             Fmt.amountsHidden = v
             model.amountsHiddenChanged()
@@ -125,7 +132,7 @@ struct RootView: View {
 
     @ViewBuilder private var content: some View {
         #if DEBUG
-        if SplashStrip.enabled { SplashStrip() } else { phaseContent }
+        if SplashStrip.enabled { SplashStrip() } else if WelcomeStrip.enabled { WelcomeStrip() } else { phaseContent }
         #else
         phaseContent
         #endif

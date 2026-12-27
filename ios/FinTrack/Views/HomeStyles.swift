@@ -505,8 +505,7 @@ struct AiryHome: View {
         VStack(alignment: .leading, spacing: 0) {
             SyncErrorBanner().padding(.horizontal, 16)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(Self.greeting()) · \(DateUtil.display(DateUtil.today(), "d MMMM EEEE"))")
-                    .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                HomeGreeting()
                 Text("Ana Sayfa").font(.largeTitle.bold())
             }
             .padding(.horizontal, 20).padding(.bottom, 14)
@@ -558,15 +557,6 @@ struct AiryHome: View {
         }
         .buttonStyle(PressStyle(scale: 0.98))
         .accessibilityHint("Aylık özeti açar")
-    }
-
-    static func greeting(_ now: Date = Date()) -> String {
-        switch DateUtil.calendar.component(.hour, from: now) {
-        case 5..<12: "Günaydın"
-        case 12..<18: "İyi günler"
-        case 18..<23: "İyi akşamlar"
-        default: "İyi geceler"
-        }
     }
 }
 

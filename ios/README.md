@@ -136,7 +136,7 @@ Debug derlemede `-demo` başlatma argümanı gerçek hesap yerine örnek veri y�
 Ekran doğrulaması için ek argümanlar (yalnız DEBUG): `-tab transactions|accounts|investments|budgets`,
 `-plan budgets|goals|recurring|subscriptions`, `-quickadd`, `-sentence <boşluk yerine _>`, `-search <metin>`,
 `-account <hesap-id> [-statements] [-reconcile] [-processdeposit]`, `-debt <id>`, `-payments`, `-forecast`, `-report`, `-monthly`, `-tags`, `-edit <açıklama>`, `-openurl <fintrack://…>`,
-`-settings`, `-newrecurring`, `-newbudget`, `-lock -noautounlock`, `-cover`, `-splashstrip`, `-stats`, `-cardcalendar`, `-newaccount`,
+`-settings`, `-newrecurring`, `-newbudget`, `-lock -noautounlock`, `-cover`, `-splashstrip`, `-return` (kilit/perde dönüş ekranı olarak), `-welcomestrip`, `-returntest`, `-stats`, `-cardcalendar`, `-newaccount`,
 `-newdebt`, `-trade`, `-bulk`, `-manage categories|people|workspaces|cards` (`-settings` ile).
 
 Performans: `-demo -stress` örnek veriye 20 bin işlem ekler. Ağır hesaplar (aylık akış,
@@ -198,5 +198,8 @@ her sekme birkaç saniye içinde açılmalı.
 
 - Oturum belirteçleri Keychain'de `AfterFirstUnlockThisDeviceOnly` (yedekle taşınmaz).
 - Face ID kilidi (hemen / 1 / 5 / 15 dk), uygulama değiştiricide gizlilik perdesi.
+- Dönüş ekranı "Günün özeti" (`WelcomeBack.swift`): uygulama ilk açılırken logo animasyonu, sonraki dönüşlerde
+  günün saatine göre gökyüzü, selam ve bugünkü harcama. Harcama yalnız kilit açılınca görünür; kilit sorulmadan
+  bir dakikadan kısa ayrılıkta özet oynamaz.
 - Önbellek ve çevrimdışı kuyruk: cihaz kilitliyken okunamaz, iCloud yedeğine girmez, çıkışta silinir.
 - Kilit ekranı widget'larında tutarlar cihaz kilitliyken gizlenir.
