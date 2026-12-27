@@ -1,12 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
-import { enterApp } from '@/lib/auth'
+import { enterApp, isSignupClosed } from '@/lib/auth'
 import { Input } from '@/components/ui/Input'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -16,6 +16,14 @@ export default function RegisterPage() {
   const [error, setError]         = useState('')
   const [loading, setLoading]     = useState(false)
   const [emailSent, setEmailSent] = useState(false)
+  // null: henüz bilinmiyor — form bir an görünüp kaybolmasın
+  const [closed, setClosed]       = useState<boolean | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    isSignupClosed().then(v => { if (alive) setClosed(v) })
+    return () => { alive = false }
+  }, [])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -38,6 +46,7 @@ export default function RegisterPage() {
     setLoading(false)
 
     if (error) {
+      if (error.code === 'signup_disabled') { setClosed(true); return }
       // Ham Supabase mesajını UI'a sızdırma; "user already registered" gibi
       // hesap sayımına imkan veren yanıtları jenerik bir mesaja indirge.
       setError('Kayıt oluşturulamadı. Bilgilerini kontrol edip tekrar dene.')
@@ -60,6 +69,23 @@ export default function RegisterPage() {
     // kullanıcı henüz oturum açmış değildir ve işaretçiyi şimdiden ona
     // devretmek, gerçek girişte birinci savunma katmanını kör ederdi.
     await enterApp(data.user?.id, href => router.push(href), 'register')
+  }
+
+  if (closed === null) return <div className="min-h-screen bg-background" aria-busy="true" />
+
+  if (closed) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background px-4">
+        <div className="w-full max-w-sm text-center">
+          <h1 className="text-xl font-semibold text-foreground mb-2">Yeni kayıt kapalı</h1>
+          <p className="text-sm text-muted-foreground mb-6">
+            FinTrack şu an yeni hesap almıyor. Bir davet bağlantısıyla geldiysen, seni davet eden kişiden
+            kaydı açmasını iste. Hesabın varsa giriş yapabilirsin.
+          </p>
+          <Link href="/login" className={buttonVariants({ size: 'sm' })}>Giriş Yap</Link>
+        </div>
+      </div>
+    )
   }
 
   if (emailSent) {

@@ -285,3 +285,33 @@ exception when insufficient_privilege then null;
 end $$;
 rollback;
 
+
+-- 8. Eski varsayılan izinler (0045): canlıdaki eski durum taklit edilir, dosya
+--    yeniden çalıştırılır; anon'da hiçbir şey, authenticated'da yalnız
+--    okuma-yazma kalır. Sonradan açılan tablo da izinsiz doğar.
+grant all on all tables in schema public to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+\ir ../migrations/0045_revoke_legacy_grants.sql
+create table public._izin_denemesi (id int);
+do $$
+declare r record;
+begin
+  for r in
+    select c.relname, a.grantee::regrole::text as rol, a.privilege_type as izin
+      from pg_class c, aclexplode(c.relacl) a
+     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm')
+       and (a.grantee in (0, 'anon'::regrole)
+            or (a.grantee = 'authenticated'::regrole
+                and a.privilege_type not in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')))
+  loop
+    raise exception 'fazla izin: % → %.%', r.rol, r.relname, r.izin;
+  end loop;
+  if not has_table_privilege('authenticated', 'public.accounts', 'select, insert, update, delete') then
+    raise exception 'authenticated okuma-yazma iznini kaybetti';
+  end if;
+  if has_function_privilege('anon', 'public.restore_user_backup(jsonb, uuid)', 'execute')
+     or not has_function_privilege('authenticated', 'public.restore_user_backup(jsonb, uuid)', 'execute') then
+    raise exception 'restore_user_backup izni yanlış';
+  end if;
+end $$;
+drop table public._izin_denemesi;
