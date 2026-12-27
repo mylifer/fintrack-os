@@ -11,7 +11,7 @@ import UIKit
    Açılışta logo üç ayrı yerde görünebilir (başlangıç, kilit/gizlilik penceresi,
    sekmelerin ön kurulum perdesi). Hepsi aynı saate bakar (SplashClock), biri
    ötekine geçerken animasyon kaldığı yerden sürer. Bittikten sonra hepsi aynı son
-   kareyi gösterir: kilit ve gizlilik perdesi de bu sayfadır (SecureScreen). */
+   kareyi gösterir. Uygulamaya sonraki dönüşlerde bu sayfa çıkmaz (WelcomeBack). */
 
 @MainActor
 enum SplashClock {

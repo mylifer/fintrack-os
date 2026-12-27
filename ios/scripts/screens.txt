@@ -77,5 +77,9 @@
 # Açılış animasyonunun altı anı tek karede
 42-acilis|-splashstrip
 42b-acilis-koyu|-splashstrip
-# Gizlilik perdesi kilit ekranıyla (24-kilit) aynı sayfa olmalı
-43-perde|-cover
+# Uygulamaya dönüş (Günün özeti): duran kare, kilit açılamayınca, altı anı tek karede
+43-perde|-cover -return
+44-donus-kilit|-lock -noautounlock -return
+44b-donus-kilit-koyu|-lock -noautounlock -return
+45-gunun-ozeti|-welcomestrip
+45b-gunun-ozeti-koyu|-welcomestrip

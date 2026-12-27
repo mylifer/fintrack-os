@@ -201,6 +201,12 @@ jobs:
           data=$(xcrun simctl get_app_container "$udid" com.mylifer.fintrack data 2>/dev/null || true)
           echo "=== ÇÖKME KAYDI DENEMESİ"; head -c 4000 "$data/Documents/son-cokme.txt" 2>/dev/null || echo "kayıt yok"
           rm -f "$data/Documents/son-cokme.txt"
+          # Uygulamaya dönüş: duran kare → selam → Günün özeti → uygulama; sonucu uygulama yazar
+          xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
+          rm -f "$data/Documents/donus.txt"
+          to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo -returntest >/dev/null || true
+          for _ in $(seq 1 60); do [ -f "$data/Documents/donus.txt" ] && break; sleep 1; done
+          echo "=== DÖNÜŞ DENEMESİ"; cat "$data/Documents/donus.txt" 2>/dev/null || echo "sonuç yok"
           # Donma kaydı denemesi: ana akış kilitlenir, bekçinin yazdığı kayıt günlüğe
           xcrun simctl terminate "$udid" com.mylifer.fintrack 2>/dev/null || true
           to 60 xcrun simctl launch "$udid" com.mylifer.fintrack -demo -hangtest >/dev/null || true
