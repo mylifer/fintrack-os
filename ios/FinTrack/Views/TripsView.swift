@@ -113,7 +113,7 @@ struct TripsPage: View {
         } trailing: {
             Text(s.map { Fmt.currency($0.total) } ?? "…")
                 .font(.subheadline.monospacedDigit().weight(.semibold))
-                .lineLimit(1)
+                .lineLimit(1).layoutPriority(1)
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
@@ -238,6 +238,7 @@ struct TripDetailView: View {
                                     .accessibilityLabel("\(k.tx.description) harcamasını seyahate ekle")
                             }
                         }
+                        .layoutPriority(1)   // yer daralınca başlık kısalır, tutar kesilmez
                     }
                 }
             }
@@ -395,12 +396,13 @@ private struct TripPickerSheet: View {
             } title: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(r.tx.description).font(.subheadline).lineLimit(1)
-                    Text([DateUtil.display(r.tx.date), checked ? nil : r.reason?.label, model.account(r.tx.accountId)?.name]
+                    // Sayılmama nedeni varsa hesap adının yerine geçer (ikisi yan yana sığmıyor)
+                    Text([DateUtil.display(r.tx.date), (checked ? nil : r.reason?.label) ?? model.account(r.tx.accountId)?.name]
                         .compactMap { $0 }.joined(separator: " · "))
                         .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 }
             } trailing: {
-                Text(Fmt.currency(r.tx.amount, r.tx.currency)).font(.subheadline.monospacedDigit().weight(.medium)).lineLimit(1)
+                Text(Fmt.currency(r.tx.amount, r.tx.currency)).font(.subheadline.monospacedDigit().weight(.medium)).lineLimit(1).layoutPriority(1)
             }
             .contentShape(Rectangle())
         }
