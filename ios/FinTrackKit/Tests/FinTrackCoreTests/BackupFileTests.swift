@@ -17,8 +17,8 @@ struct BackupFileTests {
         #expect(file.data["accounts"]?.compactMap { $0["id"]?.string } == ["a1"])
         #expect(file.data["workspaces"]?.compactMap { $0["id"]?.string } == ["w1"])
         #expect(file.data["accounts"]?.first?.keys.contains("user_id") == false)
-        // Sitenin yedeğindeki 13 anahtarın hepsi var (olmayan tablo "bilinmiyor" sayılır)
-        #expect(Set(file.data.keys) == Set(BackupFile.tables.keys) && file.data.count == 13)
+        // Sitenin yedeğindeki 14 anahtarın hepsi var (olmayan tablo "bilinmiyor" sayılır)
+        #expect(Set(file.data.keys) == Set(BackupFile.tables.keys) && file.data.count == 14)
         #expect(file.recordCount == 2)
     }
 
