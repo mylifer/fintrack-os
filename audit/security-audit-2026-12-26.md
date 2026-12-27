@@ -111,9 +111,9 @@ Yalnız katalog ve ayarlar okundu, hiçbir kullanıcının kaydına bakılmadı.
 - **Erişim kuralları, tetikleyiciler ve fonksiyonlar** depodakiyle aynı. Tek fark, tablo
   açılışında RLS'i kendiliğinden açan yardımcının (`rls_auto_enable`) canlıdaki sürümü: hata
   olursa uyarıyı yalnız sunucu günlüğüne yazıyor.
-- **S9 — Eski tablo izinleri (yeni not, açık).** Bazı tablolarda Supabase'in eski varsayılanından
+- **S9 — Eski tablo izinleri (düzeltildi, 27 Ara 2026, `0045`).** Bazı tablolarda Supabase'in eski varsayılanından
   kalma, uygulamanın kullanmadığı izinler duruyor. Bugün işe yaramıyorlar: erişim kuralları
-  girişsiz role hiçbir satır vermiyor. Depodaki kurulum bu izinleri vermiyor. Öneri: canlıda da kaldır.
-- **S10 — Giriş ayarları (yeni not, açık).** Supabase'deki kayıt ve şifre ayarları uygulamadaki
+  girişsiz role hiçbir satır vermiyor. Depodaki kurulum bu izinleri vermiyor. Canlıda da kaldırıldı.
+- **S10 — Giriş ayarları (düzeltildi, 27 Ara 2026).** Supabase'deki kayıt ve şifre ayarları uygulamadaki
   kurallardan daha gevşek. Yönlendirme adresleri yalnız kendi sitemiz. Ayrıntı ve öneri
   kullanıcıya iletildi; burada yazılmaz (depo herkese açık).

@@ -24,7 +24,10 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 - iPhone ekran görüntüleri iş günlüğünde de var ("Ekran görüntüleri (günlükte,
   küçültülmüş)" adımı, SHOT-BEGIN/base64); ek dosya indirilemeyen ortamda
   oradan bakılır.
-- Veritabanı 0044'e kadar uygulandı.
+- Veritabanı 0045'e kadar uygulandı.
+- **Yeni kayıt kapalı** (kullanıcı kararı, 27 Ara 2026). Aile paylaşımına hesabı
+  olmayan biri davet edilecekse Supabase → Authentication ayarından geçici olarak
+  açılır; `/register` ayarı kendisi okur, kod değişmez.
 - "Kendi enflasyonun" sayfası yapılmadı: kayıtlar Temmuz 2026'da başlıyor, geçen
   yılla kıyas en erken Temmuz 2027'de anlamlı olur.
 - `ios-testflight-tekrar.yml` gerçek bir "Mac bulunamadı" durumunda henüz
@@ -34,11 +37,12 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 
 **Küçük işler** (önerildi, kullanıcı henüz onay vermedi)
 
-1. **Güvenlik denetiminden kalan iki not** (`audit/security-audit-2026-12-26.md`
-   8. bölüm): S9 (canlıda duran eski, işlevsiz tablo izinleri) ve S10 (Supabase
-   giriş ayarları). Kullanıcının kararı.
+1. **Canlıda hata kaydı yazılamıyor:** `error_logs` tablosunda girişli rolün
+   ekleme izni yok (0020 veriyordu, canlıda eksik; tablo boş). Tek satırlık izin.
 
-Biten küçük işler (26 Ara 2026):
+Biten küçük işler (26-27 Ara 2026):
+- Güvenlik denetiminden kalan S9 ve S10 (`0045_revoke_legacy_grants.sql` ve
+  Supabase giriş ayarları), kullanıcı onayıyla.
 - Açılış borcunda gelecek taksit olan kartta "bankayla tutmuyor" uyarısı yanlış
   çıkıyordu; testle doğrulandı ve düzeltildi (`opening-installments.ts`, #303).
 - Güvenlik denetiminin önerileri uygulandı: geri almada çalışma alanı denetimi,
