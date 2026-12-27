@@ -15,6 +15,7 @@ const tables = {
   paymentPlans:       { rows: [] as Row[], toArray: async () => tables.paymentPlans.rows },
   paymentOccurrences: { rows: [] as Row[], toArray: async () => tables.paymentOccurrences.rows },
   savingsGoals:       { rows: [] as Row[], toArray: async () => tables.savingsGoals.rows },
+  trips:              { rows: [] as Row[], toArray: async () => tables.trips.rows },
   transactionRules:   { rows: [] as Row[], toArray: async () => tables.transactionRules.rows },
 }
 const batches: unknown[][] = []
@@ -40,6 +41,7 @@ beforeEach(() => {
   tables.paymentPlans.rows = []
   tables.paymentOccurrences.rows = []
   tables.savingsGoals.rows = []
+  tables.trips.rows = []
   tables.transactionRules.rows = []
 })
 
@@ -112,6 +114,18 @@ describe('dış ikon adresleri (F6)', () => {
     expect(externalIconHosts(data).sort()).toEqual(['evil.example', 'other.example'])
     const stripped = stripExternalIcons(data) as { accounts: { id: string; icon?: string }[] }
     expect(stripped.accounts.map(a => a.icon)).toEqual([undefined, undefined, 'data:image/png;base64,AAAA', '🏦', undefined])
+  })
+
+  it('seyahatler de yedekteyse değiştirilir; eski yedekte dokunulmaz (0044)', async () => {
+    tables.trips.rows = [{ id: 's-keep' }, { id: 's-gone' }]
+    await replaceOutboxTables(base)
+    expect(batches[0]).toEqual([])
+    await replaceOutboxTables({ ...base, trips: [{ id: 's-keep' }] as never })
+    const ops = batches[1] as { kind: string; table: string; id?: string; entity?: { id: string } }[]
+    expect(ops.map(o => [o.kind, o.table, o.id ?? o.entity?.id])).toEqual([
+      ['patch', 'trips', 's-gone'],
+      ['upsert', 'trips', 's-keep'],
+    ])
   })
 
   it('işlem kuralları da yedekteyse değiştirilir (0025)', async () => {

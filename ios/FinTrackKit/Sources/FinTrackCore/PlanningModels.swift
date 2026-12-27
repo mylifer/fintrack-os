@@ -141,6 +141,41 @@ public struct SavingsGoal: SyncRecord, Hashable {
     }
 }
 
+// MARK: - Seyahat
+
+/// Adı ve tarihleri olan dönem. O günlerdeki harcamalar türetilir (bkz. Trips), işlemlere yazılmaz.
+public struct Trip: SyncRecord, Hashable {
+    public static let table = "trips"
+
+    public var raw: JSONObject
+    public let id: String
+    public var name: String
+    public var startDate: String
+    public var endDate: String
+    /// Elle eklenen / çıkarılan harcamalar (Trips.key)
+    public var includedIds: [String]
+    public var excludedIds: [String]
+    public var createdAt: String
+
+    public init(raw: JSONObject) {
+        self.raw = raw
+        id = raw.str("id") ?? ""
+        name = raw.str("name") ?? ""
+        startDate = raw.str("startDate").map { String($0.prefix(10)) } ?? ""
+        endDate = raw.str("endDate").map { String($0.prefix(10)) } ?? ""
+        includedIds = raw["includedIds"]?.array?.compactMap(\.string) ?? []
+        excludedIds = raw["excludedIds"]?.array?.compactMap(\.string) ?? []
+        createdAt = raw.str("createdAt") ?? ""
+    }
+
+    public func ownedColumns() -> JSONObject {
+        func ids(_ a: [String]) -> JSONValue { a.isEmpty ? .null : .array(a.map { .string($0) }) }
+        return ["id": .string(id), "name": .string(name), "startDate": .string(startDate), "endDate": .string(endDate),
+                "includedIds": ids(includedIds), "excludedIds": ids(excludedIds),
+                "createdAt": JSONValue(createdAt.isEmpty ? nil : createdAt)]
+    }
+}
+
 // MARK: - Ödeme Takibi (salt okunur)
 
 public struct PaymentPlan: SyncRecord, Hashable {

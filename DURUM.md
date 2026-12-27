@@ -24,7 +24,9 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 - iPhone ekran görüntüleri iş günlüğünde de var ("Ekran görüntüleri (günlükte,
   küçültülmüş)" adımı, SHOT-BEGIN/base64); ek dosya indirilemeyen ortamda
   oradan bakılır.
-- Veritabanı 0043'e kadar uygulandı.
+- Veritabanı 0044'e kadar uygulandı.
+- "Kendi enflasyonun" sayfası yapılmadı: kayıtlar Temmuz 2026'da başlıyor, geçen
+  yılla kıyas en erken Temmuz 2027'de anlamlı olur.
 - `ios-testflight-tekrar.yml` gerçek bir "Mac bulunamadı" durumunda henüz
   çalışmadı (son yükleme ilk denemede geçti). İlk böyle yüklemede bakılır.
 
@@ -90,6 +92,20 @@ sohbete ve bu depoya **yazılmaz** (depo herkese açık).
   `launchOptions`'a `executablePath: '/opt/pw-browsers/chromium'` ve
   `--no-sandbox` ekler), `npx playwright test -c pw.local.config.ts <dosyalar>
   --trace off` ile koşulur, sonra silinir; commit edilmez.
+
+## Seyahatler (27 Aralık 2026)
+
+- Menü → Planlama → Seyahatler (`/trips`, iPhone'da aynı yerde). Ad ve iki tarih
+  yazılır; o günlerdeki giderler kendiliğinden sayılır. Bağ işlemlere yazılmaz,
+  her seferinde hesaplanır.
+- Sayılmayanlar: borç ödemesi, abonelik, düzenli ödeme (tekrarlayan şablonu olan
+  ya da 6 ayda en az 3 ay benzer günde benzer tutarla yinelenen). Ekranda nedeniyle
+  listelenir, "Ekle" ile alınır. Önceden alınan bilet/otel "Harcamaları seç" ile
+  eklenir; günlük ortalamaya girmez.
+- Taksitli alışveriş alış gününe toplam tutarıyla sayılır; bağlı iade, iade ettiği
+  alışverişle aynı yere yazılır.
+- Kural `src/lib/trips/index.ts` ↔ `Trips.swift` (ortak test setinde `trips`),
+  tablo `0044_trips.sql`, yedeğe ve işlem geçmişine dahil.
 
 ## Tek cümleyle ekleme, iPhone Yıl Özeti, yedek kopyası (26 Aralık 2026)
 

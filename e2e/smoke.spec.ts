@@ -6,7 +6,7 @@ import { test, expect } from './helpers'
 const PAGES = [
   '/dashboard', '/transactions', '/accounts', '/categories', '/tags',
   '/investments', '/reports', '/reports/monthly', '/reports/yearly', '/reports/bank-fees', '/statistics', '/forecast',
-  '/budgets', '/goals', '/debts', '/payments', '/recurring', '/subscriptions',
+  '/budgets', '/goals', '/trips', '/debts', '/payments', '/recurring', '/subscriptions',
   '/kisiler', '/settings',
 ]
 

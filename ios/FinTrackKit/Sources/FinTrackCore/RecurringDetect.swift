@@ -64,6 +64,31 @@ public enum RecurringDetect {
         return day >= ISODay.daysIn(String(iso.prefix(7))) - 2 ? 31 : day
     }
 
+    /// Aynı ödemenin tekrarı olabilecek satırların anahtarı (web recurringGroupKey): hesap + tür +
+    /// (alıcı ya da sadeleştirilmiş açıklama). Taksit, borç, yatırım, mutabakat ve iade satırı nil.
+    static func groupKey(_ t: Transaction) -> String? {
+        guard t.type == .income || t.type == .expense else { return nil }
+        if t.isInstallment || t.installGroupId != nil || t.debtId != nil || t.debtPrincipalId != nil || t.icon != nil { return nil }
+        if Calc.isReconciliation(t) || !(t.amount > 0) { return nil }
+        let text = keyText(t.description)
+        if t.recipientId == nil && text.isEmpty { return nil }
+        return "\(t.type.rawValue)|\(t.accountId)|\(t.recipientId.map { "r:\($0)" } ?? "d:\(text)")"
+    }
+
+    /// Tarihe göre sıralı satırlar AYLIK düzenli ödeme mi (web isMonthlyPattern): en az 3 ayrı ay,
+    /// ay başına tek ödeme, ayın benzer günü, aynı para birimi, benzer tutar.
+    static func isMonthlyPattern(_ sorted: [Transaction], maxRatio: Double = maxAmountRatio) -> Bool {
+        let months = Set(sorted.map { String($0.date.prefix(7)) })
+        if months.count < minMonths || sorted.count > months.count { return false }
+        let days = sorted.map { effectiveDay(String($0.date.prefix(10))) }
+        let mid = days.sorted()[days.count / 2]
+        if days.contains(where: { abs($0 - mid) > maxDayDrift }) { return false }
+        if Set(sorted.map(\.currency)).count > 1 { return false }
+        let amounts = sorted.map(\.amount)
+        guard let lo = amounts.min(), let hi = amounts.max() else { return false }
+        return hi / lo <= maxRatio
+    }
+
     public static func detect(_ txs: [Transaction], recurring: [RecurringTransaction], asOf: String,
                               dismissed: Set<String> = []) -> [Suggestion] {
         guard let asOfDate = DateUtil.parseDay(asOf),
@@ -77,38 +102,26 @@ public enum RecurringDetect {
         }
         var groups: [String: [Transaction]] = [:]
         var order: [String] = []
-        for t in txs where t.isLive && (t.type == .income || t.type == .expense) {
+        for t in txs where t.isLive {
             let d = String(t.date.prefix(10))
             if d < windowStart || d > asOf { continue }
-            if t.isInstallment || t.installGroupId != nil || t.debtId != nil || t.debtPrincipalId != nil || t.icon != nil { continue }
-            if Calc.isReconciliation(t) || !(t.amount > 0) { continue }
-            let text = keyText(t.description)
-            if t.recipientId == nil && text.isEmpty { continue }
-            let key = "\(t.type.rawValue)|\(t.accountId)|\(t.recipientId.map { "r:\($0)" } ?? "d:\(text)")"
+            guard let key = groupKey(t) else { continue }
             if groups[key] == nil { order.append(key) }
             groups[key, default: []].append(t)
         }
         var out: [Suggestion] = []
         for key in order where !dismissed.contains(key) {
             let sorted = groups[key]!.sorted { $0.date < $1.date }
-            let months = Set(sorted.map { String($0.date.prefix(7)) })
-            if months.count < minMonths || sorted.count > months.count { continue }
-            guard let last = sorted.last else { continue }
+            guard isMonthlyPattern(sorted), let last = sorted.last else { continue }
             let lastDay = String(last.date.prefix(10))
             if Deposit.daysBetween(lastDay, asOf) > maxSilenceDays { continue }
-            let days = sorted.map { effectiveDay(String($0.date.prefix(10))) }
-            let mid = days.sorted()[days.count / 2]
-            if days.contains(where: { abs($0 - mid) > maxDayDrift }) { continue }
-            if Set(sorted.map(\.currency)).count > 1 { continue }
-            let amounts = sorted.map(\.amount)
-            guard let lo = amounts.min(), let hi = amounts.max(), hi / lo <= maxAmountRatio else { continue }
             if texts.contains("\(last.type.rawValue)|\(keyText(last.description))") { continue }
             if let rec = last.recipientId, recipients.contains("\(last.type.rawValue)|\(last.accountId)|\(rec)") { continue }
             let next = DateUtil.parseDay(lastDay).flatMap { DateUtil.calendar.date(byAdding: .month, value: 1, to: $0) }.map(DateUtil.day) ?? lastDay
             let name = suggestionName(last.description)
             out.append(Suggestion(key: key, name: name.isEmpty ? "Düzenli işlem" : name, type: last.type,
                                   accountId: last.accountId, categoryId: last.categoryId, recipientId: last.recipientId,
-                                  currency: last.currency, amount: last.amount, amountVaries: hi != lo,
+                                  currency: last.currency, amount: last.amount, amountVaries: sorted.contains { $0.amount != last.amount },
                                   count: sorted.count, lastDate: lastDay, nextDate: next,
                                   dayOfMonth: Int(lastDay.suffix(2)) ?? 1, txIds: sorted.map(\.id)))
         }

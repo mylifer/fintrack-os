@@ -92,6 +92,30 @@ export function suggestionName(description: string): string {
   return t.length > 40 ? `${t.slice(0, 40)}…` : t
 }
 
+/** Aynı ödemenin tekrarı olabilecek satırların anahtarı: hesap + tür + (alıcı ya da
+ *  sadeleştirilmiş açıklama). Taksit, borç, yatırım, mutabakat ve iade satırı null. */
+export function recurringGroupKey(t: Transaction): string | null {
+  if (t.type !== 'income' && t.type !== 'expense') return null
+  if (t.isInstallment || t.installGroupId || t.debtId || t.debtPrincipalId || t.icon) return null
+  if (isReconciliation(t) || !(t.amount > 0)) return null
+  const text = recurringKeyText(t.description)
+  if (!t.recipientId && !text) return null
+  return `${t.type}|${t.accountId}|${t.recipientId ? `r:${t.recipientId}` : `d:${text}`}`
+}
+
+/** Tarihe göre sıralı satırlar AYLIK düzenli ödeme mi: en az 3 ayrı ay, ay başına
+ *  tek ödeme, ayın benzer günü, aynı para birimi, benzer tutar. */
+export function isMonthlyPattern(sorted: readonly Transaction[], maxRatio = MAX_AMOUNT_RATIO): boolean {
+  const months = new Set(sorted.map(t => t.date.slice(0, 7)))
+  if (months.size < MIN_MONTHS || sorted.length > months.size) return false
+  const days = sorted.map(t => effectiveDay(t.date.slice(0, 10)))
+  const mid = median(days)
+  if (days.some(d => Math.abs(d - mid) > MAX_DAY_DRIFT)) return false
+  if (new Set(sorted.map(t => t.currency)).size > 1) return false
+  const amounts = sorted.map(t => t.amount)
+  return Math.max(...amounts) / Math.min(...amounts) <= maxRatio
+}
+
 export function detectRecurring(
   transactions: readonly Transaction[],
   recurring: readonly RecurringTransaction[],
@@ -113,14 +137,10 @@ export function detectRecurring(
 
   const groups = new Map<string, Transaction[]>()
   for (const t of transactions) {
-    if (t.type !== 'income' && t.type !== 'expense') continue
     const d = t.date.slice(0, 10)
     if (d < windowStart || d > asOf) continue
-    if (t.isInstallment || t.installGroupId || t.debtId || t.debtPrincipalId || t.icon) continue
-    if (isReconciliation(t) || !(t.amount > 0)) continue
-    const text = recurringKeyText(t.description)
-    if (!t.recipientId && !text) continue
-    const key = `${t.type}|${t.accountId}|${t.recipientId ? `r:${t.recipientId}` : `d:${text}`}`
+    const key = recurringGroupKey(t)
+    if (!key) continue
     const g = groups.get(key)
     if (g) g.push(t)
     else groups.set(key, [t])
@@ -130,20 +150,10 @@ export function detectRecurring(
   for (const [key, txs] of groups) {
     if (dismissed.has(key)) continue
     const sorted = [...txs].sort((a, b) => a.date.localeCompare(b.date))
-    const months = new Set(sorted.map(t => t.date.slice(0, 7)))
-    if (months.size < MIN_MONTHS || sorted.length > months.size) continue
+    if (!isMonthlyPattern(sorted)) continue
 
     const last = sorted[sorted.length - 1]
     if (differenceInCalendarDays(parseISO(asOf), parseISO(last.date.slice(0, 10))) > MAX_SILENCE_DAYS) continue
-
-    const days = sorted.map(t => effectiveDay(t.date.slice(0, 10)))
-    const mid = median(days)
-    if (days.some(d => Math.abs(d - mid) > MAX_DAY_DRIFT)) continue
-
-    if (new Set(sorted.map(t => t.currency)).size > 1) continue
-    const amounts = sorted.map(t => t.amount)
-    const lo = Math.min(...amounts), hi = Math.max(...amounts)
-    if (hi / lo > MAX_AMOUNT_RATIO) continue
 
     const type = last.type as 'income' | 'expense'
     const text = recurringKeyText(last.description)
@@ -159,7 +169,7 @@ export function detectRecurring(
       recipientId: last.recipientId ?? undefined,
       currency:    last.currency,
       amount:      last.amount,
-      amountVaries: hi !== lo,
+      amountVaries: sorted.some(t => t.amount !== last.amount),
       count:       sorted.length,
       lastDate:    last.date.slice(0, 10),
       nextDate:    format(addMonths(parseISO(last.date.slice(0, 10)), 1), 'yyyy-MM-dd'),

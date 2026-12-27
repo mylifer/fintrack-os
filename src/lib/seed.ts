@@ -525,7 +525,7 @@ export async function clearAllData(): Promise<void> {
     }
     const results = await Promise.all([
       ...['transactions', 'accounts', 'budgets', 'debts', 'investment_transactions', 'people',
-        'recurring_transactions', 'payment_plans', 'payment_occurrences', 'savings_goals',
+        'recurring_transactions', 'payment_plans', 'payment_occurrences', 'savings_goals', 'trips',
         'transaction_history', 'activity_log'].map(wipe),
       // Ekstre taslakları kişiseldir (alan paylaşımına girmez)
       supabase.from('statement_drafts').update({ deleted_at: ts, updatedAt: ts }).eq('user_id', userId).is('deleted_at', null),
@@ -564,6 +564,7 @@ export async function clearAllData(): Promise<void> {
   // silinmiş hesaba koşullu kural artık tutmaz, silinmiş alıcı eylemi atlanır (ruleOutcome).
   // Birikim hedefleri hesaplara bağlanabilir — hesaplar silinince yetim kalmasın.
   await db.savingsGoals.clear()
+  await db.trips.clear()
   await db.transactionHistory.clear()
   await db.activityLog.clear()
   clearHealthDecisions()

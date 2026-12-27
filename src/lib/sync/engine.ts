@@ -51,6 +51,7 @@ export type SyncTable =
   | 'payment_plans'
   | 'payment_occurrences'
   | 'savings_goals'
+  | 'trips'
   | 'transaction_rules'
   | 'transaction_history'
   | 'activity_log'
@@ -93,6 +94,7 @@ const DEXIE: Record<SyncTable, EntityTable<Row, 'id'>> = {
   payment_plans:           db.paymentPlans as unknown as EntityTable<Row, 'id'>,
   payment_occurrences:     db.paymentOccurrences as unknown as EntityTable<Row, 'id'>,
   savings_goals:           db.savingsGoals as unknown as EntityTable<Row, 'id'>,
+  trips:                   db.trips as unknown as EntityTable<Row, 'id'>,
   transaction_rules:       db.transactionRules as unknown as EntityTable<Row, 'id'>,
   transaction_history:     db.transactionHistory as unknown as EntityTable<Row, 'id'>,
   activity_log:            db.activityLog as unknown as EntityTable<Row, 'id'>,

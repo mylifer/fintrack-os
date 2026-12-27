@@ -534,6 +534,26 @@ export interface SavingsGoal {
   workspaceId?: string          // Çalışma alanı bölümlemesi; yoksa varsayılan alana ait sayılır
 }
 
+// ─── Seyahat ────────────────────────────────────────────────────────────────
+// Adı ve tarihleri olan bir dönem; o günlerdeki harcamalar kendiliğinden ona
+// sayılır (bağ türetilir, işlemlere yazılmaz). Mantık: src/lib/trips/index.ts.
+// Supabase: 0044.
+
+export interface Trip {
+  id: string
+  name: string
+  startDate: string             // ISO tarih, dahil
+  endDate: string               // ISO tarih, dahil
+  /** Kuralın dışında elle eklenen / çıkarılan harcamalar: taksitli alışverişte
+   *  installGroupId, değilse işlemin id'si */
+  includedIds?: string[] | null
+  excludedIds?: string[] | null
+  createdAt: string
+  updatedAt: string
+  deleted_at?: string | null    // Tombstone (C3)
+  workspaceId?: string          // Çalışma alanı bölümlemesi; yoksa varsayılan alana ait sayılır
+}
+
 // ─── İşlem Kuralı ───────────────────────────────────────────────────────────
 // Kullanıcı tanımlı otomatik sınıflandırma: "açıklama X içeriyorsa / X ile
 // başlıyorsa / X'e eşitse (+ isteğe bağlı hesap, tür ve tutar aralığı) →

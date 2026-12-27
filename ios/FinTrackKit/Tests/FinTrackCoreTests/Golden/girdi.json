@@ -297,5 +297,69 @@
       {"id": "y14", "type": "expense", "amount": 600, "currency": "TRY", "date": "2026-09-09", "accountId": "kart", "description": "Karışık", "merchant": "Carrefour",
         "categorySplits": [{"categoryId": "market", "amount": 400}, {"categoryId": "banka", "amount": 200}]}
     ]
+  },
+  "trips": {
+    "trips": [
+      {"id": "kapadokya", "name": "Kapadokya", "startDate": "2026-10-05", "endDate": "2026-10-11", "includedIds": ["s-bilet"], "excludedIds": ["s-kahve", "g-lastik"]},
+      {"id": "kar", "name": "Kar tatili", "startDate": "2026-12-20", "endDate": "2026-12-26"},
+      {"id": "ocak", "name": "Ocak", "startDate": "2027-01-10", "endDate": "2027-01-14", "includedIds": ["s-otel"], "excludedIds": null},
+      {"id": "bos", "name": "Boş", "startDate": "2025-01-01", "endDate": "2025-01-01"}
+    ],
+    "recurring": [
+      {"id": "r-aidat", "name": "Site aidatı", "type": "expense", "amount": 1500, "currency": "TRY", "accountId": "vadesiz", "recipientId": "p-site", "description": "Aidat", "frequency": "monthly", "startDate": "2026-01-06", "nextDueDate": "2027-01-06", "isActive": true},
+      {"id": "r-netflix", "name": "Netflix", "type": "expense", "amount": 229.99, "currency": "TRY", "accountId": "kart", "description": "Netflix", "frequency": "monthly", "startDate": "2026-01-07", "nextDueDate": "2027-01-07", "isActive": false},
+      {"id": "r-gelir", "name": "Balon turu", "type": "income", "amount": 1, "currency": "TRY", "accountId": "kart", "description": "Balon turu", "frequency": "monthly", "startDate": "2026-01-07", "nextDueDate": "2027-01-07", "isActive": true}
+    ],
+    "transactions": [
+      {"id": "s-bilet", "type": "expense", "amount": 4000, "currency": "TRY", "date": "2026-09-01", "accountId": "kart", "description": "Uçak bileti", "categoryId": "giyim"},
+      {"id": "s-bilet-iade", "type": "expense", "amount": -500, "currency": "TRY", "date": "2026-10-20", "accountId": "kart", "description": "Uçak bileti iadesi", "categoryId": "giyim", "refundOfId": "s-bilet"},
+      {"id": "s-yemek", "type": "expense", "amount": 900, "currency": "TRY", "date": "2026-10-06", "accountId": "kart", "description": "Akşam yemeği", "categoryId": "market", "categorySplits": [{"categoryId": "market", "amount": 600}, {"categoryId": "sebze", "amount": 300}]},
+      {"id": "s-yemek-iade", "type": "expense", "amount": -100, "currency": "TRY", "date": "2026-10-15", "accountId": "kart", "description": "Yemek iadesi", "categoryId": "market", "refundOfId": "s-yemek"},
+      {"id": "s-usd", "type": "expense", "amount": 50, "currency": "USD", "date": "2026-10-07", "accountId": "kart", "description": "Balon turu", "categoryId": "giyim", "amountTry": 2075.5},
+      {"id": "s-t1", "type": "expense", "amount": 1000, "currency": "TRY", "date": "2026-10-08", "accountId": "kart", "description": "Halı 1/3", "categoryId": "giyim", "isInstallment": true, "installGroupId": "g-hali", "installTotal": 3, "installIndex": 1},
+      {"id": "s-t2", "type": "expense", "amount": 1000, "currency": "TRY", "date": "2026-11-08", "accountId": "kart", "description": "Halı 2/3", "categoryId": "giyim", "isInstallment": true, "installGroupId": "g-hali", "installTotal": 3, "installIndex": 2},
+      {"id": "s-t3", "type": "expense", "amount": 1000.01, "currency": "TRY", "date": "2026-12-08", "accountId": "kart", "description": "Halı 3/3", "categoryId": "giyim", "isInstallment": true, "installGroupId": "g-hali", "installTotal": 3, "installIndex": 3},
+      {"id": "s-l1", "type": "expense", "amount": 700, "currency": "TRY", "date": "2026-10-09", "accountId": "kart", "description": "Lastik 1/2", "categoryId": "fatura", "isInstallment": true, "installGroupId": "g-lastik", "installTotal": 2, "installIndex": 1},
+      {"id": "s-l2", "type": "expense", "amount": 700, "currency": "TRY", "date": "2026-11-09", "accountId": "kart", "description": "Lastik 2/2", "categoryId": "fatura", "isInstallment": true, "installGroupId": "g-lastik", "installTotal": 2, "installIndex": 2},
+      {"id": "s-kahve", "type": "expense", "amount": 85.5, "currency": "TRY", "date": "2026-10-09", "accountId": "kart", "description": "Kahve", "categoryId": "market"},
+      {"id": "s-kahve-iade", "type": "expense", "amount": -50, "currency": "TRY", "date": "2026-10-10", "accountId": "kart", "description": "Kahve iadesi", "categoryId": "market", "refundOfId": "s-kahve"},
+      {"id": "s-kira-7", "type": "expense", "amount": 22000, "currency": "TRY", "date": "2026-07-05", "accountId": "vadesiz", "description": "EV KIRASI TEMMUZ", "categoryId": "kira"},
+      {"id": "s-kira-8", "type": "expense", "amount": 22000, "currency": "TRY", "date": "2026-08-05", "accountId": "vadesiz", "description": "EV KIRASI AĞUSTOS", "categoryId": "kira"},
+      {"id": "s-kira-9", "type": "expense", "amount": 22000, "currency": "TRY", "date": "2026-09-04", "accountId": "vadesiz", "description": "EV KIRASI EYLÜL", "categoryId": "kira"},
+      {"id": "s-kira-10", "type": "expense", "amount": 29000, "currency": "TRY", "date": "2026-10-05", "accountId": "vadesiz", "description": "EV KIRASI EKİM", "categoryId": "kira"},
+      {"id": "s-aidat", "type": "expense", "amount": 1500, "currency": "TRY", "date": "2026-10-06", "accountId": "vadesiz", "description": "HAVALE 9912", "categoryId": "fatura", "recipientId": "p-site"},
+      {"id": "s-netflix", "type": "expense", "amount": 229.99, "currency": "TRY", "date": "2026-10-07", "accountId": "kart", "description": "NETFLIX.COM 9921", "categoryId": "fatura"},
+      {"id": "s-abone", "type": "expense", "amount": 59.99, "currency": "TRY", "date": "2026-10-08", "accountId": "kart", "description": "Müzik", "categoryId": "fatura", "tags": ["Abonelik"]},
+      {"id": "s-borc", "type": "expense", "amount": 5000, "currency": "TRY", "date": "2026-10-09", "accountId": "vadesiz", "description": "Borç taksidi", "debtId": "d1"},
+      {"id": "s-zarar", "type": "expense", "amount": 320, "currency": "TRY", "date": "2026-10-10", "accountId": "vadesiz", "description": "Altın Satış Zararı", "icon": "📉"},
+      {"id": "s-duzeltme", "type": "expense", "amount": 77, "currency": "TRY", "date": "2026-10-10", "accountId": "vadesiz", "description": "Bakiye düzeltme", "systemKind": "reconciliation"},
+      {"id": "s-onay", "type": "expense", "amount": 640, "currency": "TRY", "date": "2026-10-10", "accountId": "kart", "description": "Onay bekleyen", "categoryId": "market", "approvalStatus": "pending"},
+      {"id": "s-maas", "type": "income", "amount": 50000, "currency": "TRY", "date": "2026-10-05", "accountId": "vadesiz", "description": "Maaş"},
+      {"id": "s-para", "type": "transfer", "amount": 3000, "currency": "TRY", "date": "2026-10-06", "accountId": "vadesiz", "toAccountId": "nakit", "description": "Para çekme"},
+      {"id": "s-migros-1", "type": "expense", "amount": 500, "currency": "TRY", "date": "2026-08-10", "accountId": "kart", "description": "MIGROS 11", "categoryId": "market"},
+      {"id": "s-migros-2", "type": "expense", "amount": 510, "currency": "TRY", "date": "2026-09-10", "accountId": "kart", "description": "MIGROS 12", "categoryId": "market"},
+      {"id": "s-migros-3", "type": "expense", "amount": 520, "currency": "TRY", "date": "2026-10-08", "accountId": "kart", "description": "MIGROS 13", "categoryId": "market"},
+      {"id": "s-migros-4", "type": "expense", "amount": 530, "currency": "TRY", "date": "2026-10-10", "accountId": "kart", "description": "MIGROS 14", "categoryId": "market"},
+      {"id": "s-eski", "type": "expense", "amount": 400, "currency": "TRY", "date": "2026-09-20", "accountId": "kart", "description": "Ayakkabı", "categoryId": "giyim"},
+      {"id": "s-eski-iade", "type": "expense", "amount": -75, "currency": "TRY", "date": "2026-10-08", "accountId": "kart", "description": "Ayakkabı iadesi", "categoryId": "giyim", "refundOfId": "s-eski"},
+      {"id": "s-baglantisiz", "type": "expense", "amount": -20, "currency": "TRY", "date": "2026-10-11", "accountId": "kart", "description": "Market iadesi", "categoryId": "sebze"},
+      {"id": "s-kategorisiz", "type": "expense", "amount": 44.44, "currency": "TRY", "date": "2026-10-11", "accountId": "kart", "description": "Otopark"},
+      {"id": "s-once", "type": "expense", "amount": 999, "currency": "TRY", "date": "2026-10-04", "accountId": "kart", "description": "Bir gün önce", "categoryId": "market"},
+      {"id": "s-sonra", "type": "expense", "amount": 999, "currency": "TRY", "date": "2026-10-12", "accountId": "kart", "description": "Bir gün sonra", "categoryId": "market"},
+      {"id": "s-kar-1", "type": "expense", "amount": 300, "currency": "TRY", "date": "2026-12-20", "accountId": "kart", "description": "Kayak kirası", "categoryId": "giyim"},
+      {"id": "s-kar-2", "type": "expense", "amount": 200.1, "currency": "TRY", "date": "2026-12-22", "accountId": "kart", "description": "Çorba", "categoryId": "market"},
+      {"id": "s-kar-3", "type": "expense", "amount": 999, "currency": "TRY", "date": "2026-12-24", "accountId": "kart", "description": "Gelecek", "categoryId": "market"},
+      {"id": "s-otel", "type": "expense", "amount": 5000, "currency": "TRY", "date": "2026-12-01", "accountId": "kart", "description": "Otel ön ödeme", "categoryId": "fatura"}
+    ],
+    "changes": [
+      {"trip": "kapadokya", "tx": "s-usd", "member": false},
+      {"trip": "kapadokya", "tx": "s-t1", "member": false},
+      {"trip": "kapadokya", "tx": "s-kira-10", "member": true},
+      {"trip": "kapadokya", "tx": "s-kahve", "member": true},
+      {"trip": "kapadokya", "tx": "s-bilet", "member": false},
+      {"trip": "kapadokya", "tx": "s-l1", "member": true},
+      {"trip": "ocak", "tx": "s-otel", "member": false},
+      {"trip": "ocak", "tx": "s-sonra", "member": true}
+    ]
   }
 }

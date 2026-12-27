@@ -57,6 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/budgets',       label: 'Bütçeler',      icon: IC.budgets, expand: 'budgets', panelLabel: 'Tüm Bütçeler', mobileLabel: 'Bütçe' },
       { href: '/goals',         label: 'Hedefler',      icon: IC.goals },
+      { href: '/trips',         label: 'Seyahatler',    icon: IC.trips },
       { href: '/debts',         label: 'Borçlar',       icon: IC.debts },
       { href: '/payments',      label: 'Ödeme Takibi',  icon: IC.payments, badge: 'payments', mobileLabel: 'Ödemeler' },
       { href: '/recurring',     label: 'Tekrarlayan',   icon: IC.recurring, badge: 'due' },

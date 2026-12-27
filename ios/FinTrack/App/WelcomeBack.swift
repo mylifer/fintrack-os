@@ -179,7 +179,7 @@ final class WelcomeView: UIView {
         Self.place(note, CGRect(x: 5 * u, y: 5 * u + line + big + 4, width: inner, height: line))
         card.layer.cornerRadius = 6 * u
         // Kısa ekranda kart kilit düğmesinin üstüne binmesin
-        let top = min(0.64 * h, h - safeAreaInsets.bottom - 150 - cardHeight)
+        let top = min(0.64 * h, h - safeAreaInsets.bottom - 38 * u - cardHeight)
         Self.place(card, CGRect(x: 5 * u, y: top, width: inner + 10 * u, height: cardHeight))
 
         word.font = .systemFont(ofSize: 13 * u, weight: .bold)
