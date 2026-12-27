@@ -37,10 +37,12 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 
 **Küçük işler** (önerildi, kullanıcı henüz onay vermedi)
 
-1. **Canlıda hata kaydı yazılamıyor:** `error_logs` tablosunda girişli rolün
-   ekleme izni yok (0020 veriyordu, canlıda eksik; tablo boş). Tek satırlık izin.
+Şu an yok.
 
 Biten küçük işler (26-27 Ara 2026):
+- Canlıda `error_logs` tablosunun ekleme izni eksikti, site hataları hiç
+  kaydedilmiyordu. 0020'deki izin satırı canlıda yeniden çalıştırıldı (yeni
+  migration gerekmedi).
 - Güvenlik denetiminden kalan S9 ve S10 (`0045_revoke_legacy_grants.sql` ve
   Supabase giriş ayarları), kullanıcı onayıyla.
 - Açılış borcunda gelecek taksit olan kartta "bankayla tutmuyor" uyarısı yanlış
