@@ -13,6 +13,9 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 
 ### Durum
 
+- Bu not artık kendiliğinden denetleniyor: kod değişip `DURUM.md` güncellenmezse
+  `.devir/denetle.sh` ajanı işi bitirmeden geri gönderir (kullanıcı isteği, 27 Ara
+  2026; Claude Code, Codex ve Antigravity için, bütün projelerinde aynı).
 - Yarım kalan iş yok. Her şey `master`'da ve canlıda
   (https://fintrack-os-ten.vercel.app).
 - iPhone uygulamasının adı FinTrack, ikonu cüzdan. App Store Connect'teki ad
