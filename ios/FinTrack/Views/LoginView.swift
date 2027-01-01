@@ -16,7 +16,7 @@ struct LoginView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     BrandMark(size: 72)
                         .padding(.bottom, 6)
-                    Text("Orbit").font(.largeTitle.bold())
+                    Text("FinTrack").font(.largeTitle.bold())
                     Text("Web'deki hesabınla giriş yap.")
                         .foregroundStyle(.secondary)
                 }

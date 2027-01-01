@@ -34,6 +34,8 @@ interface BackupFile {
     paymentOccurrences?:    unknown[]
     // Birikim Hedefleri — aynı kural
     savingsGoals?:          unknown[]
+    // Seyahatler — aynı kural
+    trips?:                 unknown[]
     // İşlem Kuralları — aynı kural
     transactionRules?:      unknown[]
     // Çalışma alanları — yoksa (eski yedek) mevcut alanlara dokunulmaz
@@ -53,6 +55,7 @@ const TABLE_LABELS: Record<keyof BackupFile['data'], string> = {
   paymentPlans:           'Ödeme Planı',
   paymentOccurrences:     'Ödeme Kaydı',
   savingsGoals:           'Birikim Hedefi',
+  trips:                  'Seyahat',
   transactionRules:       'İşlem Kuralı',
   workspaces:             'Çalışma Alanı',
 }
@@ -127,6 +130,9 @@ const RECORD_GUARDS: Record<keyof BackupFile['data'], RecordGuard> = {
   savingsGoals: r =>
     isNonEmptyStr(r.id) && isStr(r.name) && isFiniteNum(r.targetAmount) &&
     isOptFiniteNum(r.savedAmount) && isStr(r.color) && isStr(r.createdAt),
+  trips: r =>
+    isNonEmptyStr(r.id) && isStr(r.name) && isNonEmptyStr(r.startDate) && isNonEmptyStr(r.endDate) && isStr(r.createdAt) &&
+    [r.includedIds, r.excludedIds].every(v => v === undefined || v === null || (Array.isArray(v) && v.every(isStr))),
   transactionRules: r =>
     isNonEmptyStr(r.id) && isNonEmptyStr(r.pattern) && isStr(r.matchKind) &&
     isOptFiniteNum(r.minAmount) && isOptFiniteNum(r.maxAmount) && isFiniteNum(r.sortOrder) &&
@@ -158,7 +164,7 @@ function validateBackup(raw: unknown): BackupFile {
   // Ödeme Takibi ve Birikim Hedefi tabloları bilerek boş diziye ÇEVRİLMEZ:
   // anahtarın yokluğu "bu yedek o tabloyu bilmiyor" demektir ve geri yükleme
   // mevcut kayıtları korur. Varsa dizi olmalı.
-  for (const key of ['paymentPlans', 'paymentOccurrences', 'savingsGoals', 'transactionRules', 'workspaces'] as const) {
+  for (const key of ['paymentPlans', 'paymentOccurrences', 'savingsGoals', 'trips', 'transactionRules', 'workspaces'] as const) {
     if (b.data[key] !== undefined && !Array.isArray(b.data[key])) throw new Error(`"${key}" alanı bozuk.`)
   }
 

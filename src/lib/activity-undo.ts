@@ -15,6 +15,11 @@ import { UNLOGGED_TABLES } from '@/lib/sync/activity'
    (`rowUpdatedAt`) farklıysa kayıt o eylemden SONRA yine değişmiştir. Plan
    bunu `conflicts` olarak döndürür; arayüz kullanıcıya sorar.
 
+   Alan denetimi: paylaşılan alanın kaydını düzenleyen üyeler de yazabilir.
+   Satırın çalışma alanı kaydın ŞU ANKİ alanıyla aynı değilse geri alınmaz;
+   yoksa uydurma bir satır sahibin kişisel kaydını değiştirebilir ya da
+   paylaşılan alana taşıyabilirdi (güvenlik denetimi 26 Ara 2026, G1).
+
    Yazma kısmı (localBatch + store yenileme) ActivityLogCard'da; bu dosya
    test edilebilsin diye Dexie/React'ten bağımsızdır.
 ──────────────────────────────────────────────────────────────────────── */
@@ -30,6 +35,10 @@ export interface UndoPlan {
   /** Grup geri alınamıyor: kırpılmış değer ya da desteklenmeyen tablo */
   blocked: string | null
 }
+
+/** Geri almada asla yazılmayan alanlar: kimlik, sahiplik ve sürüm damgası.
+ *  Uygulama bunları kayda yazmaz; satırda varsa dışarıdan eklenmiştir. */
+const NEVER_RESTORED: ReadonlySet<string> = new Set(['id', 'user_id', 'updatedAt'])
 
 const keyOf = (e: { entity: string; entityId: string }) => `${e.entity}:${e.entityId}`
 
@@ -69,6 +78,15 @@ export function planUndo(
   }
   if (entries.some(e => UNLOGGED_TABLES.has(e.entity))) {
     plan.blocked = 'Bu kayıt türü geri alınamaz.'
+    return plan
+  }
+
+  // `workspaceId` taşımayan satır (eski kayıt) buluttan yalnız sahibine gelir.
+  if (entries.some(e => {
+    const row = current.get(keyOf(e))
+    return !!row && !!e.workspaceId && (row.workspaceId ?? null) !== e.workspaceId
+  })) {
+    plan.blocked = 'Bu kayıt artık başka bir çalışma alanında; buradan geri alınamaz.'
     return plan
   }
 
@@ -124,6 +142,7 @@ export function planUndo(
     }
     const patch: Record<string, unknown> = {}
     for (const [f, pairs] of fields) {
+      if (NEVER_RESTORED.has(f)) continue
       const target = chainStart(pairs)
       if (canon(row[f]) === canon(target)) continue
       patch[f] = target ?? null

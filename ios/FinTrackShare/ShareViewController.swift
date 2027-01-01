@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import UserNotifications
 import FinTrackCore
 
-/// "Paylaş → Orbit": banka uygulamasından ya da Fotoğraflar'dan gelen ekstre /
+/// "Paylaş → FinTrack": banka uygulamasından ya da Fotoğraflar'dan gelen ekstre /
 /// ekran görüntüsünü uygulamaya aktarır. Okuma burada yapılmaz (eklentinin
 /// belleği kısıtlı); uygulama açılınca Ekstre Yükle sayfası dosyayı kendisi okur.
 final class ShareViewController: UIViewController {
@@ -46,7 +46,7 @@ final class ShareViewController: UIViewController {
             phase = .failed("Dosyalar çok büyük. Daha az dosya seçip yeniden dene.")
             return
         } catch {
-            phase = .failed("Orbit'e ulaşılamadı. Uygulamayı bir kez açıp yeniden dene ya da dosyayı Orbit'te Menü → Ekstre Yükle'den seç.")
+            phase = .failed("FinTrack'e ulaşılamadı. Uygulamayı bir kez açıp yeniden dene ya da dosyayı FinTrack'te Menü → Ekstre Yükle'den seç.")
             return
         }
         let names = files.map(\.name)
@@ -114,7 +114,7 @@ final class ShareViewController: UIViewController {
     // MARK: Uygulamaya geçiş
 
     /// iOS bir paylaşım eklentisinin uygulamayı açmasına izin vermiyor. İzin verilen
-    /// yol bildirim: dokununca Orbit açılır ve bekleyen dosyayı okur. Bildirim izni
+    /// yol bildirim: dokununca FinTrack açılır ve bekleyen dosyayı okur. Bildirim izni
     /// yoksa kullanıcıya uygulamayı açması söylenir; dosya her durumda bekler.
     private func notify(_ names: [String]) async -> Bool {
         let center = UNUserNotificationCenter.current()

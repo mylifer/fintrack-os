@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { useAppLockStore } from '@/store/app-lock.store'
+import { waitMessage } from '@/lib/app-lock'
+import { pinWait, useAppLockStore } from '@/store/app-lock.store'
 import { handleSignOut } from '@/components/layout/sidebar/useSidebarData'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/Input'
@@ -45,6 +46,16 @@ function LockScreen() {
   const [pin, setPin]         = useState('')
   const [error, setError]     = useState('')
   const [checking, setChecking] = useState(false)
+  // Yanlış denemeler yüzünden kalan süre; bekleme bitene kadar saniyede bir azalır
+  const retryAt = useAppLockStore(s => s.retryAt)
+  const [wait, setWait] = useState(pinWait)
+  useEffect(() => {
+    if (!retryAt) return
+    const tick = () => setWait(pinWait())
+    const first = setTimeout(tick, 0)
+    const id = setInterval(tick, 1000)
+    return () => { clearTimeout(first); clearInterval(id) }
+  }, [retryAt])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -52,6 +63,7 @@ function LockScreen() {
     const ok = await unlock(pin)
     setChecking(false)
     if (!ok) {
+      setWait(pinWait())
       setError('PIN hatalı.')
       setPin('')
     }
@@ -82,8 +94,10 @@ function LockScreen() {
           aria-label="PIN"
           className="text-center tracking-[0.5em] text-lg h-11"
         />
-        {error && <p className="text-xs text-destructive">{error}</p>}
-        <Button type="submit" loading={checking} disabled={pin.length < 4} fullWidth>Kilidi Aç</Button>
+        {(wait > 0 || error) && (
+          <p role="alert" className="text-xs text-destructive tabular-nums">{wait > 0 ? waitMessage(wait) : error}</p>
+        )}
+        <Button type="submit" loading={checking} disabled={pin.length < 4 || wait > 0} fullWidth>Kilidi Aç</Button>
         <button
           type="button"
           onClick={() => { void handleSignOut() }}

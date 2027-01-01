@@ -144,3 +144,21 @@ başlamadan önce o dosya ve `README.md` okunur.
   doğrudan IndexedDB'ye yazılır.
 
 <!-- END:fintrack-kurallari -->
+
+## Devir teslim (bütün yapay zekâ araçları için)
+
+Bu projede farklı zamanlarda farklı araçlar çalışır (Claude, Codex, Antigravity).
+Ortak hafıza sohbetler değil, bu depodur.
+
+- **Başlarken:** depoyu güncelle, `DURUM.md`'yi ve son commit'leri oku. Not kodla
+  çelişirse koda güven ve notu düzelt.
+- **İş bitince ya da yarım kalınca**, son yanıttan önce `DURUM.md`'yi güncelle: şu anki
+  durum, yarım kalanlar, denenip işe yaramayanlar, kullanıcının kararları ve nedenleri,
+  sıradaki adım. Kullanıcıdan hatırlatma ya da onay bekleme.
+- `DURUM.md` değişiklik listesi değildir, onu git tutar. En üstte güncel durum durur;
+  eskiyen ayrıntı kısaltılır ya da silinir (git geçmişinde kalır).
+- Kalıcı kurallar `DURUM.md`'ye değil bu dosyaya yazılır.
+- Not, kodla aynı PR'da gider; yalnızca not değiştiyse de PR açılır (`[skip ci]` kullanılmaz).
+- Depo **herkese açık**: şifre, anahtar, gerçek kişisel veri (ad, e-posta, konum, tutar) yazılmaz.
+- `.devir/denetle.sh` bunu kendiliğinden denetler: kod değişip not güncellenmediyse
+  işi bitirmeden seni bir kez geri gönderir. Kaldırma, devre dışı bırakma.

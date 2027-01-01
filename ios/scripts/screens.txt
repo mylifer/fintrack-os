@@ -34,6 +34,8 @@
 03f-butce-buyuk-yazi-koyu|-tab budgets -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 03g-raporlar-buyuk-yazi-koyu|-tab reports -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 10-hizli-ekle|-quickadd
+10b-tek-cumle|-quickadd -sentence dün_migros_1.250,50_nakit
+12b-yil-ozeti|-page yearly
 11-tahmin|-page forecast
 12-ayarlar|-settings
 12c-ekstre-yukle|-ekstre
@@ -45,9 +47,17 @@
 16-yeni-borc|-page accounts -newdebt
 17-yatirim-sat|-page investments -trade
 18-tekrarlayan|-plan recurring
+18b-abonelikler|-page subscriptions
+18c-abonelikler-koyu|-page subscriptions
 19-kategoriler|-settings -manage categories
 20-kisiler|-settings -manage people
+20b-yedek-kopyasi|-settings -manage backup
+20c-yedek-kopyasi-secili|-settings -manage backup -backupdemo
 21-hedefler|-page goals
+21b-seyahatler|-page trips
+21c-seyahat-detay|-page trips -trip trip-ege
+21d-seyahat-secim|-page trips -trip trip-ege -trippick
+21e-seyahat-formu|-page trips -newtrip
 22-toplu-duzenle|-tab transactions -bulk
 23-etiketler|-tab transactions -tags
 24-kilit|-lock -noautounlock
@@ -68,3 +78,12 @@
 39-gecis-hesaplar|-pushafter accounts
 40-gecis-raporlar|-openafter reports
 41-gecis-yatirimlar-push|-pushafter investments
+# Açılış animasyonunun altı anı tek karede
+42-acilis|-splashstrip
+42b-acilis-koyu|-splashstrip
+# Uygulamaya dönüş (Günün özeti): duran kare, kilit açılamayınca, altı anı tek karede
+43-perde|-cover -return
+44-donus-kilit|-lock -noautounlock -return
+44b-donus-kilit-koyu|-lock -noautounlock -return
+45-gunun-ozeti|-welcomestrip
+45b-gunun-ozeti-koyu|-welcomestrip

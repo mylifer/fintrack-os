@@ -9,7 +9,7 @@ import type { TransactionFormState } from './useTransactionFormState'
 export function useSessionRows({
   isEdit, isRecurring, crossWs, keepOpen, form, session, setSession, sessionEditId, setSessionEditId,
   setTab, setForm, setAutoCategory, setAmountStr, setAmountSign, setInstallments, setManualAmounts,
-  setSplits, setErrors, amountInputRef,
+  setSplits, setErrors, amountInputRef, onReset,
 }: {
   isEdit: boolean
   isRecurring: boolean
@@ -18,6 +18,8 @@ export function useSessionRows({
   form: TxForm
   session: SessionRow[]
   amountInputRef: RefObject<HTMLInputElement | null>
+  /** Form bir sonraki giriş için toplandı: cümle temizlenir, doğru alana odaklanılır. */
+  onReset: () => void
 } & Pick<TransactionFormState,
   | 'setSession' | 'sessionEditId' | 'setSessionEditId' | 'setTab' | 'setForm' | 'setAutoCategory'
   | 'setAmountStr' | 'setAmountSign' | 'setInstallments' | 'setManualAmounts' | 'setSplits' | 'setErrors'
@@ -38,7 +40,7 @@ export function useSessionRows({
     setManualAmounts(null)
     setSplits(null)
     setErrors({})
-    requestAnimationFrame(() => amountInputRef.current?.focus())
+    onReset()
   }
 
   // Oturum satırını forma geri yükler — Kaydet artık o satırı GÜNCELLER.

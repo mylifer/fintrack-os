@@ -98,7 +98,7 @@ struct MainTabView: View {
         .sheet(isPresented: $router.settingsOpen) { SettingsView() }
         .sheet(isPresented: $router.quickAdd) { QuickAddSheet() }
         .fullScreenCover(isPresented: $router.statementImport) { StatementImportView() }
-        // "Paylaş → Orbit" ile gelen dosya: uygulama öne gelince ya da açık form kapanınca
+        // "Paylaş → FinTrack" ile gelen dosya: uygulama öne gelince ya da açık form kapanınca
         .onChange(of: scenePhase, initial: true) { _, p in if p == .active { router.checkShares() } }
         .onChange(of: router.quickAdd || router.settingsOpen || router.searchOpen) { _, busy in
             guard !busy else { return }
@@ -147,6 +147,8 @@ struct MainTabView: View {
         router.tab = original
         try? await Task.sleep(for: .milliseconds(60))
         PerfRecorder.shared.note("ön kurulum bitti")
+        // Kurulum animasyondan önce bittiyse yarıda kesilmesin
+        await SplashClock.waitUntilDone()
         withAnimation(.easeOut(duration: 0.25)) { warmed = true }
         markReadyForScreenshots()
     }
@@ -176,7 +178,8 @@ private struct TabStack<Root: View>: View, Equatable {
 struct QuickAddSheet: View {
     @Environment(Router.self) private var router
     var body: some View {
-        TransactionFormView(editing: nil, template: router.quickAddTemplate, initialType: router.quickAddType)
+        TransactionFormView(editing: nil, template: router.quickAddTemplate, initialType: router.quickAddType,
+                            initialSentence: router.quickAddSentence)
     }
 }
 
@@ -262,6 +265,7 @@ extension View {
             .navigationDestination(for: CategoryReportRoute.self) { _ in CategoryReportView().pageAppear() }
             .navigationDestination(for: CategoryTxRoute.self) { CategoryTransactionsView(route: $0).pageAppear() }
             .navigationDestination(for: MonthlySummaryRoute.self) { _ in MonthlySummaryView().pageAppear() }
+            .navigationDestination(for: TripRoute.self) { TripDetailView(route: $0).pageAppear() }
             .navigationDestination(for: TagRoute.self) { TagTransactionsView(route: $0).pageAppear() }
             .navigationDestination(for: DataHealthRoute.self) { _ in DataHealthView().pageAppear() }
             .navigationDestination(for: RecurringTransaction.self) { RecurringDetailView(template: $0).pageAppear() }

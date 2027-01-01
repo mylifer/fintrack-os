@@ -7,6 +7,21 @@ export async function getUserId(): Promise<string | undefined> {
   return data.session?.user.id
 }
 
+/** Yeni kayıt Supabase'de kapalı mı? Ayar tek yerde durur: orada açılınca kayıt
+ *  sayfası da kendiliğinden açılır. Öğrenilemezse açık sayılır; kapalıysa sunucu
+ *  kaydı zaten reddeder (`signup_disabled`). */
+export async function isSignupClosed(): Promise<boolean> {
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '' },
+      signal: AbortSignal.timeout(4000),
+    })
+    return res.ok && (await res.json()).disable_signup === true
+  } catch {
+    return false
+  }
+}
+
 // Shared-device: son giriş yapan kullanıcının id'sini tutar. Yeni girişte
 // kullanıcı değişimini yükleme/sync'ten ÖNCE tespit etmek için kullanılır.
 // Oturum açan HER yol (giriş, kayıt, şifre sıfırlama) bu tek işaretçiyi
@@ -114,6 +129,7 @@ export async function clearLocalData(): Promise<void> {
     db.paymentPlans.clear(),
     db.paymentOccurrences.clear(),
     db.savingsGoals.clear(),
+    db.trips.clear(),
     db.transactionRules.clear(),
     db.transactionHistory.clear(),
     db.activityLog.clear(),

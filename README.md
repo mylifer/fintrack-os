@@ -16,9 +16,12 @@ Canlı: https://fintrack-os-ten.vercel.app
   stopaj, vade sonu işleme), bakiye eşitleme.
 - **Planlama** — bütçe (devir dahil), birikim hedefleri, borç takibi, ödeme takibi,
   tekrarlayan işlemler (geçmişten öneri), abonelikler (zam tespiti), nakit akışı tahmini.
+- **Seyahatler** — adını ve tarihlerini yaz; o günlerdeki harcamalar kendiliğinden bağlanır, toplam ve
+  günlük ortalama çıkar. Kira, abonelik ve borç ödemesi sayılmaz (site + iPhone).
 - **Yatırımlar** — altın/döviz, TEFAS ve BES fonları, BIST hisseleri, kripto; gerçekleşen
   K/Z, yıllık getiri (XIRR), fon stopajı.
-- **Raporlar** — dönem kıyası (önceki dönem / geçen yıl), aylık özet, yazdır/PDF.
+- **Tek cümleyle ekleme** — "dün migros 1.250,50 bonus" yazınca form dolar (site + iPhone, Siri dahil).
+- **Raporlar** — dönem kıyası (önceki dönem / geçen yıl), aylık özet, yıl özeti, yazdır/PDF.
 - **Aile paylaşımı** — varsayılan olmayan bir çalışma alanı davet bağlantısıyla eşle paylaşılır;
   iki hesap da aynı veriyi görür ve düzenler (0021).
 - **Güvenlik ve gizlilik** — 2FA (TOTP), tutarları gizle, cihaz PIN kilidi, RLS, özel

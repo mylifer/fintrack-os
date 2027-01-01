@@ -1,5 +1,5 @@
-/* ── iPhone uygulamasıyla köprü (Orbit, ios/) ─────────────────────────────────
-   Kullanıcı banka uygulamasında "Paylaş → Orbit" deyince dosya iPhone
+/* ── iPhone uygulamasıyla köprü (FinTrack, ios/) ─────────────────────────────────
+   Kullanıcı banka uygulamasında "Paylaş → FinTrack" deyince dosya iPhone
    uygulamasına gelir; uygulama bu siteyi kendi içinde (WKWebView) açıp dosyayı
    Ekstre Yükle sayfasına verir. Ekstre okuyucu böylece tek yerde (burada) kalır,
    Swift'te ikinci kopyası yazılmaz. Dosya sunucuya uğramaz: telefonda

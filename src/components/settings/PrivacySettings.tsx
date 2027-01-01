@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/Input'
 import { SelectField } from '@/components/ui/Select'
 import { usePrivacyStore } from '@/store/privacy.store'
-import { useAppLockStore } from '@/store/app-lock.store'
-import { PIN_PATTERN } from '@/lib/app-lock'
+import { pinWait, useAppLockStore } from '@/store/app-lock.store'
+import { PIN_PATTERN, waitMessage } from '@/lib/app-lock'
 
 const TIMEOUT_OPTIONS = [
   { value: '0',  label: 'Uygulamadan çıkınca hemen' },
@@ -55,6 +55,12 @@ export function PrivacySettings() {
   )
 }
 
+/** Yanlış PIN'den sonra gösterilecek yazı: bekleme başladıysa kalan süre. */
+function pinError(text: string): string {
+  const wait = pinWait()
+  return wait > 0 ? waitMessage(wait) : text
+}
+
 function AppLockRow() {
   const pinHash       = useAppLockStore(s => s.pinHash)
   const timeoutMin    = useAppLockStore(s => s.timeoutMin)
@@ -80,7 +86,7 @@ function AppLockRow() {
   async function handleSet(e: React.FormEvent) {
     e.preventDefault()
     setError('')
-    if (pinHash && !(await unlock(current))) { setError('Mevcut PIN hatalı.'); return }
+    if (pinHash && !(await unlock(current))) { setError(pinError('Mevcut PIN hatalı.')); return }
     if (!PIN_PATTERN.test(pin)) { setError('PIN 4–8 rakam olmalı.'); return }
     if (pin !== confirm) { setError('PIN\'ler eşleşmiyor.'); return }
     setBusy(true)
@@ -94,7 +100,7 @@ function AppLockRow() {
     setBusy(true)
     const ok = await unlock(current)
     setBusy(false)
-    if (!ok) { setError('PIN hatalı.'); return }
+    if (!ok) { setError(pinError('PIN hatalı.')); return }
     clearPin()
     close()
   }

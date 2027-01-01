@@ -42,6 +42,9 @@ import { useSessionRows } from '@/components/transactions/form/useSessionRows'
 import { useAutoCategory } from '@/components/transactions/form/useAutoCategory'
 import { useCategorySplitActions } from '@/components/transactions/form/useCategorySplitActions'
 import { usePaymentType } from '@/components/transactions/form/usePaymentType'
+import { useQuickSentence } from '@/components/transactions/form/useQuickSentence'
+import { prefersQuickSentence, rememberQuickSentence } from '@/components/transactions/form/quick-fill'
+import { QuickSentence } from '@/components/transactions/form/QuickSentence'
 import { useTransactionSubmit } from '@/components/transactions/form/useTransactionSubmit'
 
 // İşlem / tekrarlayan şablon formu. Bu dosya orkestratördür: durum, türetilmiş
@@ -106,6 +109,7 @@ export function TransactionFormModal() {
   } = useTransactionFormState({ isEdit, editingTx, editingRec, modalPayload, installGroup })
 
   const amountInputRef    = useRef<HTMLInputElement>(null)
+  const quickInputRef     = useRef<HTMLInputElement>(null)
 
   // Track Select open state to prevent dialog from closing while a dropdown is open.
   // Radix DismissableLayer defers dialog's onInteractOutside to the "click" event,
@@ -144,18 +148,30 @@ export function TransactionFormModal() {
   // Taksitli grup düzenlenirken tür değiştirilemez (bkz. isTabLocked).
   const tabLocked = isTabLocked(installGroup)
 
+  // ── Otomatik kategori ──────────────────────────────────────────────────
+  const { ruleFor, autoPick, withAutoCategory, rerunRulesForAmount } = useAutoCategory({
+    tab, amountStr, form, patch, categories, allPeople, transactions,
+    isEdit, isRecurring, splits, autoCategory, setAutoCategory,
+  })
+
+  // ── Tek cümleyle yaz ───────────────────────────────────────────────────
+  // Yalnız boş açılan yeni işlemde; doldurulmuş form (ör. ekstre farkı) göstermez.
+  const showQuick = modal === 'add-transaction' && !modalPayload?.prefill && !sessionEditId
+  const quick = useQuickSentence({
+    enabled: showQuick, tab, form, amountStr, amountSign, installments, transactions, accounts, categories, people: allPeople, ruleFor, autoPick,
+    setTab, setForm, setAmountStr, setAmountSign, setInstallments, setManualAmounts, setSplits, setAutoCategory, setErrors,
+  })
+  const focusFirst = () => (showQuick && prefersQuickSentence() ? quickInputRef : amountInputRef).current?.focus()
+
   // ── Art arda ekleme (oturum) ───────────────────────────────────────────
   const { canKeepOpen, resetForNext, editSessionRow, removeSessionRow, showSession, sessionTotals } = useSessionRows({
     isEdit, isRecurring, crossWs, keepOpen, form, session, setSession, sessionEditId, setSessionEditId,
     setTab, setForm, setAutoCategory, setAmountStr, setAmountSign, setInstallments, setManualAmounts,
     setSplits, setErrors, amountInputRef,
+    onReset: () => { quick.reset(); requestAnimationFrame(focusFirst) },
   })
 
-  // ── Otomatik kategori ve kategori bölme ────────────────────────────────
-  const { autoPick, withAutoCategory, rerunRulesForAmount } = useAutoCategory({
-    tab, amountStr, form, patch, categories, allPeople, transactions,
-    isEdit, isRecurring, splits, autoCategory, setAutoCategory,
-  })
+  // ── Kategori bölme ─────────────────────────────────────────────────────
   const { splitTotal, openSplit, closeSplit, addSplitRow, removeSplitRow, resetSplits } = useCategorySplitActions({
     amountStr, form, patch, splits, setSplits, errors, setErrors,
   })
@@ -194,8 +210,12 @@ export function TransactionFormModal() {
     isRecurring, isCollection, selectedReceivable, receivableRemaining, isInterest, taxRate,
     interestSplit, linkedTaxTx, convertibleTx, crossWs, targetWorkspaceId, targetAccountId,
     crossWsDebt, targetDebtId, linkedEditable, crossWsDirection: crossWorkspace.direction, canKeepOpen, keepOpen, sessionEditId, setSession, setSessionEditId,
-    resetForNext,
+    resetForNext, keepDate: quick.keepDate,
   })
+  const submit = () => {
+    if (showQuick) rememberQuickSentence(!!quick.text.trim())
+    return handleSubmit()
+  }
 
   // Gelir sekmesinde "Gelir | Alacak" anahtarı — transferdeki "Hesap | Borç"
   // anahtarının karşılığı. Alacağa geçince kategori/bölme bırakılır; kayıtta
@@ -221,7 +241,7 @@ export function TransactionFormModal() {
           if (selectWasOpenRef.current) { selectWasOpenRef.current = false; e.preventDefault() }
         }}
         onOpenAutoFocus={(e) => {
-          if (!isRecurring) { e.preventDefault(); amountInputRef.current?.focus() }
+          if (!isRecurring) { e.preventDefault(); focusFirst() }
         }}
       >
 
@@ -243,6 +263,16 @@ export function TransactionFormModal() {
               <X className="size-4" />
             </button>
           </div>
+
+          {showQuick && (
+            <QuickSentence
+              text={quick.text}
+              hint={quick.hint}
+              inputRef={quickInputRef}
+              onChange={quick.change}
+              onSubmit={() => void submit()}
+            />
+          )}
 
           {/* Tab switcher */}
           <div className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
@@ -607,7 +637,7 @@ export function TransactionFormModal() {
                 {showSession ? 'Bitir' : 'İptal'}
               </Button>
             )}
-            <Button onClick={handleSubmit} loading={loading} disabled={loading}>
+            <Button onClick={submit} loading={loading} disabled={loading}>
               {sessionEditId ? 'Satırı Güncelle'
                 : isEdit && !isPlannedEdit ? 'Güncelle'
                 : canKeepOpen && keepOpen ? 'Kaydet ve devam'

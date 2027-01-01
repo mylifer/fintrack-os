@@ -5,8 +5,8 @@ import FinTrackCore
 /// Menü'deki ("Tüm Sayfalar") sekme dışı sayfalar. Web `sidebar/nav.ts` grupları.
 enum MenuPage: String, Hashable, CaseIterable {
     case accounts, debts, categories, tags, people
-    case investments, reports, monthly, statistics, forecast
-    case goals, recurring, subscriptions, cardCalendar, payments
+    case investments, reports, monthly, yearly, statistics, forecast
+    case goals, trips, recurring, subscriptions, cardCalendar, payments
 }
 
 /// Bir sekmenin gezinme yolu. Her sekmenin kendi kalıcı nesnesi var: NavigationStack
@@ -41,11 +41,33 @@ final class Router {
     }
 
     var quickAdd = Router.debugFlag("-quickadd") {
-        didSet { if !quickAdd { quickAddTemplate = nil; quickAddType = nil } }
+        didSet {
+            guard !quickAdd else { return }
+            quickAddTemplate = nil
+            quickAddType = nil
+            quickAddSentence = nil
+            guard let next = nextSentence else { return }
+            nextSentence = nil
+            Task {
+                try? await Task.sleep(for: .milliseconds(650))   // kapanış animasyonu
+                addSentence(next)
+            }
+        }
     }
+    /// Yeni işlem formu bu cümleyle dolu açılsın (Siri / Kestirmeler)
+    private(set) var quickAddSentence: String? = Router.debugValue("-sentence")
+    private var nextSentence: String?
+
+    /// Siri / Kestirmeler'den gelen cümle. Yarım bir form açıksa onun kapanması beklenir.
+    func addSentence(_ s: String) {
+        if quickAdd { nextSentence = s; return }
+        quickAddSentence = s
+        quickAdd = true
+    }
+
     /// Ekstre Yükle (sitenin okuyucusu, uygulama içinde)
     var statementImport = Router.debugFlag("-ekstre")
-    /// "Paylaş → Orbit" ile gelmiş, henüz okunmamış dosya var mı
+    /// "Paylaş → FinTrack" ile gelmiş, henüz okunmamış dosya var mı
     private(set) var hasShares = false
     private var shownShare: String?
     /// Boş hızlı ekleme hangi türle açılsın (kısayol: gelir / transfer)
@@ -86,6 +108,8 @@ final class Router {
             stacks[.reports]?.path.append(CategoryTxRoute(title: "Kategori", categoryIds: [args[i + 1]], uncategorized: false,
                                                           from: "2000-01-01", to: "2100-12-31", type: .expense))
         }
+        // `-trip <seyahat kimliği>`: Seyahatler > detay
+        if let i = args.firstIndex(of: "-trip"), i + 1 < args.count { push(TripRoute(id: args[i + 1])) }
         // `-datahealth`: Ana sayfa > Veri sağlığı
         if args.contains("-datahealth") { stacks[.home]?.path.append(DataHealthRoute()) }
         if args.contains("-menu") { menuOpen = true }
@@ -231,6 +255,15 @@ final class Router {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-tab"), i + 1 < args.count { return MainTabView.Tab(rawValue: args[i + 1]) }
+        #endif
+        return nil
+    }
+
+    /// `-sentence Migros_250`: değer isteyen ekran doğrulama bayrağı (boşluk yerine alt çizgi)
+    private static func debugValue(_ a: String) -> String? {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: a), i + 1 < args.count { return args[i + 1].replacingOccurrences(of: "_", with: " ") }
         #endif
         return nil
     }

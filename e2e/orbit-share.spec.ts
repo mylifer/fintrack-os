@@ -1,6 +1,6 @@
 import { test, expect, openApp, createAccount, trDate, addDays } from './helpers'
 
-/* iPhone'da "Paylaş → Orbit" (23 Ara 2026): uygulama bu sayfayı kendi içinde
+/* iPhone'da "Paylaş → FinTrack" (23 Ara 2026): uygulama bu sayfayı kendi içinde
    açar ve paylaşılan dosyayı verir. Burada uygulamanın yerine sahte bir köprü
    var; gerçeği ios/FinTrack/Views/StatementImportView.swift. */
 

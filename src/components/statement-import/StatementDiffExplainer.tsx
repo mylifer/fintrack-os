@@ -56,7 +56,7 @@ export interface DiffPreview {
 
 export function StatementDiffExplainer({ statement, account, defaultOpen = false, className, preview }: {
   statement: Stmt
-  account: Pick<Account, 'id' | 'type' | 'initialBalance' | 'currency'>
+  account: Pick<Account, 'id' | 'type' | 'initialBalance' | 'currency' | 'createdAt'>
   defaultOpen?: boolean
   className?: string
   preview?: DiffPreview

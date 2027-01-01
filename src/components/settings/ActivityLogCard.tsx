@@ -38,7 +38,7 @@ const PAGE = 20
 const ENTITY_ICON: Record<string, string> = {
   accounts: IC.accounts, transactions: IC.tx, categories: IC.categories, budgets: IC.budgets, debts: IC.debts,
   investment_transactions: IC.investments, people: IC.recipient, recurring_transactions: IC.recurring,
-  payment_plans: IC.payments, payment_occurrences: IC.payments, savings_goals: IC.goals, transaction_rules: IC.wand,
+  payment_plans: IC.payments, payment_occurrences: IC.payments, savings_goals: IC.goals, trips: IC.trips, transaction_rules: IC.wand,
 }
 
 const FIELD_LABEL: Record<string, string> = {
@@ -84,6 +84,10 @@ const FIELD_LABEL: Record<string, string> = {
   statementDate:   'Kesim tarihi',
   dayOfMonth:      'Ödeme günü',
   startMonth:      'Takip başlangıcı',
+  startDate:       'Başlangıç',
+  endDate:         'Bitiş',
+  includedIds:     'Elle eklenen harcama',
+  excludedIds:     'Çıkarılan harcama',
 }
 
 const MAX_TEXT = 60
@@ -155,6 +159,7 @@ export function ActivityLogCard() {
     }
     if (typeof value === 'string' && /Id$/.test(field)) return nameOf.get(value) ?? clip(value)
     if (isIsoDay(value) && /date|At$|Date$/i.test(field)) return formatDate(value.slice(0, 10))
+    if (Array.isArray(value) && /Ids$/.test(field)) return value.length ? `${value.length} harcama` : '—'
     if (Array.isArray(value)) return value.every(v => typeof v === 'string') ? clip(value.join(', ')) || '—' : `${value.length} öğe`
     if (typeof value === 'object') return '…'
     return clip(String(value))

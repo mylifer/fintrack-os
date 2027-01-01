@@ -247,7 +247,7 @@ struct TransactionsView: View {
             Button { showTags = true } label: { Label("Etiketler", systemImage: "tag") }
             ShareLink(item: CSVFile(transactions: cachedExport, categories: model.categories,
                                     accounts: model.accounts, name: csvName),
-                      preview: SharePreview("Orbit işlemleri")) {
+                      preview: SharePreview("FinTrack işlemleri")) {
                 Label("CSV olarak paylaş", systemImage: "square.and.arrow.up")
             }
         } label: {

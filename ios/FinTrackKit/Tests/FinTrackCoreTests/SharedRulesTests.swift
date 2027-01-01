@@ -107,6 +107,112 @@ struct SharedRulesTests {
                             at: asOf, id: "k1", batchId: "g1").map { .object($0) } ?? .null
         })
 
+        let subs = Subscriptions.groupSubscriptions(rows(g, "subscriptions").map(Transaction.init(raw:)), fx: fx)
+        let calendar = ["2026-12", "2027-01", "2027-02"].flatMap {
+            SubscriptionRenewals.calendar(subs, recurring: templates, month: $0, today: asOf, fx: fx)
+        }
+        let next = SubscriptionRenewals.next(subs, recurring: templates, today: asOf, fx: fx)
+        got["subscriptions"] = .object([
+            "calendar": .array(calendar.map { i -> JSONValue in
+                .object(["id": .string(i.id), "group": .string(i.groupKey), "amount": n(i.amount),
+                         "amountTry": n(i.amountTry), "kind": .string("\(i.kind)")])
+            }),
+            "next": .object(next.mapValues { .string($0.date) }),
+        ])
+
+        let q = g["quick"]?.object ?? [:]
+        let quickAccounts = rows(q, "accounts").map {
+            QuickEntry.AccountRef(id: $0.str("id") ?? "", name: $0.str("name") ?? "", currency: CurrencyCode(rawValue: $0.str("currency") ?? "") ?? .TRY)
+        }
+        let places = Set((q["places"]?.array ?? []).compactMap(\.string))
+        got["quick"] = .array((q["lines"]?.array ?? []).compactMap(\.string).map { line in
+            let e = QuickEntry.parse(line, accounts: quickAccounts, today: q.str("today") ?? "", places: places)
+            var o: JSONObject = [:]
+            o["line"] = .string(line)
+            o["type"] = JSONValue(e.type?.rawValue)
+            o["refund"] = .bool(e.refund)
+            o["amount"] = JSONValue(e.amount)
+            o["currency"] = JSONValue(e.currency?.rawValue)
+            o["date"] = JSONValue(e.date)
+            o["accountId"] = JSONValue(e.accountId)
+            o["toAccountId"] = JSONValue(e.toAccountId)
+            o["installments"] = JSONValue(e.installments.map { Double($0) })
+            o["description"] = .string(e.description)
+            o["ambiguous"] = JSONValue(e.ambiguous)
+            return .object(o)
+        })
+
+        let y = g["year"]?.object ?? [:]
+        let yearTxs = txs + rows(y, "transactions").map(Transaction.init(raw:))
+        // Uygulama Yıl Özeti'ne AppModel.reportTransactions'ı (taksitleri toplanmış liste) verir
+        let yearReport = Installments.collapse(yearTxs, fx: fx)
+        let yearCats = categories + rows(y, "categories").map(Category.init(raw:))
+        let people = rows(y, "people").map(Person.init(raw:))
+        func flow(_ f: YearSummary.Flow) -> JSONValue {
+            .object(["income": n(f.income), "expense": n(f.expense), "net": n(f.net), "savingsRate": JSONValue(f.savingsRate)])
+        }
+        got["year"] = .array((y["years"]?.array ?? []).compactMap(\.double).map { v in
+            let s = YearSummary.build(yearReport, year: Int(v), people: people, fx: fx, asOf: asOf)
+            let fees = BankFees.build(yearTxs, year: Int(v), categories: yearCats, accounts: accounts, fx: fx, asOf: asOf)
+            var o: JSONObject = [:]
+            o["year"] = n(v)
+            o["partial"] = .bool(s.partial)
+            o["current"] = flow(s.current)
+            o["previous"] = JSONValue.null
+            if let p = s.previous { o["previous"] = flow(p) }
+            o["months"] = .array(s.months.map { m -> JSONValue in
+                .object(["month": .string(m.month), "income": n(m.income), "expense": n(m.expense), "future": .bool(m.future)])
+            })
+            o["topMonth"] = JSONValue.null
+            if let t = s.topMonth { o["topMonth"] = .object(["month": .string(t.month), "expense": n(t.expense)]) }
+            o["bestMonth"] = JSONValue.null
+            if let b = s.bestMonth { o["bestMonth"] = .object(["month": .string(b.month), "net": n(b.net)]) }
+            o["avgExpense"] = n(s.avgExpense)
+            o["categories"] = .array(s.categories.map { c -> JSONValue in
+                .object(["categoryId": JSONValue(c.categoryId), "amount": n(c.amount), "share": n(c.share), "change": JSONValue(c.change)])
+            })
+            o["places"] = .array(s.places.map { p -> JSONValue in
+                .object(["key": .string(p.key), "name": .string(p.name), "amount": n(p.amount), "count": n(Double(p.count))])
+            })
+            o["largest"] = .array(s.largest.map { .string($0.id) })
+            o["txCount"] = n(Double(s.txCount))
+            o["fees"] = .object(["total": n(fees.total), "kinds": .array(fees.kinds.map { k -> JSONValue in
+                .object(["kind": .string(k.kind.rawValue), "amount": n(k.amount)])
+            })])
+            return .object(o)
+        })
+        let tr = g["trips"]?.object ?? [:]
+        let trips = rows(tr, "trips").map(Trip.init(raw:))
+        let tripInput = Trips.Input(transactions: Installments.collapse(rows(tr, "transactions").map(Transaction.init(raw:)), fx: fx),
+                                    recurring: rows(tr, "recurring").map(RecurringTransaction.init(raw:)), fx: fx, asOf: asOf)
+        func ids(_ a: [String]) -> JSONValue { .array(a.map { .string($0) }) }
+        var tripsOut: JSONObject = [:]
+        tripsOut["order"] = ids(Trips.sorted(trips, asOf: asOf).map(\.id))
+        tripsOut["summaries"] = .array(trips.map { t -> JSONValue in
+            let s = Trips.summary(t, tripInput)
+            var o: JSONObject = [:]
+            o["status"] = .string(s.status.rawValue)
+            o["days"] = n(Double(s.days))
+            o["elapsed"] = n(Double(s.elapsed))
+            o["items"] = ids(s.items.map(\.id))
+            o["skipped"] = .array(s.skipped.map { ids([$0.tx.id, $0.reason.rawValue]) })
+            o["total"] = n(s.total)
+            o["outside"] = n(s.outside)
+            o["daily"] = JSONValue(s.daily)
+            o["categories"] = .array(s.categories.map { c -> JSONValue in
+                .object(["categoryId": JSONValue(c.categoryId), "amount": n(c.amount), "share": n(c.share)])
+            })
+            return .object(o)
+        })
+        tripsOut["changes"] = .array(try rows(tr, "changes").map { c -> JSONValue in
+            let trip = try #require(trips.first { $0.id == c.str("trip") })
+            let tx = try #require(tripInput.transactions.first { $0.id == c.str("tx") })
+            let out = Trips.setMember(trip, tx, c.flag("member") ?? false, tripInput)
+            return .object(["includedIds": ids(out.includedIds), "excludedIds": ids(out.excludedIds)])
+        })
+        got["trips"] = .object(tripsOut)
+        got["backup"] = .object(BackupFile.tables.mapValues { .string($0) })
+
         let d = diff("", .object(want), .object(got))
         #expect(d.isEmpty, "\(d.prefix(40).joined(separator: "\n"))")
     }

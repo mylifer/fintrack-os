@@ -77,7 +77,9 @@ test('abonelik ve tekrarlayan birbirine bağlantı verir', async ({ page }, test
       q.onsuccess = () => r((q.result as { id: string; name: string; workspaceId?: string }[]).find(a => a.name === 'Ana Hesap')!)
     })
     const ts = new Date().toISOString()
-    const next = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10)
+    // Yerel takvim günü: toISOString (UTC) Türkiye'de gece yarısından sonra bir gün geri kalır
+    const d = new Date(); d.setDate(d.getDate() + 5)
+    const next = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     await new Promise((res, rej) => {
       const t = db.transaction('recurringTransactions', 'readwrite')
       const base = { type: 'expense', currency: 'TRY', accountId: acc.id, frequency: 'monthly', startDate: next, nextDueDate: next, isActive: true, createdAt: ts, updatedAt: ts, workspaceId: acc.workspaceId }
@@ -90,7 +92,17 @@ test('abonelik ve tekrarlayan birbirine bağlantı verir', async ({ page }, test
   await page.waitForTimeout(1500)
 
   await page.goto('/subscriptions')
-  await expect(page.getByTestId('subscription-recurring-badge')).toContainText('Tekrarlayan ·')
+  await expect(page.getByTestId('subscription-recurring-badge')).toContainText('Tekrarlayan')
+  // Yenileme günü satırda ve takvimde (25 Ara 2026); tarih şablondan (5 gün sonra)
+  await expect(page.getByTestId('subscription-next')).toContainText('5 gün sonra')
+  const cal = page.getByTestId('subscription-calendar')
+  const item = cal.getByTestId('subscription-calendar-item').filter({ hasText: '5 gün sonra' })
+  for (let i = 0; i < 2 && !(await item.count()); i++) await cal.getByRole('button', { name: 'Sonraki ay' }).click()
+  await expect(item).toHaveCount(1)
+  await expect(item).toContainText('Netflix')
+  await cal.getByRole('button', { name: /: Netflix/ }).last().click()
+  await expect(cal.getByRole('button', { name: 'Tüm ay' })).toBeVisible()
+  await expect(cal.getByTestId('subscription-calendar-item')).toHaveCount(1)
   const others = page.getByTestId('subscriptions-recurring')
   await expect(others).toContainText('Spor Salonu')
   await expect(others).not.toContainText('Netflix')

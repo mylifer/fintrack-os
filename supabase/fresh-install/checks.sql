@@ -231,6 +231,50 @@ do $$ begin
   if has_table_privilege('anon', 'public.health_ignored', 'select') then raise exception 'anon health_ignored okuyabiliyor'; end if;
 end $$;
 
+-- 6d. Seyahatler (0044): üye görür/düzenler, sahiplik alan sahibinde kalır, eski
+--     damgalı yazma yeniyi ezemez, üye kalıcı silemez, anon okuyamaz
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+select set_config('request.jwt.claims', '{"email":"sahip@test","aal":"aal1"}', true);
+insert into trips (id, user_id, name, "startDate", "endDate", "includedIds", "createdAt", "updatedAt", "workspaceId")
+  values ('t1', auth.uid(), 'Tatil', '2026-08-01', '2026-08-07', '["x1"]', '2026-07-01', '2026-07-01T10:00:00.000Z', 'ws-aile');
+insert into trips (id, user_id, name, "startDate", "endDate", "createdAt", "updatedAt")
+  values ('t-ozel', auth.uid(), 'Gizli', '2026-08-01', '2026-08-02', '2026-07-01', '2026-07-01T10:00:00.000Z');
+commit;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+select set_config('request.jwt.claims', '{"email":"es@test","aal":"aal1"}', true);
+do $$ begin
+  if (select string_agg(id, ',') from trips) is distinct from 't1' then
+    raise exception 'eş paylaşılan seyahati görmüyor ya da kişisel alandakini görüyor';
+  end if;
+end $$;
+update trips set name = 'eski', "updatedAt" = '2026-07-01T09:00:00.000Z' where id = 't1';
+update trips set "endDate" = '2026-08-08', "updatedAt" = '2026-07-01T11:00:00.000Z' where id = 't1';
+delete from trips where id = 't1';
+commit;
+do $$ begin
+  if (select name || '|' || "endDate" || '|' || user_id::text from trips where id = 't1')
+     is distinct from 'Tatil|2026-08-08|11111111-1111-1111-1111-111111111111' then
+    raise exception 'seyahat: eski yazma kabul edildi, eşin düzenlemesi yazılmadı, sahiplik değişti ya da üye kalıcı sildi';
+  end if;
+  if (select relforcerowsecurity from pg_class where relnamespace = 'public'::regnamespace and relname = 'trips') is not true then
+    raise exception 'trips FORCE RLS değil';
+  end if;
+  if has_table_privilege('anon', 'public.trips', 'select') then raise exception 'anon trips okuyabiliyor'; end if;
+  if (select count(*) from pg_policies where schemaname = 'public' and tablename = 'trips') <> 9 then
+    raise exception 'trips: beklenen 9 politika yok';
+  end if;
+  if (select count(*) from pg_trigger where tgrelid = 'public.trips'::regclass and not tgisinternal) <> 5 then
+    raise exception 'trips: beklenen 5 tetikleyici yok';
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'trips') then
+    raise exception 'trips Realtime yayınında değil';
+  end if;
+end $$;
+
 -- 7. Girişsiz erişim reddedilir
 begin;
 set local role anon;
@@ -241,3 +285,33 @@ exception when insufficient_privilege then null;
 end $$;
 rollback;
 
+
+-- 8. Eski varsayılan izinler (0045): canlıdaki eski durum taklit edilir, dosya
+--    yeniden çalıştırılır; anon'da hiçbir şey, authenticated'da yalnız
+--    okuma-yazma kalır. Sonradan açılan tablo da izinsiz doğar.
+grant all on all tables in schema public to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+\ir ../migrations/0045_revoke_legacy_grants.sql
+create table public._izin_denemesi (id int);
+do $$
+declare r record;
+begin
+  for r in
+    select c.relname, a.grantee::regrole::text as rol, a.privilege_type as izin
+      from pg_class c, aclexplode(c.relacl) a
+     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm')
+       and (a.grantee in (0, 'anon'::regrole)
+            or (a.grantee = 'authenticated'::regrole
+                and a.privilege_type not in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')))
+  loop
+    raise exception 'fazla izin: % → %.%', r.rol, r.relname, r.izin;
+  end loop;
+  if not has_table_privilege('authenticated', 'public.accounts', 'select, insert, update, delete') then
+    raise exception 'authenticated okuma-yazma iznini kaybetti';
+  end if;
+  if has_function_privilege('anon', 'public.restore_user_backup(jsonb, uuid)', 'execute')
+     or not has_function_privilege('authenticated', 'public.restore_user_backup(jsonb, uuid)', 'execute') then
+    raise exception 'restore_user_backup izni yanlış';
+  end if;
+end $$;
+drop table public._izin_denemesi;

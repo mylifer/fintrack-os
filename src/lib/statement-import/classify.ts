@@ -6,6 +6,7 @@ import { buildRuleBook, merchantKey, merchantLabel, prettyMerchant, type Merchan
 import { applyUserRulesToRows } from './user-rules'
 import { brandOf, MAYBE, merchantCore, nameScore, sameBrand, sameCore } from './merchant-match'
 import type { DraftTx, ImportPlan, PlanInput, PlanRow, RefundCandidate, RowOption, Action } from './classify-types'
+import { accountOpeningDate } from './opening-installments'
 import { REFUND_DUP_DAYS, WHOLE_REFUND_SLOT, addMonthsIso, bankInstallmentAmounts, dayDiff, dayNum, dropUnusedSlot, feeLabel, fmtDay, fmtDayYear, fmtTr, installmentGroupSeed, isoFromDays, lineSeed, minor, placeWholeRefund, purchaseDateOf, txIdFromSeed } from './classify-helpers'
 
 export * from './classify-types'
@@ -85,8 +86,7 @@ export function buildImportPlan(input: PlanInput): ImportPlan {
   // Hesabın açılışı: oluşturulma günü ile ilk işlemin erkeni. Bundan önceki
   // alımların kalan taksitleri açılış bakiyesinin içindedir.
   const firstTx = accTx.reduce<string | null>((m, t) => (!m || t.date < m ? t.date : m), null)
-  const created = account.createdAt?.slice(0, 10) || null
-  const openingDate = [created, firstTx].filter((x): x is string => !!x).sort()[0] ?? null
+  const openingDate = accountOpeningDate(account.createdAt, firstTx)
   const periodStart = isoFromDays(dayNum(st.prevStatementDate ?? addMonthsIso(st.statementDate, -1)) + 1)
 
   const lines = st.lines.filter(l => l.kind !== 'carry')

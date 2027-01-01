@@ -123,7 +123,7 @@ struct IconBadge: View {
     }
 }
 
-/// Uygulama simgesi (Mercek) — giriş, kilit, açılış ekranlarında marka işareti.
+/// Uygulama simgesi (Cüzdan) — giriş ekranı ve menüde marka işareti.
 struct BrandMark: View {
     var size: CGFloat = 64
 
@@ -137,16 +137,6 @@ struct BrandMark: View {
                 .strokeBorder(.white.opacity(0.6), lineWidth: max(1, size / 90)))
             .shadow(color: Color(hex: "#1E2A6B").opacity(0.18), radius: size * 0.14, y: size * 0.07)
             .accessibilityHidden(true)
-    }
-}
-
-/// Açılış ekranının (Info.plist UILaunchScreen) aynısı: veriler yüklenirken geçiş dikişsiz olsun.
-struct SplashView: View {
-    var body: some View {
-        ZStack {
-            Color("LaunchBackground").ignoresSafeArea()
-            Image("LaunchMark")
-        }
     }
 }
 

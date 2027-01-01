@@ -2,14 +2,15 @@
 
 import { useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { useTransactionStore, useInvestmentStore } from '@/store'
+import { useTransactionStore, useInvestmentStore, useRecurringStore } from '@/store'
 import { TransactionList } from '@/components/transactions/TransactionList'
 import { BatchEditDrawer } from '@/components/transactions/BatchEditDrawer'
 import { useTxSelection } from '@/lib/hooks/useTxSelection'
-import { BrandLogo } from '@/components/subscriptions/BrandLogo'
+import { SubscriptionLogo } from '@/components/subscriptions/SubscriptionLogo'
+import { nextRenewals, untilLabel } from '@/lib/utils/subscription-renewals'
 import { findSubscriptionGroup } from '@/lib/utils/subscriptions'
 import { formatCurrency } from '@/lib/utils/currency'
-import { formatDate } from '@/lib/utils/date'
+import { formatDate, today } from '@/lib/utils/date'
 import { toMajor, toMinor } from '@/lib/utils/money'
 import { OverviewFrame, OverviewBig, OverviewFacts, OverviewChart, Fact, monthlySeries } from '@/components/overview/FlowOverview'
 
@@ -58,6 +59,12 @@ export default function SubscriptionDetailClient({ groupKey }: Props) {
     }
   }, [group])
 
+  const recurring = useRecurringStore(s => s.recurring)
+  const next = useMemo(
+    () => (group ? nextRenewals([group], recurring, today()).get(group.key) : undefined),
+    [group, recurring],
+  )
+
   // Toplu düzenleme seçimi (koşullu return'lardan ÖNCE — hook kuralları)
   const sel = useTxSelection(groupKey)
 
@@ -99,7 +106,7 @@ export default function SubscriptionDetailClient({ groupKey }: Props) {
         chart={<OverviewChart data={stats.months} />}
         heading={
           <div className="flex items-center gap-2 min-w-0">
-            <BrandLogo brand={group.brand} name={group.name} size={24} />
+            <SubscriptionLogo brand={group.brand} name={group.name} txs={group.txs} size={24} />
             <h1 className="text-base font-semibold text-foreground truncate">{group.name}</h1>
             <span className="text-xs font-medium text-muted-foreground flex-shrink-0">Abonelik</span>
           </div>
@@ -108,6 +115,7 @@ export default function SubscriptionDetailClient({ groupKey }: Props) {
         <OverviewBig label="Toplam ödeme" value={formatCurrency(group.totalTry)} />
         <OverviewFacts>
           <Fact label="Son ödeme" value={formatCurrency(group.latestAmount, group.currency)} sub={formatDate(group.lastDate)} />
+          <Fact label="Sıradaki yenileme" value={next ? formatDate(next.date) : '—'} sub={next ? untilLabel(next.date, today()) : 'beklenmiyor'} />
           <Fact label="Aylık tahmini" value={formatCurrency(group.monthlyEstimateTry)} sub="son ödemeye göre" />
           <Fact label="Yıllık tahmini" value={formatCurrency(toMajor(toMinor(group.monthlyEstimateTry) * 12))} sub="aylık × 12" />
           <Fact label="Ödeme sayısı" value={String(group.count)} sub={stats.span ? `ilk: ${formatDate(stats.span.first)}` : ''} />

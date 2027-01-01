@@ -141,8 +141,10 @@ enum SharedKeychain {
     static func write(_ data: Data, _ key: String, group: String?) -> Bool {
         guard let group else { return false }
         let q = query(key, group)
+        // `ThisDeviceOnly`: özet ve paylaşılan dosya şifreli cihaz yedeğiyle başka
+        // telefona taşınmaz (oturum anahtarı da böyle). Eski öğe güncellenince o da daralır.
         let attrs: [String: Any] = [kSecValueData as String: data,
-                                    kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+                                    kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
         let status = SecItemUpdate(q as CFDictionary, attrs as CFDictionary)
         if status == errSecItemNotFound {
             return SecItemAdd(q.merging(attrs) { $1 } as CFDictionary, nil) == errSecSuccess

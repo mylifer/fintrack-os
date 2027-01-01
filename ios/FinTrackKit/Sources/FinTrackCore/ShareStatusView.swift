@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// Paylaşım ekranında (Paylaş → Orbit) görünen durum. Burada, çünkü hem eklenti hem
+/// Paylaşım ekranında (Paylaş → FinTrack) görünen durum. Burada, çünkü hem eklenti hem
 /// uygulamanın ekran görüntüsü denetimi (`-sharepreview`) aynı görünümü kullanır.
 public struct ShareStatusView: View {
     public enum Phase: Equatable, Sendable {
@@ -45,7 +45,7 @@ public struct ShareStatusView: View {
     private var title: String {
         switch phase {
         case .working: "Dosya hazırlanıyor…"
-        case .ready(let names, _): names.count > 1 ? "\(names.count) dosya Orbit'e aktarıldı" : "Dosya Orbit'e aktarıldı"
+        case .ready(let names, _): names.count > 1 ? "\(names.count) dosya FinTrack'e aktarıldı" : "Dosya FinTrack'e aktarıldı"
         case .failed: "Aktarılamadı"
         }
     }
@@ -53,8 +53,8 @@ public struct ShareStatusView: View {
     private var detail: String? {
         switch phase {
         case .working: nil
-        case .ready(_, notified: true): "Çıkan bildirime dokun ya da Orbit'i aç. Ekstre Yükle sayfası kendiliğinden açılır."
-        case .ready(_, notified: false): "Şimdi Orbit'i aç. Ekstre Yükle sayfası kendiliğinden açılır."
+        case .ready(_, notified: true): "Çıkan bildirime dokun ya da FinTrack'i aç. Ekstre Yükle sayfası kendiliğinden açılır."
+        case .ready(_, notified: false): "Şimdi FinTrack'i aç. Ekstre Yükle sayfası kendiliğinden açılır."
         case .failed(let why): why
         }
     }

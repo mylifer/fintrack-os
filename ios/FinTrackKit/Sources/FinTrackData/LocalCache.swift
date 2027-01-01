@@ -16,6 +16,7 @@ struct LocalCache: Sendable {
         var debts: [JSONObject]?
         var recurring: [JSONObject]?
         var goals: [JSONObject]?
+        var trips: [JSONObject]?
         var paymentPlans: [JSONObject]?
         var paymentOccurrences: [JSONObject]?
         var people: [JSONObject]?
@@ -35,6 +36,7 @@ struct LocalCache: Sendable {
                             transactions: s.transactions.map(\.raw),
                             investments: s.investments.map(\.raw), debts: s.debts.map(\.raw),
                             recurring: s.recurring.map(\.raw), goals: s.goals.map(\.raw),
+                            trips: s.trips.map(\.raw),
                             paymentPlans: s.paymentPlans.map(\.raw),
                             paymentOccurrences: s.paymentOccurrences.map(\.raw),
                             people: s.people.map(\.raw))
@@ -63,6 +65,7 @@ struct LocalCache: Sendable {
                         debts: (s.debts ?? []).map(Debt.init(raw:)),
                         recurring: (s.recurring ?? []).map(RecurringTransaction.init(raw:)),
                         goals: (s.goals ?? []).map(SavingsGoal.init(raw:)),
+                        trips: (s.trips ?? []).map(Trip.init(raw:)),
                         paymentPlans: (s.paymentPlans ?? []).map(PaymentPlan.init(raw:)),
                         paymentOccurrences: (s.paymentOccurrences ?? []).map(PaymentOccurrence.init(raw:)),
                         people: (s.people ?? []).map(Person.init(raw:)))

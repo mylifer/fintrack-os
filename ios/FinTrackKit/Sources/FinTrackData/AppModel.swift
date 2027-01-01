@@ -65,6 +65,7 @@ public final class AppModel {
     /// Elle ya da ekstreyle ödenmiş sayılan dönem sayısı (şablon kimliği → dönem)
     public private(set) var settledPeriods: [String: Int] = [:]
     public private(set) var goals: [SavingsGoal] = []
+    public private(set) var trips: [Trip] = []
     public private(set) var paymentPlans: [PaymentPlan] = []
     public private(set) var paymentOccurrences: [PaymentOccurrence] = []
     /// Arka planda hesaplanan türetimler (nil: ilk hesap sürüyor → ekranlar anında hesaplar).
@@ -200,7 +201,13 @@ public final class AppModel {
         saveTask?.cancel()   // gecikmeli önbellek yazımı çıkıştan sonra dosyayı geri yazmasın
         if !isDemo, let uid = userId { cache.clear(userId: uid) }
         derivedStore = nil
-        if discardPending { outbox?.clear() }
+        if discardPending {
+            outbox?.clear()
+            // Yalnız bu telefonda duran karar listesi: sonraki kullanıcıya kalmasın. Oturum
+            // kendiliğinden düştüyse durur, aynı kişi girince öneriler yeniden çıkmaz.
+            dismissedSuggestions = []
+            UserDefaults.standard.removeObject(forKey: Self.dismissedSuggestionsKey)
+        }
         outbox = nil
         actionLogs = []
         pendingWrites = 0
@@ -272,6 +279,7 @@ public final class AppModel {
             // çekirdek veriyi bekletmez
             async let re = try? service.fetchAll(RecurringTransaction.self, userId: uid, memberIds: members)
             async let go = try? service.fetchAll(SavingsGoal.self, userId: uid, memberIds: members)
+            async let tr = try? service.fetchAll(Trip.self, userId: uid, memberIds: members)
             async let pp = try? service.fetchAll(PaymentPlan.self, userId: uid, memberIds: members)
             async let po = try? service.fetchAll(PaymentOccurrence.self, userId: uid, memberIds: members)
             async let pe = try? service.fetchAll(Person.self, userId: uid, memberIds: members)
@@ -281,6 +289,7 @@ public final class AppModel {
                                 investments: try await iv, debts: try await de)
             snap.recurring = await re ?? all.recurring
             snap.goals = await go ?? all.goals
+            snap.trips = await tr ?? all.trips
             snap.paymentPlans = await pp ?? all.paymentPlans
             snap.paymentOccurrences = await po ?? all.paymentOccurrences
             snap.people = await pe ?? all.people
@@ -453,6 +462,7 @@ public final class AppModel {
         recurring = recs
             .sorted { $0.name.compare($1.name, locale: Locale(identifier: "tr_TR")) == .orderedAscending }
         goals = all.goals.filter(inActive)
+        trips = all.trips.filter(inActive)
         paymentPlans = all.paymentPlans.filter(inActive)
         paymentOccurrences = all.paymentOccurrences.filter(inActive)
         people = all.people.filter(inActive)
@@ -1493,6 +1503,7 @@ struct Snapshot: Sendable {
     var debts: [Debt] = []
     var recurring: [RecurringTransaction] = []
     var goals: [SavingsGoal] = []
+    var trips: [Trip] = []
     var paymentPlans: [PaymentPlan] = []
     var paymentOccurrences: [PaymentOccurrence] = []
     var people: [Person] = []

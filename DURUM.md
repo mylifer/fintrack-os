@@ -1,11 +1,11 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 25 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 27 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
 
-## BURADAN DEVAM ET (25 Aralık 2026)
+## BURADAN DEVAM ET (27 Aralık 2026)
 
 Kullanıcı geliştirmeyi başka bir bilgisayardan, başka bir Claude hesabıyla
 sürdürecek. Yeni oturum önce `AGENTS.md`'yi ve bu bölümü okur; alttaki bölümler
@@ -13,10 +13,26 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 
 ### Durum
 
+- Bu not artık kendiliğinden denetleniyor: kod değişip `DURUM.md` güncellenmezse
+  `.devir/denetle.sh` ajanı işi bitirmeden geri gönderir (kullanıcı isteği, 27 Ara
+  2026; Claude Code, Codex ve Antigravity için, bütün projelerinde aynı).
 - Yarım kalan iş yok. Her şey `master`'da ve canlıda
-  (https://fintrack-os-ten.vercel.app). Son kod PR'ları #296 (web) ve #297
-  (iPhone); bu sürüm 24 Aralık'ta TestFlight'a yüklendi.
-- Veritabanı 0042'ye kadar uygulandı.
+  (https://fintrack-os-ten.vercel.app).
+- iPhone uygulamasının adı FinTrack, ikonu cüzdan. App Store Connect'teki ad
+  kullanıcıda.
+- iPhone'da uygulamaya geri dönünce logo yerine "Günün özeti" çıkar (kullanıcı
+  seçimi, 27 Ara 2026; örnekler `tasarim/donus/index.html`, 10 numara). İlk
+  açılıştaki logo animasyonu aynıdır. Kod: `ios/FinTrack/App/WelcomeBack.swift`,
+  örtü sırası `AppLock.swift` → `SecureOverlay`.
+- iPhone ekran görüntüleri iş günlüğünde de var ("Ekran görüntüleri (günlükte,
+  küçültülmüş)" adımı, SHOT-BEGIN/base64); ek dosya indirilemeyen ortamda
+  oradan bakılır.
+- Veritabanı 0045'e kadar uygulandı.
+- **Yeni kayıt kapalı** (kullanıcı kararı, 27 Ara 2026). Aile paylaşımına hesabı
+  olmayan biri davet edilecekse Supabase → Authentication ayarından geçici olarak
+  açılır; `/register` ayarı kendisi okur, kod değişmez.
+- "Kendi enflasyonun" sayfası yapılmadı: kayıtlar Temmuz 2026'da başlıyor, geçen
+  yılla kıyas en erken Temmuz 2027'de anlamlı olur.
 - `ios-testflight-tekrar.yml` gerçek bir "Mac bulunamadı" durumunda henüz
   çalışmadı (son yükleme ilk denemede geçti). İlk böyle yüklemede bakılır.
 
@@ -24,12 +40,21 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 
 **Küçük işler** (önerildi, kullanıcı henüz onay vermedi)
 
-1. **Kredi kartı kıyasında sahte fark:** açılış bakiyesi gelecek taksitleri de
-   içeren kartta "bankayla tutmuyor" uyarısı yanlış çıkabilir. Denenmedi. Önce
-   böyle bir kartla test yazılır, gerekiyorsa düzeltilir (`bank-diff.ts`,
-   `bank-balance-check.ts`).
-2. **PR #270** (testleri üçe bölme, 15 Aralık, başka sohbetten): gereksiz kaldı,
-   testler dört parça çalışıyor. Kapatmak için kullanıcının onayı gerekir.
+Şu an yok.
+
+Biten küçük işler (26-27 Ara 2026):
+- Canlıda `error_logs` tablosunun ekleme izni eksikti, site hataları hiç
+  kaydedilmiyordu. 0020'deki izin satırı canlıda yeniden çalıştırıldı (yeni
+  migration gerekmedi).
+- Güvenlik denetiminden kalan S9 ve S10 (`0045_revoke_legacy_grants.sql` ve
+  Supabase giriş ayarları), kullanıcı onayıyla.
+- Açılış borcunda gelecek taksit olan kartta "bankayla tutmuyor" uyarısı yanlış
+  çıkıyordu; testle doğrulandı ve düzeltildi (`opening-installments.ts`, #303).
+- Güvenlik denetiminin önerileri uygulandı: geri almada çalışma alanı denetimi,
+  PIN'de yanlış deneme beklemesi, `0043_security_hardening.sql` (üye kalıcı
+  silemez, yedek sınırı, hata kaydını okumak iki adımlı giriş ister), iPhone'da
+  widget verisi cihaza bağlı ve çıkışta öneri listesi temizliği.
+- PR #270 kullanıcı onayıyla kapatıldı.
 
 **Kullanıcıdan örnek bekleyenler** (acele yok, hatırlatılıp durulmaz)
 
@@ -76,6 +101,85 @@ sohbete ve bu depoya **yazılmaz** (depo herkese açık).
   `launchOptions`'a `executablePath: '/opt/pw-browsers/chromium'` ve
   `--no-sandbox` ekler), `npx playwright test -c pw.local.config.ts <dosyalar>
   --trace off` ile koşulur, sonra silinir; commit edilmez.
+
+## Seyahatler (27 Aralık 2026)
+
+- Menü → Planlama → Seyahatler (`/trips`, iPhone'da aynı yerde). Ad ve iki tarih
+  yazılır; o günlerdeki giderler kendiliğinden sayılır. Bağ işlemlere yazılmaz,
+  her seferinde hesaplanır.
+- Sayılmayanlar: borç ödemesi, abonelik, düzenli ödeme (tekrarlayan şablonu olan
+  ya da 6 ayda en az 3 ay benzer günde benzer tutarla yinelenen). Ekranda nedeniyle
+  listelenir, "Ekle" ile alınır. Önceden alınan bilet/otel "Harcamaları seç" ile
+  eklenir; günlük ortalamaya girmez.
+- Taksitli alışveriş alış gününe toplam tutarıyla sayılır; bağlı iade, iade ettiği
+  alışverişle aynı yere yazılır.
+- Kural `src/lib/trips/index.ts` ↔ `Trips.swift` (ortak test setinde `trips`),
+  tablo `0044_trips.sql`, yedeğe ve işlem geçmişine dahil.
+
+## Tek cümleyle ekleme, iPhone Yıl Özeti, yedek kopyası (26 Aralık 2026)
+
+- **Tek cümle:** yeni işlem penceresinin üstünde bir alan. "dün migros 1.250,50
+  bonus" yazınca tutar, tarih, hesap, açıklama ve kategori dolar; kullanıcının
+  elle değiştirdiği alan ezilmez. Kural `src/lib/quick-entry.ts` ↔ `QuickEntry.swift`
+  (ortak test setinde `quick`), form doldurma `form/quick-fill.ts` ↔ `QuickFill.swift`.
+  İnternete bir şey gönderilmez, yapay zeka kullanılmaz.
+  - Birden çok hesaba uyan ad ("garanti") hesap seçmez, uyarı gösterir. Para birimi
+    hesaba uymazsa tutar yazılmaz.
+  - Son işlem cümleyle eklendiyse pencere bir dahakine bu alanla açılır.
+  - Siri: "FinTrack'e ekle" → "Ne ekleyeyim?" → form dolu açılır, kaydeden kullanıcıdır.
+- **iPhone Yıl Özeti:** `YearSummary.swift` ↔ `year-summary.ts` + `bank-fees.ts`
+  (ortak sette `year`). Menü → Analiz ve Raporlar → Diğer raporlar.
+- **Yedek kopyası (iPhone Ayarlar):** kullanıcı bir klasör seçer; uygulama açılıp
+  veriler tazelenince, son kopya 7 günden eskiyse yenisi yazılır (telefon kapalıyken
+  çalışmaz). Yazılan dosya geri okunup denetlenir, son 8 kopya durur, yalnız kendi
+  dosyalarını siler. İki hafta yazılamazsa Ana Sayfa "Dikkat"te çıkar. Dosya sitenin
+  yedeğiyle aynı biçimde (`BackupFile.tables`, ortak sette `backup`) ve şifresizdir.
+- **Gece hatası (düzeltildi):** Aylık ve Yıl Özeti "bugün"ü yayın sırasında sunucuda
+  hesaplıyordu, tarayıcınınkiyle uyuşmayınca sayfa baştan çiziliyordu (`useMounted`).
+
+## iPhone açılış animasyonu: "Yelpaze ve isim" (26 Aralık 2026)
+
+- Kullanıcı 5 örnekten 1 ile 4'ün birleşimini istedi (`tasarim/acilis/index.html`,
+  6 numara; süreler oradakiyle aynı). Kod `ios/FinTrack/App/SplashLogo.swift`.
+- Core Animation katmanları: açılışta ana akış sekmeleri kurarken meşgul, SwiftUI
+  animasyonu takılırdı.
+- Logo üç yerde görünebilir (başlangıç, Face ID kilit penceresi, ön kurulum
+  perdesi); hepsi `SplashClock`'a bakar, animasyon yer değiştirse de sürer. Face ID
+  hemen sorulur; kilit düğmesi animasyondan ve Face ID'den sonra görünür.
+- 1,2 sn; ön kurulum daha erken biterse animasyonun sonu beklenir. "Hareketi Azalt"
+  açıksa duran logo. Denetim görüntüsü: `42-acilis` (`-splashstrip`).
+- **Açılış, kilit ve gizlilik perdesi tek sayfadır** (`SecureScreen`; kullanıcı
+  talebi): Face ID okunurken iPhone uygulamayı "etkin değil" sayar ve perde gelir;
+  eskiden perde ve kilit ayrı tasarımdı, sayfa değişmiş gibi görünüyordu. Şimdi
+  hepsi animasyonun son karesi; kilitte yalnız alttaki düğme eklenir, örtü solarak
+  kalkar. Görüntüler: `24-kilit`, `43-perde`.
+- Sitede açılış ekranı yok; değişmedi.
+
+## Abonelikler: yenileme takvimi, logolar; iPhone adı FinTrack (25 Aralık 2026)
+
+- **Takvim** web'de (bilgisayar + telefon) ve iPhone'da: ay ızgarası, güne dokununca
+  o günün abonelikleri, yanında/altında ayın listesi. Kural
+  `src/lib/utils/subscription-renewals.ts` ↔ `SubscriptionRenewals.swift` (aynı
+  testler): aktif tekrarlayan şablon varsa tarih ondan, yoksa son ödemeden
+  (1/3/6/12 ay). Beklenen günü 45 gün geçen abonelik bitmiş sayılır.
+- **Dönem kuralı (26 Ara):** abonelik aylık sayılır; 3/6 aylık için aralık iki kez
+  üst üste, yıllık için bir kez görülmeli, tutar benzemeli, arada benzer ödeme
+  olmamalı. Kullanıcının ara verip yeniden aldığı aylık aboneliği "3 ayda bir"
+  sanılıp sıradaki ay takvimde çıkmıyordu.
+- **Logolar:** iPhone Abonelikler sayfası logoyu hiç istemiyor, baş harf çiziyordu;
+  artık işlem satırıyla aynı sıra (`SubscriptionIcon`). Web'de siyah logolar koyu
+  temada görünmüyordu; ayrıca 17 marka eklendi (Claude, Strava, 1Password…).
+  Gömülü logosu olmayanlar (Disney+, Exxen, tanınmayan adlar) sitede yalnız
+  Ayarlar'daki "İnternetten logo getir" açıksa logolu.
+- **Ad:** iPhone uygulamasının görünen adı Orbit → FinTrack. App Store Connect /
+  TestFlight'taki kayıt adı oradan elle değişir. Kod içi `orbit` adları (site
+  köprüsü) bilerek kaldı: eski sürümler de onu kullanıyor.
+- **İkon:** kullanıcı 10 adaydan "Cüzdan"ı seçti; iPhone ikonu, giriş/kilit ve açılış
+  ekranında. Sitede de aynı çizim (`public/icons`, `apple-icon.png`,
+  `favicon.ico`; sekme ikonu küçük olduğu için yakın kadraj).
+- Yenileme kuralı ortak test setinde (`Golden`, `subscriptions`).
+- Bilinen: aynı markanın iki ayrı ödemesi (Apple iCloud + Music) "zam" sayılabiliyor
+  (`detectPriceChange` art arda iki ödemeye bakar). Dokunulmadı.
 
 ## Dar inceleme (24 Aralık 2026)
 
@@ -2085,7 +2189,8 @@ Dev sunucusu `next build` sonrası ölebilir, yeniden başlatılır.
   ama tutarı sapan grupları "Taksit tutarları" kontrolü listeler.
 - "Tek iade olarak gir" aynı işyerinden alım bulamazsa bağ önermez; o zaman
   kullanıcı "Diğer…" listesinden seçer.
-- Kart kıyası, açılış bakiyesi gelecek taksitleri de içeren bir kartta sahte
-  fark gösterebilir (gerçek veride denenmedi).
+- Kart kıyası, açılış borcundaki gelecek taksitleri yalnız ekstrede o taksitin
+  satırı varsa ayırabilir (`opening-installments.ts`). Açılış borcu o taksitleri
+  kapsamıyorsa ya da fark onlarla açıklanmıyorsa hiçbir şey düşülmez, uyarı kalır.
 - Canlı adrese bulut ortamından ancak ağ izni verilirse erişilir; izin yoksa
   üretim deploy'u Vercel'in GitHub'a bildirdiği durumla doğrulanır.

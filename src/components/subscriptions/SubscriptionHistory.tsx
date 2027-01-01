@@ -8,9 +8,9 @@ import { useChartsReady } from '@/lib/hooks/useChartsReady'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Transaction } from '@/types'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
-import { BrandLogo } from './BrandLogo'
+import { SubscriptionLogo } from './SubscriptionLogo'
 import { useInvestmentStore } from '@/store'
-import { subscriptionMonthlyHistory } from '@/lib/utils/subscriptions'
+import { groupSubscriptions, subscriptionMonthlyHistory } from '@/lib/utils/subscriptions'
 import { formatCurrency, formatSigned } from '@/lib/utils/currency'
 import { formatDate, today } from '@/lib/utils/date'
 import { sumBy, subMoney, roundMoney } from '@/lib/utils/money'
@@ -45,6 +45,9 @@ export function SubscriptionHistory({ transactions }: { transactions: readonly T
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [transactions, range, prices],
   )
+
+  // Alıcı logosu için servisin ödemeleri
+  const txsByKey = useMemo(() => new Map(groupSubscriptions(transactions).map(g => [g.key, g.txs])), [transactions])
 
   const periodTotal = useMemo(() => sumBy(history, m => m.totalTry), [history])
   const average     = history.length ? roundMoney(periodTotal / history.length) : 0
@@ -161,7 +164,7 @@ export function SubscriptionHistory({ transactions }: { transactions: readonly T
                       href={`/subscriptions/${encodeURIComponent(s.key)}`}
                       className="flex items-center gap-3 px-4 sm:px-5 py-2.5 hover:bg-accent/50 transition-colors"
                     >
-                      <BrandLogo brand={s.brand} name={s.name} size={28} />
+                      <SubscriptionLogo brand={s.brand} name={s.name} txs={txsByKey.get(s.key)} size={28} />
                       <div className="flex-1 min-w-0 flex items-center gap-2">
                         <span className="text-sm font-medium text-foreground truncate">{s.name}</span>
                         {s.count > 1 && (

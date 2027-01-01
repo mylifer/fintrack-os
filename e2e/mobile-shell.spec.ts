@@ -38,7 +38,7 @@ test('telefonda üst çubuk: arama, bildirim ve gizlilik her sayfada birer kez',
    ışını orada sayfayı 1 px kaydırıyordu ve kimse yakalamıyordu (Ara 2026). */
 const ROUTES = [
   '/dashboard', '/transactions', '/accounts', '/categories', '/tags', '/investments',
-  '/reports', '/statistics', '/forecast', '/budgets', '/goals', '/debts', '/payments',
+  '/reports', '/statistics', '/forecast', '/budgets', '/goals', '/trips', '/debts', '/payments',
   '/recurring', '/subscriptions', '/kisiler',
   '/ekstre-yukle', '/settings',
 ]

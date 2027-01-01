@@ -3,7 +3,7 @@
 import {
   useAccountStore, useTransactionStore, useCategoryStore,
   useBudgetStore, useDebtStore, useInvestmentStore, usePeopleStore,
-  useRecurringStore, usePaymentsStore, useGoalsStore, useWorkspaceStore,
+  useRecurringStore, usePaymentsStore, useGoalsStore, useTripsStore, useWorkspaceStore,
 } from '@/store'
 import { useRulesStore } from '@/store/rules.store'
 import { runCategoryRestructurePass } from '@/lib/category-restructure'
@@ -51,6 +51,7 @@ async function loadStores(): Promise<void> {
   const { load: loadRecurring } = useRecurringStore.getState()
   const { load: loadPayments } = usePaymentsStore.getState()
   const { load: loadGoals } = useGoalsStore.getState()
+  const { load: loadTrips } = useTripsStore.getState()
   const { load: loadRules } = useRulesStore.getState()
 
   // Phase 1: FK parent tabloları — child'lar yüklenmeden önce hazır olmalı.
@@ -71,6 +72,7 @@ async function loadStores(): Promise<void> {
     loadRecurring(),
     loadPayments(),   // ödeme takibi: hesaplara/borçlara/işlemlere referans verir
     loadGoals(),      // birikim hedefleri: hesaplara referans verir
+    loadTrips(),      // seyahatler: elle eklenen/çıkarılan işlemlere referans verir
     loadRules(),      // işlem kuralları: hesaplara/kategorilere/alıcılara referans verir
   ])
 }
@@ -89,6 +91,7 @@ export function resetDataStores(): void {
   useRecurringStore.setState({ recurring: [], ready: false })
   usePaymentsStore.setState({ plans: [], occurrences: [], ready: false })
   useGoalsStore.setState({ goals: [], ready: false })
+  useTripsStore.setState({ trips: [], ready: false })
   useRulesStore.setState({ rules: [], ready: false })
   useInvestmentStore.setState({ transactions: [], ready: false })
   resetChartsReady()
@@ -127,6 +130,7 @@ export async function reloadTable(table: SyncTable): Promise<void> {
     case 'payment_plans':
     case 'payment_occurrences':    await usePaymentsStore.getState().load(); break
     case 'savings_goals':          await useGoalsStore.getState().load(); break
+    case 'trips':                  await useTripsStore.getState().load(); break
     case 'transaction_rules':      await useRulesStore.getState().load(); break
     // Geçmiş açılışta belleğe YÜKLENMEZ, talep üzerine okunur (kullanıcı bir
     // kaydın geçmişini açınca — bkz. store/transaction-history.store.ts).

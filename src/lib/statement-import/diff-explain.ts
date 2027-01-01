@@ -3,6 +3,7 @@ import { toMajor, toMinor } from '@/lib/utils/money'
 import { findRefundSignFixes } from '@/lib/utils/refund-installments'
 import { addMonthsIso } from './classify'
 import { merchantKey } from './merchant'
+import { openingInstallments } from './opening-installments'
 import type { ParsedStatement, StatementLine } from './statement'
 
 /* ── Kart / hesap farkını açıklama ───────────────────────────────────────────
@@ -121,7 +122,7 @@ function amountFor(t: Transaction, effect: number): number | null {
  *  sonuç en sonda bakiye yönüne çevrilir. */
 export function explainBankDiff(
   st: Stmt,
-  account: Pick<Account, 'id' | 'type' | 'initialBalance' | 'currency'> | null | undefined,
+  account: (Pick<Account, 'id' | 'type' | 'initialBalance' | 'currency'> & Partial<Pick<Account, 'createdAt'>>) | null | undefined,
   transactions: readonly Transaction[],
 ): DiffExplanation | null {
   if (!account || account.currency !== 'TRY') return null
@@ -152,8 +153,12 @@ export function explainBankDiff(
   const lines = st.lines.filter(l => l.kind !== 'carry' && l.kind !== 'bonus' && l.amount !== null && minor(l.amount) !== 0)
   const bankDebt = bankEnd
   const bankPrev = bankDebt - lines.reduce((s, l) => s + minor(l.amount!), 0)
-  const sysDebt = debtAt(cut)
-  const sysPrev = debtAt(prev)
+  // Açılış bakiyesindeki taksitler: gelecektekiler kıyastan düşülür (bankDiff ile
+  // aynı); bu ekstredekilerin satırı "eksik" sayılmaz, girilirse iki kez sayılır
+  const opening = isCard ? openingInstallments(st, account, transactions, debtAt(cut), bankDebt) : null
+  const openingNow = lines.reduce((s, l) => (opening?.lines.has(l.index) ? s + minor(l.amount!) : s), 0)
+  const sysDebt = debtAt(cut) - (opening?.future ?? 0)
+  const sysPrev = debtAt(prev) - (opening?.future ?? 0) - openingNow
   const total = sysDebt - bankDebt
   const causes: DiffCause[] = []
 
@@ -161,7 +166,7 @@ export function explainBankDiff(
   const period = live.filter(t => t.date > prev && t.date <= cut)
   const eff = new Map(period.map(t => [t.id, debtEffect(t, card)]))
   const matched = new Map<string, StatementLine>()   // txId → satır
-  const lineDone = new Set<number>()
+  const lineDone = new Set<number>(opening?.lines)
 
   {
     const cands: { l: StatementLine; t: Transaction; score: number }[] = []

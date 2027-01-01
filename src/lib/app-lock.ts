@@ -34,6 +34,35 @@ export async function hashPin(pin: string, saltB64?: string): Promise<{ hash: st
   return { hash: toB64(new Uint8Array(bits)), salt: toB64(salt) }
 }
 
+/* ── Yanlış deneme sınırı ────────────────────────────────────────────────────
+   İlk 5 yanlışta bekleme yok; 5. yanlıştan sonra her yanlışta süre uzar.
+   Bekleme sırasında PIN hiç denenmez (doğrusu da açmaz). */
+
+export const FREE_ATTEMPTS = 5
+const WAITS_SEC = [30, 60, 120, 300, 900]
+const MAX_WAIT_MS = WAITS_SEC[WAITS_SEC.length - 1] * 1000
+
+/** `fails` yanlış denemeden sonra beklenecek süre (ms). */
+export function waitAfterFails(fails: number): number {
+  if (fails < FREE_ATTEMPTS) return 0
+  return WAITS_SEC[Math.min(fails - FREE_ATTEMPTS, WAITS_SEC.length - 1)] * 1000
+}
+
+/** Beklemenin kalanı (ms). Cihaz saati geri alınmışsa en uzun beklemeden fazla
+ *  kalan süre geçersizdir; kullanıcı günlerce kilitli kalmasın. */
+export function remainingWait(retryAt: number | null | undefined, now: number): number {
+  if (!retryAt) return 0
+  const left = retryAt - now
+  return left > 0 && left <= MAX_WAIT_MS ? left : 0
+}
+
+/** "Çok fazla yanlış deneme. 30 sn sonra tekrar dene." */
+export function waitMessage(ms: number): string {
+  const sec = Math.ceil(ms / 1000)
+  const left = sec < 60 ? `${sec} sn` : `${Math.floor(sec / 60)} dk${sec % 60 ? ` ${sec % 60} sn` : ''}`
+  return `Çok fazla yanlış deneme. ${left} sonra tekrar dene.`
+}
+
 export async function verifyPin(pin: string, hash: string, saltB64: string): Promise<boolean> {
   const { hash: candidate } = await hashPin(pin, saltB64)
   // Uzunluk sabit (32 bayt); sabit zamanlı karşılaştırma

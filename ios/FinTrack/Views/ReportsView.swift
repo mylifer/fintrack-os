@@ -104,6 +104,10 @@ struct ReportsView: View {
                         Divider().padding(.leading, 56)
                         shortcut("Aylık özet", "Ay ay gelir, gider ve tasarruf", "calendar") { router.openPage(.monthly) }
                         Divider().padding(.leading, 56)
+                        shortcut("Yıl özeti", "Yılın geliri, gideri ve en çok harcadıkların", "calendar.badge.checkmark") {
+                            router.openPage(.yearly)
+                        }
+                        Divider().padding(.leading, 56)
                         shortcut("İstatistikler", "Dönem toplamları ve ortalamalar", "chart.bar.doc.horizontal") {
                             router.openPage(.statistics)
                         }

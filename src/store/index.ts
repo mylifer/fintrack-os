@@ -27,3 +27,5 @@ export { useWorkspaceStore, selectActiveReadOnly, selectAllWorkspaces } from './
 export { usePaymentsStore } from './payments.store'
 
 export { useGoalsStore } from './goals.store'
+
+export { useTripsStore } from './trips.store'

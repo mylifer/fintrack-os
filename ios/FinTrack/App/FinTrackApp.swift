@@ -58,11 +58,13 @@ struct FinTrackApp: App {
             switch phase {
             case .background:
                 lock.didEnterBackground()
+                SecureOverlay.shared.didLeave()
                 model.stopPriceTicker()
                 // Yerel değişiklikler (onay, yeni işlem) hatırlatmalara yansısın
                 Reminders.schedule(model)
             case .active:
                 lock.willBecomeActive()
+                SecureOverlay.shared.didReturn()
                 if lock.isLocked && !Self.noAutoUnlock { Task { await lock.unlock() } }
                 model.refreshDerivedIfStale()
                 model.startPriceTicker()
@@ -89,6 +91,11 @@ struct RootView: View {
             // Kilit yalnız oturum açıkken anlamlı; uygulama değiştiricide (inactive)
             // içerik de gizlenir. Ayrı pencerede: açık sayfaları da örter.
             .onChange(of: overlayMode, initial: true) { _, m in SecureOverlay.shared.update(m, lock: lock) }
+            // Dönüş ekranındaki "Bugünkü harcaman"
+            .onAppear { SecureOverlay.shared.spending = { DaySpending(model.reportTransactions, fx: model.fx) } }
+            #if DEBUG
+            .task { await SecureOverlay.shared.runReturnTest(lock: lock) }
+            #endif
         .onChange(of: amountsHidden, initial: true) { _, v in
             Fmt.amountsHidden = v
             model.amountsHiddenChanged()
@@ -97,6 +104,10 @@ struct RootView: View {
         .onChange(of: model.derivedStamp) {
             Reminders.schedule(model)
             BudgetAlerts.check(model)
+        }
+        // Veriler tazelenince: haftalık yedek kopyasının vakti geldiyse yazılır
+        .onChange(of: model.lastSync) {
+            Task { await BackupCopier.shared.copyIfDue(model) }
         }
         .onChange(of: model.userId) { _, id in
             if id == nil {
@@ -111,11 +122,23 @@ struct RootView: View {
 
     private var overlayMode: SecureOverlay.Mode {
         guard model.userId != nil else { return .none }
+        #if DEBUG
+        // `-cover`: gizlilik perdesinin görünümü (ekran doğrulaması)
+        if ProcessInfo.processInfo.arguments.contains("-cover") { return .cover }
+        #endif
         if lock.isLocked { return .lock }
         return scenePhase == .active ? .none : .cover
     }
 
     @ViewBuilder private var content: some View {
+        #if DEBUG
+        if SplashStrip.enabled { SplashStrip() } else if WelcomeStrip.enabled { WelcomeStrip() } else { phaseContent }
+        #else
+        phaseContent
+        #endif
+    }
+
+    @ViewBuilder private var phaseContent: some View {
         switch model.phase {
         case .starting:
             SplashView()
