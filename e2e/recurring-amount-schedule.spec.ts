@@ -72,10 +72,12 @@ test('tekrarlayan: panelden düzenlenir, X aydan itibaren tutar değişikliği e
   await expect(steps.nth(1)).toContainText('₺32.500,00')
   await expect(steps.nth(1)).toContainText('+%30')
   await expect(steps.nth(1)).toContainText('kira artışı')
-  // Listede etiket, panelde 12 aylık toplam: 2 ay eski, 10 ay yeni tutar
+  // Listede etiket, panelde 12 aylık toplam: 2 ay eski, 10 ay yeni tutar. Kira ayın
+  // 1'inde ve bu ayınki ödenmiş: bugün ayın 1'iyse gelecek yılın 1'i pencereye girmez
+  const total = new Date().getDate() === 1 ? '9 × ₺32.500,00 = ₺342.500,00' : '10 × ₺32.500,00 = ₺375.000,00'
   const row = page.getByTestId('recurring-row').filter({ hasText: 'Ev kirası' })
   await expect(row).toContainText('₺32.500,00')
-  await expect(panel.getByTestId('recurring-next12')).toContainText('2 × ₺25.000,00 + 10 × ₺32.500,00 = ₺375.000,00')
+  await expect(panel.getByTestId('recurring-next12')).toContainText(`2 × ₺25.000,00 + ${total}`)
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/recurring-a.png` })
 
   // Yenileyince kalıcı (IndexedDB)

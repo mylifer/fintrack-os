@@ -1,6 +1,6 @@
 # Devir Notu — FinTrack OS
 
-> Son güncelleme: 27 Aralık 2026. Bu not, bu projeyi hiç görmemiş bir yapay zeka
+> Son güncelleme: 1 Ocak 2027. Bu not, bu projeyi hiç görmemiş bir yapay zeka
 > aracının kaldığı yerden devam edebilmesi için yazıldı. Yalnızca doğrulanmış
 > bilgiler içerir; emin olunmayanlar **belirsiz** diye işaretlidir. Kalıcı
 > kurallar `AGENTS.md`'de; bu dosya "nerede kaldık" notudur.
@@ -18,8 +18,11 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
   2026; Claude Code, Codex ve Antigravity için, bütün projelerinde aynı).
 - Yarım kalan iş yok. Her şey `master`'da ve canlıda
   (https://fintrack-os-ten.vercel.app).
-- iPhone uygulamasının adı FinTrack, ikonu cüzdan. App Store Connect'teki ad
-  kullanıcıda.
+- iPhone uygulamasının adı FinTrack, ikonu cüzdan. App Store Connect /
+  TestFlight'taki ad "iOS adı" iş akışından değişir (`ios-ad.yml` →
+  `UYGULAMA_ADI`; sonuç iş günlüğünde). Kullanıcı yalnız "FinTrack" istedi
+  (1 Oca 2027); mağazada aynı adlı uygulamalar var, Apple reddederse başka adı
+  kullanıcı seçer.
 - iPhone'da uygulamaya geri dönünce logo yerine "Günün özeti" çıkar (kullanıcı
   seçimi, 27 Ara 2026; örnekler `tasarim/donus/index.html`, 10 numara). İlk
   açılıştaki logo animasyonu aynıdır. Kod: `ios/FinTrack/App/WelcomeBack.swift`,
@@ -28,6 +31,11 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
   küçültülmüş)" adımı, SHOT-BEGIN/base64); ek dosya indirilemeyen ortamda
   oradan bakılır.
 - Veritabanı 0045'e kadar uygulandı.
+- **Ay/yıl değişimi (1 Oca 2027):** sayfalar yayın sırasında hazırlandığı için
+  ay değişince Ana Sayfa, Raporlar, Bütçeler ve Banka Masrafları eski ayın adıyla
+  gelip baştan çiziliyordu. Bugüne bağlı etiket `BrowserDate` ile yazılır
+  (`e2e/month-change.spec.ts`). Ayın 1'inde kırılan beş test de düzeltildi; yeni
+  testte "dün", "bu ayın 3'ü" gibi tarihler ayın 1'i düşünülerek seçilir.
 - **Yeni kayıt kapalı** (kullanıcı kararı, 27 Ara 2026). Aile paylaşımına hesabı
   olmayan biri davet edilecekse Supabase → Authentication ayarından geçici olarak
   açılır; `/register` ayarı kendisi okur, kod değişmez.
@@ -172,7 +180,7 @@ sohbete ve bu depoya **yazılmaz** (depo herkese açık).
   Gömülü logosu olmayanlar (Disney+, Exxen, tanınmayan adlar) sitede yalnız
   Ayarlar'daki "İnternetten logo getir" açıksa logolu.
 - **Ad:** iPhone uygulamasının görünen adı Orbit → FinTrack. App Store Connect /
-  TestFlight'taki kayıt adı oradan elle değişir. Kod içi `orbit` adları (site
+  TestFlight'taki kayıt adı ayrıdır (`ios-ad.yml`). Kod içi `orbit` adları (site
   köprüsü) bilerek kaldı: eski sürümler de onu kullanıyor.
 - **İkon:** kullanıcı 10 adaydan "Cüzdan"ı seçti; iPhone ikonu, giriş/kilit ve açılış
   ekranında. Sitede de aynı çizim (`public/icons`, `apple-icon.png`,

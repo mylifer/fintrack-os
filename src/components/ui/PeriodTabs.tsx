@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { useUIStore } from '@/store'
 import type { PeriodType } from '@/types'
+import { BrowserDate } from '@/components/ui/BrowserDate'
 
 const PERIODS: { type: PeriodType; label: string }[] = [
   { type: 'daily',   label: 'Günlük' },
@@ -124,7 +125,7 @@ export function PeriodTabs({ rightSlot, nav, custom, value, onChange }: {
                 : 'text-foreground cursor-default',
             ].join(' ')}
           >
-            {nav.label}
+            <BrowserDate>{nav.label}</BrowserDate>
           </button>
           <button onClick={() => nav.onChange(nav.offset + 1)} className={navBtnCls} title="Sonraki dönem">›</button>
         </div>

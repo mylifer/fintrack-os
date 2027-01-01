@@ -15,7 +15,8 @@ test('kart: önerilen son ödeme günü, kart sayfasında ödeme kartı ve Bu ek
 
   // Geçen ayın 15'inde bir harcama: kesim her ayın 1'i → son ekstreye düşer
   const now = new Date()
-  const spent = iso(new Date(now.getFullYear(), now.getMonth() - 1, 15))
+  // (ayın 1'inde bu ayın kesimi henüz kapanmamıştır, son ekstre bir önceki)
+  const spent = iso(new Date(now.getFullYear(), now.getMonth() - (now.getDate() === 1 ? 2 : 1), 15))
   const accId = await page.evaluate(async (date) => {
     const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
     const acc = await new Promise<{ id: string; workspaceId?: string }>(r => {
