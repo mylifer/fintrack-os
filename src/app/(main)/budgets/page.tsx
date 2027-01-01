@@ -28,6 +28,7 @@ import { collapseInstallments } from '@/lib/utils/installments'
 import { suggestBudget } from '@/lib/utils/budget-suggest'
 import type { Budget, BudgetWithSpent } from '@/types'
 import { useShallow } from 'zustand/react/shallow'
+import { BrowserDate } from '@/components/ui/BrowserDate'
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 
@@ -304,7 +305,7 @@ export default function BudgetsPage() {
           className="text-muted-foreground hover:text-foreground text-sm transition-colors"
         >←</button>
         <span className="text-xs font-medium text-foreground min-w-24 text-center">
-          {formatMonthYear(selectedPeriod)}
+          <BrowserDate>{formatMonthYear(selectedPeriod)}</BrowserDate>
         </span>
         <button
           onClick={() => setPeriod(nextMonth(selectedPeriod))}

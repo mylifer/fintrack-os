@@ -1,6 +1,7 @@
 import { CategoryIcon } from '@/components/categories/CategoryIcon'
 import { formatCurrency } from '@/lib/utils/currency'
 import { pctChange } from '@/lib/utils/period-compare'
+import { BrowserDate } from '@/components/ui/BrowserDate'
 
 /* Aylık Özet, Yıl Özeti ve Banka Masrafları sayfalarının ortak parçaları. */
 
@@ -72,7 +73,7 @@ export function YearNav({ year, setYear, maxYear }: { year: number; setYear: (y:
   return (
     <div className="flex items-center gap-1 -ml-2">
       <button type="button" onClick={() => setYear(year - 1)} aria-label="Önceki yıl" className={btn}>←</button>
-      <span className="text-sm font-semibold tabular-nums min-w-12 text-center">{year}</span>
+      <span className="text-sm font-semibold tabular-nums min-w-12 text-center"><BrowserDate>{year}</BrowserDate></span>
       <button type="button" onClick={() => setYear(year + 1)} disabled={year >= maxYear} aria-label="Sonraki yıl" className={btn}>→</button>
     </div>
   )

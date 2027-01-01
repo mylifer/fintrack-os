@@ -5,6 +5,7 @@ import { PrintButton } from '@/components/layout/PrintSupport'
 import { SelectField } from '@/components/ui/Select'
 import { PRESETS, type Preset } from '@/lib/reports/period'
 import type { Account } from '@/types'
+import { BrowserDate } from '@/components/ui/BrowserDate'
 
 const SUMMARY_LINKS = [
   { href: '/reports/monthly',   label: 'Aylık Özet' },
@@ -77,7 +78,7 @@ export function ReportFilterBar({
               presetOffset !== 0 ? 'text-primary hover:bg-secondary/60' : 'text-foreground cursor-default',
             ].join(' ')}
           >
-            {periodLabel}
+            <BrowserDate>{periodLabel}</BrowserDate>
           </button>
           <button
             onClick={() => { setPresetOffset(presetOffset + 1); resetDrilldown() }}

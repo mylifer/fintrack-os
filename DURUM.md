@@ -31,6 +31,11 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
   küçültülmüş)" adımı, SHOT-BEGIN/base64); ek dosya indirilemeyen ortamda
   oradan bakılır.
 - Veritabanı 0045'e kadar uygulandı.
+- **Ay/yıl değişimi (1 Oca 2027):** sayfalar yayın sırasında hazırlandığı için
+  ay değişince Ana Sayfa, Raporlar, Bütçeler ve Banka Masrafları eski ayın adıyla
+  gelip baştan çiziliyordu. Bugüne bağlı etiket `BrowserDate` ile yazılır
+  (`e2e/month-change.spec.ts`). Ayın 1'inde kırılan beş test de düzeltildi; yeni
+  testte "dün", "bu ayın 3'ü" gibi tarihler ayın 1'i düşünülerek seçilir.
 - **Yeni kayıt kapalı** (kullanıcı kararı, 27 Ara 2026). Aile paylaşımına hesabı
   olmayan biri davet edilecekse Supabase → Authentication ayarından geçici olarak
   açılır; `/register` ayarı kendisi okur, kod değişmez.

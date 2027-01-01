@@ -10,7 +10,8 @@ async function seed(page: Page) {
   await expect(dlg).toHaveCount(0)
   const now = new Date()
   const cur = iso(new Date(now.getFullYear(), now.getMonth(), 1))
-  const prev = iso(new Date(now.getFullYear(), now.getMonth() - 1, 10))
+  // Ayın 1'i: süren ay, geçen ayın aynı gününe kadarıyla kıyaslanır
+  const prev = iso(new Date(now.getFullYear(), now.getMonth() - 1, 1))
   await page.evaluate(async ({ cur, prev }) => {
     const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
     const acc = await new Promise<{ id: string; workspaceId?: string }>(r => {

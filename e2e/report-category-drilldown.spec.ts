@@ -9,7 +9,8 @@ async function seed(page: Page) {
   await dlg.getByRole('button', { name: 'Kaydet' }).click()
   await expect(dlg).toHaveCount(0)
   const now = new Date()
-  const d = (day: number) => iso(new Date(now.getFullYear(), now.getMonth(), Math.min(day, now.getDate())))
+  // Geçen ay: bu ayın günleri ayın 1'inde aynı güne düşüp tarih sırasını bozuyordu
+  const d = (day: number) => iso(new Date(now.getFullYear(), now.getMonth() - 1, day))
   await page.evaluate(async (dates) => {
     const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('fintrack-os'); q.onsuccess = () => r(q.result) })
     const acc = await new Promise<{ id: string; workspaceId?: string }>(r => {
@@ -35,6 +36,7 @@ async function seed(page: Page) {
     })
   }, [d(3), d(1), d(2)])
   await page.goto('/reports')
+  await page.getByTitle('Önceki dönem').click()
 }
 
 /** Penceredeki açıklamaların ekrandaki sırası. */

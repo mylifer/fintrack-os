@@ -71,7 +71,9 @@ test('net varlık şeridi geçen aya göre değişimi gösterir', async ({ page 
   const form = page.getByRole('dialog', { name: 'İşlem Ekle' })
   await form.getByLabel('Tutar').fill('5000')
   await form.getByPlaceholder('Migros, Maaş, Kira...').fill('Bu ayın harcaması')
-  await form.locator('input[type=date]').first().fill(iso(addDays(new Date(), -1)))
+  // Ayın 1'inde dün geçen aya düşer
+  const now = new Date()
+  await form.locator('input[type=date]').first().fill(iso(now.getDate() === 1 ? now : addDays(now, -1)))
   const combos = form.getByRole('combobox')
   await combos.nth(0).click()
   await page.getByRole('option', { name: /Garanti Business/ }).click()
