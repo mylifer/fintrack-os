@@ -19,10 +19,8 @@ geçmişin ayrıntısıdır, gerektikçe bakılır.
 - Yarım kalan iş yok. Her şey `master`'da ve canlıda
   (https://fintrack-os-ten.vercel.app).
 - iPhone uygulamasının adı FinTrack, ikonu cüzdan. App Store Connect /
-  TestFlight'taki ad "iOS adı" iş akışından değişir (`ios-ad.yml` →
-  `UYGULAMA_ADI`; sonuç iş günlüğünde). Kullanıcı yalnız "FinTrack" istedi
-  (1 Oca 2027); mağazada aynı adlı uygulamalar var, Apple reddederse başka adı
-  kullanıcı seçer.
+  TestFlight'taki ad da 1 Oca 2027'de "FinTrack" oldu (kullanıcı isteği; Apple
+  kabul etti). Değişirse `ios-ad.yml` → `UYGULAMA_ADI`.
 - iPhone'da uygulamaya geri dönünce logo yerine "Günün özeti" çıkar (kullanıcı
   seçimi, 27 Ara 2026; örnekler `tasarim/donus/index.html`, 10 numara). İlk
   açılıştaki logo animasyonu aynıdır. Kod: `ios/FinTrack/App/WelcomeBack.swift`,
