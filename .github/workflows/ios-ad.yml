@@ -1,0 +1,45 @@
+# App Store Connect / TestFlight'taki uygulama adı. Adı değiştirmek için aşağıdaki
+# UYGULAMA_ADI değiştirilir; master'a girince kendiliğinden uygulanır. Linux'ta
+# çalışır, yeni sürüm yüklemez. Ayrıntı: .github/scripts/apple-ad.py
+name: iOS adı
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/ios-ad.yml
+      - .github/scripts/apple-ad.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ad
+
+jobs:
+  ad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      UYGULAMA_ADI: FinTrack
+      FT_BUNDLE_ID: ${{ vars.FT_BUNDLE_ID || 'com.mylifer.fintrack' }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || 'Y7F9B35NG9' }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || '37a1b1f7-275d-4d21-8d52-f9ea2d6a9e78' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Adı uygula
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          [ -n "$ASC_KEY_P8" ] || { echo "::error::ASC_KEY_P8 gizlisi yok"; exit 1; }
+          # Anahtar temizliği ios-testflight.yml ile aynı
+          umask 077
+          ASC_KEY_ID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')
+          ASC_ISSUER_ID=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          export ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH="$RUNNER_TEMP/asc.p8"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$' > "$ASC_KEY_PATH"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q 'pyjwt[crypto]'
+          "$RUNNER_TEMP/venv/bin/python" .github/scripts/apple-ad.py
